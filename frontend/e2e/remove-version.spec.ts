@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, loginToFactory, publishSheet, stepSectors } from "./catalog";
+import { addCatalogItem, loginToFactory, openSheet, publishSheet, stepSectors } from "./catalog";
 
 /**
  * ADR 0020: a V2 saiu errada e já tem OS. O administrador exclui a V2 na Engenharia: a ficha volta à V1, a Nova OS só oferece a
@@ -23,7 +23,7 @@ test("a versão errada sai da Engenharia e da Nova OS, e a OS criada com ela con
 
   const button = (label: string) => page.getByRole("button", { name: label, exact: true });
   await button("Engenharia").click();
-  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+  await openSheet(page, "Produto", "VE-" + suffix, name);
   await expect(button("Consultar V2")).toHaveAttribute("aria-pressed", "true");
   await button("Excluir V2").click();
   const dialog = page.getByRole("dialog", { name: "Excluir a V2 de " + name + "?" });

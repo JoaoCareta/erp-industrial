@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors, stepTime } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepSectors, stepTime } from "./catalog";
 import { plant } from "./village";
 
 /**
@@ -39,11 +39,9 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
   await put("/stock/materials/" + latex + "/opening/" + randomUUID(), { unitId: gallon, quantity: "1" });
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const select = (name: string) => page.getByRole("combobox", { name, exact: true });
-  const openSheet = async () => {
+  const openPainted = async () => {
     await button("Engenharia").click();
-    await select("Ficha de").selectOption("subproduct");
-    await select("Subproduto").selectOption(painted);
+    await openSheet(page, "Subproduto", "AZUL-" + suffix, "Placa azul " + suffix);
   };
   const choose = async (index: number, code: string, name: string) => {
     await page
@@ -53,7 +51,7 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
     await button(code + "-" + suffix + " · " + name + " " + suffix).click();
   };
   const notice = page.getByRole("note", { name: "Rascunho salvo", exact: true });
-  await openSheet();
+  await openPainted();
   await expect(page.getByRole("heading", { name: "Composição do subproduto" })).toBeVisible();
   await expect(notice).toHaveCount(0);
   await choose(0, "CRU", "Placa crua");
@@ -71,7 +69,7 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
   await expect(page.getByText("Rascunho salvo.", { exact: true })).toBeVisible();
 
   await page.reload();
-  await openSheet();
+  await openPainted();
   await expect(notice).toContainText("Esta ficha é um rascunho salvo em ");
   await expect(notice.getByRole("listitem")).toHaveText([
     "Insumos: Placa crua " + suffix + ", Tinta látex " + suffix,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors, stepTime } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepSectors, stepTime } from "./catalog";
 import { plant } from "./village";
 
 /**
@@ -58,15 +58,13 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
   await send("post", "/subproducts/" + white + "/drafts/" + draft.id + "/publication", { revision: 1 });
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const select = (name: string) => page.getByRole("combobox", { name, exact: true });
   const input = page.getByLabel("Insumo do subproduto", { exact: true });
   const choose = async (index: number, code: string, name: string) => {
     await input.nth(index).fill(code + "-" + suffix);
     await button(code + "-" + suffix + " · " + name + " " + suffix).click();
   };
   await button("Engenharia").click();
-  await select("Ficha de").selectOption("subproduct");
-  await select("Subproduto").selectOption(green);
+  await openSheet(page, "Subproduto", "PVP-" + suffix, "Placa verde " + suffix);
   await choose(0, "PBP", "Placa branca");
   await button("Adicionar insumo").click();
   await choose(1, "TV", "Tinta verde");
@@ -80,7 +78,7 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
   await expect(cost.getByRole("definition")).toHaveText(["R$ 55,10", "R$ 5,00", "R$ 60,10"]);
 
   // A branca feita da verde fecharia o ciclo: o rascunho salva e a publicação diz por quê.
-  await select("Subproduto").selectOption(white);
+  await openSheet(page, "Subproduto", "PBP-" + suffix, "Placa branca " + suffix);
   await button("Editar composição").click();
   await choose(0, "PVP", "Placa verde");
   await button("Publicar ficha").click();

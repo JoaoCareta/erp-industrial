@@ -126,7 +126,6 @@ p:has(> output:empty) {
   font-size: 0.87rem;
 }
 .row,
-.sheet-toolbar,
 .route-choices,
 .route-preview {
   display: flex;
@@ -327,8 +326,7 @@ legend + * {
 .engineering-workspace > details {
   background: var(--panel-inset);
 }
-:is(.workspace-content, .engineering-workspace, .stock-detail) > * + :is(h2, section, form, details),
-.stock-detail > * + .stock-ledger {
+:is(.workspace-content, .engineering-workspace, .stock-detail) > * + :is(h2, section, form, details) {
   margin-block-start: var(--section-gap);
 }
 .workspace-content > h2 {
@@ -390,14 +388,12 @@ fieldset:disabled button {
   cursor: default;
   opacity: 0.62;
 }
-button[type="submit"]:not([value="save"], .danger),
-.sheet-toolbar > button {
+button[type="submit"]:not([value="save"], .danger) {
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
 }
-button[type="submit"]:not([value="save"], .danger):hover:enabled,
-.sheet-toolbar > button:hover:enabled {
+button[type="submit"]:not([value="save"], .danger):hover:enabled {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
@@ -498,8 +494,7 @@ select {
   font-size: 0.9rem;
 }
 .team-roster,
-.route-preview,
-.catalog-panel ul {
+.route-preview {
   margin: 0;
   list-style: none;
   padding: 0;
@@ -543,7 +538,6 @@ select {
 .team-error button {
   margin-top: 0.55rem;
 }
-.sheet-toolbar,
 .catalog-panel form {
   align-items: flex-end;
   margin: 1.25rem 0;
@@ -551,7 +545,6 @@ select {
 .pricing-fields {
   align-items: flex-end;
 }
-.sheet-toolbar label,
 .catalog-panel form label,
 .pricing-fields label {
   margin: 0;
@@ -567,9 +560,6 @@ select {
   align-items: center;
   gap: 0.5rem;
   min-height: var(--control-height);
-}
-.sheet-toolbar select {
-  min-width: min(16rem, 100%);
 }
 .catalog-panel,
 .sheet-editor fieldset {
@@ -638,9 +628,6 @@ select {
 .unit-dialog-existing {
   color: var(--muted);
   font-size: 0.9rem;
-}
-.catalog-panel li + li {
-  margin-top: 0.35rem;
 }
 .sheet-editor {
   margin-block-start: 1.25rem;
@@ -756,29 +743,7 @@ table {
   width: 100%;
   border-collapse: collapse;
 }
-.stock-balances {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: 0.8rem;
-  margin: 0.75rem 0 1.25rem;
-}
-.stock-balances > div {
-  padding: 1rem;
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 0.4rem;
-}
-.stock-balances dt {
-  color: var(--muted);
-}
-.stock-balances dd {
-  margin: 0.5rem 0 0;
-  font-size: 1.5rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
 /* O número comum é branco; só o que falta tem cor. */
-.stock-balances dd[data-tone="short"],
 .is-short {
   color: var(--danger);
 }
@@ -803,20 +768,6 @@ table {
   flex-basis: 100%;
   color: var(--alert);
 }
-.stock-ledger {
-  max-width: 100%;
-  overflow-x: auto;
-}
-.stock-ledger small {
-  display: block;
-  color: var(--muted);
-}
-.stock-ledger a {
-  color: var(--link);
-}
-.stock-ledger tr:target {
-  background: var(--panel);
-}
 .stock-detail > p:has(> output) {
   color: var(--link);
 }
@@ -830,7 +781,7 @@ caption {
 }
 /*
  * A célula nunca parte palavra: a coluna fica com a largura da maior palavra, e a tabela larga rola dentro da própria
- * caixa (.table-scroll, .industrial-table, .stock-ledger, .shift-table-scroll, .ua-history), sem esticar a página.
+ * caixa (.table-scroll, .industrial-table, .shift-table-scroll, .ua-history), sem esticar a página.
  */
 td,
 th {
@@ -848,20 +799,6 @@ th {
 th {
   color: var(--muted);
   font-size: 0.85rem;
-}
-
-@media (max-width: 30rem) {
-  .stock-ledger :is(th, td) {
-    padding: 0.55rem 0.3rem;
-    font-size: 0.82rem;
-  }
-  .stock-ledger th,
-  .stock-ledger button {
-    white-space: nowrap;
-  }
-  .stock-ledger button {
-    padding-inline: 0.5rem;
-  }
 }
 
 /* No celular o menu fica recolhido num botão com o nome da tela aberta. */
@@ -951,7 +888,6 @@ th {
   .workspace-content {
     padding-block: 1.5rem;
   }
-  .sheet-toolbar,
   .catalog-panel form {
     gap: 0.55rem;
   }
@@ -994,8 +930,7 @@ th {
  */
 .shift-table-scroll,
 .table-scroll,
-.industrial-table,
-.stock-ledger {
+.industrial-table {
   overflow-x: auto;
   background:
     linear-gradient(to right, var(--surface) 30%, transparent) left / 2.5rem 100% no-repeat local,

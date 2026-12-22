@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, publishSheet, stepSectors } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, openSheet, publishSheet, stepSectors } from "./catalog";
 
 /**
  * Composição, 4.5: republicada a ficha do Chalé, a tela dele lista a Vila, cuja V1 congela a ficha V1 da peça. "Publicar nova
@@ -41,11 +41,11 @@ test("a ficha republicada da peça lista o produto desatualizado e publica a nov
   await publishSheet(page.request, authorization, "/parts/" + chalet, partSheet(0.2));
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
-  await page.getByRole("combobox", { name: "Ficha de", exact: true }).selectOption("part");
-  await page.getByRole("combobox", { name: "Peça", exact: true }).selectOption(chalet);
+  await openSheet(page, "Peça", "CHA-" + suffix, "Chalé " + suffix);
   const outdated = page.getByRole("region", { name: "Produtos desatualizados" });
-  const row = outdated.getByRole("listitem").filter({ hasText: "Vila Natalina " + suffix });
-  await expect(row).toContainText("V1 usa a ficha V1 desta peça");
+  const row = outdated.getByRole("row").filter({ hasText: "Vila Natalina " + suffix });
+  // A última versão do produto e a ficha da peça que ela usa.
+  await expect(row.getByRole("cell")).toHaveText(["Vila Natalina " + suffix, "V1", "V1", "Publicar nova versão"]);
   await row.getByRole("button", { name: "Publicar nova versão", exact: true }).click();
   await expect(outdated).toBeHidden();
   const versions = await page.request.get("/api/units/eduk/products/" + village + "/versions", {

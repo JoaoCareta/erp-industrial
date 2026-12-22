@@ -242,7 +242,7 @@
           "Kanban de …"
         ],
         "buttons": [
-          "Atualizar quadro"
+          "Atualizar"
         ],
         "columns": [],
         "fields": []
@@ -252,10 +252,15 @@
           "Ordens de produção"
         ],
         "buttons": [
-          "Nova OS"
+          "Abertas",
+          "Encerradas",
+          "Nova OS",
+          "Rascunhos"
         ],
         "columns": [],
-        "fields": []
+        "fields": [
+          "Buscar por OS ou produto"
+        ]
       }
     }
   },

@@ -60,12 +60,9 @@
   .team-query + p:has(> output),
   .team-count,
   .stock-detail > p:has(> output),
-  .stock-detail > .stock-ledger,
   output > span,
   [role="alert"],
-  .catalog-panel li,
-  .route-preview li,
-  .sheet-toolbar ~ .row > button {
+  .route-preview li {
     animation: station-feedback-in 140ms ease-out;
   }
 

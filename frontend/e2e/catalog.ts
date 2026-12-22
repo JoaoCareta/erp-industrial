@@ -113,6 +113,30 @@ export async function finishRouting(request: APIRequestContext, authorization: s
   }, Promise.resolve());
 }
 
+/** Na Engenharia, abre a ficha de [name]: a aba do tipo dela, a busca com o mesmo nome e o item da lista. */
+export async function openSheet(
+  page: Page,
+  kind: "Produto" | "Kit" | "Subproduto" | "Peça",
+  code: string,
+  name: string,
+) {
+  const item = code + " · " + name;
+  await page.getByRole("tab", { name: kind, exact: true }).click();
+  await page.getByRole("textbox", { name: kind, exact: true }).fill(item);
+  await page.getByRole("button", { name: item, exact: true }).click();
+}
+
+/** As células da linha de [item] na composição da versão publicada: item, quantidade e, com peças, etapas e ficha da peça. */
+export const sheetLine = (page: Page, item: string) =>
+  page
+    .getByRole("table", { name: "Composição", exact: true })
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name: item, exact: true }) })
+    .getByRole("cell");
+
+/** No Estoque, abre o item [id] pela tabela de saldos: os nomes se repetem no banco do E2E, e só o id escolhe o certo. */
+export const openBalance = (page: Page, id: string) => page.locator("#stock-open-" + id).click();
+
 /** O cartão da etapa [step] no roteiro em edição, achado pela legenda (o botão de arrastar com o nome da etapa). */
 export const stepCard = (page: Page, step: string, scope: Page | Locator = page) =>
   scope.locator("fieldset.route-step").filter({ has: page.locator("legend").getByText(step, { exact: true }) });

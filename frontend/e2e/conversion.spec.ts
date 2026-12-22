@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepSectors } from "./catalog";
 
 /**
  * Composição, 4.7: a Vila no formato antigo tem o Chalé com corte e montagem na linha (3 por kit, 2 minutos de montagem por
@@ -58,7 +58,7 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
   expect(published.ok(), await published.text()).toBe(true);
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
-  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(village);
+  await openSheet(page, "Produto", "VN2-" + suffix, "Vila Natalina " + suffix);
   await page.getByRole("button", { name: "Converter para fichas de peça", exact: true }).click();
   const form = page.getByRole("form", { name: "Converter para fichas de peça" });
   const part = form.getByRole("group", { name: "Chalé " + suffix + " · 3 por unidade", exact: true });

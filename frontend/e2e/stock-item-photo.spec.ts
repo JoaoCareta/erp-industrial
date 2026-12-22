@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
-import { addCatalogItem, loginToFactory } from "./catalog";
+import { addCatalogItem, loginToFactory, openBalance } from "./catalog";
 
 test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque", async ({ page }) => {
   const authorization = await loginToFactory(page);
@@ -15,7 +15,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   const button = (label: string) => page.getByRole("button", { name: label, exact: true });
   const editor = async () => {
     await button("Engenharia").click();
-    await button("Novo").click();
+    await button("Cadastros").click();
     await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("subproduct");
   };
   const photo = await page.evaluate(() => {
@@ -52,7 +52,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
     await button("Estoque").click();
     await page.getByRole("tab", { name: "Subprodutos" }).click();
     const loaded = page.waitForResponse((response) => response.url().endsWith("/stock/items/" + id + "/photo"));
-    await page.getByRole("combobox", { name: "Subproduto", exact: true }).selectOption(id);
+    await openBalance(page, id);
     const result = await loaded;
     expect(result.ok()).toBe(true);
     return result.json();
@@ -66,6 +66,10 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   await editor();
   await button(code + " · " + name).click();
   await button("Remover foto").click();
+  await page
+    .getByRole("dialog", { name: "Remover foto?" })
+    .getByRole("button", { name: "Remover", exact: true })
+    .click();
   const updated = page.waitForResponse(
     (response) => response.url().endsWith("/catalog/material/" + id) && response.request().method() === "PUT",
   );
@@ -73,5 +77,6 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   expect((await updated).ok()).toBe(true);
   expect(await viewStock()).toEqual({ dataUrl: null });
   await expect(displayed).toHaveCount(0);
-  await expect(page.locator(".stock-photo svg")).toBeVisible();
+  // Sem foto, o cartão do saldo não guarda lugar para ela.
+  await expect(page.locator(".stock-photo")).toHaveCount(0);
 });
