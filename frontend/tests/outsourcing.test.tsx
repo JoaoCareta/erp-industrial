@@ -430,3 +430,38 @@ test("cada leitura que falha em Terceiros diz a parte e oferece tentar de novo",
   expect(screen.getByText("Não foi possível carregar o resumo por terceiro.")).toBeTruthy();
   expect(screen.getByText("Não foi possível carregar a lista de terceiros.")).toBeTruthy();
 });
+
+test("a data do retorno começa vazia e é obrigatória, porque define o mês do pagamento; envio e complemento começam em hoje", async () => {
+  const open = { ...lot, releaseOnCompletion: true, pending: 2, withPartner: 1 };
+  const api = vi.fn(async (path: string) => {
+    if (path === "outsourcing/lot") return open;
+    return path === OPEN_LOTS_PATH ? { items: [open], next: null } : [];
+  });
+  // Um fuso que quase sempre está num dia diferente do UTC.
+  const timeZone = "Pacific/Kiritimati";
+  renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"], timeZone });
+  const returned = await screen.findByLabelText<HTMLInputElement>("Data do retorno");
+  fireEvent.click(screen.getByRole("button", { name: "Nova remessa" }));
+  for (const label of ["Data de envio", "Data do complemento"])
+    expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe(todayIn(timeZone));
+  expect(returned.value).toBe("");
+  for (const [label, value] of Object.entries({ Devolvidas: "1", "Perda confirmada": "0", Observação: "Final" }))
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar retorno ou perda" }));
+  expect(await screen.findByText("Data do retorno: informe uma data.")).toBeTruthy();
+  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+});
+
+test.each([
+  ["com peças no terceiro, só o retorno fica em destaque", 1, true],
+  ["sem nada no terceiro, o destaque passa ao complemento", 0, false],
+])("repor perdas: %s", async (_, withPartner, later) => {
+  const open = { ...lot, releaseOnCompletion: true, pending: 2, withPartner };
+  const api = vi.fn(async (path: string) => (path === OPEN_LOTS_PATH ? { items: [open], next: null } : []));
+  renderWithPlant(<OutsourcingPage />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
+  const button = await screen.findByRole("button", { name: "Registrar complemento", hidden: true });
+  expect(button.closest(".lot-later") !== null).toBe(later);
+  const back = screen.queryByRole("button", { name: "Registrar retorno ou perda" });
+  expect(back !== null).toBe(later);
+  expect(back?.closest(".lot-later") ?? null).toBeNull();
+});

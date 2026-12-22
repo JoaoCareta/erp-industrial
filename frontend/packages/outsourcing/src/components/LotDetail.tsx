@@ -1,9 +1,9 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
 import { counted } from "@erp/shared/domain/plural";
-import { formatDate, isoWeek } from "@erp/shared/format/dates";
+import { formatDate, isoWeek, todayIn } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
-import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { useApi, useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
@@ -79,6 +79,8 @@ export function LotDetail({
 }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
+  // O complemento começa em hoje, no calendário da fábrica; o retorno, não (veja o campo).
+  const today = todayIn(useTimeZone());
   const remainingLoss = lot.pending - lot.withPartner;
   return (
     <article className="lot-detail">
@@ -122,6 +124,7 @@ export function LotDetail({
             command={"outsourcing.return:" + lot.id}
             label="Registrar retorno ou perda"
             fields={[
+              // Começa vazia de propósito: ela define o mês do pagamento, e o retorno lançado com atraso cairia no mês errado.
               { name: "date", label: "Data do retorno", kind: "date", min: lot.date },
               { name: "returned", label: "Devolvidas", kind: "integer", min: "0" },
               { name: "lost", label: "Perda confirmada", kind: "integer", min: "0" },
@@ -140,28 +143,31 @@ export function LotDetail({
       <EntryArea open={canWrite && remainingLoss > 0}>
         <details className="action-disclosure">
           <summary>Repor perdas do lote {lot.lotNumber}</summary>
-          <EntryForm
-            command={"outsourcing.supplement:" + lot.id}
-            label="Registrar complemento"
-            fields={[
-              { name: "date", label: "Data do complemento", kind: "date", min: lot.date },
-              {
-                name: "quantity",
-                label: "Quantidade de reposição",
-                kind: "integer",
-                min: "1",
-                max: String(remainingLoss),
-              },
-              { name: "note", label: "Motivo do complemento", maxLength: 500 },
-            ]}
-            check={supplementCheck(lot, remainingLoss)}
-            confirmation={"Complemento do lote " + lot.lotNumber + " registrado."}
-            submit={async (id, v) => {
-              await registerSupplement(api, lot.id, id, v);
-              focus();
-            }}
-            done={refresh}
-          />
+          {/* Um amarelo por vez: com peças no terceiro, a próxima ação é o retorno. */}
+          <div className={lot.withPartner > 0 ? "lot-later" : undefined}>
+            <EntryForm
+              command={"outsourcing.supplement:" + lot.id}
+              label="Registrar complemento"
+              fields={[
+                { name: "date", label: "Data do complemento", kind: "date", min: lot.date, defaultValue: today },
+                {
+                  name: "quantity",
+                  label: "Quantidade de reposição",
+                  kind: "integer",
+                  min: "1",
+                  max: String(remainingLoss),
+                },
+                { name: "note", label: "Motivo do complemento", maxLength: 500 },
+              ]}
+              check={supplementCheck(lot, remainingLoss)}
+              confirmation={"Complemento do lote " + lot.lotNumber + " registrado."}
+              submit={async (id, v) => {
+                await registerSupplement(api, lot.id, id, v);
+                focus();
+              }}
+              done={refresh}
+            />
+          </div>
         </details>
       </EntryArea>
       <EntryArea open={canWrite && canCloseWithLoss(lot)}>

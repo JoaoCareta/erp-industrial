@@ -15,6 +15,16 @@
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
+/* O botão que não é a próxima ação do lote: neutro, para o amarelo ser um só. */
+.lot-later button[type="submit"]:not([value="save"], .danger) {
+  color: var(--text);
+  border-color: var(--control-edge);
+  background: var(--field);
+}
+.lot-later button[type="submit"]:not([value="save"], .danger):hover:enabled {
+  border-color: var(--link);
+  background: var(--hover);
+}
 .lot-warning {
   margin-block-end: 0.75rem;
 }

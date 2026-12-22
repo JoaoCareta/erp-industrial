@@ -6,7 +6,7 @@ import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { reverseInspection, type Dispatch, type Inspection, type Sale } from "../api";
 import { ConfirmedEntry } from "./ConfirmedEntry";
 import { notBefore } from "../domain/refusals";
-import { date, reason } from "./fields";
+import { reason, useDateField } from "./fields";
 
 /** "25/11/2026 · 2 aproveitáveis · 0 avariadas · Conferência", com a data do estorno quando houver. */
 const described = (inspection: Inspection) =>
@@ -28,6 +28,7 @@ export function InspectionList({
   done,
 }: Readonly<{ sale: Sale; dispatch: Dispatch; done: () => void }>) {
   const api = useApi();
+  const date = useDateField();
   if (!dispatch.inspections.length) return null;
   return (
     <ul aria-label="Inspeções da expedição">

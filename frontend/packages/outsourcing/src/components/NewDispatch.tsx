@@ -1,7 +1,8 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
+import { todayIn } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useAllowed, useApi, useNavigate } from "@erp/shared/session/PlantSession";
+import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { dispatchLot, outsourcingPaths } from "../api";
@@ -35,6 +36,7 @@ type Props = {
 
 export function NewDispatch({ partners, sent, done }: Readonly<Props>) {
   const api = useApi();
+  const today = todayIn(useTimeZone());
   const orders = useRead<SourceOrder[]>(api, outsourcingPaths.orders);
   const sources = Array.isArray(orders.value) ? orders.value : [];
   return (
@@ -49,7 +51,7 @@ export function NewDispatch({ partners, sent, done }: Readonly<Props>) {
         fields={[
           { name: "piece", label: "OS e serviço", options: serviceOptions(sources, orderNumber) },
           { name: "partner", label: "Terceiro", maxLength: 160, suggestions: partners },
-          { name: "date", label: "Data de envio", kind: "date" },
+          { name: "date", label: "Data de envio", kind: "date", defaultValue: today },
           { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
           { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },
         ]}

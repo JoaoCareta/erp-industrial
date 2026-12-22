@@ -10,7 +10,7 @@ import { ConfirmedEntry } from "./ConfirmedEntry";
 import { cancelSale, salesPaths, ship, type Dispatch, type Sale } from "../api";
 import { atMost, firstOf, notBefore } from "../domain/refusals";
 import { DispatchOperations } from "./DispatchOperations";
-import { count, date } from "./fields";
+import { count, useDateField } from "./fields";
 import { shipmentLabel } from "../domain/shipping";
 import { useSalesAccess } from "./useSalesAccess";
 
@@ -30,6 +30,7 @@ export function SaleOperations({
   const api = useApi();
   const { canSell } = useSalesAccess();
   const timeZone = useTimeZone();
+  const date = useDateField();
   const shipments = useRead<Dispatch[]>(api, salesPaths.dispatches(sale.id));
   const [active, setActive] = useState(dispatchId ?? "");
   if (shipments.value === "error")

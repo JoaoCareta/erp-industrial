@@ -1128,3 +1128,49 @@ test("sem canal habilitado, quem abre Custos vai direto a eles", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Abrir Custos e preços" }));
   expect(view.navigate).toHaveBeenCalledWith({ page: "costs" });
 });
+
+/** Validação da auditoria de UI: um amarelo só no cartão da venda, e as datas começam em hoje no fuso da fábrica. */
+test("só a próxima ação da venda fica em destaque, e as datas dela começam em hoje, no calendário da fábrica", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-12-11",
+    quantity: 8,
+    unitPrice: "40.00",
+    total: "320.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 5,
+    adjusted: 1,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-12-11", quantity: 5, adjusted: 1, inspected: 0, inspections: [] };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") return Object.assign(row, { shipped: 8, status: "shipped" });
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 2 } }];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
+    return path.endsWith("/dispatches") ? [shipping] : [];
+  });
+  // Um fuso que quase sempre está num dia diferente do UTC.
+  const timeZone = "Pacific/Kiritimati";
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper, timeZone });
+  const button = (name: string) => screen.getByRole("button", { name, hidden: true });
+  await screen.findByRole("button", { name: "Registrar expedição" });
+  for (const label of ["Data da expedição", "Data do estorno", "Data da inspeção"])
+    expect(screen.getByLabelText<HTMLInputElement>(label, { exact: true }).value).toBe(todayIn(timeZone));
+  // Há o que expedir: a expedição é a próxima, a inspeção fica neutra e o estorno, vermelho.
+  expect(button("Registrar expedição").closest(".sale-later, .sale-danger")).toBeNull();
+  expect(button("Reconhecer estorno").closest(".sale-danger")).toBeTruthy();
+  expect(button("Registrar inspeção").closest(".sale-later")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Unidades a expedir"), { target: { value: "3" } });
+  fireEvent.click(button("Registrar expedição"));
+  await waitFor(() => expect(screen.queryByLabelText("Unidades a expedir")).toBeNull());
+  expect(api).toHaveBeenCalledWith(expect.stringContaining("sales/sale/dispatches/"), "PUT", {
+    date: todayIn(timeZone),
+    quantity: 3,
+  });
+  // Tudo expedido: a próxima passa a ser a inspeção.
+  expect(button("Registrar inspeção").closest(".sale-later, .sale-danger")).toBeNull();
+  expect(button("Reconhecer estorno").closest(".sale-danger")).toBeTruthy();
+});
