@@ -538,8 +538,9 @@ test("o excedente do corte vai para o estoque e a OS liberada antes o recebe na 
     await expect(stage.getByRole("cell").nth(3)).toHaveText("0 peças");
     await button("Ver Casinha Branca").click();
     // Revisão 8: o movimento de sistema diz qual OS mandou o excedente e qual recebeu a reserva.
-    await expect(page.getByText("Excedente da " + second + " · Corte Laser · 5 ")).toBeVisible();
-    await expect(page.getByText("Reserva automática para " + first + " · Corte Laser · ")).toBeVisible();
+    const history = page.getByRole("table", { name: "Histórico da peça" }).getByRole("row");
+    await expect(history.filter({ hasText: "Excedente da " + second + " · Corte Laser" })).toContainText("5");
+    await expect(history.filter({ hasText: "Reserva automática para " + first + " · Corte Laser" })).toBeVisible();
   });
 });
 
