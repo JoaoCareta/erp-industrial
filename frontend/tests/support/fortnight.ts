@@ -6,7 +6,7 @@ export function fortnightItem(overrides: Partial<FortnightItem> = {}): Fortnight
     id: "item",
     name: "Item",
     unit: null,
-    daily: Array<string>(15).fill("0"),
+    daily: new Array<string>(15).fill("0"),
     total: "0",
     trend: { direction: "steady", change: "0", slope: "0" },
     forecast: null,

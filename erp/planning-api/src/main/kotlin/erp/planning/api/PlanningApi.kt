@@ -59,7 +59,7 @@ fun interface PlanningFortnight {
 }
 
 /** Consultas de planejamento publicadas para o Painel. */
-interface PlanningQueries {
+fun interface PlanningQueries {
     /** Cada versão usa o mesmo saldo da fábrica; somar os máximos contaria o estoque compartilhado mais de uma vez. */
     fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption>
 }
