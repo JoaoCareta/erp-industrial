@@ -172,7 +172,7 @@ data class PartDetail(
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = used - assembly.sumOf { it.physical }
             val ready = staged.totals.find { it.partId == part.id && it.stage == null }
-            val offered = PartStages.offerable(null, balance.free, (ready?.physical ?: 0) - (ready?.allocated ?: 0))
+            val offered = PartStages.offerable(null, balance.free, ready?.unreserved ?: 0)
             val shown = history.map { page ->
                 page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }, reversible = it.reversibleWith(ready)) }
             }

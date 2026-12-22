@@ -438,4 +438,10 @@ class PartStageRulesTest {
         assertEquals(mapOf(null to 7L, "Corte" to 5L), PartStages.offerables(part, PartBalance(30), totals))
         assertEquals(mapOf(null to 0L, "Corte" to 5L), PartStages.offerables(part, null, totals))
     }
+
+    /** Achado 14 do manual: as presas na reserva manual não vão para outra OS, mesmo com o livre das que uma OS concluiu. */
+    @Test fun offerablesLeaveTheManuallyReservedReadyOnes() {
+        val totals = listOf(PartStageTotal(part, null, 10, 4, 3))
+        assertEquals(mapOf<String?, Long>(null to 3L), PartStages.offerables(part, PartBalance(30, 7), totals))
+    }
 }
