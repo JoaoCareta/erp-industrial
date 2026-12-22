@@ -57,6 +57,8 @@ class StockPartsRulesTest {
         val before = steps(received)
         assertEquals(listOf(q("95"), q("5")), before.take(2).map { it.available })
         assertEquals(listOf(Quantity.ZERO, q("5"), Quantity.ZERO), before.map { it.fromStock })
+        // Só as etapas antes da entrada deixam de fazer as 5: a tela as desconta do pedido (pedido do cliente, 22/12).
+        assertEquals(listOf(q("5"), Quantity.ZERO, Quantity.ZERO), before.map { it.coveredByStock })
         assertEquals(q("100"), steps(received, listOf(report(0, 95)))[1].available)
     }
 

@@ -86,7 +86,7 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
     const stages = page.getByRole("region", { name: "Produção por etapa" });
     const board = page.getByRole("group", { name: "Etapas do roteiro" });
     for (const [button, lane, quantity] of [
-      ["#finished", "#finished", "4 disponíveis"],
+      ["#finished", "#finished", "4 para fazer"],
       ["Concluídas", "Concluído", "2 concluídas"],
     ]) {
       await panel.click();

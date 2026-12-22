@@ -171,6 +171,23 @@ class OrderShortageFlowTest @Autowired constructor(
         assertEquals("0", stock(painted)["reserved"].stringValue())
     }
 
+    /**
+     * Auditoria de UI, 22/12: a OS liberada com falta e encerrada com perda mostra a reserva inicial que o Estoque guardou, as
+     * 6 PL. As 50 PL perdidas saem do estoque no encerramento, sem virar reserva.
+     */
+    @Test fun theLossAtTheClosureIsNotTheInitialReserve() {
+        publishVillage()
+        stockOf(painted, plate, "6")
+        val order = releasedWithShortage(100)
+        fun initial() = read("$order/execution")["materials"].rows("name", "initial")
+        val reserved = listOf(listOf("Caixa", "0"), listOf("Placa branca pintada", "6"))
+        assertEquals(reserved, initial())
+        val lost = listOf(mapOf("materialId" to painted.id, "quantity" to "50"))
+        ok(put("$order/closure", mapOf("reason" to "Placas estragadas", "materials" to lost)))
+        assertEquals("-44", stock(painted)["physical"].stringValue())
+        assertEquals(reserved, initial())
+    }
+
     private fun receive(material: Item, unit: Item, quantity: String) = ok(
         put("$units/stock/materials/${material.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to unit.id, "quantity" to quantity)),
     )

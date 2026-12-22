@@ -127,8 +127,8 @@ export function cardAmount({ step, finished }: Card): string {
 }
 
 /**
- * `1 disponível`, `100 + 5 excedente disponíveis`, `1 concluída`: o [cardAmount] com a palavra no número certo; a
- * unidade concluída diz o nome, `19 unidades concluídas` (terceiro dia, T2-15).
+ * `30 para fazer`, `100 + 5 excedente para fazer`, `1 concluída`: o [cardAmount] com a palavra (pedido do cliente, 22/12) no
+ * número certo; a unidade concluída diz o nome, `19 unidades concluídas` (terceiro dia, T2-15).
  */
 export function cardCount(card: Card): string {
   const { step, finished } = card;
@@ -136,8 +136,30 @@ export function cardCount(card: Card): string {
   if (finished && card.piece.product)
     return cardAmount(card) + " " + pluralOf(done, "unidade concluída", "unidades concluídas");
   if (finished) return cardAmount(card) + " " + pluralOf(done, "concluída", "concluídas");
-  const one = step.available === "1" && (step.excess ?? "0") === "0";
-  return cardAmount(card) + (one ? " disponível" : " disponíveis");
+  return cardAmount(card) + " para fazer";
+}
+
+/** As peças do lote que o estoque já entregou adiante da etapa e não passam por ela; sem nenhuma, zero. */
+export const coveredByStock = (step: StepProgress) => Number(step.coveredByStock ?? 0);
+
+/**
+ * `150 pedidas − 120 do estoque`: de onde saiu o que há para fazer na etapa, quando o estoque cobre parte do lote (pedido do
+ * cliente, 22/12). Com a etapa em andamento, a conta segue até o número do cartão: `− 10 feitas`, `− 5 não chegaram`.
+ */
+export function stockAccount({ piece, step, finished }: Card): string {
+  const stock = coveredByStock(step);
+  if (finished || !stock) return "";
+  const [done, lost, away] = [step.completed, step.lost, step.withPartner].map((n) => Number(n ?? 0));
+  const missing = Number(piece.total) - stock - done - lost - away - Number(step.available);
+  const taken: [number, string][] = [
+    [stock, "do estoque"],
+    [done, pluralOf(done, "feita", "feitas")],
+    [lost, pluralOf(lost, "perdida", "perdidas")],
+    [away, "no terceiro"],
+    [missing, pluralOf(missing, "não chegou", "não chegaram")],
+  ];
+  const parts = taken.filter(([count]) => count > 0).map(([count, what]) => amount(count) + " " + what);
+  return [amount(piece.total) + " pedidas", ...parts].join(" − ");
 }
 
 /** Mais peças apontadas do que a etapa recebeu (um estorno na etapa anterior, por exemplo): o disponível fica negativo. */

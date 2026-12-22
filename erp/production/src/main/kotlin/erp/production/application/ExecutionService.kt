@@ -146,7 +146,8 @@ class ExecutionService(
         val released = external.routed(plant, open.map { it.withSeparations(separations.getOrDefault(it.id, emptyList())) })
         val left = reservations.left(plant, released.map { it.id })
         val covered = reservations.covered(plant, released)
-        return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty(), covered[it.id]) }
+        val initial = reservations.initialReserve(plant, released)
+        return released.map { RoutingProgress.of(it, byOrder[it.id].orEmpty(), left[it.id].orEmpty(), covered[it.id], initial[it.id]) }
     }
 }
 
@@ -164,16 +165,23 @@ internal fun ExternalKitBacklog.routed(plant: PlantId, orders: List<ProductionOr
 }
 
 /** O andamento da OS com os apontamentos [recorded] e a reserva que o Estoque ainda guarda para ela. */
-internal fun StockReservations.progress(plant: PlantId, order: ProductionOrder, recorded: List<StageReport>): Execution =
-    RoutingProgress.of(order, recorded, left(plant, listOf(order.id))[order.id].orEmpty(), covered(plant, listOf(order))[order.id])
+internal fun StockReservations.progress(plant: PlantId, order: ProductionOrder, recorded: List<StageReport>): Execution {
+    val (id, own) = order.id to listOf(order)
+    val left = left(plant, listOf(id))[id].orEmpty()
+    return RoutingProgress.of(order, recorded, left, covered(plant, own)[id], initialReserve(plant, own)[id])
+}
 
-/**
- * O que já cobre cada material das OS de [orders] liberadas com falta ([ProductionOrder.shortages]), para a reserva inicial e a
- * falta que resta; a OS sem falta não consulta o Estoque e fica de fora.
- */
-internal fun StockReservations.covered(plant: PlantId, orders: List<ProductionOrder>): Map<UUID, Map<UUID, Quantity>> {
-    val short = orders.filter { it.shortages.isNotEmpty() }.map { it.id }
+/** O que já cobre cada material das OS de [orders] liberadas com falta ([ProductionOrder.shortages]), para a falta que resta. */
+internal fun StockReservations.covered(plant: PlantId, orders: List<ProductionOrder>) = orders.short { reserved(plant, it) }
+
+/** A reserva inicial de cada material das OS de [orders] liberadas com falta. */
+internal fun StockReservations.initialReserve(plant: PlantId, orders: List<ProductionOrder>) =
+    orders.short { reserved(plant, it, initial = true) }
+
+/** O que [read] traz das OS liberadas com falta; a OS sem falta não consulta o Estoque e fica de fora. */
+private fun List<ProductionOrder>.short(read: (List<UUID>) -> Map<UUID, Map<UUID, Quantity>>): Map<UUID, Map<UUID, Quantity>> {
+    val short = filter { it.shortages.isNotEmpty() }.map { it.id }
     if (short.isEmpty()) return emptyMap()
-    val reserved = reserved(plant, short)
-    return short.associateWith { reserved[it].orEmpty() }
+    val found = read(short)
+    return short.associateWith { found[it].orEmpty() }
 }

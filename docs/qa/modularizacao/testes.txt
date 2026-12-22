@@ -364,6 +364,7 @@ integration|erp.MaterialUseFlowTest#theReversalThatUndoesKitsTheReadyStockPaidIs
 integration|erp.MaterialUseFlowTest#theTypedConsumptionIsCheckedBeforeAnythingLeaves
 integration|erp.MaterialUseFlowTest#withoutReservationNorFreeBalanceTheReportLeavesTheStockNegative
 integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
+integration|erp.OrderShortageFlowTest#theLossAtTheClosureIsNotTheInitialReserve
 integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
 integration|erp.OrderShortageFlowTest#theOrderReleasedWithShortageReservesWhatArrivesOldestFirst
 integration|erp.OrderShortageFlowTest#theOrderShowsWhatIsRequiredAvailableAndMissing
@@ -1051,6 +1052,7 @@ ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a d
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra mostrada desconta a perda digitada, sem ficar negativa
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra nunca fica negativa
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > o encerramento envia só a perda maior que zero e recusa a terceira casa
+ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > a conta do estoque fecha com o número do cartão, do começo ao fim da etapa
 ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > aponta o lote antes do excedente
 ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > cartão mostra 100 + 5 excedente
 ui|tests/domain-production.test.ts#excedente e peças do estoque (estoque de peças) > na primeira etapa o que passa do lote é excedente até o lote
@@ -1354,6 +1356,7 @@ ui|tests/kanban.test.tsx#ausência de ordem liberada e falha da consulta permite
 ui|tests/kanban.test.tsx#bloqueia clique duplo e conserva um apontamento posterior no armazenamento
 ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no detalhe do operador sem acesso às ordens
 ui|tests/kanban.test.tsx#cancelar o início com o apontamento pendente: o reenvio recusado aparece e pede quanto tempo levou
+ui|tests/kanban.test.tsx#com peças do estoque adiante, o cartão e a etapa mostram o pedido menos o que já tem
 ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
 ui|tests/kanban.test.tsx#consumo acima do reservado é enviado e confirmado como qualquer apontamento
 ui|tests/kanban.test.tsx#de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma vez só, e a contagem mostra a mudança
@@ -2165,6 +2168,7 @@ unit|erp.MaterialUseTest#eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces
 unit|erp.MaterialUseTest#theAdjustmentAddsALossOrSubtractsALeftoverUpToTheAutomaticUse
 unit|erp.MaterialUseTest#theCuttingPlateLeavesByWholeCutAsTheCutsAreReported
 unit|erp.MaterialUseTest#theDirectItemLeavesAtTheLastStepByTheFinishedKits
+unit|erp.MaterialUseTest#theMaterialThatIsAnInputAndADirectItemLeavesInBothParts
 unit|erp.MaterialUseTest#theNetLossOfTheOrderIsAddedToItsShortage
 unit|erp.MaterialUseTest#theOrderShowsTheAutomaticUseAndTheAdjustmentsApart
 unit|erp.MaterialUseTest#theYieldWithoutACycleLeavesByTheExactFraction

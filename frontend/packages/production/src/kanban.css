@@ -123,6 +123,10 @@
   font-size: var(--text-xs);
   font-weight: 400;
 }
+.card-stock {
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
 .card-progress {
   display: flex;
   align-items: center;

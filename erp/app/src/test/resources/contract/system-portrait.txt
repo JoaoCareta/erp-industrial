@@ -1519,6 +1519,7 @@ class|erp.stock.adapters.persistence.JdbcMaterialWindows
 class|erp.stock.adapters.persistence.JdbcPieceMovements
 class|erp.stock.adapters.persistence.JdbcPieceMovements$Companion
 class|erp.stock.adapters.persistence.JdbcReservations
+class|erp.stock.adapters.persistence.JdbcReservationsKt
 class|erp.stock.adapters.persistence.JdbcSeparations
 class|erp.stock.adapters.persistence.MaterialRowsKt
 class|erp.stock.adapters.web.IncomingStock
@@ -1617,6 +1618,7 @@ class|erp.stock.application.ReservationService
 class|erp.stock.application.ReservationService$Draw
 class|erp.stock.application.ReservationService$restore-VnjxfUc$$inlined$sortedBy$1
 class|erp.stock.application.Reservations
+class|erp.stock.application.Reservations$DefaultImpls
 class|erp.stock.application.Separations
 class|erp.stock.application.ShortageCoverage
 class|erp.stock.application.StockCategory

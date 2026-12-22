@@ -170,6 +170,8 @@ data class StageProgress(
     val excess: Quantity = Quantity.ZERO,
     /** As peças do estoque que a OS recebeu nesta etapa; já estão em [available]. */
     val fromStock: Quantity = Quantity.ZERO,
+    /** As peças do lote que o estoque já entregou adiante desta etapa: não passam por ela e já saíram de [available]. */
+    val coveredByStock: Quantity = Quantity.ZERO,
     /** As peças do lote que estão com terceiros nesta etapa (dia na fábrica, R1-07); já saíram de [available]. */
     val withPartner: Quantity = Quantity.ZERO,
     /** Os inícios abertos na etapa, do mais antigo: o cartão diz "Em andamento desde" o primeiro. */

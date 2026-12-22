@@ -252,9 +252,11 @@ interface StockReservations {
     /**
      * O que já cobre o necessário de cada material de cada OS entre [orders]: o total reservado (inclusive o que foi baixado)
      * mais o que as baixas dela sem devolução tiraram além do livre (o estoque negativo); a OS sem reserva nem baixa fica de
-     * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total (composição, 5.7).
+     * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total (composição, 5.7). Com [initial], a
+     * reserva inicial que a tela mostra: sem o que nunca foi reserva da OS, o poupado pelas peças do estoque e a perda baixada
+     * no encerramento.
      */
-    fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
+    fun reserved(plant: PlantId, orders: Collection<UUID>, initial: Boolean = false): Map<UUID, Map<UUID, Quantity>>
 
     /**
      * O que ainda está reservado de cada material de cada OS entre [orders]: o reservado menos o baixado e o que voltou ao

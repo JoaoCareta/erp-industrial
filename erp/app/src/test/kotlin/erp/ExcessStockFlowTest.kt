@@ -409,6 +409,8 @@ class ExcessStockFlowTest @Autowired constructor(
         val steps = read("$order/execution")["pieces"].single()["steps"]
         assertEquals(listOf("95", "5"), listOf(steps[0]["available"].stringValue(), steps[1]["available"].stringValue()))
         assertEquals("5", steps[1]["fromStock"].stringValue())
+        // As 5 não passam pelo Corte: a tela as desconta do pedido (pedido do cliente, 22/12).
+        assertEquals(listOf("5", "0"), listOf(steps[0], steps[1]).map { it["coveredByStock"].stringValue() })
     }
 
     /**
@@ -438,6 +440,8 @@ class ExcessStockFlowTest @Autowired constructor(
         receive(order)
         assertEquals(listOf(key(order) to "5"), releases())
         assertEquals("190", read(order)["shortages"].single()["quantity"].stringValue())
+        // O que as peças poupam além da reserva nunca foi reservado: a reserva inicial segue os 5 L.
+        assertEquals("5", read("$order/execution")["materials"].single()["initial"].stringValue())
         send("$units/stock/materials/${paint.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "500"))
         assertNull(read(order)["shortages"])
         assertEquals("190", paint()["reserved"].stringValue())

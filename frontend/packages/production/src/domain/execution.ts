@@ -29,6 +29,8 @@ export type StepProgress = {
   excess?: string;
   /** Peças do estoque que a OS recebeu nesta etapa, já contadas em `available`. */
   fromStock?: string;
+  /** Peças do lote que o estoque já entregou adiante desta etapa: não passam por ela e já saíram de `available`. */
+  coveredByStock?: string;
   /** Peças do lote com terceiros nesta etapa (Dia na fábrica, R1-07), já fora de `available`. */
   withPartner?: string;
   /** Peças perdidas nesta etapa (as do terceiro entram aqui sem apontamento). */

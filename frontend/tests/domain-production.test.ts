@@ -11,6 +11,7 @@ import {
   typedConsumption,
   type Execution,
   type MaterialUse,
+  type StepProgress,
 } from "../packages/production/src/domain/execution";
 import {
   cardAmount,
@@ -24,6 +25,7 @@ import {
   pendingCounts,
   reversalText,
   splitReport,
+  stockAccount,
 } from "../packages/production/src/domain/excess";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
 import {
@@ -795,6 +797,24 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     pieces: [],
   };
 
+  test("a conta do estoque fecha com o número do cartão, do começo ao fim da etapa", () => {
+    const account = (total: string, over: Partial<StepProgress>, finished = false) => {
+      const base = card("30", "0", finished);
+      const at = { ...base.step, completed: "0", ...over };
+      return stockAccount({ ...base, piece: { ...base.piece, total }, step: at });
+    };
+    expect(account("150", { coveredByStock: "120" })).toBe("150 pedidas − 120 do estoque");
+    expect(
+      account("1500", { coveredByStock: "1200", available: "285", completed: "10", lost: "1", withPartner: "4" }),
+    ).toBe("1.500 pedidas − 1.200 do estoque − 10 feitas − 1 perdida − 4 no terceiro");
+    expect(account("150", { coveredByStock: "120", available: "29", completed: "1" })).toContain("− 1 feita");
+    expect(account("150", { coveredByStock: "120", available: "10" })).toContain("− 20 não chegaram");
+    expect(account("150", { coveredByStock: "120", available: "29" })).toContain("− 1 não chegou");
+    expect(account("150", { coveredByStock: "0" })).toBe("");
+    expect(account("150", {})).toBe("");
+    expect(account("150", { coveredByStock: "120" }, true)).toBe("");
+  });
+
   test("cartão mostra 100 + 5 excedente", () => {
     expect(cardAmount(card("1000", "5"))).toBe("1.000 + 5 excedente");
     expect(cardAmount(card("100", "0"))).toBe("100");
@@ -802,11 +822,11 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(cardAmount(card("100", "5", true))).toBe("40");
     const old = card("100", "0");
     expect(cardAmount({ ...old, step: { ...old.step, excess: undefined } })).toBe("100");
-    expect(cardCount(card("1", "0"))).toBe("1 disponível");
-    expect(cardCount(card("1", "5"))).toBe("1 + 5 excedente disponíveis");
-    expect(cardCount(card("100", "0"))).toBe("100 disponíveis");
+    expect(cardCount(card("1", "0"))).toBe("1 para fazer");
+    expect(cardCount(card("1", "5"))).toBe("1 + 5 excedente para fazer");
+    expect(cardCount(card("100", "0"))).toBe("100 para fazer");
     const single = card("1", "0");
-    expect(cardCount({ ...single, step: { ...single.step, excess: undefined } })).toBe("1 disponível");
+    expect(cardCount({ ...single, step: { ...single.step, excess: undefined } })).toBe("1 para fazer");
     expect(cardCount(card("100", "0", true))).toBe("40 concluídas");
     const one = card("100", "0", true);
     expect(cardCount({ ...one, step: { ...one.step, completed: "1" } })).toBe("1 concluída");
