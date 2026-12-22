@@ -15,6 +15,7 @@ import {
 } from "../domain/pricing";
 import { formText } from "@erp/shared/ui/forms";
 import { CostField } from "./CostField";
+import { focusFirst } from "./focusFirst";
 
 const labels = {
   ...rateLabels,
@@ -44,7 +45,7 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
     const values = new FormData(form);
     const { fields, refusals } = settingChanges(channel, keys, (key) => moneyValue(formText(values, key)));
     setRefusals(refusals);
-    if (Object.keys(refusals).length) return;
+    if (Object.keys(refusals).length) return focusFirst(form, refusals);
     if (Object.keys(fields).length === 0) return close();
     setBusy(true);
     try {

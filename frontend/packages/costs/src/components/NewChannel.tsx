@@ -27,12 +27,16 @@ export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>)
   useEffect(() => input.current?.focus(), []);
   const long = name.trim().length > CHANNEL_NAME_MAX;
   const message = error || (long ? NAME_LONG : "");
+  function refuse(text: string) {
+    setError(text);
+    input.current?.focus();
+  }
   async function submit() {
     const trimmed = name.trim();
     const taken = channels.some((c) => channelNameKey(c.name) === channelNameKey(trimmed));
-    if (!trimmed) return setError(NAME_MISSING);
-    if (long) return;
-    if (taken) return setError(NAME_TAKEN);
+    if (!trimmed) return refuse(NAME_MISSING);
+    if (long) return input.current?.focus();
+    if (taken) return refuse(NAME_TAKEN);
     setError("");
     try {
       await add(trimmed);

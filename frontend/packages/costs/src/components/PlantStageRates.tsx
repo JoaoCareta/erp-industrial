@@ -9,10 +9,11 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveStageRates } from "../api";
 import { asUnits, limitRefusal } from "../domain/pricing";
 import { CostField } from "./CostField";
+import { focusFirst } from "./focusFirst";
 
 type Rates = Record<string, string>;
 /** O retorno de salvar: a confirmação, ou a recusa. [stages]: o motivo de cada etapa, sob o campo dela. */
-type Outcome = { ok: boolean; text?: string; stages: Rates } | null;
+type Outcome = { ok: boolean; text?: string; stages: Rates };
 
 const RATES_FALLBACK = "Não foi possível salvar o R$/hora. Confira os valores e tente novamente.";
 
@@ -59,7 +60,7 @@ export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {
   const api = useApi();
   const stages = useRead<string[]>(api, costPaths.allStages);
   const saved = useRead<Rates>(api, costPaths.stageRates);
-  const [outcome, setOutcome] = useState<Outcome>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   if (stages.value === "error" || saved.value === "error") {
     const retry = () => {
       stages.reload();
@@ -75,7 +76,11 @@ export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {
     setOutcome(null);
     const next = await saveRates(api, changed);
     setOutcome(next);
-    if (next?.ok && Object.keys(changed).length) {
+    focusFirst(
+      form,
+      Object.fromEntries(Object.entries(next.stages).map(([name, text]) => ["r" + names.indexOf(name), text])),
+    );
+    if (next.ok && Object.keys(changed).length) {
       // O salvo vale na hora: um segundo clique antes de uma nova leitura não reenvia o mesmo valor.
       saved.setValue({ ...rates, ...changed });
       onSaved();

@@ -63,9 +63,10 @@ export function ProfileEditor({
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     setTried(true);
-    if (nameProblem(formText(data, "name"), PROFILE)) return;
     const granted = offeredRights(modules, rights);
     setEmpty(!granted.length);
+    if (nameProblem(formText(data, "name"), PROFILE))
+      return e.currentTarget.querySelector<HTMLInputElement>('[name="name"]')?.focus();
     if (!granted.length) return;
     onSave({
       name: formText(data, "name").trim(),
@@ -79,7 +80,7 @@ export function ProfileEditor({
     setEmpty(false);
   };
   return (
-    <form className="ua-form" onSubmit={submit}>
+    <form className="ua-form" noValidate onSubmit={submit}>
       <fieldset disabled={busy}>
         <legend tabIndex={-1} ref={goTo}>
           {profile ? "Editar perfil" : "Criar perfil"}
@@ -88,12 +89,7 @@ export function ProfileEditor({
           <NameField label="Nome do perfil" of={PROFILE} defaultValue={profile?.name} naming={naming} tried={tried} />
           <label>
             {"Onde vale"}
-            <select
-              required
-              name="scope"
-              value={scope}
-              onChange={(e) => setScope(e.currentTarget.value as ProfileScope)}
-            >
+            <select name="scope" value={scope} onChange={(e) => setScope(e.currentTarget.value as ProfileScope)}>
               {(Object.keys(scopeLabels) as ProfileScope[]).map((scope) => (
                 <option key={scope} value={scope}>
                   {scopeLabels[scope]}

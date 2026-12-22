@@ -4,6 +4,7 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { formText } from "@erp/shared/ui/forms";
 import { simulate, type CostedProduct, type Quote } from "../api";
 import { costInputsRefusals, type CostInputs, type InputRefusals } from "../domain/pricing";
+import { focusFirst } from "./focusFirst";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
 export type Costing = { quote: Quote; inputs: CostInputs };
@@ -68,7 +69,7 @@ export function useSimulation({ product, onCost, names, rates }: Options) {
     discard();
     setRefusals(refused);
     setWorking(!Object.keys(refused).length);
-    if (Object.keys(refused).length) return;
+    if (Object.keys(refused).length) return focusFirst(form.current, refused);
     const current = sent.current;
     try {
       const quote = await simulate(api, product.productId, String(product.version), inputs);

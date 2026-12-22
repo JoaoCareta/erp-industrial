@@ -114,6 +114,11 @@ export function PersonEditor({
   const canDelegate = directory.capabilities.includes("people.delegate");
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // O navegador confere os campos sem a bolha dele: cada um diz a própria recusa, e o foco vai ao primeiro.
+    if (!e.currentTarget.checkValidity()) {
+      e.currentTarget.querySelector<HTMLInputElement>("input:invalid")?.focus();
+      return;
+    }
     const data = new FormData(e.currentTarget);
     const temporaryPassword = formText(data, "password");
     onSave({
@@ -128,7 +133,7 @@ export function PersonEditor({
     });
   }
   return (
-    <form className="ua-form" onSubmit={submit}>
+    <form className="ua-form" noValidate onSubmit={submit}>
       <fieldset disabled={busy}>
         <legend tabIndex={-1} ref={goTo}>
           {person ? "Editar usuário" : "Cadastrar usuário"}

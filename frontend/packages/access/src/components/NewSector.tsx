@@ -18,7 +18,7 @@ export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
-    if (nameProblem(name, SECTOR)) return;
+    if (nameProblem(name, SECTOR)) return e.currentTarget.querySelector<HTMLInputElement>('[name="name"]')?.focus();
     setSending(true);
     const saved = await admin.submit({
       kind: "sectors",
@@ -38,6 +38,7 @@ export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
         <span>Novo setor</span>
         {/* Revalidação R3AN03: travado durante o envio, como os outros comandos; o nome não muda até a resposta. */}
         <input
+          name="name"
           value={name}
           disabled={admin.busy}
           aria-invalid={admin.refusedName === "sectors" || !!problem || undefined}

@@ -326,7 +326,7 @@
 .ua-parameter-grid {
   display: grid;
   grid-template-columns: 12rem minmax(12rem, 1fr) 11.5rem;
-  align-items: center;
+  align-items: start;
   gap: 0.5rem 0.75rem;
 }
 .ua-parameter-grid > span {

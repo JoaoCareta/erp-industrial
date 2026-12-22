@@ -199,6 +199,7 @@ test("o serviço externo acima do teto diz o limite, marca o campo e não envia 
   expect(external().getAttribute("aria-invalid")).toBe("false");
 });
 
+const focused = (label: string) => expect(document.activeElement).toBe(screen.getByLabelText(label, { exact: true }));
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 const click = (label: string) => fireEvent.click(button(label));
@@ -350,6 +351,7 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   fireEvent.submit(form);
   await within(form).findByText("Informe um valor de até R$ 1.000.000.000,00.");
   expect([invalid("Comissão (%)"), invalid("Taxa fixa (R$)")]).toEqual(["false", "true"]);
+  focused("Taxa fixa (R$)");
   click("Voltar à ficha");
   await openProduct();
   await chooseChannel("shopee");
@@ -589,6 +591,7 @@ test("sem o R$/hora de uma etapa o custo não é pedido, e Calcular custo diz o 
     "Informe o valor; sem serviço externo, use zero.",
   ]);
   expect(screen.getByLabelText("R$/hora em Corte").getAttribute("aria-invalid")).toBe("true");
+  focused("R$/hora em Corte");
   expect(simulations(api)).toEqual([]);
 });
 
@@ -689,6 +692,7 @@ test("o R$/hora acima do teto para na tela com o campo marcado, e a recusa do se
   for (const stage of ["Corte", "Pintura"]) fireEvent.change(listed(stage), { target: { value: "99999999999999" } });
   save();
   expect(await within(form).findAllByText(cap)).toHaveLength(2);
+  expect(document.activeElement).toBe(listed());
   expect([listed(), listed("Pintura")].map((input) => input.getAttribute("aria-invalid"))).toEqual(["true", "true"]);
   expect(puts()).toEqual([]);
   // Corrigido o valor, a recusa e a marca saem antes de salvar de novo.
@@ -766,6 +770,7 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
     click("Salvar preço base");
     expect((await screen.findByRole("alert")).textContent).toBe(text);
     expect(base().getAttribute("aria-invalid")).toBe("true");
+    focused("Preço base por unidade (R$)");
   }
   click("Configurar canais");
   await screen.findByRole("button", { name: "Adicionar canal" });
@@ -778,8 +783,10 @@ test("a recusa marca o campo: preço base zero ou acima do teto e nome do canal 
     ["Shópee", "Já existe um canal com esse nome."],
   ]) {
     change("Nome do canal", typed);
+    button("Adicionar e habilitar").focus();
     click("Adicionar e habilitar");
     expect(screen.getByRole("alert").textContent).toBe(text);
+    focused("Nome do canal");
     expect(name().getAttribute("aria-invalid")).toBe("true");
   }
 });

@@ -224,6 +224,43 @@ test("o nome do usuário acima de 128 caracteres fica inteiro no campo, marcado,
   expect(api.mock.calls.some(([, method]) => method === "PUT")).toBe(false);
 });
 
+/** Validação da auditoria de UI: a bolha do navegador cobria a recusa da tela no primeiro campo. */
+test("o usuário em branco é recusado só pela tela, sob cada campo, com o foco no primeiro", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Cadastrar usuário" }));
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Salvar usuário" });
+  expect(save.form?.noValidate).toBe(true);
+  fireEvent.click(save);
+  const refused = () => screen.queryAllByRole("alert").map((alert) => alert.textContent);
+  expect(refused()).toEqual([
+    "Informe o nome do usuário. Use até 128 caracteres.",
+    "Use no login de 3 a 64 letras minúsculas sem acento, números, ponto, hífen ou sublinhado.",
+    "Informe uma senha temporária de 12 a 128 caracteres.",
+  ]);
+  const name = screen.getByLabelText("Nome", { exact: true });
+  expect(document.activeElement).toBe(name);
+  fireEvent.input(name, { target: { value: "Ana" } });
+  fireEvent.click(save);
+  expect(refused()).toHaveLength(2);
+  expect(document.activeElement).toBe(screen.getByLabelText("Login", { exact: true }));
+  expect(posted(api)).toEqual([]);
+});
+
+test("o perfil em branco diz de uma vez o nome e os acessos que faltam, com o foco no nome", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("tab", { name: "Perfis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+    "Informe o nome do perfil.",
+    "Marque ao menos um acesso.",
+  ]);
+  expect(document.activeElement).toBe(screen.getByLabelText("Nome do perfil"));
+  expect(posted(api)).toEqual([]);
+});
+
 test("indica o campo inválido e mantém o foco no aviso de uma edição recusada", async () => {
   const api = server((_path, method) => {
     if (method === "PUT") throw new ApiError(503);
@@ -1225,6 +1262,7 @@ test("o setor sem nome ou com nome acima de 128 caracteres é recusado na tela, 
   const create = screen.getByRole("button", { name: "Cadastrar setor" });
   fireEvent.click(create);
   expect(screen.getByRole("alert").textContent).toBe("Informe o nome do setor.");
+  expect(document.activeElement).toBe(sector);
   expect(sector.getAttribute("aria-invalid")).toBe("true");
   fireEvent.change(sector, { target: { value: "   " } });
   expect(sector.getAttribute("aria-invalid")).toBeNull();
@@ -1298,6 +1336,7 @@ test.each([
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: save }));
     expect(screen.getByRole("alert").textContent).toBe(`Informe o nome ${of}.`);
+    await waitFor(() => expect(document.activeElement).toBe(name));
     expect(name.getAttribute("aria-invalid")).toBe("true");
     expect(name.validity.valid).toBe(true);
     expect(posted(api)).toEqual([]);
@@ -1333,6 +1372,7 @@ test.each([
   const before = puts();
   save();
   expect(within(form).getByRole("alert").textContent).toBe("Informe o nome do parâmetro 2.");
+  expect(document.activeElement).toBe(name);
   expect(name.getAttribute("aria-invalid")).toBe("true");
   expect(name.validity.valid).toBe(true);
   expect(puts()).toBe(before);
@@ -1457,9 +1497,8 @@ test("o setor cadastra os parâmetros do cartão da etapa", async () => {
     fireEvent.change(within(form).getByLabelText(`Nome do parâmetro ${row}`), { target: { value: name } });
   }
   fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
-  expect(within(form).getByRole("alert").textContent).toBe(
-    "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.",
-  );
+  const repeated = "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.";
+  expect(within(form).getAllByText(repeated)).toHaveLength(2);
   expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
   fireEvent.click(within(form).getByRole("button", { name: "Remover parâmetro 4" }));
   fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
@@ -1492,16 +1531,22 @@ test("o parâmetro repetido marca os campos e a recusa some quando o nome muda o
   const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
   fireEvent.click(within(form).getByRole("button", { name: "Incluir parâmetro" }));
   const name = (row: number) => within(form).getByLabelText(`Nome do parâmetro ${row}`);
+  const refused = () =>
+    [1, 2, 3].map(
+      (row) => document.getElementById(name(row).getAttribute("aria-describedby") ?? "")?.textContent ?? "",
+    );
   fireEvent.change(name(3), { target: { value: "TEMPO (MIN POR PECA)" } });
   fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
   const repeated = "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.";
-  expect(within(form).getByRole("alert").textContent).toBe(repeated);
+  // A recusa fica sob cada um dos dois, e o foco vai ao primeiro.
+  expect(refused()).toEqual([repeated, "", repeated]);
+  expect(document.activeElement).toBe(name(1));
   expect([1, 2, 3].map((row) => name(row).getAttribute("aria-invalid"))).toEqual(["true", null, "true"]);
   fireEvent.change(name(3), { target: { value: "Demãos" } });
   expect(within(form).queryByRole("alert")).toBeNull();
   expect([1, 2, 3].map((row) => name(row).getAttribute("aria-invalid"))).toEqual([null, null, null]);
   fireEvent.change(name(3), { target: { value: "tinta" } });
-  expect(within(form).getByRole("alert").textContent).toBe(repeated);
+  expect(refused()).toEqual(["", repeated, repeated]);
   expect(name(2).getAttribute("aria-invalid")).toBe("true");
   fireEvent.click(within(form).getByRole("button", { name: "Remover parâmetro 3" }));
   expect(within(form).queryByRole("alert")).toBeNull();
