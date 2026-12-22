@@ -15,6 +15,9 @@
 }
 .order-heading h1 {
   margin: 0;
+  font-size: var(--text-title);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* Abrir leva a tela até o título: o voltar, logo acima, continua à vista. */
 :is(.order-detail, .work-detail) h1 {
@@ -88,9 +91,6 @@
   border-radius: 0.4rem;
   background: var(--panel);
   box-shadow: var(--rise-2);
-}
-.order-empty,
-.order-lot {
   padding: 1.15rem 1.4rem;
 }
 .order-pieces ul,
@@ -99,19 +99,12 @@
   padding: 0;
   list-style: none;
 }
-.order-heading h1 {
-  overflow-wrap: anywhere;
-}
 .order-summary {
   display: grid;
   grid-template-columns: 2fr minmax(15rem, 1fr);
   align-items: center;
   gap: 1rem;
   margin-bottom: clamp(1.25rem, 3vw, 2.4rem);
-}
-.order-heading h1 {
-  font-size: var(--text-title);
-  text-wrap: balance;
 }
 .order-subtitle {
   margin-top: 0.7rem;

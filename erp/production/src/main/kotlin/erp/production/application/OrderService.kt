@@ -128,7 +128,7 @@ class OrderService(
         val (intermediate, kits) = page.partition { it.producesIntermediate }
         val checked = internal.settled(plant, intermediate.map { it.id }) +
             receipts.received(plant, kits.map { it.id }).mapValues { it.value.toLong() }
-        return views(plant, page).map { it.copy(checked = checked[it.id] ?: 0) }
+        return views(plant, page).map { it.copy(checked = checked.getOrDefault(it.id, 0)) }
     }
 
     override fun get(plant: PlantId, id: UUID): OrderView = views(plant, listOf(aggregate(plant, id))).single()

@@ -199,7 +199,14 @@ p:has(> output:empty) {
   border-top: 1px solid var(--edge);
   padding-block: 0.375rem;
 }
+/* Um fieldset sem a moldura dele: só junta os itens do mesmo uso. */
 .station-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem clamp(0.6rem, 0.8vw, 1.25rem);
@@ -434,6 +441,7 @@ input::placeholder {
 select {
   max-width: 100%;
   text-overflow: ellipsis;
+  cursor: pointer;
 }
 label:has(> select) {
   max-width: min(28rem, 100%);
@@ -480,9 +488,6 @@ label:has(> input[type="radio"]) {
   gap: 0.5rem;
   color: var(--text);
 }
-select {
-  cursor: pointer;
-}
 .unit-picker select {
   max-width: min(20rem, 100%);
 }
@@ -499,11 +504,6 @@ select {
   margin: 1.15rem 0 0.45rem;
   color: var(--muted);
   font-size: var(--text-s);
-}
-.route-preview {
-  margin: 0;
-  list-style: none;
-  padding: 0;
 }
 .team-initials {
   display: grid;
@@ -525,10 +525,6 @@ select {
 }
 .order-error p {
   color: var(--alert);
-}
-.catalog-panel form {
-  align-items: flex-end;
-  margin: 1.25rem 0;
 }
 .pricing-fields {
   align-items: flex-end;
@@ -559,6 +555,8 @@ select {
 .catalog-panel form {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
+  margin: 1.25rem 0;
   gap: 0.7rem;
   padding: 1rem 1.25rem;
   border: 1px solid var(--edge);
@@ -655,6 +653,8 @@ select {
 }
 /* Os cartões das etapas ficam um embaixo do outro; a alça de arrastar é o nome da etapa. */
 .route-preview {
+  padding: 0;
+  list-style: none;
   flex-direction: column;
   align-items: stretch;
 }

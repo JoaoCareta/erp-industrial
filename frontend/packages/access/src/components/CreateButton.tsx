@@ -1,4 +1,5 @@
 import React from "react";
+import { focusOnMount } from "@erp/shared/ui/forms";
 import type { Screen } from "../domain/administration";
 import type { Administration } from "./useAdministration";
 
@@ -9,7 +10,11 @@ export function CreateButton({
   children,
 }: Readonly<{ admin: Administration; screen: Screen; children: string }>) {
   return (
-    <button className="ua-primary" autoFocus={admin.arrival.id === "new"} onClick={() => admin.open(screen)}>
+    <button
+      className="ua-primary"
+      ref={admin.arrival.id === "new" ? focusOnMount : undefined}
+      onClick={() => admin.open(screen)}
+    >
       {children}
     </button>
   );

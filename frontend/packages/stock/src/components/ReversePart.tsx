@@ -11,7 +11,7 @@ import { moveTitle } from "../domain/partMovements";
 
 const REASON_MAX = 500;
 /** O texto precisa de algo além de espaços e cabe no limite do servidor; o navegador não corta o colado em silêncio. */
-const REASON = `(?=[\\s\\S]*\\S)[\\s\\S]{1,${REASON_MAX}}`;
+const REASON = String.raw`(?=[\s\S]*\S)[\s\S]{1,${REASON_MAX}}`;
 
 type Intent = { id: string; reason: string };
 const parse = (raw: unknown): Intent | null =>
@@ -65,7 +65,7 @@ export function ReversePart({ partId, entry, done, say }: Readonly<Props>) {
         >
           {moveTitle(entry)} · {entry.reason}. O saldo da peça volta ao que era antes deste lançamento.
           <label className="stock-reason">
-            Motivo do estorno
+            Motivo do estorno{" "}
             <input
               required
               pattern={REASON}

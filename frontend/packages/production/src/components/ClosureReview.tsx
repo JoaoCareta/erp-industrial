@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { parseDecimal } from "@erp/shared/domain/decimal";
 import { money, moneyText, plusLines } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
@@ -128,9 +129,9 @@ function NegativeNotice({ orderId, rows }: Readonly<{ orderId: string; rows: Clo
   const read = useRead<MaterialAvailability[]>(useApi(), productionPaths.materials(orderId));
   const negatives = Array.isArray(read.value) ? closureNegatives(rows, read.value) : [];
   return negatives.map(({ materialId, name, balance }) => (
-    <p key={materialId} role="status" className="field-refusal">
+    <StatusLine key={materialId} refusal>
       {`O estoque de ${name} vai ficar em ${balance}.`}
-    </p>
+    </StatusLine>
   ));
 }
 

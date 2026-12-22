@@ -92,7 +92,7 @@ function StationMenu({
       </button>
       <nav id="station-nav" className="station-nav" aria-label="Menu principal">
         {groups.map((group) => (
-          <div key={group} role="group" aria-label={group} className="station-group">
+          <fieldset key={group} aria-label={group} className="station-group">
             <span aria-hidden="true">{group}</span>
             {entries
               .filter((entry) => entry.group === group)
@@ -109,7 +109,7 @@ function StationMenu({
                   {entry.label}
                 </button>
               ))}
-          </div>
+          </fieldset>
         ))}
       </nav>
     </>
@@ -212,8 +212,8 @@ export function PlantWorkspace({
       {asking && <UnsavedDialog leaving={asking !== page} proceed={() => go(asking)} close={() => setAsking(null)} />}
       <main ref={main} id="conteudo" tabIndex={-1} className="workspace-content" key={screen} {...edits.watch}>
         {denied && (
-          <p role="status" className="station-notice">
-            Você não tem acesso a {pageLabel(denied)}. Peça ao administrador.
+          <p className="station-notice">
+            <output>Você não tem acesso a {pageLabel(denied)}. Peça ao administrador.</output>
           </p>
         )}
         {page !== "orders" && page !== "kanban" && <h1>{label ?? "Nenhum módulo liberado"}</h1>}

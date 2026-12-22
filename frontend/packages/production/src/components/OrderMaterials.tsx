@@ -35,7 +35,10 @@ const plannedColumns = ["Necessário", "Disponível", "Falta"];
 /** Os materiais da ficha e do lote escolhidos na Nova OS, antes de criá-la. */
 export function PreviewMaterials({ rows }: Readonly<{ rows: MaterialAvailability[] }>) {
   const lines = rows.map((m) => ({
-    ...{ id: m.materialId, name: m.name, unitCode: m.unitCode, account: [] },
+    id: m.materialId,
+    name: m.name,
+    unitCode: m.unitCode,
+    account: [],
     ...availableCells(m.required, m.unitCode, m),
   }));
   return <MaterialTable columns={plannedColumns} lines={lines} />;
@@ -43,7 +46,10 @@ export function PreviewMaterials({ rows }: Readonly<{ rows: MaterialAvailability
 
 function plannedLine(order: Order, m: OrderMaterial, known: MaterialAvailability | undefined): MaterialLine {
   return {
-    ...{ id: m.materialId, name: m.name, unitCode: m.unitCode, note: cutRounding(order, m) },
+    id: m.materialId,
+    name: m.name,
+    unitCode: m.unitCode,
+    note: cutRounding(order, m),
     ...availableCells(m.required, m.unitCode, known),
     account: [["Por " + perUnit(order), displayQuantity(m.perKit, m.unitCode)]],
   };

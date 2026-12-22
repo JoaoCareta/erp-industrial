@@ -77,7 +77,9 @@ function portal(handler: Handler, actions = grants, managed = false) {
         url === "/api/me/context"
           ? { accountId: "operator", units }
           : await handler(orderListPath(url.replace("/api/units/eduk/", "")), init);
-      return result instanceof Response ? result : new Response(JSON.stringify(result));
+      // A entrada abre no quadro: o teste que não fala dele responde o quadro vazio, como o servidor.
+      const answer = result ?? (url.endsWith("/production-orders/kanban") ? [] : undefined);
+      return answer instanceof Response ? answer : new Response(JSON.stringify(answer));
     }),
   );
   return render(<Workspace token={async () => "token"} logout={() => {}} />);

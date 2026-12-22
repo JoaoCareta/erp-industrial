@@ -1,4 +1,4 @@
-import React, { useId, useState, type ReactNode, type SyntheticEvent } from "react";
+import React, { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from "react";
 
 type Field = HTMLInputElement | HTMLSelectElement;
 const isField = (el: EventTarget): el is Field => el instanceof HTMLInputElement || el instanceof HTMLSelectElement;
@@ -9,6 +9,12 @@ const focusFirst = (form: HTMLFormElement | null) =>
     .filter(isField)
     .find((el) => el.willValidate && !el.validity.valid)
     ?.focus();
+
+/** Tira do campo a marca da recusa e a ligação com a frase dela ([hint]). */
+function release(field: Field, hint: string) {
+  field.removeAttribute("aria-invalid");
+  if (field.getAttribute("aria-describedby") === hint) field.removeAttribute("aria-describedby");
+}
 
 /**
  * O campo que o envio barra diz o porquê logo abaixo dele, no lugar da bolha do navegador, que só mostra o primeiro. [missing]: a
@@ -28,18 +34,22 @@ export function Refusable({ missing, children }: Readonly<{ missing: string; chi
     setRefused({ field: target, text: target.validity.valueMissing ? missing : target.validationMessage });
   }
   function clear() {
-    if (!refused) return;
-    refused.field.removeAttribute("aria-invalid");
-    if (refused.field.getAttribute("aria-describedby") === hint) refused.field.removeAttribute("aria-describedby");
+    if (refused) release(refused.field, hint);
     setRefused(null);
   }
+  // Um botão do campo (criar a unidade, trocar a escolha) também muda o valor, com o mouse ou o teclado.
+  useEffect(() => {
+    const area = refused?.field.closest(".entry-field");
+    const pressed = ({ target }: Event) => {
+      if (!refused || !(target instanceof Element && target.closest("button"))) return;
+      release(refused.field, hint);
+      setRefused(null);
+    };
+    area?.addEventListener("click", pressed);
+    return () => area?.removeEventListener("click", pressed);
+  }, [refused, hint]);
   return (
-    <div
-      className="entry-field"
-      onInvalidCapture={explain}
-      onChange={clear}
-      onClick={(e) => e.target instanceof HTMLButtonElement && clear()}
-    >
+    <div className="entry-field" onInvalidCapture={explain} onChange={clear}>
       {children}
       {refused && (
         <p id={hint} role="alert" className="field-error">

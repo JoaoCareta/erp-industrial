@@ -11,10 +11,10 @@ type Asked = ReplenishmentQuery & { path: string };
 /** A decisão em destaque e, embaixo, a conta que a explica. */
 function Result({ value, asked }: Readonly<{ value: ReplenishmentResult; asked: Asked }>) {
   return (
-    <div role="status" className="replenishment-result" data-reorder={value.reorder || undefined}>
+    <output className="replenishment-result" data-reorder={value.reorder || undefined}>
       <strong>{decisionText(value, asked)}</strong>
-      <p>{accountText(value, asked)}</p>
-    </div>
+      <span>{accountText(value, asked)}</span>
+    </output>
   );
 }
 

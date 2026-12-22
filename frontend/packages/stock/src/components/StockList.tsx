@@ -29,7 +29,7 @@ function PartFilter({
 }: Readonly<{ rows: PartStockRow[]; product: string; choose: (id: string) => void }>) {
   return (
     <label className="stock-picker">
-      Produto
+      Produto{" "}
       <select value={product} onChange={(e) => choose(e.target.value)}>
         <option value="">Todos os produtos</option>
         {productsOf(rows).map(([id, name]) => (
@@ -89,8 +89,7 @@ export function StockList({ reads, children, ...props }: Readonly<Props>) {
       <div className="stock-toolbar">
         {list && list !== "error" && list.total > 0 && (
           <label className="stock-picker">
-            Buscar por código ou nome
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+            Buscar por código ou nome <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
         )}
         {parts.length > 0 && <PartFilter rows={parts} product={product} choose={setProduct} />}

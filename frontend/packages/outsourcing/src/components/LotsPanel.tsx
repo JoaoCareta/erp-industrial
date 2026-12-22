@@ -39,7 +39,7 @@ export function LotsPanel({ lots, refresh }: Readonly<Props>) {
     <>
       <div className="row pricing-fields">
         <label>
-          Situação
+          Situação{" "}
           <select value={filter.state} onChange={(e) => setFilter({ ...filter, state: e.target.value })}>
             <option value={OPEN_LOTS}>Em aberto</option>
             <option value="closed">Encerrados</option>

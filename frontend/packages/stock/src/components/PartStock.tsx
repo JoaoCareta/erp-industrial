@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, type ComponentProps } from "react";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { formatDateTime } from "@erp/shared/format/dates";
@@ -57,14 +57,14 @@ function PartPlaces({ part }: Readonly<{ part: PartDetail }>) {
   );
 }
 
-/** O histórico em colunas; [reverse] desenha o Estornar do lançamento que o servidor diz que cabe estornar. */
+/** O histórico em colunas; [reversal]: quem pode estornar recebe o Estornar do lançamento que o servidor diz que cabe. */
 function PartHistory({
   items,
-  reverse,
-}: Readonly<{ items: PartEntry[]; reverse?: (entry: PartEntry) => React.ReactNode }>) {
+  reversal,
+}: Readonly<{ items: PartEntry[]; reversal?: Omit<ComponentProps<typeof ReversePart>, "entry"> }>) {
   const timeZone = useTimeZone();
   if (!items.length) return <p>Sem movimentos para esta peça.</p>;
-  const acts = !!reverse && items.some(canReverse);
+  const acts = !!reversal && items.some(canReverse);
   return (
     <DataTable
       label="Histórico da peça"
@@ -90,7 +90,7 @@ function PartHistory({
           displayInteger(entry.quantity),
           entry.reason,
           entry.actorName ?? "—",
-          ...(acts ? [canReverse(entry) ? reverse(entry) : null] : []),
+          ...(acts ? [canReverse(entry) ? <ReversePart key="act" entry={entry} {...reversal} /> : null] : []),
         ],
       }))}
     />
@@ -131,10 +131,7 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
       <section className="stock-history">
         <h2>Histórico</h2>
         <StatusLine refusal={notice.refusal}>{notice.text}</StatusLine>
-        <PartHistory
-          items={part.history.items}
-          reverse={canMove ? (entry) => <ReversePart partId={partId} entry={entry} done={done} say={say} /> : undefined}
-        />
+        <PartHistory items={part.history.items} reversal={canMove ? { partId, done, say } : undefined} />
         <PageNav cursors={cursors} next={part.history.next} go={setCursors} />
       </section>
     </div>

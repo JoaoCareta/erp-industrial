@@ -4,9 +4,10 @@
 }
 .kanban-tools {
   display: flex;
-  align-items: center;
+  align-items: end;
   flex-wrap: wrap;
   gap: 0.8rem 1.4rem;
+  margin-block: 1rem 1.4rem;
 }
 .kanban-title {
   padding-bottom: 1rem;
@@ -14,10 +15,6 @@
 }
 .work-detail h1 {
   margin-bottom: 0.45rem;
-}
-.kanban-tools {
-  margin-block: 1rem 1.4rem;
-  align-items: end;
 }
 .kanban-tools label {
   margin: 0;

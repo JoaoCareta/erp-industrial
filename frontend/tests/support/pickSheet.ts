@@ -7,7 +7,5 @@ export async function pickSheet(label: string, item: string) {
   // Enquanto o catálogo carrega, a tela inteira fica desabilitada.
   await waitFor(() => expect(search.matches(":disabled")).toBe(false));
   fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: item } });
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: item }));
-  });
+  await act(() => Promise.resolve(fireEvent.click(screen.getByRole("button", { name: item }))));
 }

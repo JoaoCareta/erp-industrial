@@ -183,7 +183,7 @@ export function OrderList() {
       />
       <div role="tabpanel" id={PANEL} aria-labelledby={PANEL + "-tab-" + view.status}>
         <label className="order-search">
-          Buscar por OS ou produto
+          Buscar por OS ou produto{" "}
           <input
             ref={field}
             type="search"

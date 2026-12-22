@@ -364,7 +364,7 @@ test("os setores sem horário dão um aviso só, com o caminho para cadastrar a 
   });
   const { navigate, unmount } = renderWithPlant(<ProductivityPage />, { api, actions: ["access.operations"] });
   const notice = /2 setores sem horário: sem ele não há horas nem produtividade\./;
-  expect((await screen.findAllByText(notice)).length).toBe(1);
+  expect(await screen.findAllByText(notice)).toHaveLength(1);
   // O setor cadastrado em minúscula aparece com inicial maiúscula, como nas outras telas (item 21).
   expect(screen.getByText("Pintura")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Cadastrar horários" }));
