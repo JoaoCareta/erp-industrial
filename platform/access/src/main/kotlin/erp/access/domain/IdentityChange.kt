@@ -55,5 +55,16 @@ fun identityTaken(reasons: String): DomainError = when (listOf("email", "usernam
     else -> identityInUse()
 }
 
-/** O diretório de identidades recusou o cadastro que passou pelas regras daqui. */
-fun identityRefused() = DomainError.Invalid("Cadastro recusado pelo diretório")
+/**
+ * O diretório de identidades recusou o cadastro que passou pelas regras daqui. Só ele conhece as últimas senhas da pessoa: a recusa
+ * da senha repetida ("invalidPasswordHistoryMessage" nas [reasons]) diz o motivo (achado 4 do manual).
+ */
+fun identityRefused(reasons: String = "") = DomainError.Invalid(
+    if (PASSWORD_REUSED in reasons) {
+        "Esta senha já foi usada por esta pessoa. Escolha outra senha temporária"
+    } else {
+        "Cadastro recusado pelo diretório"
+    },
+)
+
+private const val PASSWORD_REUSED = "invalidpasswordhistory"

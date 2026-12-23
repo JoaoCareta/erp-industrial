@@ -17,6 +17,7 @@ import {
   type PhotoChange,
 } from "../domain/catalog";
 import { ActiveCheckbox, ReferenceSelects } from "./CatalogFields";
+import { DimensionSelect } from "./DimensionSelect";
 import { ItemPhotoField } from "./ItemPhotoField";
 import { useMaterialPrice } from "./MaterialPriceField";
 import { CatalogList } from "./CatalogList";
@@ -127,12 +128,7 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
             <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
             <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
             {kind === "unit" && (
-              <TextInput
-                label="Dimensão"
-                value={value.dimension}
-                max={80}
-                set={(dimension) => setValue({ ...value, dimension })}
-              />
+              <DimensionSelect value={value.dimension} set={(dimension) => setValue({ ...value, dimension })} />
             )}
             {stored === "material" && (
               <ReferenceSelects all={all} value={value} set={setValue} saveUnit={(unit) => save("unit", "", unit)} />

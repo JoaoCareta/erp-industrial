@@ -86,7 +86,7 @@ class PurchasingRulesTest {
         val row = """{"id":"$key","materialId":"$key","unitId":"$key","quantity":"6","amount":"84.00","date":"2026-11-02",""" +
             """"supplier":"Madeireira","movementId":"$key","reversalId":"$key","reversed":"""
         // Preço em uso, 11/12: o preço por unidade (R$ 84 por 6) vai junto, e sai com o amount sem o campo de preços.
-        val unitPrice = ""","unitPrice":"14.00"}"""
+        val unitPrice = ""","actorName":null,"unitPrice":"14.00"}"""
         assertEquals(
             "[${row}false$unitPrice,${row}true$unitPrice]",
             json.writeValueAsString(listOf(purchase, purchase.copy(reversed = true))),

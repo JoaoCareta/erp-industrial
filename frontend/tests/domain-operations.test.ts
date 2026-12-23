@@ -269,11 +269,14 @@ describe("remessas", () => {
       { name: "Fundo", registered: false, steps: ["Corte"] },
       { name: "Tampo", registered: true, steps: ["Corte"] },
     ];
-    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces, kits: true }];
+    const productSteps = ["Montagem", "Embalagem"];
+    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces, kits: true, productSteps }];
     // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais. R1-07: por peça, uma
     // escolha por etapa da peça, a que o terceiro faz.
     expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
-      { value: "o1|kit", label: "OS-7 · Kit · Montagem do produto" },
+      { value: "o1|kit", label: "OS-7 · Kit · Todas as etapas do produto" },
+      { value: "o1|kit|0", label: "OS-7 · Kit · Montagem por produto" },
+      { value: "o1|kit|1", label: "OS-7 · Kit · Embalagem por produto" },
       { value: "o1|0|0", label: "OS-7 · Kit · Lateral · Corte por peça" },
       { value: "o1|0|1", label: "OS-7 · Kit · Lateral · Pintura por peça" },
       { value: "o1|2|0", label: "OS-7 · Kit · Tampo · Corte por peça" },
@@ -285,12 +288,18 @@ describe("remessas", () => {
       productName: "Placa pintada",
       pieces: [{ name: "Placa", registered: true, steps: ["Pintura"] }],
       kits: false,
+      productSteps: [],
     };
+    // Sem etapas do produto na ficha, a remessa por produto é uma só, como antes.
+    expect(serviceOptions([{ ...plate, kits: true, pieces: [] }], (n) => "OS-" + n)).toEqual([
+      { value: "o2|kit", label: "OS-8 · Placa pintada · Montagem do produto" },
+    ]);
     expect(serviceOptions([plate], (n) => "OS-" + n)).toEqual([
       { value: "o2|0|0", label: "OS-8 · Placa pintada · Placa · Pintura por peça" },
     ]);
     expect(unregisteredPieces(orders, (n) => "OS-" + n)).toEqual(["OS-7 · Fundo"]);
     expect(serviceOf("o1|kit")).toStrictEqual({ orderId: "o1", contractUnit: "kit" });
+    expect(serviceOf("o1|kit|1")).toStrictEqual({ orderId: "o1", contractUnit: "kit", stepIndex: 1 });
     expect(serviceOf("o1|2|1")).toStrictEqual({ orderId: "o1", pieceIndex: 2, stepIndex: 1 });
   });
 

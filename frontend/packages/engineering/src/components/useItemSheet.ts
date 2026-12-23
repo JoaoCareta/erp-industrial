@@ -26,7 +26,7 @@ type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean; 
 /**
  * Estado da ficha de um subproduto ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
  * e rascunho em edição. O rascunho gravado no servidor volta ao escolher o cadastro e só é retomado sobre a versão que o
- * originou. [initial]: o cadastro recém-criado, que abre com a primeira ficha em branco.
+ * originou, ou excluído. [initial]: o cadastro recém-criado, que abre com a primeira ficha em branco.
  */
 export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
   run: Run,
@@ -97,6 +97,12 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
         setRemoved({ text: versionRemoved(version) });
       }),
     );
+  const discard = () =>
+    void run(async () => {
+      if (!resumable) return;
+      await sheets.removeDraft(item, resumable);
+      await loadDraft(item, resumable.baseVersion);
+    });
   const submit = (publish: boolean) =>
     void run(
       refusedNear(setSaved, async () => {
@@ -140,6 +146,8 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
     consult,
     edit,
     remove,
+    resumable: Boolean(resumable),
+    discard,
     editLabel,
     canStartEditing: !sheet && (!!view || versions?.length === 0),
   };

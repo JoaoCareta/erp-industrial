@@ -402,3 +402,25 @@ test("o fornecedor acima de 160 caracteres não é cortado em silêncio: a tela 
   await screen.findByText("Registro confirmado.");
   expect(puts).toEqual([expect.objectContaining({ supplier: "A".repeat(160) })]);
 });
+
+/** Achado 18 do manual: quem registrou a compra aparece no histórico; para quem não vê os nomes, a coluna some. */
+test("o histórico de compras diz quem registrou cada uma", async () => {
+  const shown = async (rows: object[]) => {
+    const api = vi.fn(async (path: string) =>
+      path === "purchases/materials" ? [material] : { items: rows, next: null },
+    );
+    renderWithPlant(<PurchasesPage />, { api });
+    const table = await screen.findByRole("table", { name: "Histórico de compras" });
+    const texts = within(table)
+      .getAllByRole("row")
+      .map((row) => row.textContent);
+    cleanup();
+    return texts;
+  };
+  const bought = { ...purchase("p1", "Serraria"), actorName: "Compradora" };
+  const named = await shown([bought, { ...purchase("p2", "Metal"), actorName: null }]);
+  expect(named[0]).toContain("Registrada por");
+  expect(named[1]).toContain("Compradora");
+  expect(named[2]).toContain("—");
+  expect((await shown([purchase("p1", "Serraria")]))[0]).not.toContain("Registrada por");
+});

@@ -21,6 +21,11 @@ export type ItemValue = {
   /** Kit de produtos (ADR 0028): o produto montado com outros produtos acabados. */
   isBundle?: boolean;
 };
+/** As grandezas de uma unidade de medida, a mesma lista onde quer que ela se cadastre. */
+export const dimensions = ["contagem", "massa", "comprimento", "área", "volume"];
+/** A grandeza da lista escrita com outra caixa ("Massa") é a mesma; a de fora dela fica como foi gravada. */
+export const knownDimension = (typed: string) => dimensions.find((d) => d === typed.toLowerCase()) ?? typed;
+
 /** Foto escolhida no cadastro; `dataUrl` nula remove a foto salva. */
 export type PhotoChange = { dataUrl: string | null };
 export type Item = { id: string; kind: Kind; value: ItemValue };

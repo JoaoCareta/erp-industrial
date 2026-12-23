@@ -181,7 +181,7 @@ class OrderService(
         }
     }
 
-    override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int): Long =
+    override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int?): Long =
         PartnerWork.waiting(external.routed(plant, aggregate(plant, id)), reports.forOrder(plant, id), pieceIndex, stepIndex)
 
     /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */
@@ -198,14 +198,16 @@ class OrderService(
         val partner = external.partnerSteps(plant, (steps.map { it.order } + received.keys + open.map { it.id }).toSet())
         val progress = (steps + PartnerWork.progress(partner)).groupBy { it.order }
         val holding = open.filter { it.stockParts.isNotEmpty() }.map { it.id }
-        val reported = orders.assemblyOrders(plant, progress.keys + received.keys + holding)
+        val sent = PartnerWork.sentKits(partner)
+        val reported = orders.assemblyOrders(plant, progress.keys + received.keys + holding + sent.keys)
+            .map { it.withPartners(partner[it.id].orEmpty()) }
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
             .associateBy { SheetVersion(it.product.productId, it.product.version) }
         val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
         val ids = reported.map { it.id }
         val separations = assembly.forOrders(plant, ids)
         val returned = external.returnedKits(plant, ids)
-        val kits = ReceiptPolicy.routed(reported, received, returned, PartnerWork.sentKits(partner), separations, progress)
+        val kits = ReceiptPolicy.routed(reported, received, returned, sent, separations, progress)
         return Lots(reported, progress, kits, separations, partsOf)
     }
 }
@@ -248,14 +250,13 @@ class SeparatedKitRoute(
 
     /**
      * Depois do apontamento, do estorno ou da perda depois do roteiro ([reports], os da [order] já com ele) e antes do fato:
-     * grava em cada separação ativa os kits perdidos no roteiro do produto e depois dele (A1) que saem dela ([SeparatedKits.lost],
-     * R2-03); sem separação ativa, nada lê.
+     * grava em cada separação ativa os kits perdidos no roteiro do produto, depois dele (A1) e no terceiro que saem dela
+     * ([SeparatedKits.lost], R2-03); sem separação ativa, nada lê.
      */
     fun lose(plant: PlantId, order: ProductionOrder, reports: List<StageReport>) {
         if (order.separations.all { it.cancelled }) return
-        val returned = external.returnedKits(plant, listOf(order.id)).getOrDefault(order.id, 0L)
         val routed = order.withFinishedLoss { receipts.finishedLost(plant, order.id) }
-        val lost = SeparatedKits.lost(routed, reports, receipts.received(plant, order.id), returned)
+        val lost = SeparatedKits.lost(routed, reports, receipts.received(plant, order.id))
         if (lost.isNotEmpty()) assembly.lose(plant, order.id, lost)
     }
 }

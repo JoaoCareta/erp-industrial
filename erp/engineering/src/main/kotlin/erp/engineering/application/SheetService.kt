@@ -104,6 +104,7 @@ class SheetService(
         sheets.publishedVersion(id)?.let { return it }
         draft.sheet.requireSectors(Routing.knownSector(sectors.sectors(plant)))
         val snapshot = frozen(group, snapshot(group, product, draft.sheet))
+        snapshot.requireProductSheets(sheets.latest(group, snapshot.bundled.map { it.id }).map { it.product }.toSet())
         composition.require(group, product, snapshot)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)

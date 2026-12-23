@@ -121,6 +121,9 @@ class SubproductSheetFlowTest @Autowired constructor(
             ok(post("$path/drafts", sheet.copy(steps = listOf(RouteStep("Verniz")), stageMinutes = emptyMap()))),
         )
         refused(post("$path/drafts/${draft.id}/publication", RevisionRequest(1)), 409, "Escolha o setor da etapa Verniz")
+        // Achado 1 do manual: o rascunho que a publicação recusou se exclui.
+        mvc.delete("$path/drafts/${draft.id}?revision=1") { with(actor) }.andExpect { status { isNoContent() } }
+        assertTrue(read("$path/draft")["draft"].isNull)
     }
 
     @Test fun aSubproductSheetIsDraftedEditedAndPublishedOnce() {

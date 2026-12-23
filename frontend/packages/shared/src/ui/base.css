@@ -1014,8 +1014,13 @@ th {
     flex-shrink: 0;
     max-width: 55%;
   }
+  /* O texto comprido cai para a linha de baixo e continua à direita, como os outros valores. */
   .shift-table td[data-text] {
+    justify-content: flex-end;
     text-align: right;
+  }
+  .shift-table td[data-text]::before {
+    margin-right: auto;
   }
 }
 /* Abas: Estoque, Custos, Engenharia, Ordens e Permissões usam o mesmo desenho (Tabs). */

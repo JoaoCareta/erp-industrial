@@ -34,6 +34,7 @@ export function SaleDetail({ read, names, opened, dispatchOf, refresh }: Readonl
         {sale.channel} · {formatDate(sale.date)} · {kits(sale.quantity)}
         {sale.total != null && " · " + money(sale.total)}
       </p>
+      {sale.actorName && <p>Registrada por {sale.actorName}</p>}
       {sale.referencePrice != null && sale.unitPrice != null && (
         <p>
           Preço de referência por unidade {money(sale.referencePrice)} · Preço final por unidade {money(sale.unitPrice)}

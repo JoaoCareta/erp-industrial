@@ -77,8 +77,10 @@ class PurchaseController(
         @RequestParam(required = false) after: String?,
     ): Page<ObjectNode> {
         val hidden = purchases.hiddenMembers(scope(access))
+        // A compra é a entrada do Estoque: o nome de quem a registrou segue o campo de pessoas de lá.
+        val people = authorizer.availableScope(access.actor, Permission.STOCK_OPEN, access.plant).shows(Permission.STOCK_PEOPLE)
         val query = PurchaseQuery(id, materialId, Search.of(supplier), from, until, state?.let(PurchaseState::parse))
-        return purchases.history(access.plant, query, after).map { page ->
+        return purchases.history(access.plant, query, after, people).map { page ->
             page.map { purchase -> json.valueToTree<ObjectNode>(purchase).remove(hidden) }
         }
     }

@@ -162,7 +162,9 @@ export function PlantWorkspace({
 }>) {
   const { plant, api: rootApi, accountId, previous } = session;
   const { navigate, sale } = usePreparedSale(session.navigate);
-  const api = useMemo(() => plantClient(rootApi, plant.id), [rootApi, plant.id]);
+  const edits = useUnsavedEdits();
+  const { guarded } = edits;
+  const api = useMemo(() => guarded(plantClient(rootApi, plant.id)), [guarded, rootApi, plant.id]);
   const value = useMemo(
     () => ({ plant, accountId, api, navigate, previous }),
     [plant, accountId, api, navigate, previous],
@@ -178,7 +180,6 @@ export function PlantWorkspace({
   const entries = visibleMenu(plant);
   const page = current && menuPage(current);
   const label = menu.find((entry) => entry.page === page)?.label;
-  const edits = useUnsavedEdits();
   const [reloads, setReloads] = useState(0);
   const [asking, setAsking] = useState<Route["page"] | null>(null);
   /** A aba aberta remonta e relê tudo; outra aba troca de tela. As duas descartam o que não foi salvo. */

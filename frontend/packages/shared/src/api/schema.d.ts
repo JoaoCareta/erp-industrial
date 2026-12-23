@@ -4574,7 +4574,67 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
+        /** Excluir o rascunho ainda não publicado, na revisão informada */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description Revisão que a pessoa viu. */
+                    revision: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rascunho excluído */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão ausente ou inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de editar fichas em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto ou rascunho ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O rascunho foi alterado ou já publicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -5105,7 +5165,67 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
+        /** Excluir o rascunho ainda não publicado, na revisão informada */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description Revisão que a pessoa viu. */
+                    revision: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rascunho excluído */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão ausente ou inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de editar fichas em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ou rascunho ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O rascunho foi alterado ou já publicado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -5582,6 +5702,11 @@ export interface paths {
                             finishedLost?: number;
                             /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
                             finishedLossAllowed?: boolean;
+                            /**
+                             * Format: int64
+                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
+                             */
+                            partnerLost?: number;
                         };
                     };
                 };
@@ -5689,6 +5814,11 @@ export interface paths {
                             finishedLost?: number;
                             /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
                             finishedLossAllowed?: boolean;
+                            /**
+                             * Format: int64
+                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
+                             */
+                            partnerLost?: number;
                         };
                     };
                 };
@@ -11963,6 +12093,8 @@ export interface components {
             /** Format: int32 */
             stoppedMinutes: number;
             note: string;
+            /** @description Quem registrou; nulo sem productivity.data.people no setor da linha */
+            actorName?: string | null;
             reversed: boolean;
             /** @description Quem consulta ainda pode estorná-la */
             canReverse: boolean;
@@ -13282,6 +13414,8 @@ export interface components {
             total: string | null;
             /** @enum {string} */
             status?: "confirmed" | "shipped" | "cancelled" | "legacy";
+            /** @description Quem registrou; nulo sem sales.data.people e no registro sem conta */
+            actorName?: string | null;
             /** Format: int32 */
             shipped?: number;
             /** Format: int32 */
@@ -13379,6 +13513,8 @@ export interface components {
             movementId: string;
             /** Format: uuid */
             reversalId: string;
+            /** @description Quem registrou; nulo sem stock.data.people e no registro sem conta */
+            actorName?: string | null;
             reversed: boolean;
         };
         PurchaseInput: {
@@ -13418,7 +13554,7 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             pieceIndex?: number;
-            /** @description Etapa da peça feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). */
+            /** @description Etapa feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). Na remessa por produto, índice no roteiro do produto; sem ela, o terceiro faz todas as etapas (achado 9 do manual). */
             stepIndex?: number;
             partner: string;
             /** Format: date */
@@ -13471,6 +13607,8 @@ export interface components {
             serviceOnReturned: string | null;
             /** @enum {string} */
             contractUnit?: "kit" | "piece";
+            /** @description Quem mandou o lote; nulo sem orders.data.people e no registro sem conta */
+            actorName?: string | null;
             /** Format: int64 */
             withPartner?: number;
             /** Format: int32 */
@@ -13761,6 +13899,8 @@ export interface components {
             pieces: components["schemas"]["DispatchPiece"][];
             /** @description A OS monta produto; a de subproduto não, e só manda peças a terceiros. */
             kits: boolean;
+            /** @description Etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual). */
+            productSteps: string[];
         };
         ValidationError: {
             error: string;

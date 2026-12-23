@@ -16,8 +16,8 @@ type Props = {
 };
 
 /**
- * Extrato de movimentos com a origem de cada estorno e a OS pelo número na baixa, na devolução e na produção interna, que
- * diz também quem conferiu (Dia na fábrica, A1-29 e A1-45).
+ * Extrato de movimentos com a origem de cada estorno, a OS pelo número na baixa, na devolução e na produção interna (Dia na
+ * fábrica, A1-29 e A1-45) e quem lançou, para quem vê os nomes (achado 18 do manual).
  */
 export function MaterialLedger({ movements, unitCode, originLabels, formatDate, reverse }: Readonly<Props>) {
   const navigate = useNavigate();
@@ -61,7 +61,7 @@ export function MaterialLedger({ movements, unitCode, originLabels, formatDate, 
             <span key="what">
               {m.purchase ? purchaseLabel(m.purchase) : movementTitles[m.kind]}
               {m.orderNumber != null && <> · {orderNumber(m.orderNumber)}</>}
-              {m.kind === "internal" && m.actorName && <> · {m.actorName}</>}
+              {m.actorName && <> · {m.actorName}</>}
               {m.sourceId && (
                 <small>
                   <a href={"#movement-" + m.sourceId}>Origem: {originLabels.get(m.sourceId)}</a>

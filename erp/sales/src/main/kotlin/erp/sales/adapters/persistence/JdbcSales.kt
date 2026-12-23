@@ -9,6 +9,7 @@ import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
 import erp.sales.domain.StoredReversal
+import erp.shared.adapters.persistence.authors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.Money
@@ -49,12 +50,8 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         return Page.ofKeyed(rows) { sale, created -> listOf(sale.date, created, sale.id) }
     }
 
-    /** A busca casa o canal (sem caixa nem acento) ou a data (nos dois formatos) com o texto, ou um dos produtos cujo nome casa. */
-    private fun SaleSearch.condition() =
-        "(${Search.like("channel")} or date_format(sale_date,'%Y-%m-%d') like ? or date_format(sale_date,'%d/%m/%Y') like ?" +
-            products.joinToString("") { " or product_id=?" } + ")"
-
-    private fun SaleSearch.values(): List<Any> = Search.contains(text).let { listOf(it, it, it) } + products
+    override fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String> =
+        db.authors("select id,display_actor from product_sale_author", plant, ids)
 
     override fun find(plant: PlantId, id: UUID, lock: Boolean): Sale? = db.query(
         "select * from product_sale where plant_id=? and request_id=?" + if (lock) " for update" else "",
@@ -228,3 +225,10 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         db.update("update product_sale set $column=$column+? where plant_id=? and request_id=?", record.quantity, plant.value, sale)
     }
 }
+
+/** A busca casa o canal (sem caixa nem acento) ou a data (nos dois formatos) com o texto, ou um dos produtos cujo nome casa. */
+private fun SaleSearch.condition() =
+    "(${Search.like("channel")} or date_format(sale_date,'%Y-%m-%d') like ? or date_format(sale_date,'%d/%m/%Y') like ?" +
+        products.joinToString("") { " or product_id=?" } + ")"
+
+private fun SaleSearch.values(): List<Any> = Search.contains(text).let { listOf(it, it, it) } + products

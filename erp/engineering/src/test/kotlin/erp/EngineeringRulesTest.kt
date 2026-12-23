@@ -164,6 +164,17 @@ class EngineeringRulesTest {
         assertEquals("Vila vai para um intermediário, não para o estoque de acabados", intermediate.message)
     }
 
+    /** Achado 3 do manual (decisão de 22/12/2026): o produto sem ficha publicada recusa a publicação do kit, pelo nome dele. */
+    @Test fun aBundleIsPublishedOnlyWithTheSheetOfEachProduct() {
+        val kit = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("KIT", "Kit Ninja", isBundle = true))
+        val bandana = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("BAN", "Bandana"))
+        val snapshot =
+            PublicationSnapshot(kit, Sheet(emptyList(), emptyList()), emptyList(), emptyList(), bundled = listOf(product, bandana))
+        val missing = assertThrows<DomainError.Conflict> { snapshot.requireProductSheets(setOf(product.id)) }
+        assertEquals("Publique a ficha do produto Bandana antes de publicar o kit", missing.message)
+        snapshot.requireProductSheets(setOf(product.id, bandana.id))
+    }
+
     /** Volta ao 10/10, 4.6: o roteiro oferece, pelo nome, só os setores marcados como etapa da produção. */
     @Test fun theRouteOffersTheProductionStepSectors() {
         val sectors = listOf(PlantSector("s2", "Pintura"), PlantSector("s1", "Corte"), PlantSector("s3", "Expedição", false))

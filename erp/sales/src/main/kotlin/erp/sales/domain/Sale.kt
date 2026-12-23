@@ -46,6 +46,8 @@ data class Sale(
     val inspected: Int = 0,
     val channelId: String? = null,
     val referencePrice: Money? = null,
+    /** Quem registrou, só nas consultas e para quem vê os nomes. */
+    val actorName: String? = null,
 ) {
     val total get() = unitPrice?.times(quantity)
 

@@ -43,7 +43,7 @@ import java.util.UUID
 data class ShipmentInput(
     val orderId: UUID,
     val pieceIndex: JsonNode? = null,
-    /** A etapa da peça feita pelo terceiro (R1-07), exigida na remessa por peça. */
+    /** A etapa feita pelo terceiro (R1-07), exigida na remessa por peça; na por kit, sem ela o terceiro faz todas. */
     val stepIndex: JsonNode? = null,
     val partner: String,
     val date: LocalDate,
@@ -69,6 +69,10 @@ class OutsourcingController(
 
     private fun scope(plant: PlantId) = authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, plant)
 
+    /** O lote é da OS: o nome de quem o mandou segue o campo de pessoas das ordens de produção. */
+    private fun people(plant: PlantId) =
+        authorizer.availableScope(currentActor(), Permission.ORDERS_OPEN, plant).shows(Permission.ORDERS_PEOPLE)
+
     @ScopedProjection
     @GetMapping("/orders")
     @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
@@ -87,7 +91,7 @@ class OutsourcingController(
         @RequestParam(required = false) after: String?,
     ): Page<Shipment> {
         val query = LotQuery(Search.of(q), partner, LotPeriod.of(by, from, until), state?.map(LotState::parse)?.ifEmpty { null })
-        return outsourcing.list(PlantId(plant), scope(PlantId(plant)), query, after)
+        return outsourcing.list(PlantId(plant), scope(PlantId(plant)), query, after, people(PlantId(plant)))
     }
 
     /** Os terceiros já usados nas remessas: só os nomes, que a lista já mostra. */
@@ -110,7 +114,7 @@ class OutsourcingController(
     @ScopedProjection
     @GetMapping("/{key}")
     fun shipment(@PathVariable plant: String, @PathVariable key: UUID): Shipment =
-        outsourcing.shipment(PlantId(plant), scope(PlantId(plant)), key)
+        outsourcing.shipment(PlantId(plant), scope(PlantId(plant)), key, people(PlantId(plant)))
 
     /** Só contagens, sem valores: quem abre a lista com campos restritos também vê o resumo. */
     @ScopedProjection

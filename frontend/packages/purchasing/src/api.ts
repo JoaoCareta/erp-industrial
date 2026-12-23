@@ -13,6 +13,8 @@ export type Purchase = {
   /** O valor total pela quantidade, em reais; ausente como o [amount]. */
   unitPrice?: string | null;
   reversed: boolean;
+  /** Quem registrou; ausente para quem não vê os nomes no Estoque. */
+  actorName?: string | null;
 };
 export type PurchaseSummary = {
   quantity: string;

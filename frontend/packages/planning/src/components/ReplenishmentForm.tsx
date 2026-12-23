@@ -70,6 +70,7 @@ export function ReplenishmentForm({ materials, refused, edited, simulate }: Read
     <form
       noValidate
       className="replenishment-form"
+      data-calculates
       onChange={(e) => {
         const name = e.target instanceof Element ? e.target.getAttribute("name") : null;
         if (name) setRefusals({ ...refusals, [name]: undefined });

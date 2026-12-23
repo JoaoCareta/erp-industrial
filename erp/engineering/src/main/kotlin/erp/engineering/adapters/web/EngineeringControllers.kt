@@ -210,6 +210,13 @@ class SubproductSheetController(
         sheets.openDraft(access.group, subproduct)
 
     @ScopedProjection
+    @DeleteMapping("/drafts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
+    fun removeDraft(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestParam revision: Int) =
+        sheets.removeDraft(access.group, subproduct, id, revision)
+
+    @ScopedProjection
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest) =

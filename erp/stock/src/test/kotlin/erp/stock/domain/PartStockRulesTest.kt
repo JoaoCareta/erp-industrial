@@ -129,7 +129,7 @@ class PartStockRulesTest {
 
     /**
      * A2-26 (dia na fábrica): as prontas que as OS abertas guardam ficam reservadas, no saldo e no detalhe; o detalhe diz quantas
-     * livres a reserva automática oferece: as que os movimentos de pronta trouxeram menos as já dadas, nunca as do lote de uma
+     * livres a reserva automática oferece: as que os movimentos de pronta trouxeram menos as da reserva manual e as já dadas, nunca as do lote de uma
      * OS, e nunca menos de zero.
      */
     @Test fun heldPartsAreReservedAndTheDetailSaysWhatIsOffered() {
@@ -144,7 +144,7 @@ class PartStockRulesTest {
             val shown = PartDetail.of(entry, held, manual, null, sheets, staged, Page(emptyList(), null))
             return listOf(shown.physical, shown.reserved, shown.free, shown.offered)
         }
-        assertEquals(listOf(40L, 7L, 33L, 5L), detail(PartStageTotal(part, null, 10, 2, 5)))
+        assertEquals(listOf(40L, 7L, 33L, 3L), detail(PartStageTotal(part, null, 10, 2, 5)))
         assertEquals(listOf(40L, 7L, 33L, 0L), detail(PartStageTotal(part, null, 2, 2, 5)))
     }
 

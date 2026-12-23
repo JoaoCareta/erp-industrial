@@ -77,7 +77,8 @@ function serve(backend: Backend) {
     if (backend.refuse?.(path)) throw new ApiError(400, "A data inicial não pode ser posterior à data final.");
     if (path === "outsourcing/summary") return [];
     if (path === "outsourcing/partners") return backend.names ?? ["Dobra Fácil", "Solda Norte"];
-    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true }];
+    if (path === "outsourcing/orders")
+      return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true, productSteps: [] }];
     if (path.startsWith("outsourcing/statement")) return backend.statement ?? statement;
     if (path.startsWith("outsourcing?partner=")) return { items: backend.rows ?? [lot, kits], next: null };
     if (path.startsWith("outsourcing/")) return lot;

@@ -155,6 +155,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(status, response.status, response.contentAsString)
         return json.readTree(response.contentAsString.ifEmpty { "null" })
     }
+
+    /** A leitura sem o nome de quem registrou: a resposta da gravação não o traz (achado 18 do manual). */
+    private fun JsonNode.unsigned(): JsonNode = (deepCopy() as ObjectNode).putNull("actorName")
+
     private fun get(path: String, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
         val response = mvc.get(path) { with(actor) }.andReturn().response
         assertEquals(status, response.status, response.contentAsString)
@@ -2882,7 +2886,7 @@ class ProductionOrderTest @Autowired constructor(
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
         assertTrue(java.time.LocalDate.parse(closed["releasedOn"].stringValue()) in today.minusDays(1)..today.plusDays(1))
         assertEquals(closed, put(closure))
-        assertEquals(closed, get(shipment))
+        assertEquals(closed, get(shipment).unsigned())
         assertEquals("Lote encerrado.", put("$shipment/closure/${UUID.randomUUID()}", status = 409)["error"].stringValue())
         // O encerramento fica gravado com o autor, uma vez só por lote (outro id é recusado e nada se grava); a liberação aponta
         // para a última devolução, como a conclusão normal (a chave estrangeira vale), e a Gestão lança o lote uma vez só.
@@ -3419,18 +3423,19 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(saved, put(path, data))
         put(path, data + ("channelId" to "shopee"), 409)
         put("$sales/${UUID.randomUUID()}", data, 400)
-        assertEquals(saved, get(sales)["items"].single())
+        val read = get(sales)["items"].single()
+        assertEquals(saved, read.unsigned())
         // P5.1: busca no servidor por canal, data (dois formatos) e nome do produto; venda aberta por link pelo id.
         val name = get("$sales/products").single()["name"].stringValue()
         // Terceiro dia, T1-08: o canal não diferencia acento, como o produto ("mércado" acha "Mercado Livre").
         for (found in listOf("mercado", "mércado", "2026-11", "27/11/2026", name.takeLast(4).uppercase())) {
-            assertEquals(saved, get("$sales?q=$found")["items"].single(), found)
+            assertEquals(read, get("$sales?q=$found")["items"].single(), found)
         }
         for (missing in listOf("shopee", "2026-12", "_")) assertTrue(get("$sales?q=$missing")["items"].isEmpty, missing)
         get("$sales?q=" + "x".repeat(101), 400)
-        assertEquals(saved, get("$sales/${saved["id"].stringValue()}"))
+        assertEquals(read, get("$sales/${saved["id"].stringValue()}"))
         get("$sales/${UUID.randomUUID()}", 404)
-        assertEquals(saved, get("$sales?after=2026-11-28~2000-01-01T00:00~${UUID.randomUUID()}")["items"].single())
+        assertEquals(read, get("$sales?after=2026-11-28~2000-01-01T00:00~${UUID.randomUUID()}")["items"].single())
         assertTrue(get("$sales?after=2026-11-27~2000-01-01T00:00~${UUID.randomUUID()}")["items"].isEmpty)
         get("$sales?after=ontem~x~y", 400)
         assertEquals(1, get("$sales/products").single()["balance"]["reserved"].intValue())

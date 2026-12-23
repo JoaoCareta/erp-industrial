@@ -71,6 +71,9 @@ interface ExternalLotRepository {
     /** Totais de todos os lotes por unidade de contrato, para o resumo que a página não cobre. */
     fun summary(plant: PlantId): List<LotSummary>
 
+    /** O nome de quem registrou cada lote dos [ids]; o sem conta conhecida fica fora. */
+    fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String>
+
     fun orderOf(plant: PlantId, shipment: UUID): UUID?
 
     fun pendingKits(plant: PlantId, order: UUID): Long
@@ -103,8 +106,18 @@ interface ExternalLotRepository {
  */
 data class DispatchPiece(val name: String, val registered: Boolean, val steps: List<String>)
 
-/** [kits]: a OS produz kits; a de subproduto não, e só manda peças a terceiros (Dia na fábrica, A1-42). */
-data class DispatchOrder(val id: UUID, val number: Long, val productName: String, val pieces: List<DispatchPiece>, val kits: Boolean)
+/**
+ * [kits]: a OS produz kits; a de subproduto não, e só manda peças a terceiros (Dia na fábrica, A1-42). [productSteps]: as etapas do
+ * produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual).
+ */
+data class DispatchOrder(
+    val id: UUID,
+    val number: Long,
+    val productName: String,
+    val pieces: List<DispatchPiece>,
+    val kits: Boolean,
+    val productSteps: List<String>,
+)
 
 /** OS e nome da peça (ou do produto do kit) gravados no envio: a busca da lista não lê as tabelas da produção. */
 data class LotLabel(val orderNumber: Long, val name: String)
@@ -134,6 +147,8 @@ data class Shipment(
     val pending: Long,
     val serviceOnReturned: String?,
     val state: LotState,
+    /** Quem mandou o lote, só nas consultas e para quem vê os nomes. */
+    val actorName: String? = null,
 ) {
     companion object {
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
@@ -176,31 +191,37 @@ class OutsourcingService(
 ) {
     fun choices(plant: PlantId): List<DispatchOrder> = orders.released(plant).map { order ->
         val pieces = order.pieces.map { piece -> DispatchPiece(piece.name, piece.partId != null, piece.steps.map { it.name }) }
-        DispatchOrder(order.id, order.number, order.productName, pieces, kits = order.output == null)
+        val kits = order.output == null
+        DispatchOrder(order.id, order.number, order.productName, pieces, kits, order.productSteps.map { it.name }.takeIf { kits }.orEmpty())
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(plant: PlantId, scope: RecordScope, query: LotQuery, cursor: String?): Page<Shipment> {
+    fun list(plant: PlantId, scope: RecordScope, query: LotQuery, cursor: String?, people: Boolean): Page<Shipment> {
         val spellings = query.partner?.let { partners.partners(plant).spellings(it) }
         val page = lots.page(plant, query, spellings, cursor)
         val index = orders.views(plant, page.items.map { it.orderId }.toSet())
-        return page.map { rows -> rows.map { projected(scope, Shipment.of(it, index.getValue(it.orderId))) } }
+        return page.map { rows -> projected(plant, scope, people, rows.map { Shipment.of(it, index.getValue(it.orderId)) }) }
     }
 
     /** Um lote pelo id: um link pode apontar para fora da página consultada. */
-    fun shipment(plant: PlantId, scope: RecordScope, id: UUID): Shipment {
+    fun shipment(plant: PlantId, scope: RecordScope, id: UUID, people: Boolean): Shipment {
         val lot = lots.lots(plant, id).singleOrNull() ?: notFound("Lote não encontrado")
-        return projected(scope, Shipment.of(lot, orders.get(plant, lot.orderId)))
+        return projected(plant, scope, people, listOf(Shipment.of(lot, orders.get(plant, lot.orderId)))).single()
     }
 
-    private fun projected(scope: RecordScope, shipment: Shipment): Shipment =
-        if (scope.showsServicePrices()) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
+    /** Pelo [scope], os lotes com ou sem o preço do serviço; com [people], cada um diz quem o mandou (achado 18 do manual). */
+    private fun projected(plant: PlantId, scope: RecordScope, people: Boolean, page: List<Shipment>): List<Shipment> {
+        val authors = if (people) lots.authors(plant, page.map { it.id }) else emptyMap()
+        val priced = if (scope.showsServicePrices()) page else page.map { it.copy(unitPrice = null, serviceOnReturned = null) }
+        return priced.map { it.copy(actorName = authors[it.id]) }
+    }
 
     fun summary(plant: PlantId): List<LotSummary> = lots.summary(plant)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
-        val order = orders.lock(plant, dispatch.orderId)
+    fun dispatch(group: GroupId, plant: PlantId, id: UUID, request: Dispatch, actor: Actor): Shipment {
+        val order = orders.lock(plant, request.orderId)
+        val dispatch = request.placed(order)
         val piece = dispatch.piece(order)
         dispatch.step(order)
         lots.lots(plant, id).singleOrNull()?.let {
@@ -215,16 +236,19 @@ class OutsourcingService(
     }
 
     /**
-     * O que a OS ainda pode mandar: em kits, os a receber menos os que estão com terceiros; por peça, as que esperam na etapa
+     * O que a OS ainda pode mandar: em kits, os a receber menos os que estão com terceiros, sem os que a 1ª etapa do roteiro do
+     * produto já tomou nem os que já foram ([ProductionOrders.waitingAt]); por peça, as que esperam na etapa
      * feita pelo terceiro, contadas pela Produção já sem as que estão com eles nela (R1-07).
      */
-    private fun capacity(plant: PlantId, order: OrderView, dispatch: Dispatch): Long = dispatch.stepIndex
-        ?.let { orders.waitingAt(plant, order.id, dispatch.pieceIndex, it) }
-        ?: kitsRoom(receipts.balance(plant, order).remaining.toLong(), lots.pendingKits(plant, order.id))
+    private fun capacity(plant: PlantId, order: OrderView, dispatch: Dispatch): Long {
+        val waiting = orders.waitingAt(plant, order.id, dispatch.pieceIndex, dispatch.stepIndex)
+        if (dispatch.stepIndex != null) return waiting
+        return minOf(waiting, kitsRoom(receipts.balance(plant, order).remaining.toLong(), lots.pendingKits(plant, order.id)))
+    }
 
     /**
-     * Peças devolvidas contam como concluídas na etapa da OS que o terceiro fez (a Produção as lê de [OutsourcedKits], R1-07);
-     * o lote antigo devolve ao material fixado no envio. Kits devolvidos entram como kits prontos da OS.
+     * As devolvidas de uma etapa contam como concluídas nela (a Produção as lê de [OutsourcedKits], R1-07);
+     * o lote antigo devolve ao material fixado no envio. Kits de que o terceiro fez todas as etapas entram como kits prontos da OS.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun receive(group: GroupId, plant: PlantId, shipment: UUID, delivery: Delivery, actor: Actor, actorName: String): Shipment {
@@ -234,6 +258,7 @@ class OutsourcingService(
         val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
         val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
         lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
+        receipts.loseExternal(plant, lot.orderId, lot.kitsLostIn(delivery))
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
         events.publishEvent(LotReturned(plant, shipment, delivery.returned, delivery.lost))
         return Shipment.of(lots.lots(plant, shipment).single(), order)

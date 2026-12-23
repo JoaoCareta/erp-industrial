@@ -6,10 +6,10 @@ import erp.shared.kernel.ensureNotNull
 import java.util.UUID
 
 /**
- * O terceiro faz uma etapa da peça (dia na fábrica, R1-07, decisão de 11/12/2026): as peças mandadas ([ProductionOrder.partnerSteps])
- * saem do disponível da etapa; as devolvidas contam como concluídas nela, sem operador, sem minutos e sem baixa de material, e
- * seguem para a próxima etapa ou, na última, para os kits da própria OS; as perdidas lá são perda da etapa. A OS nunca passa
- * do lote.
+ * O terceiro faz uma etapa da peça (dia na fábrica, R1-07, decisão de 11/12/2026) ou do produto (achado 9 do manual, 22/12/2026):
+ * as mandadas ([ProductionOrder.partnerSteps]) saem do disponível da etapa; as devolvidas contam como concluídas nela, sem
+ * operador, sem minutos e sem baixa de material, e seguem para a próxima etapa ou, na última, para os kits da própria OS; as
+ * perdidas lá são perda da etapa. A OS nunca passa do lote.
  */
 object PartnerWork {
     /**
@@ -24,13 +24,21 @@ object PartnerWork {
         return StepBalance(arrived - done - lost - away, done, lost, fromStock = fromStock, withPartner = away)
     }
 
-    /** As peças do lote que esperam na etapa: o que a remessa por etapa e o complemento ainda podem mandar ao terceiro. */
-    fun waiting(order: ProductionOrder, reports: List<StageReport>, piece: Int, step: Int): Long =
-        ensureNotNull(RoutingProgress.balances(order, reports).take(order.pieces.size).getOrNull(piece)?.getOrNull(step)) {
+    /**
+     * As peças do lote, ou os kits na etapa do produto (índice igual ao número de peças), que esperam na etapa: o que a remessa
+     * por etapa e o complemento ainda podem mandar ao terceiro. Sem [step], os kits em que ele faz todas ([sendableKits]).
+     */
+    fun waiting(order: ProductionOrder, reports: List<StageReport>, piece: Int, step: Int?): Long {
+        if (step == null) return sendableKits(order, reports)
+        return ensureNotNull(RoutingProgress.balances(order, reports).getOrNull(piece)?.getOrNull(step)) {
             "Etapa ausente no roteiro da peça"
         }.available
+    }
 
-    /** A perda no terceiro da peça [piece], somada das etapas dela: conta como a perda dos apontamentos. */
+    /**
+     * A perda no terceiro da peça [piece] (ou do produto, no índice depois delas), somada das etapas dela: conta como a perda dos
+     * apontamentos.
+     */
     fun lost(order: ProductionOrder, piece: Int): Long = order.partnerSteps.filter { it.pieceIndex == piece }.sumOf { it.lost }
 
     /**
@@ -48,6 +56,19 @@ object PartnerWork {
     fun sentKits(partner: Map<UUID, List<PartnerStep>>): Map<UUID, Long> =
         partner.mapValues { (_, steps) -> steps.filter(::wholeKit).sumOf { it.sent } }
 
-    /** Há peças desta OS fisicamente com terceiros numa etapa: o encerramento espera a devolução ou a perda delas. */
-    fun pending(order: ProductionOrder): Boolean = order.partnerSteps.any { it.sent > it.returned + it.lost }
+    /**
+     * Os kits da OS que ainda podem ir ao terceiro: os do lote que a 1ª etapa do roteiro do produto não tomou e que ainda não
+     * foram a ele ([ProductionOrder.sentKits]).
+     */
+    fun sendableKits(order: ProductionOrder, reports: List<StageReport>): Long =
+        order.quantity - AssemblyQueue.taken(order, reports) - order.sentKits
+
+    /** O que terceiros fazem na 1ª etapa do roteiro do produto: os kits mandados a ela saem da fila no envio. */
+    fun firstStep(order: ProductionOrder): List<PartnerStep> = order.partnerSteps.filter { inProduct(order, it) && it.stepIndex == 0 }
+
+    /** A etapa é do roteiro do produto. */
+    fun inProduct(order: ProductionOrder, step: PartnerStep): Boolean = step.pieceIndex == order.pieces.size
+
+    /** As etapas com peças ou kits desta OS ainda com terceiros: o encerramento espera a devolução ou a perda deles. */
+    fun pending(order: ProductionOrder): List<PartnerStep> = order.partnerSteps.filter { it.sent > it.returned + it.lost }
 }

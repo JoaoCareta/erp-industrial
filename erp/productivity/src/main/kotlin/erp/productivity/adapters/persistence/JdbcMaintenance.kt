@@ -6,6 +6,7 @@ import erp.productivity.domain.Maintenance
 import erp.productivity.domain.MaintenanceEntry
 import erp.productivity.domain.RecordedMaintenance
 import erp.productivity.domain.Stop
+import erp.shared.adapters.persistence.authors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.Page
@@ -75,6 +76,9 @@ class JdbcMaintenance(private val db: JdbcTemplate) : MaintenanceRepository {
         )
         return Page.ofKeyed(rows) { entry, sequence -> listOf(entry.day, sequence) }
     }
+
+    override fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String> =
+        db.authors("select id,display_actor from machine_maintenance_author", plant, ids)
 
     override fun lastDone(plant: PlantId): Map<UUID, LocalDate> = db.query(
         """select m.plan_id,max(m.event_date) as last_done from machine_maintenance m

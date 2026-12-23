@@ -107,6 +107,7 @@ class OutsourcingRulesTest {
             "Quantidade acima do que a OS ainda pode mandar a terceiros: até 1 produto",
             conflict { kits.requireFits(order()) { 1 } }.message,
         )
+        assertEquals("Esta OS não tem mais produtos para mandar a terceiros", conflict { kits.requireFits(order()) { 0 } }.message)
         assertEquals(
             "A OS de subproduto não monta produto: envie as peças dela por peça",
             conflict { kits.requireFits(order(output = OrderOutput(id(), "M1", "Meio", id(), "un")), unread) }.message,
@@ -159,7 +160,31 @@ class OutsourcingRulesTest {
         }
         assertEquals("Selecione a etapa feita pelo terceiro", noStep.message)
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, PieceService(0, -1), "Silva", day, 1, "1") }
-        assertNull(Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, PieceService(0, 1), "Silva", day, 1, "1").stepIndex)
+        assertNull(Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, none, "Silva", day, 1, "1").stepIndex)
+    }
+
+    /**
+     * Achado 9 do manual (decisão de 22/12/2026): o terceiro faz uma etapa do produto, e a unidade volta à etapa seguinte da
+     * fábrica; sem etapa, faz todas, e a unidade volta pronta.
+     */
+    @Test fun theKitDispatchMayNameOneStepOfTheProduct() {
+        val order = order().copy(productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
+        val assembly = Dispatch.of(order.id, ContractUnit.KIT, PieceService(null, 0), "Silva", day, 5, "1").placed(order)
+        assertEquals(listOf(1, 0), listOf(assembly.pieceIndex, assembly.stepIndex))
+        assertEquals(listOf("Montagem", "Kit Casinha · Montagem"), listOf(assembly.step(order), assembly.name(order)))
+        assertNull(assembly.piece(order))
+        assertEquals(kits, kits.placed(order))
+        assertEquals(pieces, pieces.placed(order))
+        val missing = assertThrows<DomainError.Invalid> { assembly.copy(stepIndex = 2).step(order) }
+        assertEquals("Etapa ausente no roteiro do produto", missing.message)
+        val over = conflict { assembly.requireFits(order) { 4 } }
+        assertEquals("Quantidade acima do que espera na etapa Montagem desta OS: até 4 produtos", over.message)
+        assertEquals("Nenhum produto espera na etapa Montagem desta OS", conflict { assembly.requireFits(order) { 0 } }.message)
+        // A unidade que volta de uma etapa segue no roteiro: não entra pronta na OS. O complemento sai da fila da etapa.
+        val lot = lot(delivery(1, 3, 1)).copy(unit = ContractUnit.KIT, pieceIndex = 1, stepIndex = 0)
+        assertNull(lot.kitsIn(delivery(0, 2)))
+        val short = conflict { lot.requireAccepts(supplement(2, 1), order) { 0 } }
+        assertEquals("Nenhum produto espera na etapa Montagem desta OS", short.message)
     }
 
     @Test fun theReturnEntersTheMaterialOrTheOrderKits() {
@@ -169,10 +194,11 @@ class OutsourcingRulesTest {
         assertNull(piecesLot.stocking(delivery(0, 0, 1)))
         assertNull(piecesLot.copy(target = null).stocking(delivery(0, 2)))
         assertNull(piecesLot.kitsIn(delivery(0, 2)))
-        val kitsLot = lot().copy(unit = ContractUnit.KIT, pieceIndex = -1, target = target)
+        val kitsLot = lot().copy(unit = ContractUnit.KIT, pieceIndex = -1, stepIndex = null, target = target)
         assertNull(kitsLot.stocking(delivery(0, 2)))
         assertEquals(2, kitsLot.kitsIn(delivery(0, 2)))
         assertNull(kitsLot.kitsIn(delivery(0, 0, 1)))
+        assertEquals(listOf(1, 0), listOf(kitsLot, piecesLot).map { it.kitsLostIn(delivery(0, 0, 1)) })
     }
 
     private fun lot(vararg deliveries: Delivery, supplements: List<Supplement> = emptyList(), completion: Boolean = true) = ExternalLot(

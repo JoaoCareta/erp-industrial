@@ -57,7 +57,8 @@ test("a remessa recusada depois de uma gravada tira a confirmação anterior: s�
       return {};
     }
     if (path === "outsourcing/summary") return [];
-    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true }];
+    if (path === "outsourcing/orders")
+      return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true, productSteps: [] }];
     if (path.startsWith("outsourcing/")) return lot;
     return path.startsWith("outsourcing") ? { items: [], next: null } : [];
   });
@@ -202,7 +203,8 @@ test("cada registro deixa uma confirmação só: a remessa não repete a do form
   const api = vi.fn(async (path: string, method?: string) => {
     if (method === "PUT") return {};
     if (path === "outsourcing/summary") return [];
-    if (path === "outsourcing/orders") return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true }];
+    if (path === "outsourcing/orders")
+      return [{ id: "os", number: 10, productName: "Vila", pieces: [], kits: true, productSteps: [] }];
     if (path.startsWith("outsourcing/")) return open;
     return path === OPEN_LOTS_PATH ? { items: [open], next: null } : [];
   });
@@ -398,7 +400,8 @@ test("clicar no lote leva a tela ao detalhe dele, e o lote que não pôde ser li
 test("Nova remessa abre e fecha o formulário no alto sem perder o digitado, e o aviso leva à ficha", async () => {
   const pieces = [{ name: "Eixo", registered: false, steps: ["Corte"] }];
   const api = vi.fn(async (path: string) => {
-    if (path === "outsourcing/orders") return [{ id: "os", number: 7, productName: "Kit", pieces, kits: true }];
+    if (path === "outsourcing/orders")
+      return [{ id: "os", number: 7, productName: "Kit", pieces, kits: true, productSteps: [] }];
     return path === OPEN_LOTS_PATH ? { items: [], next: null } : [];
   });
   const view = renderWithPlant(<OutsourcingPage />, {
@@ -420,17 +423,16 @@ test("Nova remessa abre e fecha o formulário no alto sem perder o digitado, e o
 
 /** O aviso das peças sem vínculo leva à ficha da OS dele, e não à Engenharia vazia (item 63). */
 test.each([
-  ["do subproduto", { output: { materialId: "cpl" } }, { sheet: "subproduct", itemId: "cpl" }],
   ["do kit", { bundleLines: [{ productId: "p", perUnit: 2 }] }, { sheet: "bundle", itemId: "made" }],
   ["do produto", {}, { sheet: "product", itemId: "made" }],
-  ["na aba certa, quando a OS não pode ser lida inteira", { partial: true }, { sheet: "subproduct" }],
-  ["na aba certa, quando a OS não pode ser lida", null, { sheet: "subproduct" }],
+  ["na aba certa, quando a OS não pode ser lida inteira", { partial: true }, { sheet: "product" }],
+  ["na aba certa, quando a OS não pode ser lida", null, { sheet: "product" }],
 ])("Vincular na ficha abre a ficha %s", async (_, order, sheet) => {
   const pieces = [{ name: "Eixo", registered: false, steps: [] }];
-  const other = { id: "first", number: 6, productName: "Outro", pieces, kits: true };
+  const other = { id: "first", number: 6, productName: "Outro", pieces, kits: true, productSteps: [] };
   const api = vi.fn(async (path: string) => {
     if (path === "outsourcing/orders")
-      return [other, { id: "os", number: 7, productName: "Placa", pieces, kits: false }];
+      return [other, { id: "os", number: 7, productName: "Placa", pieces, kits: true, productSteps: [] }];
     if (path === "production-orders/os") {
       if (!order) throw new Error("sem permissão");
       return { id: "os", productId: "made", ...order };
@@ -443,6 +445,24 @@ test.each([
   // Cada OS do aviso tem o seu caminho.
   fireEvent.click(await screen.findByRole("button", { name: "Vincular na ficha: OS-0007" }));
   await waitFor(() => expect(view.navigate).toHaveBeenCalledWith({ page: "engineering", ...sheet }));
+});
+
+/** Achado 10 do manual: a ficha do subproduto não liga a peça ao cadastro, e o aviso pedia um vínculo que não existe nela. */
+test("a OS de subproduto não pede vínculo com o cadastro na Nova remessa", async () => {
+  const pieces = [{ name: "Placa", registered: false, steps: ["Pintura"] }];
+  const plate = { id: "os", number: 7, productName: "Placa pintada", pieces, kits: false, productSteps: [] };
+  const toy = { ...plate, id: "toy", number: 8, productName: "Casinha", kits: true, productSteps: [] };
+  const api = vi.fn(async (path: string) => {
+    if (path === "outsourcing/orders") return [plate, toy];
+    return path === OPEN_LOTS_PATH ? { items: [], next: null } : [];
+  });
+  renderWithPlant(<OutsourcingPage />, {
+    api: withoutPartners(api),
+    actions: ["outsourcing.write", "engineering.read"],
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Nova remessa" }));
+  expect(await screen.findByRole("button", { name: "Vincular na ficha: OS-0008" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Vincular na ficha: OS-0007" })).toBeNull();
 });
 
 test("cada leitura que falha em Terceiros diz a parte e oferece tentar de novo", async () => {

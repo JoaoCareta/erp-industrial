@@ -118,6 +118,21 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
         }
     }
 
+    /** Achado 18 do manual: quem registrou cada manutenção, para quem vê a produtividade por funcionário no setor dela. */
+    @Test fun theHistoryNamesWhoRecordedForWhoSeesPeople() {
+        record()
+        fun names(actor: RequestPostProcessor) = history(actor = actor)["items"].values().map { it["actorName"] }
+        assertEquals(listOf("Direção"), names(admin).map { it.stringValue() })
+        grantInCutting("open")
+        assertTrue(names(user(cutter)).single().isNull)
+        db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,'productivity.data.people','corte','allow')",
+            plant,
+            cutter,
+        )
+        assertEquals(listOf("Direção"), names(user(cutter)).map { it.stringValue() })
+    }
+
     @Test fun theMaintenanceMovesTheNextDateAndItsReversalBringsItBack() {
         val before = board().machine(laser)["preventives"].values().single()
         assertEquals(listOf("${today.minusDays(7)}", -7), listOf(before["next"].stringValue(), before["dueIn"].intValue()))

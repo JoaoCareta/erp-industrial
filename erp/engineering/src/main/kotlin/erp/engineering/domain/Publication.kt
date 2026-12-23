@@ -157,6 +157,11 @@ data class PublicationSnapshot(
         conflict("${it.value.name} vai para um intermediário, não para o estoque de acabados")
     }
 
+    /** O produto do kit sem ficha publicada ([published], os que têm) recusa a publicação do kit, como a peça no produto. */
+    fun requireProductSheets(published: Set<UUID>) = bundled.firstOrNull { it.id !in published }?.let {
+        conflict("Publique a ficha do produto ${it.value.name} antes de publicar o kit")
+    }
+
     companion object {
         /** Valida a ficha contra os cadastros ativos e monta a cópia que será publicada. */
         fun of(product: Item, sheet: Sheet, lookup: (UUID, Kind) -> Item): PublicationSnapshot {

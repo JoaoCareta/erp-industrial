@@ -15,6 +15,7 @@ import erp.outsourcing.domain.PeriodOf
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.production.api.PartnerStep
+import erp.shared.adapters.persistence.authors
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
@@ -43,6 +44,9 @@ internal const val DELIVERED = "(select coalesce(sum(returned),0) from external_
 internal const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
 internal const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
 private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
+
+/** A remessa do kit em que o terceiro faz todas as etapas do produto; com etapa, ela segue no roteiro da OS (achado 9 do manual). */
+private const val WHOLE_KIT = "s.contract_unit='kit' and s.step_index is null"
 internal const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
 
 /** A situação do lote em SQL, a mesma de `ExternalLot.state`. */
@@ -128,19 +132,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         return heads.map { it.copy(deliveries = deliveries[it.id].orEmpty(), supplements = supplements[it.id].orEmpty()) }
     }
 
-    private fun head(row: ResultSet): ExternalLot {
-        val material = row.getObject("material_id", UUID::class.java)
-        val unit = row.getObject("material_unit", UUID::class.java)
-        return ExternalLot(
-            row.getObject("id", UUID::class.java), row.getObject("order_id", UUID::class.java), row.getInt("piece_index"),
-            row.getString("partner"), row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"),
-            Money.of(row.getBigDecimal("unit_price")), stored<ContractUnit>(row.getString("contract_unit")),
-            row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
-            row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
-            row.getObject("step_index", Int::class.javaObjectType), row.getObject("release_event", UUID::class.java),
-            row.getObject("closure", UUID::class.java),
-        )
-    }
+    override fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String> =
+        db.authors("select id,display_actor from external_shipment_author", plant, ids)
 
     override fun orderOf(plant: PlantId, shipment: UUID): UUID? = db.queryForList(
         "select order_id from external_shipment where plant_id=? and id=?",
@@ -150,7 +143,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     ).singleOrNull()
 
     override fun pendingKits(plant: PlantId, order: UUID): Long = db.one(
-        "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and s.contract_unit='kit'",
+        "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and $WHOLE_KIT",
         Long::class.java,
         plant.value,
         order,
@@ -260,4 +253,18 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             actor.subject, actor.issuer,
         )
     }
+}
+
+private fun head(row: ResultSet): ExternalLot {
+    val material = row.getObject("material_id", UUID::class.java)
+    val unit = row.getObject("material_unit", UUID::class.java)
+    return ExternalLot(
+        row.getObject("id", UUID::class.java), row.getObject("order_id", UUID::class.java), row.getInt("piece_index"),
+        row.getString("partner"), row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"),
+        Money.of(row.getBigDecimal("unit_price")), stored<ContractUnit>(row.getString("contract_unit")),
+        row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
+        row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
+        row.getObject("step_index", Int::class.javaObjectType), row.getObject("release_event", UUID::class.java),
+        row.getObject("closure", UUID::class.java),
+    )
 }

@@ -258,6 +258,35 @@ class DirectoryIdentityTest {
         }
     }
 
+    /** Achado 4 do manual: o diretório guarda as últimas senhas e recusa a repetida; o administrador precisa saber por quê. */
+    @Test fun aReusedPasswordIsNamedInTheRefusal() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val issuer = "https://test.invalid/realms/industrial"
+        var refusal = ""
+        server.createContext("/") { exchange ->
+            exchange.requestBody.readAllBytes()
+            val token = exchange.requestURI.path.endsWith("/token")
+            val bytes = (if (token) """{"access_token":"session"}""" else refusal).toByteArray()
+            exchange.sendResponseHeaders(if (token) 200 else 400, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        val settings = DirectorySettings(OwnInstallation(issuer), "http://127.0.0.1:${server.address.port}", "client", "secret")
+        val directory = KeycloakDirectory(JsonMapper.builder().build(), settings, realmOf(issuer))
+        fun message() = assertThrows<DomainError.Invalid> {
+            directory.update(issuer, "subject", "paulo", "Paulo", "temporaria-4567")
+        }.message
+        try {
+            refusal = """{"error":"invalidPasswordHistoryMessage",""" +
+                """"error_description":"Invalid password: must not be equal to any of last 3 passwords."}"""
+            assertEquals("Esta senha já foi usada por esta pessoa. Escolha outra senha temporária", message())
+            refusal = """{"error":"invalidPasswordMinLengthMessage"}"""
+            assertEquals("Cadastro recusado pelo diretório", message())
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test fun directoryFailuresKeepTheirMeaningAndNeverAcceptAnUncorrelatedSubject() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val mapper = JsonMapper.builder().build()

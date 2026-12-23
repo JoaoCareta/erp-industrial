@@ -2,7 +2,6 @@ package erp.production.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
-import erp.engineering.api.PublishedCut
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
@@ -14,7 +13,6 @@ import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
-import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
@@ -27,8 +25,6 @@ import erp.shared.kernel.isMoneyText
 import erp.stock.api.Separation
 import erp.stock.api.StockPart
 import erp.stock.api.WaitingReservation
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.Instant
 import java.util.UUID
 
@@ -36,70 +32,10 @@ import java.util.UUID
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long, val lost: Long = 0)
 
 /**
- * Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). Na prévia da
- * liberação, [spared] é o que as peças livres do estoque que a OS receberia poupam: a falta é o necessário menos o poupado e
- * o disponível. O produto do kit de produtos (ADR 0028) entra na mesma conta, com o [unitCode] vazio: conta-se em unidades.
- */
-data class MaterialAvailability(
-    val materialId: UUID,
-    val name: String,
-    val unitCode: String,
-    val required: Quantity,
-    val available: Quantity,
-    val shortage: Quantity,
-    val spared: Quantity = Quantity.ZERO,
-)
-
-/**
  * Uma OS aberta de um subproduto, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14), com o que
  * ela ainda entrega ([remaining]): a em rascunho, o lote; a liberada, o que resta a conferir (R2-05).
  */
 data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus, val remaining: Int)
-
-/**
- * Linha de material da ficha publicada, antes de multiplicar pelo lote. No insumo com rendimento das peças (composição,
- * decisão 2), [cuts] traz o ciclo de cada peça e [loosePerKit] só a parte sem rendimento; nos demais, [loosePerKit] é [perKit].
- */
-data class MaterialNeed(
-    val materialId: UUID,
-    val name: String,
-    val unitId: UUID,
-    val unitCode: String,
-    val perKit: Quantity,
-    val loosePerKit: Quantity = perKit,
-    val cuts: List<PublishedCut> = emptyList(),
-) {
-    companion object {
-        /**
-         * O necessário, o disponível ([available]; sem valor, zero) e a falta de cada material da OS (composição, 5.3). O livre
-         * negativo (Economia) não cobre nada e não aumenta a falta: ela nunca passa do necessário.
-         */
-        fun availability(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialAvailability> =
-            materials.map { material ->
-                val free = available[material.materialId] ?: Quantity.ZERO
-                val missing = uncovered(material.required, free)
-                MaterialAvailability(material.materialId, material.name, material.unitCode, material.required, free, missing)
-            }
-
-        /** O que o disponível [free] não cobre do [required]. */
-        internal fun uncovered(required: Quantity, free: Quantity): Quantity =
-            (required - maxOf(free, Quantity.ZERO)).takeIf { it > Quantity.ZERO } ?: Quantity.ZERO
-
-        /** Só os materiais que [available] não cobre, com o que falta de cada um. */
-        fun shortage(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialShortage> =
-            availability(materials, available).filterNot { it.shortage.isZero }
-                .map { MaterialShortage(it.materialId, it.name, it.unitCode, it.shortage) }
-    }
-}
-
-/**
- * Quanto [pieces] peças levam do insumo que rende [perUnit] peças por unidade (ADR 0022): os ciclos inteiros de [perCycle]
- * unidades que as cobrem ou, sem ciclo, a fração exata, dividida só aqui, nas seis casas do estoque. A reserva e a baixa usam a
- * mesma conta, sobre o total das peças, e por isso a OS inteira consome o que reservou.
- */
-internal fun yieldedUnits(pieces: Long, perUnit: Int, perCycle: Int?): BigDecimal =
-    perCycle?.let { (Math.ceilDiv(pieces, perUnit.toLong() * it) * it).toBigDecimal() }
-        ?: pieces.toBigDecimal().divide(perUnit.toBigDecimal(), Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
 
 /**
  * Ordem de produção. Fixa o roteiro e os materiais da ficha publicada; a liberação reserva os materiais e o encerramento
@@ -140,6 +76,10 @@ data class ProductionOrder(
      * [partnerSteps], vem de Terceiros ([withPartners]).
      */
     val sentKits: Long = 0,
+    /** Dos [sentKits], os que ainda estão com o terceiro. */
+    val awayKits: Long = 0,
+    /** Dos [sentKits], os que se perderam lá. */
+    val partnerLostKits: Long = 0,
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit, que a OS recebe só pela separação ([SeparatedKits]). */
     val bundleLines: List<OrderBundleLine> = emptyList(),
     /**
@@ -178,7 +118,13 @@ data class ProductionOrder(
     /** A OS com o que terceiros fazem nela: as etapas das peças ([partnerSteps]) e os kits da remessa por kit ([sentKits]). */
     fun withPartners(steps: List<PartnerStep>): ProductionOrder {
         val (kits, pieces) = steps.partition { PartnerWork.wholeKit(it) }
-        return copy(partnerSteps = pieces, sentKits = kits.sumOf { it.sent })
+        val lost = kits.sumOf { it.lost }
+        return copy(
+            partnerSteps = pieces,
+            sentKits = kits.sumOf { it.sent },
+            awayKits = kits.sumOf { it.sent - it.returned } - lost,
+            partnerLostKits = lost,
+        )
     }
 
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
@@ -241,7 +187,10 @@ data class ProductionOrder(
         if (closureReason == reason) return false
         ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
         ensureNoConflict(externalKits <= 0) { "Há produtos desta OS aguardando entrega de terceiros" }
-        ensureNoConflict(!PartnerWork.pending(this)) { "Há peças desta OS com terceiros" }
+        val away = PartnerWork.pending(this)
+        ensureNoConflict(away.isEmpty()) {
+            if (away.all { PartnerWork.inProduct(this, it) }) "Há produtos desta OS com terceiros" else "Há peças desta OS com terceiros"
+        }
         return true
     }
 
@@ -309,7 +258,7 @@ data class ProductionOrder(
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
         /**
-         * As peças dos kits separados que a 1ª etapa do roteiro do produto tomou e nenhuma conferência nem perda levou
+         * As peças dos kits separados que a 1ª etapa do roteiro do produto ou o terceiro tomou e nenhuma conferência nem perda levou
          * ([SeparatedKits.open]), por peça cadastrada (R2-07, decisão de 11/12/2026): saem da reserva das separações para as
          * usadas na montagem, como as do kit mandado ao terceiro. Como a separação, cada peça cadastrada da OS conta uma vez,
          * com as por kit da última linha dela.
@@ -320,7 +269,7 @@ data class ProductionOrder(
             separations: Map<UUID, List<Separation>>,
             legacy: (ProductionOrder) -> List<UUID?>,
         ): Map<UUID, Long> = orders.flatMap { order ->
-            val taken = ReceiptPolicy.taken(order, progress.getOrDefault(order.id, emptyList()))
+            val taken = ReceiptPolicy.out(order, progress.getOrDefault(order.id, emptyList()))
             val open = SeparatedKits.open(separations.getOrDefault(order.id, emptyList()), taken).values.sum()
             order.pieces.indices.associate { order.partOf(it) { legacy(order) } to open * order.pieces[it].perKit }.toList()
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }.filterValues { it > 0 }

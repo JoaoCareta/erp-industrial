@@ -12,12 +12,16 @@ import erp.engineering.application.PartSheetService
 import erp.engineering.domain.PartDraft
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.typed
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
@@ -46,6 +50,13 @@ class PartSheetController(private val sheets: PartSheetService, private val auth
     @GetMapping("/draft")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun openDraft(access: PlantAccess, @PathVariable part: UUID): OpenDraft<PartDraft> = sheets.openDraft(access.group, part)
+
+    @ScopedProjection
+    @DeleteMapping("/drafts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
+    fun removeDraft(access: PlantAccess, @PathVariable part: UUID, @PathVariable id: UUID, @RequestParam revision: Int) =
+        sheets.removeDraft(access.group, part, id, revision)
 
     @ScopedProjection
     @PostMapping("/drafts/{id}/publication")

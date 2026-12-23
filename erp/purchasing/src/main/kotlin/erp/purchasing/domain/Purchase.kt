@@ -57,6 +57,8 @@ data class Purchase(
     val movementId: UUID,
     val reversalId: UUID,
     val reversed: Boolean,
+    /** Quem registrou, só no histórico e para quem vê os nomes. */
+    val actorName: String? = null,
 ) {
     /** O preço por unidade desta compra: o valor total pela quantidade, arredondado aos centavos. */
     val unitPrice: Money get() = Money.of(amount.per(quantity))

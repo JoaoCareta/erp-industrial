@@ -28,6 +28,7 @@ import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
@@ -126,10 +127,27 @@ class BundleSheetFlowTest @Autowired constructor(
         json.readTree(db.one("select body from publication where product_id=? and version=?", String::class.java, product.id, version))
 
     /**
-     * Decisões 1 e 3 do plano: a ficha do kit leva produtos com ficha (o Shuriken) e sem ficha (a Bandana, só com inventário
-     * inicial); a Produção lê os produtos com a quantidade por unidade, e a ficha de produto comum não muda de corpo.
+     * Achado 3 do manual (decisão de 22/12/2026): o rascunho do kit grava com um produto sem ficha publicada, mas a publicação
+     * recusa pelo nome dele e volta a valer quando a ficha dele é publicada.
+     */
+    @Test fun aProductWithoutPublishedSheetRefusesTheBundlePublication() {
+        publish(shuriken, cut())
+        val draft = ok(drafting(ninja, kit()))["id"].stringValue()
+        val publication = { post("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1)) }
+        refused(publication(), 409, "Publique a ficha do produto Bandana antes de publicar o kit")
+        assertEquals(emptyList<Any>(), read("$units/products/${ninja.id}/versions").values().toList())
+        val sheet = publish(bandana, cut())
+        assertEquals(1, ok(publication()).intValue())
+        // A única ficha publicada de um produto do kit também não se exclui.
+        assertEquals(409, mvc.delete("$units/products/${bandana.id}/versions/$sheet") { with(admin) }.andReturn().response.status)
+    }
+
+    /**
+     * Decisão 1 do plano: a ficha do kit leva produtos com ficha publicada; a Produção lê os produtos com a quantidade por
+     * unidade, e a ficha de produto comum não muda de corpo.
      */
     @Test fun aBundleSheetIsPublishedAndProductionReadsItsProducts() {
+        publish(bandana, cut())
         val cutVersion = publish(shuriken, cut())
         assertFalse(body(shuriken, cutVersion).has("bundled"))
         assertFalse(body(shuriken, cutVersion)["sheet"].has("bundleLines"))
@@ -154,7 +172,7 @@ class BundleSheetFlowTest @Autowired constructor(
     /** Decisão 4 do plano e Review Focus 5: com ficha publicada, nem o produto vira kit nem o kit volta a produto. */
     @Test fun aPublishedProductOrBundleKeepsWhatItIs() {
         publish(shuriken, cut())
-        publish(ninja, kit())
+        publish(ninja, kit(BundleLine(shuriken.id, 2)))
         val message = "Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item"
         val shurikenPath = "$units/catalog/product/${shuriken.id}"
         refused(put(shurikenPath, mapOf("code" to shuriken.value.code, "name" to "Shuriken", "isBundle" to true)), 409, message)
@@ -192,7 +210,7 @@ class BundleSheetFlowTest @Autowired constructor(
 
     /**
      * Custo do kit (decisão 9 do spec): a soma do custo da última ficha de cada produto × a quantidade por unidade, mais a caixa e
-     * as etapas. A Bandana sem ficha deixa o kit indeterminado e diz qual falta; a simulação da versão dá a mesma soma.
+     * as etapas. No rascunho, a Bandana sem ficha deixa o kit indeterminado e diz qual falta; a simulação da versão dá a mesma soma.
      */
     @Test fun aBundleCostsItsProductsAndPackaging() {
         val kg = item(Kind.UNIT, "KG")
@@ -200,11 +218,12 @@ class BundleSheetFlowTest @Autowired constructor(
         listOf(forShuriken, forBandana).forEach { line -> ok(put("$units/purchases/prices/${line.materialId}", mapOf("unitPrice" to "2"))) }
         price(carton, "1.50")
         publish(shuriken, cut().copy(materials = listOf(forShuriken)))
-        val version = publish(ninja, kit())
-        val open = cost(ninja)
+        val draft = ok(drafting(ninja, kit()))["id"].stringValue()
+        val open = read("$units/costs/items/${ninja.id}?method=last&draft=$draft")["cost"]
         assertTrue(open["total"].isNull)
         assertEquals(listOf("sheet" to "Bandana"), open["missing"].values().map { it["gap"].stringValue() to it["name"].stringValue() })
         publish(bandana, cut().copy(materials = listOf(forBandana)))
+        val version = ok(post("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1))).intValue()
         val priced = cost(ninja)
         assertEquals(
             listOf("5.00", "1.50", "0.00", "6.50"),

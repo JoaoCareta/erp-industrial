@@ -9,7 +9,7 @@ import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 /**
  * `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. `steps`: as etapas da peça
  * na OS, uma das quais o terceiro faz (Dia na fábrica, R1-07). `kits`: a OS produz kits; a de subproduto não, e só manda
- * peças (A1-42).
+ * peças (A1-42). `productSteps`: as etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual).
  */
 export type SourceOrder = {
   id: string;
@@ -17,6 +17,7 @@ export type SourceOrder = {
   productName: string;
   pieces: { name: string; registered: boolean; steps: string[] }[];
   kits: boolean;
+  productSteps: string[];
 };
 export type ContractUnit = "piece" | "kit";
 /** `open`: nada voltou; `partial`: voltou parte e ainda há pendente; `closed`: completo, liberado ou encerrado com a perda. */
@@ -47,6 +48,8 @@ export type Shipment = {
   serviceOnReturned: string | null;
   deliveries: { id: string; date: string; returned: number; lost: number; note: string }[];
   supplements: { id: string; date: string; quantity: number; note: string }[];
+  /** Quem mandou o lote; ausente para quem não vê os nomes nas ordens de produção. */
+  actorName?: string | null;
 };
 
 const unitWords: Record<ContractUnit, readonly [string, string]> = {
@@ -58,14 +61,31 @@ const unitWords: Record<ContractUnit, readonly [string, string]> = {
 export const unitOf = (unit: ContractUnit, count: number) => pluralOf(count, ...unitWords[unit]);
 
 /**
- * Serviço da remessa: `orderId|kit` para a montagem do produto ou `orderId|peça|etapa` para a etapa de uma peça que o
- * terceiro faz (R1-07). O valor volta ao servidor como `contractUnit` ou `pieceIndex` e `stepIndex`.
+ * As remessas por produto da OS: todas as etapas dele (a unidade volta pronta) e cada etapa (ela volta à etapa seguinte da
+ * fábrica); sem etapas do produto, só a montagem (achado 9 do manual, decisão de 22/12/2026).
+ */
+function productOptions(order: SourceOrder, label: string) {
+  if (!order.kits) return [];
+  const whole = order.productSteps.length ? "Todas as etapas do produto" : "Montagem do produto";
+  return [
+    { value: order.id + "|kit", label: label + " · " + whole },
+    ...order.productSteps.map((step, s) => ({
+      value: [order.id, "kit", s].join("|"),
+      label: label + " · " + step + " por produto",
+    })),
+  ];
+}
+
+/**
+ * Serviço da remessa: `orderId|kit` para todas as etapas do produto, `orderId|kit|etapa` para uma delas ou `orderId|peça|etapa`
+ * para a etapa de uma peça que o terceiro faz (R1-07). O valor volta ao servidor como `contractUnit` ou `pieceIndex` e
+ * `stepIndex`.
  */
 export function serviceOptions(orders: SourceOrder[], label: (number: number) => string) {
   return orders.flatMap((o) => {
     const order = label(o.number) + " · " + o.productName;
     return [
-      ...(o.kits ? [{ value: o.id + "|kit", label: order + " · Montagem do produto" }] : []),
+      ...productOptions(o, order),
       ...o.pieces.flatMap((p, i) =>
         p.registered
           ? p.steps.map((step, s) => ({
@@ -78,13 +98,14 @@ export function serviceOptions(orders: SourceOrder[], label: (number: number) =>
   });
 }
 
-/** A ficha em que a peça da OS se liga ao cadastro: a do subproduto, a do kit ou a do produto que a OS faz. */
-export function sheetOfOrder(
-  order: Pick<components["schemas"]["ProductionOrder"], "productId" | "output" | "bundleLines">,
-) {
-  if (order.output) return routes.engineeringSheet("subproduct", order.output.materialId);
+/** A ficha em que a peça da OS se liga ao cadastro: a do kit ou a do produto que a OS faz. */
+export function sheetOfOrder(order: Pick<components["schemas"]["ProductionOrder"], "productId" | "bundleLines">) {
   return routes.engineeringSheet(order.bundleLines?.length ? "bundle" : "product", order.productId);
 }
+
+/** As OS com peça sem vínculo com o cadastro. A de subproduto fica de fora: a ficha dele não tem esse vínculo (achado 10). */
+export const unlinkedOrders = (orders: SourceOrder[]) =>
+  orders.filter((o) => o.kits && o.pieces.some((p) => !p.registered));
 
 /** Peças das OS sem vínculo com o cadastro, fora das escolhas da remessa. */
 export function unregisteredPieces(orders: SourceOrder[], label: (number: number) => string) {
@@ -131,9 +152,10 @@ export function serviceOf(choice: string): {
   stepIndex?: number;
 } {
   const [orderId, index, step] = choice.split("|");
+  const stepIndex = step === undefined ? {} : { stepIndex: Number(step) };
   return index === "kit"
-    ? { orderId, contractUnit: "kit" }
-    : { orderId, pieceIndex: Number(index), stepIndex: Number(step) };
+    ? { orderId, contractUnit: "kit", ...stepIndex }
+    : { orderId, pieceIndex: Number(index), ...stepIndex };
 }
 
 /** Totais de uma unidade de contrato somando todos os lotes da fábrica (servidor). */

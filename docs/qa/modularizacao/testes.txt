@@ -185,6 +185,7 @@ integration|erp.BundleSheetFlowTest#aBundleCostsItsProductsAndPackaging
 integration|erp.BundleSheetFlowTest#aBundleIsAProductMarkedAsKit
 integration|erp.BundleSheetFlowTest#aBundleSheetIsPublishedAndProductionReadsItsProducts
 integration|erp.BundleSheetFlowTest#aBundleTakesOnlyFinishedProducts
+integration|erp.BundleSheetFlowTest#aProductWithoutPublishedSheetRefusesTheBundlePublication
 integration|erp.BundleSheetFlowTest#aPublishedProductOrBundleKeepsWhatItIs
 integration|erp.CommandRacesTest#aBundleSeparationAndASaleCannotTakeTheLastProductTwice
 integration|erp.CommandRacesTest#aCancelRacingTheReportNeverLosesTheTime
@@ -271,6 +272,7 @@ integration|erp.ExcessStockFlowTest#legacyOrderWithoutPartIdIsSkipped
 integration|erp.ExcessStockFlowTest#manualOpeningIsOfferedToo
 integration|erp.ExcessStockFlowTest#orderThatAlreadyCutEverythingIsSkipped
 integration|erp.ExcessStockFlowTest#orderWhoseRouteLacksTheStageIsSkipped
+integration|erp.ExcessStockFlowTest#partsHeldByAManualReservationAreNotGivenToAnOrder
 integration|erp.ExcessStockFlowTest#plannedMaterialsRouteCountsTheExcess
 integration|erp.ExcessStockFlowTest#readyExcessGivenToAnOrderIsNotReversed
 integration|erp.ExcessStockFlowTest#readyOpeningGivenToAnOrderIsNotReversed
@@ -287,6 +289,8 @@ integration|erp.ExcessStockFlowTest#reversingAReportUndoesItsStockEntry
 integration|erp.ExcessStockFlowTest#reversingTheLastStepCountsReadyOnce
 integration|erp.ExcessStockFlowTest#stockPartsBeyondAShortReservationNeverComeBackAsShortage
 integration|erp.ExcessStockFlowTest#thePartnerServiceEntersTheIntermediateCost
+integration|erp.ExcessStockFlowTest#whatStockPartsSpareIsNotInTheInitialReservation
+integration|erp.ExcessStockFlowTest#whatStockPartsSpareOfAMaterialWithoutInventoryIsNotReservedEither
 integration|erp.FactDisciplineTest#anOwnTransactionIsItsOwnUseCase
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
 integration|erp.IndustrialCostingTest#averageCostForProductionMatchesTheSimulation
@@ -316,6 +320,7 @@ integration|erp.KitSeparationFlowTest#aKitLostInTheProductRouteTakesItsParts
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteFitsTheKitsToCheck
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteIsRecordedOnce
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteNeedsTheProductRoute
+integration|erp.KitSeparationFlowTest#aLossAtThePartnerDoesNotHideTheUnitTheFactoryMade
 integration|erp.KitSeparationFlowTest#aPieceLostAtThePartnerLeavesTheKitsItCompletes
 integration|erp.KitSeparationFlowTest#aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack
 integration|erp.KitSeparationFlowTest#aSeparatedKitTheAssemblyTookCannotBeCancelled
@@ -323,7 +328,9 @@ integration|erp.KitSeparationFlowTest#aSeparationAfterTheOrdersOwnKitsTakesTheFr
 integration|erp.KitSeparationFlowTest#aWrongRecountIsRedoneWhileTheDivergenceIsOpen
 integration|erp.KitSeparationFlowTest#anUncheckedSeparatedKitInTheRouteHoldsTheClosure
 integration|erp.KitSeparationFlowTest#kitsSentToAPartnerTakeTheOrdersReadyParts
+integration|erp.KitSeparationFlowTest#separatedKitsMountedByAPartnerCountOnce
 integration|erp.KitSeparationFlowTest#theKitsToSeparateAreTheOnesTheSeparationAccepts
+integration|erp.KitSeparationFlowTest#thePartnerDoesOneStepOfTheProductAndTheFactoryTheNext
 integration|erp.KitSeparationFlowTest#theRecountAndItsReconciliationGoToTheAccessHistory
 integration|erp.KitSeparationFlowTest#theSeparationPreviewKnowsWhichPartsTheOrderHolds
 integration|erp.MachineMaintenanceFlowTest#eachChangePublishesItsFactOnce
@@ -331,6 +338,7 @@ integration|erp.MachineMaintenanceFlowTest#repeatedNamesAndKeysAreRefused
 integration|erp.MachineMaintenanceFlowTest#theExclusionAndTheMaintenanceDoNotCross
 integration|erp.MachineMaintenanceFlowTest#theHistoryIsPaged
 integration|erp.MachineMaintenanceFlowTest#theHistoryKeepsWhatWasDoneEvenAfterTheMachineLeaves
+integration|erp.MachineMaintenanceFlowTest#theHistoryNamesWhoRecordedForWhoSeesPeople
 integration|erp.MachineMaintenanceFlowTest#theMaintenanceMovesTheNextDateAndItsReversalBringsItBack
 integration|erp.MachineMaintenanceFlowTest#theRecordStaysInTheSectorTheMachineHad
 integration|erp.MachineMaintenanceFlowTest#theSameMaintenanceIsRecordedAndReversedOnce
@@ -374,6 +382,7 @@ integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
 integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
 integration|erp.PartSheetFlowTest#aPartSheetPublishesOnlyWithTheSectorOfEachStep
 integration|erp.PartSheetFlowTest#aPartSheetTakesTwoPlacesAndFourInTheQuantityPerPiece
+integration|erp.PartSheetFlowTest#aRefusedPartDraftCanBeRemoved
 integration|erp.PartSheetFlowTest#aSheetWithTheOldLaserBlockBecomesTheFieldsOfTheClient
 integration|erp.PartSheetFlowTest#anInputOfAPartSheetStaysInTheCatalog
 integration|erp.PartSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoThePart
@@ -763,6 +772,7 @@ ui|tests/catalog-feedback.test.tsx#a falha ao ler o catálogo diz o que faltou e
 ui|tests/catalog-feedback.test.tsx#a lista de cadastros é uma tabela com unidade e situação, e diz quando a busca não acha nada
 ui|tests/catalog-feedback.test.tsx#a mensagem do item salvo some ao abrir outro item: o painel fala sempre do que está na tela
 ui|tests/catalog-feedback.test.tsx#a recusa acompanha o valor do campo: trocar o código tira a mensagem antiga, e só uma mensagem fica
+ui|tests/catalog-feedback.test.tsx#a unidade escolhe a dimensão da mesma lista da janela, e a antiga fora dela continua na edição
 ui|tests/catalog-feedback.test.tsx#ao editar a matéria-prima, o campo de preço abre com o preço em uso e salvar sem mexer não grava preço
 ui|tests/catalog-feedback.test.tsx#ao editar a matéria-prima, o preço mudado no campo vai para Compras
 ui|tests/catalog-feedback.test.tsx#avisa na página o produto novo depois de fechar o painel
@@ -1268,6 +1278,7 @@ ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra o rendimento
 ui|tests/engineering-subproduct.test.tsx#o insumo do subproduto escolhe a etapa em que é consumido
 ui|tests/engineering-subproduct.test.tsx#o insumo por Rendimento diz quantas placas 1 unidade rende
 ui|tests/engineering-subproduct.test.tsx#o insumo que falta é cadastrado no meio da ficha, que continua como estava
+ui|tests/engineering-subproduct.test.tsx#o rascunho do subproduto pode ser excluído depois de confirmar
 ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
 ui|tests/engineering-subproduct.test.tsx#o rascunho só com itens que saíram do cadastro avisa sem a lista
 ui|tests/engineering-subproduct.test.tsx#o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha
@@ -1308,6 +1319,7 @@ ui|tests/industrial.test.tsx#conferências do intermediário mostram data, confe
 ui|tests/industrial.test.tsx#consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura
 ui|tests/industrial.test.tsx#correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa
 ui|tests/industrial.test.tsx#corrigir conferência apaga a recusa anterior quando a recontagem muda
+ui|tests/industrial.test.tsx#corrigir conferência avisa antes de confirmar o total acima do que ficou pronto
 ui|tests/industrial.test.tsx#corrigir conferência avisa o total acima do lote e a recontagem igual antes de confirmar
 ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam material sem compra
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
@@ -1442,9 +1454,9 @@ ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar f
 ui|tests/outsourcing.test.tsx#Nova remessa abre e fecha o formulário no alto sem perder o digitado, e o aviso leva à ficha
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha do kit
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha do produto
-ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha do subproduto
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha na aba certa, quando a OS não pode ser lida
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha na aba certa, quando a OS não pode ser lida inteira
+ui|tests/outsourcing.test.tsx#a OS de subproduto não pede vínculo com o cadastro na Nova remessa
 ui|tests/outsourcing.test.tsx#a busca recusada mostra o motivo do servidor junto do campo, e Terceiros fica de pé
 ui|tests/outsourcing.test.tsx#a busca sem resultado diz que nenhum lote foi encontrado, mesmo com um lote aberto
 ui|tests/outsourcing.test.tsx#a data do retorno começa vazia e é obrigatória, porque define o mês do pagamento; envio e complemento começam em hoje
@@ -1514,6 +1526,8 @@ ui|tests/production-finished-loss.test.tsx#a perda recusada diz a frase do servi
 ui|tests/production-finished-loss.test.tsx#a perda sem resposta reenvia as conferidas e as perdidas
 ui|tests/production-finished-loss.test.tsx#as conferidas em branco valem zero e o envio vazio diz a frase da tela
 ui|tests/production-finished-loss.test.tsx#conferidas e perdidas cabem juntas no Por conferir
+ui|tests/production-finished-loss.test.tsx#o resumo da OS mostra a unidade perdida no terceiro (encerrada: false)
+ui|tests/production-finished-loss.test.tsx#o resumo da OS mostra a unidade perdida no terceiro (encerrada: true)
 ui|tests/production-finished-loss.test.tsx#sem o roteiro do produto a conferência não tem o campo da perda
 ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
@@ -1606,6 +1620,7 @@ ui|tests/productivity.test.tsx#a tela abre no mês atual com a porcentagem, as p
 ui|tests/productivity.test.tsx#cada leitura que falha oferece nova tentativa sem derrubar as outras
 ui|tests/productivity.test.tsx#cadastrar a primeira máquina abre o cadastro da preventiva dela
 ui|tests/productivity.test.tsx#o estorno pede confirmação, e a recusa do servidor fica junto do botão
+ui|tests/productivity.test.tsx#o histórico de manutenções diz quem registrou cada uma
 ui|tests/productivity.test.tsx#o período errado não consulta, e o recusado pelo servidor mostra o motivo e mantém as máquinas
 ui|tests/productivity.test.tsx#os setores sem horário dão um aviso só, com o caminho para cadastrar a quem abre as Permissões
 ui|tests/productivity.test.tsx#quem só consulta não vê registro, cadastro nem estorno
@@ -1642,6 +1657,7 @@ ui|tests/purchases.test.tsx#o estorno recusado diz o motivo do servidor; sem res
 ui|tests/purchases.test.tsx#o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras fica de pé
 ui|tests/purchases.test.tsx#o fornecedor acima de 160 caracteres não é cortado em silêncio: a tela diz o limite e marca o campo
 ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
+ui|tests/purchases.test.tsx#o histórico de compras diz quem registrou cada uma
 ui|tests/purchases.test.tsx#o histórico filtrado sem resultado diz que nenhuma compra foi encontrada
 ui|tests/purchases.test.tsx#sem nenhuma compra, a tela diz por onde a primeira entra a quem pode registrar
 ui|tests/purchases.test.tsx#só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior
@@ -1650,6 +1666,9 @@ ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta ant
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação
 ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alteração pendente
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
+ui|tests/reload-tab.test.tsx#o cadastro recusado pelo servidor volta a contar como alteração pendente, e o aceito depois dele não
+ui|tests/reload-tab.test.tsx#o formulário que grava dentro do envio e o que a tela recusa continuam por salvar
+ui|tests/reload-tab.test.tsx#o formulário que só calcula não conta como alteração pendente
 ui|tests/remove-version.test.tsx#com a ficha em edição, a versão não pode ser excluída
 ui|tests/remove-version.test.tsx#o administrador que não edita fichas não vê o botão de excluir versão
 ui|tests/remove-version.test.tsx#parts: a recusa do servidor fica ao lado da versão, que continua
@@ -1670,6 +1689,7 @@ ui|tests/sales.test.tsx#a expedição de 1 kit diz cada número no singular
 ui|tests/sales.test.tsx#a expedição e o estorno acima do que cabe dizem o porquê e marcam o campo, sem a bolha do navegador
 ui|tests/sales.test.tsx#a falha diz qual parte de Vendas não carregou, e o registro fica quando só o histórico falha
 ui|tests/sales.test.tsx#a inspeção cabe só nos kits estornados, e a lançada errada é estornada
+ui|tests/sales.test.tsx#a venda aberta diz quem a registrou
 ui|tests/sales.test.tsx#a venda cancelada aparece marcada como cancelada no histórico
 ui|tests/sales.test.tsx#a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada; com total maior, sem janela
 ui|tests/sales.test.tsx#a venda expedida em parte diz quanto saiu, e cada remessa diz a hora do registro
@@ -1704,6 +1724,7 @@ ui|tests/shared-ui.test.tsx#o foco perdido enquanto grava volta ao botão, e o q
 ui|tests/shared-ui.test.tsx#o formulário mostra todas as recusas de uma vez, cada uma no seu campo
 ui|tests/shared.test.tsx#a entrada que cobre a falta soma o estoque negativo
 ui|tests/shared.test.tsx#a leitura recusada com o motivo do servidor guarda o motivo; a lista paginada fica de pé, vazia e com o aviso
+ui|tests/shared.test.tsx#a leitura sem resposta falha no limite; a gravação e a leitura que a tela largou, não
 ui|tests/shared.test.tsx#a memória do custo quebra o nome longo dentro da caixa
 ui|tests/shared.test.tsx#a mensagem do domínio vem só do corpo do contrato; o corpo padrão do servidor usa o texto da tela
 ui|tests/shared.test.tsx#comando idempotente > a intenção fica codificada no armazenamento e a gravada sem codificar ainda é lida
@@ -1752,6 +1773,7 @@ ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, p
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
+ui|tests/stock.test.tsx#a entrada de material diz quem a lançou
 ui|tests/stock.test.tsx#a entrada que veio de compra diz a compra e abre Compras no lugar do Estornar; a manual continua estornável
 ui|tests/stock.test.tsx#a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras
 ui|tests/stock.test.tsx#a falha da lista com um item no endereço oferece Tentar novamente e depois abre o item
@@ -1834,6 +1856,7 @@ ui|tests/ui.test.tsx#seleção de unidade, setores e revogação
 ui|tests/unit-field-projections.test.tsx#a navegação usa as ações de leitura e escrita válidas para a unidade
 ui|tests/unit-field-projections.test.tsx#compras exibe fornecedores, materiais e quantidades quando o gasto está oculto
 ui|tests/unit-field-projections.test.tsx#lote liberado mantém a data de liberação com preço oculto
+ui|tests/unit-field-projections.test.tsx#o lote de terceiro diz quem o mandou
 ui|tests/unit-field-projections.test.tsx#remessa sem valores conserva lotes e histórico físico
 ui|tests/user-administration.test.tsx#a busca de integrante acima do limite é recusada pela tela, sem ir ao servidor, e mantém a equipe
 ui|tests/user-administration.test.tsx#a busca de pessoa acima do limite é recusada pela tela, com o campo marcado, sem ir ao servidor
@@ -2020,6 +2043,7 @@ unit|erp.CostRulesTest#valuationReportsEstimateFinalCostAndRemainder
 unit|erp.CostRulesTest#valuationTravelsWithTwoDecimalsInEveryAmount
 unit|erp.CostRulesTest#withoutChannelTheSimulationIsOnlyIndustrial
 unit|erp.DirectoryIdentityTest#aConflictSaysWhetherTheLoginOrTheEmailIsTaken
+unit|erp.DirectoryIdentityTest#aReusedPasswordIsNamedInTheRefusal
 unit|erp.DirectoryIdentityTest#configurationReportsOnlyThePresenceOfServiceCredentials
 unit|erp.DirectoryIdentityTest#directoryFailuresKeepTheirMeaningAndNeverAcceptAnUncorrelatedSubject
 unit|erp.DirectoryIdentityTest#eachClientIsAdministeredInItsOwnRealmWithItsOwnSecret
@@ -2037,6 +2061,7 @@ unit|erp.EconomyTest#theQuantityDifferenceDecidesTheSide
 unit|erp.EconomyTest#uncostedMaterialShowsQuantitiesOnly
 unit|erp.EconomyTest#withoutCostsPermissionThereIsNoMoney
 unit|erp.EngineeringRulesTest#aBundleCopiesItsProducts
+unit|erp.EngineeringRulesTest#aBundleIsPublishedOnlyWithTheSheetOfEachProduct
 unit|erp.EngineeringRulesTest#aPublishedProductKeepsWhatItIs
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
@@ -2191,6 +2216,7 @@ unit|erp.OutsourcingRulesTest#returnsAndSupplementsNeedNoteAndQuantity
 unit|erp.OutsourcingRulesTest#returnsAreReplayedOrAcceptedWithinThePhysicalBalanceOfEachDay
 unit|erp.OutsourcingRulesTest#supplementsOnlyReplaceLossesOfCompletionContracts
 unit|erp.OutsourcingRulesTest#theClosureReleasesOnTheLastReturnThatBroughtPiecesBack
+unit|erp.OutsourcingRulesTest#theKitDispatchMayNameOneStepOfTheProduct
 unit|erp.OutsourcingRulesTest#theLastReturnCompletesTheContractOnTheLatestReturnDate
 unit|erp.OutsourcingRulesTest#theLotStateFollowsWhatIsStillExpected
 unit|erp.OutsourcingRulesTest#thePieceDispatchNamesTheStepThePartnerDoes
@@ -2216,12 +2242,18 @@ unit|erp.PartnerStatementTest#thePeriodRefusesInvertedDatesAndAnUnknownDay
 unit|erp.PartnerStatementTest#thePeriodTakesTwoDatesOneOrNone
 unit|erp.PartnerStatementTest#withoutMovementTheStatementIsEmpty
 unit|erp.PartnerStatementTest#withoutPricesNoAmountRemains
+unit|erp.PartnerStepsTest#aSeparationMadeAfterTheReturnStaysInTheAssembly
 unit|erp.PartnerStepsTest#kitsSentToThePartnerLeaveTheAssemblyAndTheCheck
+unit|erp.PartnerStepsTest#onlyTheKitsTheAssemblyDidNotTakeCanGoToThePartner
+unit|erp.PartnerStepsTest#separatedKitsSentToThePartnerLeaveTheAssembly
+unit|erp.PartnerStepsTest#separatedKitsSentToThePartnerLeaveTheCheckWithoutARoute
 unit|erp.PartnerStepsTest#theOrderDoesNotCloseWithPiecesAtThePartner
+unit|erp.PartnerStepsTest#thePartnerDoesOneStepOfTheProduct
 unit|erp.PartnerStepsTest#thePartnerReadsAndTheLotYieldCoverEveryPiece
 unit|erp.PartnerStepsTest#thePiecesSentLeaveTheStageAndTheKanbanSaysHowManyAreWithThePartner
 unit|erp.PartnerStepsTest#theReversalDoesNotLeaveAStageNegativeCountingThePartner
 unit|erp.PartnerStepsTest#theRouteOfTheFindingEndsWithTheLotAndNeverAboveIt
+unit|erp.PartnerStepsTest#theSupplementDoesNotTakeTheKitTheAssemblyAlreadyMade
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#eachOptionSaysWhatItNeedsToHold
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
@@ -2637,6 +2669,7 @@ unit|erp.stock.domain.PartStageRulesTest#gainEntersAtTheCurrentAverage
 unit|erp.stock.domain.PartStageRulesTest#historyHidesTheCostFromWhoDoesNotSeeCosts
 unit|erp.stock.domain.PartStageRulesTest#historyShowsStageCostAndOrderOnlyWhenPresent
 unit|erp.stock.domain.PartStageRulesTest#movingAverage
+unit|erp.stock.domain.PartStageRulesTest#offerablesLeaveTheManuallyReservedReadyOnes
 unit|erp.stock.domain.PartStageRulesTest#offerablesReadReadyOnlyFromMovements
 unit|erp.stock.domain.PartStageRulesTest#openingIsOncePerPartAndStage
 unit|erp.stock.domain.PartStageRulesTest#readyAllocationKeepsThePhysical

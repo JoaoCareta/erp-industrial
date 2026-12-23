@@ -127,8 +127,8 @@ class ExcessStockFlowTest @Autowired constructor(
         return anotherOrder()
     }
 
-    /** O kit publicado, com preço, taxas e [paintStock] L de tinta, sem OS. */
-    private fun published(paintStock: String = "300", output: Item? = null, paintPerKit: Any = 2) {
+    /** O kit publicado, com preço, taxas e [paintStock] L de tinta (nulo, a tinta nunca teve inventário), sem OS. */
+    private fun published(paintStock: String? = "300", output: Item? = null, paintPerKit: Any = 2) {
         fun time(name: String, minutes: Int) = mapOf("kind" to "time", "name" to name, "minutes" to minutes)
         val painting = mapOf(
             "kind" to "material",
@@ -144,6 +144,7 @@ class ExcessStockFlowTest @Autowired constructor(
         publish(product, steps, output)
         send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "1"))
         send("$units/costs/stage-rates", mapOf("Corte" to "60", "Pintura" to "30"))
+        paintStock ?: return
         send("$units/stock/materials/${paint.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to paintStock))
     }
 
@@ -634,6 +635,52 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(100L, row()["free"].longValue())
         assertEquals(emptyList<Any>(), allocated())
         assertEquals(listOf("0", "0"), fromStock(second))
+    }
+
+    /**
+     * Achados 14 e 15 do manual: com 2 A do inventário presas na reserva manual, a OS-1 conclui o lote com 5 de excedente ao
+     * estoque e estorna. As 2 já reservadas não vão para a OS-2, que ficaria com as peças da OS-1 e deixaria a peça negativa;
+     * sem nada depois deles, os apontamentos da OS-1 se estornam até o primeiro.
+     */
+    @Test fun partsHeldByAManualReservationAreNotGivenToAnOrder() {
+        published(paintStock = "1000")
+        move("opening", quantity = 2)
+        move("reserve", quantity = 2)
+        val first = anotherOrder()
+        fun paint(excess: Int) = UUID.randomUUID().also { key ->
+            val sent = if (excess > 0) mapOf("excess" to excess, "excessTo" to "stock") else emptyMap()
+            send("$first/reports/$key", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 100, TOOK) + sent)
+        }
+        val cut = report(first, 0, "next")
+        reverse(first, paint(excess = 5))
+        val painted = paint(excess = 0)
+        anotherOrder()
+        assertEquals(emptyList<Any>(), allocated())
+        assertEquals(listOf(102L, 2L, 100L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
+        reverse(first, painted)
+        reverse(first, cut)
+        assertEquals(listOf(2L, 2L, 0L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
+    }
+
+    /**
+     * Achado 12 do manual: a tinta que as 100 prontas do estoque pouparam nunca foi reservada. A reserva inicial da OS é zero, e
+     * nada aparece como devolvido no encerramento; com 4 em A·Corte, ela é a dos 96 kits que a OS seguinte corta.
+     */
+    @Test fun whatStockPartsSpareIsNotInTheInitialReservation() {
+        fun initial(order: String) = read("$order/execution")["materials"].single()["initial"].stringValue()
+        published(paintStock = "1000")
+        move("opening", quantity = 100)
+        assertEquals("0", initial(anotherOrder()))
+        move("opening", "Corte", quantity = 4)
+        assertEquals("192", initial(anotherOrder()))
+        assertEquals("200", initial(anotherOrder()))
+    }
+
+    /** O mesmo achado 12 com a tinta sem inventário: sem conta no Estoque não há linha de reserva, e a reserva inicial é zero. */
+    @Test fun whatStockPartsSpareOfAMaterialWithoutInventoryIsNotReservedEither() {
+        published(paintStock = null)
+        move("opening", quantity = 100)
+        assertEquals("0", read("${anotherOrder()}/execution")["materials"].single()["initial"].stringValue())
     }
 
     /** A OS-1 recebeu 5 de A·Corte e usou 3; o encerramento devolve 2, que a OS-2 recebe. */

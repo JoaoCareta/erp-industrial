@@ -92,11 +92,12 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
 
     override fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>> = db.query(
         """select m.sequence_id,m.request_id,m.quantity,m.occurred_at,m.kind,m.source_id,
-            coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,r.display_actor as actor_name,
+            coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,w.display_actor as actor_name,
             x.request_id is not null as reversed,s.kind as source_kind,s.occurred_at as source_at
             from stock_movement m left join internal_receipt_author r on r.plant_id=m.plant_id and r.movement_id=m.request_id
             left join stock_movement x on x.plant_id=m.plant_id and x.material_id=m.material_id and x.source_id=m.request_id
             left join stock_movement s on s.plant_id=m.plant_id and s.material_id=m.material_id and s.request_id=m.source_id
+            left join stock_movement_author w on w.plant_id=m.plant_id and w.material_id=m.material_id and w.request_id=m.request_id
             where m.plant_id=? and m.material_id=? and m.sequence_id<? order by m.sequence_id desc limit ?""",
         { row, _ ->
             row.getLong("sequence_id") to Movement(

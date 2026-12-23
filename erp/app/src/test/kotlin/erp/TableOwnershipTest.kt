@@ -60,6 +60,7 @@ class TableOwnershipTest {
             "outsourcing" to setOf(
                 "external_closure",
                 "external_lot_balance",
+                "external_shipment_author",
                 "external_return",
                 "external_shipment",
                 "external_supplement",
@@ -83,10 +84,18 @@ class TableOwnershipTest {
                 "production_stage_start",
                 "stage_report_author",
             ),
-            "productivity" to setOf("machine", "machine_plan", "machine_maintenance", "machine_maintenance_reversal"),
-            "purchasing" to setOf("material_purchase", "material_price", "purchase_reversal", "purchasing_shift_event"),
+            "productivity" to
+                setOf("machine", "machine_plan", "machine_maintenance", "machine_maintenance_author", "machine_maintenance_reversal"),
+            "purchasing" to setOf(
+                "material_purchase",
+                "material_purchase_author",
+                "material_price",
+                "purchase_reversal",
+                "purchasing_shift_event",
+            ),
             "sales" to setOf(
                 "product_sale",
+                "product_sale_author",
                 "sale_dispatch",
                 "sale_return_event",
                 "sale_inspection_reversal",
@@ -97,7 +106,7 @@ class TableOwnershipTest {
                 "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "bundle_component",
                 "finished_stock", "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "piece_movement",
                 "piece_movement_author", "stock_account",
-                "stock_movement", "stock_reservation", "stock_reversal",
+                "stock_movement", "stock_movement_author", "stock_reservation", "stock_reversal",
             ),
         )
 
@@ -191,6 +200,8 @@ class TableOwnershipTest {
             "sales_management_posting", "sales_shift_event", "assembly_component", "assembly_receipt", "assembly_separation",
             "assembly_separation_balance", "internal_consumption", "internal_receipt", "internal_receipt_author", "stock_movement",
             "stock_reservation", "stock_reversal", "machine_maintenance", "machine_maintenance_reversal", "bundle_component",
+            "material_purchase_author", "product_sale_author", "external_shipment_author", "machine_maintenance_author",
+            "stock_movement_author",
         )
         val bounded = setOf(
             "account", "assignment", "business_group", "effective_action", "effective_role", "job_role", "operational_action",

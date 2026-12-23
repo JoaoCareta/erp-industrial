@@ -591,16 +591,16 @@ class ProductionRulesTest {
         val two = Separation(id(), 2, 0, cancelled = false)
         // A Montagem tomou os 2 kits separados e perdeu 1: a separação o dá por consumido, uma vez só.
         val separated = routed.withSeparations(listOf(two))
-        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(separated, montagem(1, lost = 1), received = 0, returned = 0))
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(separated, montagem(1, lost = 1), received = 0))
         val consumed = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, montagem(1, lost = 1), received = 0, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, montagem(1, lost = 1), received = 0))
         // O estorno da perda devolve o kit à separação.
-        assertEquals(mapOf(two.id to 0), SeparatedKits.lost(consumed, montagem(2), received = 0, returned = 0))
+        assertEquals(mapOf(two.id to 0), SeparatedKits.lost(consumed, montagem(2), received = 0))
         // A perda sai primeiro do kit da própria OS que a Montagem tomou sem conferência; conferido ele, ela é do separado.
         val later = routed.withSeparations(listOf(two.copy(assembledBefore = 1)))
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(later, montagem(2, lost = 1), received = 0, returned = 0))
-        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(later, montagem(2, lost = 1), received = 1, returned = 0))
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(released.withSeparations(listOf(two)), emptyList(), 0, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(later, montagem(2, lost = 1), received = 0))
+        assertEquals(mapOf(two.id to 1), SeparatedKits.lost(later, montagem(2, lost = 1), received = 1))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(released.withSeparations(listOf(two)), emptyList(), 0))
         // Dos 3 kits que as conferências e a perda levaram da separação de 6, 1 é o perdido: só 2 conferidos são dela.
         val six = Separation(id(), 6, 3, cancelled = false, lost = 1)
         assertEquals(1L, ReceiptPolicy.routed(received = 3, returned = 0, listOf(six), taken = 0, sent = 0))
@@ -616,15 +616,15 @@ class ProductionRulesTest {
         fun report(step: Int, done: Int, lost: Int = 0) = StageReport(id(), 1, step, done, emptyList(), null, now, lost)
         val one = Separation(id(), 1, 0, cancelled = false)
         val separated = routed.withSeparations(listOf(one))
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(separated, emptyList(), received = 0, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(separated, emptyList(), received = 0))
         val lostInPacking = listOf(report(1, 0, lost = 1), report(0, 1))
-        assertEquals(mapOf(one.id to 1), SeparatedKits.lost(separated, lostInPacking, received = 0, returned = 0))
+        assertEquals(mapOf(one.id to 1), SeparatedKits.lost(separated, lostInPacking, received = 0))
         val consumed = routed.withSeparations(listOf(one.copy(consumed = 1, lost = 1)))
         val later = listOf(report(1, 3), report(0, 3)) + lostInPacking
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 0, returned = 0))
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 3, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 3))
         val again = listOf(report(1, 0, lost = 1), report(0, 3)) + lostInPacking
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, again, received = 0, returned = 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, again, received = 0))
     }
 
     /**
@@ -675,6 +675,14 @@ class ProductionRulesTest {
             conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }.message,
         )
         assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
+        // Achado 13 do manual: como a conferência, a correção não soma mais do que a última etapa terminou; para menos, sempre cabe.
+        raised.requireFinished(8, unchecked = 1)
+        held.requireFinished(8, unchecked = -1)
+        assertEquals(
+            "A correção passa do que a última etapa do roteiro terminou: as conferências somariam 9 de no máximo 8 unidades. " +
+                "Aponte antes a produção que falta",
+            conflict { raised.requireFinished(8, unchecked = 0) }.message,
+        )
         assertEquals(RecountState.PENDING, RecountState.parse("pending"))
         assertEquals("Estado da correção inválido", assertThrows<DomainError.Invalid> { RecountState.parse("open") }.message)
 

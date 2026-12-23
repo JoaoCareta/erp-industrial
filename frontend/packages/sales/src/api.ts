@@ -38,6 +38,8 @@ export type Sale = {
   shipped: number;
   adjusted: number;
   inspected: number;
+  /** Quem registrou; ausente para quem não vê os nomes em Vendas. */
+  actorName?: string | null;
 };
 export type SalesChannel = { id: string; name: string };
 export type ProductChannelTerms = components["schemas"]["ProductChannelTerms"];

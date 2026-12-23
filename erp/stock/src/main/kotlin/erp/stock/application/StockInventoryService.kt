@@ -78,7 +78,7 @@ class StockInventoryService(
     }
 
     /**
-     * Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`, e o preço em uso de
+     * Extrato do material; quem lançou cada movimento só aparece para quem vê `stock.data.people`, e o preço em uso de
      * Compras e o preço total do físico ([StockValue]) para quem vê `stock.data.costs`. A entrada que veio de compra diz a
      * compra (Dia na fábrica, A1-23), e o estorno dela também (R1-04).
      */

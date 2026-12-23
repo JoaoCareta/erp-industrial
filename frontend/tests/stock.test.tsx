@@ -244,6 +244,29 @@ test("mostra a OS pelo número e o responsável pela entrada de produção inter
   expect(within(row).queryByRole("button")).toBeNull();
 });
 
+/** Achado 18 do manual: todo movimento lançado por alguém diz quem foi, não só a produção interna. */
+test("a entrada de material diz quem a lançou", async () => {
+  portal((path) =>
+    path === "stock/materials"
+      ? [material]
+      : {
+          ...empty,
+          movements: [
+            {
+              requestId: "entrada",
+              kind: "receipt",
+              actorName: "Compradora",
+              occurredAt: "2026-11-28T12:00:00Z",
+              quantity: "10",
+              sourceId: null,
+            },
+          ],
+        },
+  );
+  await openStock();
+  expect(await screen.findByText(/· Compradora$/)).toBeTruthy();
+});
+
 test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () => {
   const consumption = {
     requestId: "consumption-id",

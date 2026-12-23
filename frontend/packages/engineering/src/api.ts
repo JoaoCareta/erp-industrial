@@ -122,6 +122,8 @@ export const itemSheetApi = (api: ApiClient, owner: SheetOwner) => ({
     draft
       ? api<DraftRef>(urlPath(owner, id, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
       : api<DraftRef>(urlPath(owner, id, "drafts"), "POST", sheet),
+  removeDraft: (id: string, draft: DraftRef) =>
+    api(urlPath(owner, id, "drafts", draft.id) + "?revision=" + draft.revision, "DELETE"),
   /** Publica o rascunho e devolve o número da versão publicada. */
   publishDraft: (id: string, draft: DraftRef) =>
     api<number>(urlPath(owner, id, "drafts", draft.id, "publication"), "POST", { revision: draft.revision }),

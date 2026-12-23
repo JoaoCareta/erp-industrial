@@ -51,13 +51,14 @@ function useReversal(done: () => void) {
 /** A lista pode ser comprida: a resposta do estorno aparece no alto dela, e a tela vai até lá. */
 const intoView = (line: HTMLElement | null) => line?.scrollIntoView({ block: "nearest" });
 
-/** Quem não vê os valores não ganha colunas vazias. */
-const columnsOf = (prices: boolean): TableColumn[] => [
+/** Quem não vê os valores ou os nomes não ganha colunas vazias. */
+const columnsOf = (prices: boolean, people: boolean): TableColumn[] => [
   "Data",
   { label: "Fornecedor", text: true },
   { label: "Material", text: true },
   "Quantidade",
   ...(prices ? ["Preço por unidade", "Total"] : []),
+  ...(people ? [{ label: "Registrada por", text: true } as const] : []),
   { label: "Situação", text: true },
 ];
 
@@ -113,6 +114,7 @@ export function History({ list, selected, clear, materials, done }: Readonly<His
     return <ReadError message="Não foi possível carregar o histórico de compras." retry={list.reload} />;
   const purchases = list.items ?? [];
   const prices = purchases.some((p) => p.amount != null);
+  const people = purchases.some((p) => p.actorName);
   const materialOf = (p: Purchase) => materials.find((m) => m.id === p.materialId);
   const quantityOf = (p: Purchase) => displayQuantity(p.quantity, materialOf(p)?.unitCode ?? "");
   return (
@@ -127,7 +129,7 @@ export function History({ list, selected, clear, materials, done }: Readonly<His
       {purchases.length > 0 && (
         <DataTable
           label="Histórico de compras"
-          columns={columnsOf(prices)}
+          columns={columnsOf(prices, people)}
           rows={purchases.map((p) => ({
             id: p.id,
             voided: p.reversed,
@@ -137,6 +139,7 @@ export function History({ list, selected, clear, materials, done }: Readonly<His
               materialOf(p)?.name,
               quantityOf(p),
               ...(prices ? [optionalMoney(p.unitPrice), optionalMoney(p.amount)] : []),
+              ...(people ? [p.actorName ?? "—"] : []),
               <State
                 key="state"
                 reversed={p.reversed}

@@ -65,11 +65,12 @@ object RoutingProgress {
         }
         if (order.productSteps.isEmpty()) return pieces
         // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam. T2-09: os
-        // mandados ao terceiro na remessa por kit levam as prontas e saem dela, como as peças mandadas saem da etapa (R1-07).
+        // mandados ao terceiro na remessa por kit saem dela, os separados e os das peças da OS, como as peças mandadas saem da
+        // etapa (R1-07).
         val kits = kits(order, pieces)
         val separated = minOf(SeparatedKits.of(order.separations), maxOf(0, order.quantity - kits))
-        val start = kits - minOf(order.sentKits, kits) + separated
-        return pieces + listOf(SeparatedKits.waiting(order, separated, route(order.pieces.size, order.productSteps, start)))
+        val start = kits + separated - AssemblyQueue.sent(order, reports, kits, separated)
+        return pieces + listOf(AssemblyQueue.waiting(order, reports, separated, route(order.pieces.size, order.productSteps, start)))
     }
 
     /** Kits que as peças da OS já terminaram ([kits]), pelos apontamentos [reports]. */
@@ -121,9 +122,10 @@ object RoutingProgress {
     /**
      * O andamento da OS: o saldo de cada etapa e, por material, a reserva inicial, o consumo e a reserva restante, que é a que
      * o Estoque ainda guarda para a OS ([left]): o reservado menos o baixado e o que voltou ao livre (as peças do estoque, a perda
-     * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. Na OS liberada com falta, a
-     * reserva inicial do material que faltou é a que o Estoque reservou ([initial]), no máximo o necessário, e, enquanto a OS
-     * espera, a falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material.
+     * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. A reserva inicial é a que o
+     * Estoque reservou ([initial]), no máximo o necessário: o que as peças do estoque pouparam nunca foi reservado, e o
+     * material sem linha de reserva não teve nenhuma (achado 12 do manual). Na OS liberada com falta, enquanto ela espera, a
+     * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material.
      */
     fun of(
         order: ProductionOrder,
@@ -167,15 +169,13 @@ object RoutingProgress {
         val auto = order.materials.associate { it.materialId to Quantity.of(automatic[it.materialId] ?: BigDecimal.ZERO) }
         val adjusted = auto.mapValues { (id, automated) -> consumed.getOrDefault(id, Quantity.ZERO) - automated }
         val missing = covered?.takeIf { order.waits }?.let { order.remaining(it, adjusted) }.orEmpty().associateBy { it.materialId }
-        val short = order.shortages.map { it.materialId }.toSet()
         val materials = order.materials.map { material ->
             val id = material.materialId
-            val reserved = initial?.takeIf { id in short }?.let { it[id] ?: Quantity.ZERO }
             MaterialProgress(
                 id,
                 material.name,
                 material.unitCode,
-                reserved?.let { minOf(it, material.required) } ?: material.required,
+                if (initial == null) material.required else minOf(initial[id] ?: Quantity.ZERO, material.required),
                 consumed.getOrDefault(id, Quantity.ZERO),
                 left[id] ?: Quantity.ZERO,
                 auto.getValue(id).takeIf { MaterialUse.isAutomatic(order, material) },

@@ -142,6 +142,21 @@ class PartSheetFlowTest @Autowired constructor(
         mvc.get("$path/versions/2") { with(actor) }.andExpect { status { isNotFound() } }
     }
 
+    /** Achado 1 do manual: o rascunho que a publicação recusou se exclui na revisão que a pessoa viu; o publicado, não. */
+    @Test fun aRefusedPartDraftCanBeRemoved() {
+        fun remove(id: UUID, revision: Int) = mvc.delete("$path/drafts/$id?revision=$revision") { with(actor) }
+        val steps = listOf(RouteStep("Montagem"), RouteStep("Verniz"))
+        val refused: PartDraft = json.readValue(ok(post("$path/drafts", sheet.copy(steps = steps))))
+        refused(post("$path/drafts/${refused.id}/publication", RevisionRequest(1)), 409, "Escolha o setor da etapa Verniz")
+        refused(remove(refused.id, 2), 409, "O rascunho foi alterado ou já publicado")
+        remove(refused.id, 1).andExpect { status { isNoContent() } }
+        assertTrue(read("$path/draft")["draft"].isNull)
+        remove(refused.id, 1).andExpect { status { isNotFound() } }
+        val published = create()
+        ok(post("$path/drafts/${published.id}/publication", RevisionRequest(1)))
+        refused(remove(published.id, 1), 409, "O rascunho foi alterado ou já publicado")
+    }
+
     /**
      * Decisão D3: a ficha da peça só publica com o setor de cada etapa, como a do produto. O rascunho grava; a publicação
      * recusa a etapa sem setor conhecido. A etapa em texto acha o setor pelo nome.

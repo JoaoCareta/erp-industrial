@@ -249,6 +249,29 @@ test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já vei
   expect(screen.queryByRole("note", { name: "Rascunho salvo" })).toBeNull();
 });
 
+/** Achado 1 do manual: a ficha sem versão abre no rascunho; fora da edição, ele se retoma ou se exclui, como no produto. */
+test("o rascunho do subproduto pode ser excluído depois de confirmar", async () => {
+  const sheet = { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: ["Pintura"] };
+  const costs = { "subproducts/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: null } };
+  const { write, api } = await openSubproduct([], ["engineering.edit"], costs);
+  fireEvent.click(button("Cancelar edição"));
+  expect(button("Retomar rascunho")).toBeTruthy();
+  fireEvent.click(button("Excluir rascunho"));
+  fireEvent.click(button("Manter rascunho"));
+  expect(write).not.toHaveBeenCalled();
+  api.mockImplementation(async (path: string, method?: string) => {
+    if (method === "DELETE") return write(path, method);
+    return path.endsWith("/draft") ? { draft: null, savedAt: null } : [];
+  });
+  fireEvent.click(button("Excluir rascunho"));
+  await act(async () => {
+    fireEvent.click(button("Excluir"));
+  });
+  expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts/d1?revision=2", "DELETE");
+  expect(await screen.findByRole("button", { name: "Criar composição" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Excluir rascunho" })).toBeNull();
+});
+
 test("o rascunho só com itens que saíram do cadastro avisa sem a lista", async () => {
   const sheet = { materials: [{ materialId: "excluída", unitId: "pl", perUnit: 1 }], steps: [] };
   await openSubproduct([], ["engineering.edit"], {

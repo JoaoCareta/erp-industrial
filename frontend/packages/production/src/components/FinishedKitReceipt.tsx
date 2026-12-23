@@ -24,9 +24,14 @@ type Props = {
   children?: ReactNode;
 };
 
-/** A linha "Perdidas depois do roteiro" (A1), só quando a OS tem essa perda. */
-const finishedLoss = (totals: FinishedBalance): [string, number][] =>
-  totals.finishedLost ? [["Perdidas depois do roteiro", totals.finishedLost]] : [];
+/** As perdas fora do roteiro da fábrica, só quando a OS as tem: depois dele (A1) e no terceiro (achado 8 do manual). */
+const otherLosses = (totals: FinishedBalance): [string, number][] =>
+  (
+    [
+      ["Perdidas depois do roteiro", totals.finishedLost ?? 0],
+      ["Perdidas no terceiro", totals.partnerLost ?? 0],
+    ] satisfies [string, number][]
+  ).filter(([, count]) => count > 0);
 
 function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
   return rows.map(([label, value]) => (
@@ -38,8 +43,8 @@ function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
 }
 
 /**
- * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele (A1) e não
- * produzido (R2-09): somam o lote com os recebidos.
+ * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele (A1) ou
+ * no terceiro e não produzido (R2-09): somam o lote com os recebidos. A perda no terceiro que o complemento repôs passa dele.
  */
 function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   const lostAfter = totals.finishedLost ?? 0;
@@ -47,7 +52,7 @@ function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   const rows: [string, number][] = [
     ["Produzidas e não recebidas", unreceived],
     ["Perdidas no roteiro", totals.lost ?? 0],
-    ...finishedLoss(totals),
+    ...otherLosses(totals),
     ["Unidades não produzidas", Math.max(0, totals.remaining - unreceived)],
   ];
   return <Rows rows={rows} />;
@@ -72,7 +77,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         {closed ? (
           <ClosedTotals totals={totals} />
         ) : (
-          <Rows rows={[["Por conferir", checkable(totals)], ...finishedLoss(totals)]} />
+          <Rows rows={[["Por conferir", checkable(totals)], ...otherLosses(totals)]} />
         )}
         <div>
           <dt>Saldo do produto na fábrica</dt>
