@@ -62,6 +62,7 @@ function SimulationForm({ order, count, input, change, simulate }: Readonly<Form
   return (
     <form
       className="assembly-simulation"
+      data-calculates
       onSubmit={(e) => {
         e.preventDefault();
         setMissing(false);

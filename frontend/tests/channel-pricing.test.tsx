@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { useUnsavedEdits } from "../packages/app/src/ReloadGuard";
@@ -6,7 +6,6 @@ import { PriceSimulation } from "../packages/costs/src";
 import { actualRate, asUnits, type Channel, type RateKey } from "../packages/costs/src/domain/pricing";
 import { ApiError } from "../packages/shared/src/api/http";
 import { WHOLE_BPS, percentageOf, portion } from "../packages/shared/src/format/money";
-import { PlantSessionContext, usePlantSession } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
@@ -674,15 +673,7 @@ test("o valor testado no custo do produto não fica como informação não salva
   function Guarded({ children }: Readonly<{ children: React.ReactNode }>) {
     const edits = useUnsavedEdits();
     guard.pending = edits.pending;
-    // Como em PlantWorkspace: a conta sai pelo cliente da guarda, e é o envio dela que limpa o formulário.
-    const { guarded } = edits;
-    const session = usePlantSession();
-    const value = useMemo(() => ({ ...session, api: guarded(session.api) }), [session, guarded]);
-    return (
-      <PlantSessionContext.Provider value={value}>
-        <main {...edits.watch}>{children}</main>
-      </PlantSessionContext.Provider>
-    );
+    return <main {...edits.watch}>{children}</main>;
   }
   fixture(undefined, true, true, [], (sheet) => <Guarded>{sheet}</Guarded>);
   await openProduct();

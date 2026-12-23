@@ -183,3 +183,22 @@ test("o formulário que grava dentro do envio e o que a tela recusa continuam po
   await send();
   expect([saved.mock.calls.length, pending()]).toEqual([2, false]);
 });
+
+/** A conta de custo, a da separação e a da reposição não gravam nada: o que se digitou nelas não prende a tela. */
+test("o formulário que só calcula não conta como alteração pendente", () => {
+  let pending = () => false;
+  function Page() {
+    const edits = useUnsavedEdits();
+    pending = edits.pending;
+    return (
+      <main {...edits.watch}>
+        <form data-calculates>
+          <input aria-label="Unidades para simular" />
+        </form>
+      </main>
+    );
+  }
+  render(<Page />);
+  fireEvent.change(screen.getByLabelText("Unidades para simular"), { target: { value: "2" } });
+  expect(pending()).toBe(false);
+});

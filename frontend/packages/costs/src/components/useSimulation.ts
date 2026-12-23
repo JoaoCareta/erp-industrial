@@ -50,7 +50,7 @@ export function useSimulation({ product, onCost, stages, rates }: Options) {
   const [working, setWorking] = useState(false);
   const [refusals, setRefusals] = useState<InputRefusals>({});
   const [failed, setFailed] = useState(false);
-  /** Envia o formulário de verdade, para o que se testou aqui não ficar como informação não salva da tela. */
+  /** Envia o formulário completo, como o botão "Calcular custo". */
   function sendComplete() {
     if (!form.current || Object.keys(costInputsRefusals(typedIn(form.current, stages))).length) return false;
     form.current.requestSubmit();

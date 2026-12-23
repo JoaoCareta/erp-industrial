@@ -1668,6 +1668,7 @@ ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alte
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
 ui|tests/reload-tab.test.tsx#o cadastro recusado pelo servidor volta a contar como alteração pendente, e o aceito depois dele não
 ui|tests/reload-tab.test.tsx#o formulário que grava dentro do envio e o que a tela recusa continuam por salvar
+ui|tests/reload-tab.test.tsx#o formulário que só calcula não conta como alteração pendente
 ui|tests/remove-version.test.tsx#com a ficha em edição, a versão não pode ser excluída
 ui|tests/remove-version.test.tsx#o administrador que não edita fichas não vê o botão de excluir versão
 ui|tests/remove-version.test.tsx#parts: a recusa do servidor fica ao lado da versão, que continua

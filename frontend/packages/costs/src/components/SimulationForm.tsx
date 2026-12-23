@@ -73,6 +73,7 @@ function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates
           ref={form}
           aria-label="Custo por unidade"
           noValidate
+          data-calculates
           onChange={changed}
           onSubmit={(e) => {
             e.preventDefault();

@@ -12,7 +12,7 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
   await stepSectors(page.request, headers.authorization, ["Filmagem"], [{ kind: "material", name: "Filme" }]);
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const field = (label: string) =>
-    ["Tipo", "Família do material", "Unidade de referência"].includes(label)
+    ["Tipo", "Dimensão", "Família do material", "Unidade de referência"].includes(label)
       ? page.getByRole("combobox", { name: label, exact: true })
       : page.getByLabel(label, { exact: true });
   for (const reducedMotion of ["reduce", "no-preference"] as const) {

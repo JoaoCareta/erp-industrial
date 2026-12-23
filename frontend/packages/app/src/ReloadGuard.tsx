@@ -5,7 +5,8 @@ import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 /**
  * Formulários da tela com algo digitado depois da última gravação. Um formulário que saiu da tela (Cancelar, Fechar
  * cadastros) não conta. Ele conta como salvo quando a gravação dele parte ([guarded]), e volta a contar se o servidor recusa
- * ou não responde; o envio que a própria tela recusa não grava nada (achado 2 do manual).
+ * ou não responde; o envio que a própria tela recusa não grava nada (achado 2 do manual). O que só calcula e nunca grava
+ * (`data-calculates`: custo, separação e reposição) não conta.
  */
 export function useUnsavedEdits() {
   const edited = useRef(new Set<HTMLFormElement>());
@@ -15,7 +16,7 @@ export function useUnsavedEdits() {
     onChange: (event: React.FormEvent) => {
       sent.current = null;
       const form = (event.target as Element).closest("form");
-      if (form) edited.current.add(form);
+      if (form && !form.matches("[data-calculates]")) edited.current.add(form);
     },
     // Na captura, antes do `submit` da tela: Permissões grava dentro dele.
     onSubmitCapture: (event: React.FormEvent) => {

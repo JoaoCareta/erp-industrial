@@ -103,7 +103,7 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   await page.getByLabel("Quantidade de entrada", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Registrar entrada" }).click();
   await expectBalances(112);
-  const receiptRow = history.getByRole("row").filter({ has: page.getByRole("cell", { name: "Entrada", exact: true }) });
+  const receiptRow = history.getByRole("row").filter({ has: page.getByRole("cell", { name: /^Entrada · / }) });
   await receiptRow.getByRole("button", { name: "Estornar", exact: true }).click();
   await page.getByRole("button", { name: "Confirmar estorno" }).click();
   await expect(history.getByRole("row")).toHaveCount(4);
