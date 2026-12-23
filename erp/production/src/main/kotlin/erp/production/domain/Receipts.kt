@@ -266,6 +266,12 @@ data class KitRecount(
     /** Os kits que a redução tira da conta de acabados, ou retém enquanto pendente. */
     fun removed() = maxOf(-delta, 0)
 
+    /** A correção não soma mais do que o roteiro terminou sem conferência ([unchecked]); para menos, sempre cabe. */
+    fun requireFinished(receivedTotal: Long, unchecked: Long) = ensureNoConflict(delta <= maxOf(0, unchecked)) {
+        "A correção passa do que a última etapa do roteiro terminou: as conferências somariam ${receivedTotal + delta} de no " +
+            "máximo ${receivedTotal + maxOf(0, unchecked)} unidades. Aponte antes a produção que falta"
+    }
+
     fun requireSameRequest(receiptId: UUID, revision: Int, counted: Int, reason: String) = ensureNoConflict(
         this.receiptId == receiptId && this.revision == revision && this.counted == counted && this.reason == reason,
     ) { RECOUNT_CONFLICT }
@@ -294,8 +300,7 @@ data class KitRecount(
     companion object {
         /**
          * Abre a recontagem da conferência na revisão informada, sem ultrapassar o lote menos os kits com terceiros
-         * ([capacity]) nem somar mais do que o roteiro terminou sem conferência ([unchecked]), como a conferência; cada recusa
-         * diz o motivo.
+         * ([capacity]); cada recusa diz o motivo.
          */
         fun open(
             line: ReceiptRevision,
@@ -305,17 +310,12 @@ data class KitRecount(
             receivedTotal: Long,
             capacity: Long,
             available: Long,
-            unchecked: Long = Long.MAX_VALUE,
         ): KitRecount {
             val delta = counted - line.effective
             ensureNoConflict(line.revision == revision) { "Esta conferência já foi corrigida; consulte a revisão atual" }
             ensureNoConflict(delta != 0) { "A quantidade recontada é igual à vigente desta conferência" }
             ensureNoConflict(receivedTotal + delta <= capacity) {
                 "A correção passa do lote da OS: as conferências somariam ${receivedTotal + delta} de no máximo $capacity unidades"
-            }
-            ensureNoConflict(delta <= maxOf(0, unchecked)) {
-                "A correção passa do que a última etapa do roteiro terminou: as conferências somariam ${receivedTotal + delta} de no " +
-                    "máximo ${receivedTotal + maxOf(0, unchecked)} unidades. Aponte antes a produção que falta"
             }
             val state = if (available + delta < 0) RecountState.PENDING else RecountState.APPLIED
             return KitRecount(line.id, revision, line.effective, counted, reason, state, null)

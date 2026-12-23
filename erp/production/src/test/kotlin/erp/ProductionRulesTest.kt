@@ -676,12 +676,12 @@ class ProductionRulesTest {
         )
         assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
         // Achado 13 do manual: como a conferência, a correção não soma mais do que a última etapa terminou; para menos, sempre cabe.
-        assertEquals(1, KitRecount.open(line, 2, 9, "Achados", 8, 10, 0, unchecked = 1).delta)
-        assertEquals(-1, KitRecount.open(line, 2, 7, "Quebra", 8, 10, 1, unchecked = -1).delta)
+        raised.requireFinished(8, unchecked = 1)
+        held.requireFinished(8, unchecked = -1)
         assertEquals(
             "A correção passa do que a última etapa do roteiro terminou: as conferências somariam 9 de no máximo 8 unidades. " +
                 "Aponte antes a produção que falta",
-            conflict { KitRecount.open(line, 2, 9, "Acima", 8, 10, 0, unchecked = 0) }.message,
+            conflict { raised.requireFinished(8, unchecked = 0) }.message,
         )
         assertEquals(RecountState.PENDING, RecountState.parse("pending"))
         assertEquals("Estado da correção inválido", assertThrows<DomainError.Invalid> { RecountState.parse("open") }.message)

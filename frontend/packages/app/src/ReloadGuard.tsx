@@ -26,8 +26,8 @@ export function useUnsavedEdits() {
   };
   /** O cliente [api] da tela, que devolve o formulário enviado aos não salvos quando a gravação dele falha. */
   const guarded = useCallback((api: ApiClient): ApiClient => {
-    return async (path, method = "GET", body, signal) => {
-      if (method === "GET") return api(path, method, body, signal);
+    return async (path, method, body, signal) => {
+      if (!method || method === "GET") return api(path, method, body, signal);
       const form = sent.current;
       sent.current = null;
       if (form) edited.current.delete(form);

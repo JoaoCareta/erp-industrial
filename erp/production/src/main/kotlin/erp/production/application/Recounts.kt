@@ -96,16 +96,17 @@ class RecountService(
         finished.lock(plant, order.productId)
         redo(plant, order, line, request, actor)?.let { return stored(plant, id, it.id) }
         val capacity = order.receivable(external.outstandingKits(plant, id))
+        val received = lines.sumOf { it.effective.toLong() }
         val recount = KitRecount.open(
             line,
             request.revision,
             request.counted,
             request.reason.text,
-            lines.sumOf { it.effective.toLong() },
+            received,
             capacity,
             finished.balance(plant, order.productId).available,
-            checks.unchecked(plant, order)(RoutingProgress.finished(order, reports.forOrder(plant, id))),
         )
+        recount.requireFinished(received, checks.unchecked(plant, order)(RoutingProgress.finished(order, reports.forOrder(plant, id))))
         recounts.insert(plant, id, key, recount, actor)
         audit(actor, AuditedOperation.KIT_RECOUNT, plant, order, recount, request.reason.text)
         book(plant, order, recount)
