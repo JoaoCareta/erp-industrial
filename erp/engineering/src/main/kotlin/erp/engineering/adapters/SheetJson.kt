@@ -81,18 +81,18 @@ private object PieceLineText : ValueDeserializer<PieceLine>() {
 /** O nome do produto intermediário no corpo gravado, no dono da ficha e em `kind`, e o que ele tinha até 28/12/2026. */
 internal const val INTERMEDIATE_PRODUCT = "intermediateProduct"
 internal const val FORMER_INTERMEDIATE_PRODUCT = "subproduct"
+private const val KIND = "kind"
 
 /** O corpo publicado com o nome anterior, lido com o de hoje: as mesmas chaves, na mesma ordem. O gravado não muda (ADR 0004). */
-internal fun ObjectNode.withCurrentNames(): ObjectNode {
-    if (!has(FORMER_INTERMEDIATE_PRODUCT)) return this
+internal fun ObjectNode.withCurrentNames(): ObjectNode = if (has(FORMER_INTERMEDIATE_PRODUCT)) renamed() else this
+
+private fun currentName(name: String) = if (name == FORMER_INTERMEDIATE_PRODUCT) INTERMEDIATE_PRODUCT else name
+
+private fun ObjectNode.renamed(): ObjectNode {
     val current = objectNode()
-    properties().forEach { (name, value) ->
-        if (name == "kind") {
-            current.put(name, INTERMEDIATE_PRODUCT)
-        } else {
-            current.set(if (name == FORMER_INTERMEDIATE_PRODUCT) INTERMEDIATE_PRODUCT else name, value)
-        }
-    }
+    properties().forEach { (name, value) -> current.set(currentName(name), value) }
+    // Só o valor muda: `put` numa chave que já existe mantém o lugar dela.
+    if (has(KIND)) current.put(KIND, INTERMEDIATE_PRODUCT)
     return current
 }
 
