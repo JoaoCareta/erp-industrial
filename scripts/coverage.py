@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from modules import ROOT, main_roots, modules
+from modules import ROOT, git_ref, main_roots, modules
 
 # Contexto do backend → (pacote em src/main/kotlin enquanto o código mora no erp:app, pastas dos módulos dele depois
 # da divisão). Contexto do front → pacotes em frontend/packages.
@@ -91,11 +91,8 @@ def observations():
 def changes(base):
     if not base:
         return None
-    # Só um nome de ref ou commit: um valor como "--output=x" viraria opção do git.
-    if not re.fullmatch(r"\w[\w./-]*", base, re.ASCII):
-        raise SystemExit(f"--base inválido: {base!r}")
     diff = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-renames", "-U0",
-                                    "--merge-base", base, "--", *ROOTS], text=True, encoding="utf8")
+                                    "--merge-base", git_ref(base), "--", *ROOTS], text=True, encoding="utf8")
     selected = defaultdict(set)
     path = None
     for line in diff.splitlines():

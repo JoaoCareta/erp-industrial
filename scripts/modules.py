@@ -1,4 +1,4 @@
-"""Lista única dos módulos do Gradle para os scripts do harness. Nenhuma lista volta vazia: vazio reprova."""
+"""Lista única dos módulos do Gradle, e a ref do git, para os scripts do harness. Nenhuma lista volta vazia: vazio reprova."""
 import re
 from pathlib import Path
 
@@ -44,3 +44,10 @@ def build_files(root=ROOT):
 def lockfiles(root=ROOT):
     files = [folder / "gradle.lockfile" for folder in (root, *modules(root), root / "build-logic")]
     return present(list(dict.fromkeys(p for p in files if p.is_file())), "gradle.lockfile")
+
+
+def git_ref(value):
+    """O nome de ref ou commit, e só ele: um valor como "--output=x" viraria opção do git."""
+    if not re.fullmatch(r"\w[\w./-]*", value, re.ASCII):
+        raise SystemExit(f"--base inválido: {value!r}")
+    return value

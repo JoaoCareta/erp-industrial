@@ -32,24 +32,43 @@ def inspect(advisory):
     return advisory, level
 
 
-# Os locks dos módulos; o do build-logic (classpath dos plugins do Gradle) fica fora, como antes da divisão.
-coordinates = sorted({s.split("=")[0] for path in lockfiles() if path.parent.name != "build-logic"
-                      for s in path.read_text().splitlines() if s and not s.startswith("#") and ":" in s})
-packages = [c.rsplit(":", 1) for c in coordinates]
-queries = [{"package": {"ecosystem": "Maven", "name": name}, "version": version} for name, version in packages]
-matches = fetch("https://api.osv.dev/v1/querybatch", {"queries": queries})["results"]
-if len(matches) != len(queries):
-    raise RuntimeError("Inventário Maven incompleto")
-advisories = {}
-for coordinate, result in zip(coordinates, matches, strict=True):
-    for issue in result.get("vulns", []):
-        advisories.setdefault(issue["id"], []).append(coordinate)
-with ThreadPoolExecutor(max_workers=8) as pool:
-    levels = dict(pool.map(inspect, advisories))
-Path("reports").mkdir(exist_ok=True)
-report = {i: {"severity": levels[i], "packages": p} for i,p in advisories.items()}
-Path("reports/maven-advisories.json").write_text(json.dumps(report, indent=2))
-critical = [i for i in levels if levels[i] == "CRITICAL"]
-print(f"{len(packages)} dependências Maven consultadas; {len(critical)} avisos críticos.")
-if critical:
-    raise SystemExit(", ".join(critical))
+def vulnerabilities(queries):
+    """Os identificadores dos avisos de cada consulta, seguindo `next_page_token` até a última página de todas."""
+    found = [[] for _ in queries]
+    pending = list(enumerate(queries))
+    while pending:
+        results = fetch("https://api.osv.dev/v1/querybatch", {"queries": [query for _, query in pending]})["results"]
+        if len(results) != len(pending):
+            raise RuntimeError("Inventário Maven incompleto")
+        following = []
+        for (index, query), result in zip(pending, results, strict=True):
+            found[index].extend(issue["id"] for issue in result.get("vulns", []))
+            if result.get("next_page_token"):
+                following.append((index, {**query, "page_token": result["next_page_token"]}))
+        pending = following
+    return found
+
+
+def main():
+    # Os locks dos módulos; o do build-logic (classpath dos plugins do Gradle) fica fora, como antes da divisão.
+    coordinates = sorted({s.split("=")[0] for path in lockfiles() if path.parent.name != "build-logic"
+                          for s in path.read_text().splitlines() if s and not s.startswith("#") and ":" in s})
+    packages = [c.rsplit(":", 1) for c in coordinates]
+    queries = [{"package": {"ecosystem": "Maven", "name": name}, "version": version} for name, version in packages]
+    advisories = {}
+    for coordinate, issues in zip(coordinates, vulnerabilities(queries), strict=True):
+        for issue in issues:
+            advisories.setdefault(issue, []).append(coordinate)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        levels = dict(pool.map(inspect, advisories))
+    Path("reports").mkdir(exist_ok=True)
+    report = {i: {"severity": levels[i], "packages": p} for i, p in advisories.items()}
+    Path("reports/maven-advisories.json").write_text(json.dumps(report, indent=2))
+    critical = [i for i in levels if levels[i] == "CRITICAL"]
+    print(f"{len(packages)} dependências Maven consultadas; {len(critical)} avisos críticos.")
+    if critical:
+        raise SystemExit(", ".join(critical))
+
+
+if __name__ == "__main__":
+    main()

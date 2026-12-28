@@ -34,7 +34,7 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "${WEB_ORIGIN}/*"
+        "${WEB_ORIGIN}/"
       ],
       "webOrigins": [
         "${WEB_ORIGIN}"
@@ -63,7 +63,8 @@
       "publicClient": false,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
     }
   ],
   "users": [

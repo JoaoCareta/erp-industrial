@@ -18,7 +18,7 @@ services:
       start_period: 180s
       retries: 60
   identity:
-    image: quay.io/keycloak/keycloak:26.6.1@sha256:dea26401d06341095cc4ea9d66896200b55de5ca1daa1d2fcbe58493afa6e0ad
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     command: ["start-dev", "--import-realm"]
     environment:
       ERP_DIRECTORY_SECRET: ${ERP_DIRECTORY_SECRET:-}
@@ -48,7 +48,7 @@ services:
     depends_on:
       db: {condition: service_healthy}
   web:
-    image: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+    image: nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     ports: ["127.0.0.1:${WEB_PORT:-18080}:80"]
     volumes:
       - ./frontend/dist:/usr/share/nginx/html:ro

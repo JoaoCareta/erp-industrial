@@ -3,18 +3,34 @@ import json
 import os
 import subprocess
 
+QUERY = """query($owner: String!, $name: String!, $oid: GitObjectID!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    object(oid: $oid) {
+      ... on Commit {
+        associatedPullRequests(first: 100, after: $endCursor) {
+          nodes { merged baseRefName baseRepository { nameWithOwner } mergeCommit { oid } }
+          pageInfo { hasNextPage endCursor }
+        }
+      }
+    }
+  }
+}"""
+
 
 def is_merged_release(repository, branch, sha):
-    endpoint = f"repos/{repository}/commits/{sha}/pulls?per_page=100"
+    owner, name = repository.split("/")
     pages = json.loads(subprocess.check_output([
-        "gh", "api", "--paginate", "--slurp", "-H", "X-GitHub-Api-Version: 2022-11-28", endpoint,
+        "gh", "api", "graphql", "--paginate", "--slurp", "-f", "query=" + QUERY,
+        "-f", "owner=" + owner, "-f", "name=" + name, "-f", "oid=" + sha,
     ]))
+    # O commit que não existe volta como nulo e para aqui com erro: sem resposta não há deploy.
+    pulls = [pull for page in pages for pull in page["data"]["repository"]["object"]["associatedPullRequests"]["nodes"]]
     return any(
-        pull["merged_at"] is not None
-        and pull["merge_commit_sha"] == sha
-        and pull["base"]["ref"] == branch
-        and pull["base"]["repo"]["full_name"] == repository
-        for page in pages for pull in page
+        pull["merged"]
+        and pull["mergeCommit"]["oid"] == sha
+        and pull["baseRefName"] == branch
+        and pull["baseRepository"]["nameWithOwner"] == repository
+        for pull in pulls
     )
 
 

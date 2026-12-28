@@ -2,8 +2,9 @@ import os
 import stat
 import tempfile
 import unittest
+from http.client import BadStatusLine, IncompleteRead, RemoteDisconnected
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import rotate_secrets
 from rotate_secrets import RotationError, rotate
@@ -88,6 +89,19 @@ class RotateSecretsTest(unittest.TestCase):
             rotate_secrets.ready({"service": "erp-api"}, opener=opener)
             rotate_secrets.ready({"service": "erp-keycloak"}, opener=opener)
         self.assertEqual(["http://127.0.0.1:8080/api/ready", "http://127.0.0.1:8180/auth/realms/industrial"], urls)
+
+    def test_a_service_that_hangs_up_while_starting_is_awaited(self):
+        failures = [RemoteDisconnected("fechou"), BadStatusLine("lixo"), IncompleteRead(b""), OSError("recusada")]
+
+        def opener(url, timeout):
+            if failures:
+                raise failures.pop(0)
+            up = MagicMock(status=200)
+            up.__enter__.return_value = up
+            return up
+        with patch.object(rotate_secrets, "API_ENV", str(self.api)):
+            rotate_secrets.ready({"service": "erp-api"}, sleep=lambda seconds: None, opener=opener)
+        self.assertEqual([], failures)
 
     def test_a_refused_change_touches_no_file(self):
         with self.assertRaises(RotationError):

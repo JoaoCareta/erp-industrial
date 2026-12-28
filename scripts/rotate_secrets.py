@@ -16,6 +16,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from http.client import HTTPException
 
 HOME = os.path.expanduser("~")
 API_ENV = os.path.join(HOME, "erp-runtime/config/api.env")
@@ -108,7 +109,7 @@ def ready(target, wait=120, sleep=time.sleep, now=time.monotonic, opener=urllib.
             with opener(url, timeout=5) as response:
                 if response.status == 200:
                     return
-        except OSError:
+        except (OSError, HTTPException):  # recusa de conexão ou resposta cortada: o serviço ainda está subindo
             pass
         sleep(3)
     raise RotationError("%s não voltou em %d s" % (target["service"], wait))

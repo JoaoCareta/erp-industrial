@@ -12,8 +12,10 @@ import argparse
 import gzip
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -51,7 +53,17 @@ def set_active(group, active, run=subprocess.run):
     return rows[0][0] != "0"
 
 
-def export(group, run=subprocess.run, folder=EXPORTS, now=time.strftime):
+def dump(command, env, out, popen):
+    """Copia a saída aos poucos; o erro vai para um arquivo, porque um cano cheio que ninguém lê pararia o mariadb-dump."""
+    with tempfile.TemporaryFile() as errors:
+        with popen(command, env=env, stdout=subprocess.PIPE, stderr=errors) as process:
+            shutil.copyfileobj(process.stdout, out)
+        if process.returncode != 0:
+            errors.seek(0)
+            raise OffboardError("a exportação falhou: " + errors.read().decode(errors="replace").strip())
+
+
+def export(group, run=subprocess.run, folder=EXPORTS, now=time.strftime, popen=subprocess.Popen):
     """Uma passada do mariadb-dump por chave: as tabelas com group_id e as com plant_id das fábricas do grupo."""
     # ponytail: tabelas ligadas ao cliente só por outra chave (ex.: access_team_right, pela equipe) ficam de fora.
     plants = [row[0] for row in query("select id from plant where group_id='%s';" % group, run)]
@@ -64,16 +76,17 @@ def export(group, run=subprocess.run, folder=EXPORTS, now=time.strftime):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = folder / ("%s-%s.sql.gz" % (group, now("%Y%m%d-%H%M%S")))
     descriptor = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb") as out:
-        for tables, where in ((by_group, "group_id='%s'" % group),
-                              (by_plant, "plant_id in (%s)" % ",".join("'%s'" % p for p in plants))):
-            if not tables or (tables is by_plant and not plants):
-                continue
-            result = run(["mariadb-dump", *options, "--single-transaction", "--no-create-info", "--skip-triggers",
-                          "--where=" + where, name, *tables], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            if result.returncode != 0:
-                raise OffboardError("a exportação falhou: " + result.stderr.decode(errors="replace").strip())
-            out.write(result.stdout)
+    try:
+        with os.fdopen(descriptor, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb") as out:
+            for tables, where in ((by_group, "group_id='%s'" % group),
+                                  (by_plant, "plant_id in (%s)" % ",".join("'%s'" % p for p in plants))):
+                if not tables or (tables is by_plant and not plants):
+                    continue
+                dump(["mariadb-dump", *options, "--single-transaction", "--no-create-info", "--skip-triggers",
+                      "--where=" + where, name, *tables], env, out, popen)
+    except BaseException:
+        target.unlink()  # exportação pela metade passaria por completa
+        raise
     return target
 
 

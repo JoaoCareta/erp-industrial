@@ -1,4 +1,6 @@
 import gzip
+import subprocess
+import sys
 import tempfile
 import unittest
 from argparse import Namespace
@@ -62,12 +64,12 @@ class TenantScriptsTest(unittest.TestCase):
             return Completed(outputs.pop(0) if outputs else b"")
         return run
 
-    def onboard(self, keycloak, checks):
+    def onboard(self, keycloak, checks, run=None):
         args = Namespace(group="acme", name="Acme O'Brien", plant="acme-sp", plant_name="São Paulo", host="acme.example.com",
                          admin_login="ana", admin_name="Ana Souza", admin_email="ana@acme.example.com",
                          issuer_base=None, server="http://127.0.0.1:38081/auth")
         return onboard_tenant.onboard(args, keycloak.admin("master"), keycloak.admin, lambda *a: checks.append(a),
-                                      run=self.run_fake(), secrets_dir=self.root / "tenants")
+                                      run=run or self.run_fake(), secrets_dir=self.root / "tenants")
 
     def test_onboarding_twice_creates_the_realm_and_the_first_administrator_once(self):
         keycloak, checks = FakeKeycloak(), []
@@ -77,7 +79,8 @@ class TenantScriptsTest(unittest.TestCase):
         realm = keycloak.realms[0]
         self.assertEqual(1, len(keycloak.realms))
         self.assertEqual(("acme", "Acme O'Brien"), (realm["realm"], realm["displayName"]))
-        self.assertEqual(["https://acme.example.com/*"], realm["clients"][0]["redirectUris"])
+        self.assertEqual(["https://acme.example.com/"], realm["clients"][0]["redirectUris"])
+        self.assertIn("kc-admin-api", realm["clients"][1]["defaultClientScopes"])
         secret = (self.root / "tenants" / "acme.secret").read_text(encoding="utf-8").strip()
         self.assertEqual(secret, realm["clients"][1]["secret"])
         self.assertNotIn("roles", realm)
@@ -95,6 +98,18 @@ class TenantScriptsTest(unittest.TestCase):
                       b"openid-connect/certs','acme','acme.example.com')", sql)
         self.assertIn(b"values('acme-sp',", sql.split(b"user_policy")[1])
         self.assertEqual(self.calls[0][1], self.calls[1][1])
+        # As cinco linhas são conferidas entre a gravação e o commit; a diferença interrompe com o nome da tabela.
+        written, checked = sql.split(b"delimiter //")
+        for table in (b"business_group", b"plant", b"tenant", b"account", b"user_policy"):
+            self.assertIn(b"insert ignore into " + table + b"(", written)
+            self.assertIn(b"from " + table + b" where ", checked)
+        self.assertNotIn(b"commit;", written)
+        self.assertLess(checked.index(b"signal sqlstate '45000'"), checked.index(b"commit;"))
+
+    def test_a_refused_onboarding_says_the_realm_stays_in_keycloak(self):
+        refused = Namespace(returncode=1, stdout=b"", stderr=b"ERROR 1644 (45000): dados diferentes")
+        with self.assertRaisesRegex(onboard_tenant.SetupError, "dados diferentes.*O realm acme continua no Keycloak"):
+            self.onboard(FakeKeycloak(), [], run=lambda *a, **k: refused)
 
     def test_suspending_changes_only_an_active_client_and_reports_an_unknown_one(self):
         self.assertTrue(offboard_tenant.set_active("acme", False, self.run_fake([b"1\t1\n"])))
@@ -103,10 +118,26 @@ class TenantScriptsTest(unittest.TestCase):
         with self.assertRaises(offboard_tenant.OffboardError):
             offboard_tenant.set_active("ninguem", False, self.run_fake([b"0\t0\n"]))
 
+    def export(self, *programs):
+        """Exporta o grupo acme; cada programa Python faz o papel de um mariadb-dump, num processo de verdade."""
+        programs = list(programs)
+        run = self.run_fake([b"acme-sp\n", b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
+
+        def popen(command, **kwargs):
+            self.calls.append((command, None, kwargs["env"]["MYSQL_PWD"]))
+            return subprocess.Popen([sys.executable, "-c", "import sys\n" + programs.pop(0)], **kwargs)
+        return offboard_tenant.export("acme", run, self.root / "exports", lambda fmt: "20261203", popen)
+
+    def test_a_failed_export_leaves_no_file_and_a_long_complaint_does_not_block_it(self):
+        complaint = "sys.stderr.write('x' * 500000 + ' acesso negado')\n"
+        with self.assertRaisesRegex(offboard_tenant.OffboardError, "acesso negado"):
+            self.export("print('-- grupo')", complaint + "print('y' * 500000)\nsys.exit(2)")
+        self.assertEqual([], list((self.root / "exports").iterdir()))
+        with gzip.open(str(self.export("print('-- grupo')", complaint + "print('y' * 500000)"))) as exported:
+            self.assertEqual(500000, exported.read().count(b"y"))
+
     def test_the_export_takes_the_rows_of_the_group_and_of_its_plants(self):
-        run = self.run_fake([b"acme-sp\n", b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n",
-                             b"-- grupo\n", b"-- fabrica\n"])
-        target = offboard_tenant.export("acme", run, self.root / "exports", lambda fmt: "20261203")
+        target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", "sys.stdout.buffer.write(b'-- fabrica\\n')")
         dumps = [call[0] for call in self.calls[2:]]
         self.assertEqual(["--where=group_id='acme'", "erp", "account", "plant"], dumps[0][-4:])
         self.assertEqual(["--where=plant_id in ('acme-sp')", "erp", "user_policy"], dumps[1][-3:])

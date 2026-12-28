@@ -1,3 +1,4 @@
+/* A marca fica no container do PatternFly 5, com a margem e as colunas do desenho aprovado. */
 .login-pf, .login-pf body {
   background: #0b1926;
   color: #edf4fa;
@@ -5,43 +6,41 @@
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
-/* The right panel uses the cutting station drawing from the approved reference. */
-.login-pf-page {
+.login-pf {
+  --pf-v5-global--FontFamily--text: "Segoe UI", system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: "Segoe UI", system-ui, sans-serif;
+  --pf-v5-global--link--Color: #a5cfff;
+  --pf-v5-global--link--Color--hover: #a5cfff;
+  --pf-v5-global--danger-color--100: #ffb9ae;
+}
+
+.pf-v5-c-login {
   --gutter: clamp(24px, 5vw, 96px);
   min-height: 100svh;
   padding: var(--gutter);
   display: grid;
   align-content: center;
+  justify-content: start;
   grid-template-columns: minmax(0, 1fr);
+}
+
+.pf-v5-c-login__container {
+  display: grid;
+  width: 100%;
+  max-width: 34rem;
+  padding: 0;
+  grid-template: "header" "main" / minmax(0, 1fr);
   row-gap: clamp(32px, 7vh, 80px);
 }
 
-/* O PatternFly afasta a marca 15 px no celular; aqui ela fica na margem do título. */
-.login-pf-page #kc-header {
-  margin: 0;
-  padding: 0;
-  text-align: left;
-}
-
+#kc-header { margin: 0; padding: 0; }
 #kc-header #kc-header-wrapper {
-  padding: 0;
-  color: #f2f6fb;
+  color: #f2f6fb !important;
   font-size: 1.45rem;
   font-weight: 730;
   letter-spacing: -.025em;
+  text-align: left;
   text-transform: none;
-  white-space: normal;
-}
-
-.login-pf-page .card-pf {
-  background: transparent;
-  color: inherit;
-  padding: 0;
-  margin: 0;
-  width: 100%;
-  max-width: 34rem;
-  border: 0;
-  box-shadow: none;
 }
 
 #kc-header-wrapper small {
@@ -53,53 +52,78 @@
   text-transform: uppercase;
 }
 
-.login-pf-page .login-pf-header { text-align: left; }
-.login-pf-page #kc-page-title {
-  margin: 0 0 1.4rem;
+.pf-v5-c-login__main {
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.pf-v5-c-login__main-header { padding: 0; border: 0; }
+.pf-v5-c-login__main-body, .pf-v5-c-login__main-footer { padding: 0; }
+.pf-v5-c-login__main-footer > :last-child { margin-bottom: 0; }
+
+#kc-page-title {
+  margin: 0 0 2.6rem;
   color: #f2f6fb;
   font-weight: 680;
   font-size: clamp(1.9rem, 3.7vw, 3.4rem);
   line-height: 1.09;
   letter-spacing: -.045em;
-  text-align: left;
 }
 
-.login-pf-page label { margin-bottom: 8px; color: #d8e6f0; }
-.login-pf-page .pf-c-form__helper-text { display: block; margin-top: 8px; }
-/* A senha e o botão de exibir formam um campo só, sem o branco do PatternFly aparecendo nos cantos. */
-.login-pf-page .pf-c-input-group { background: transparent; }
-.login-pf-page .pf-c-form-control,
-.login-pf-page .pf-c-input-group .pf-c-button {
+.pf-v5-c-login .pf-v5-c-form__label-text { color: #d8e6f0; font-weight: 400; }
+
+/* A senha e o botão de exibir formam um campo só: cada um com a sua borda, sem a linha dupla do PatternFly. */
+.pf-v5-c-login .pf-v5-c-form-control,
+.pf-v5-c-login .pf-v5-c-input-group .pf-v5-c-button {
   height: 3rem;
+  align-items: center;
   border: 1px solid #345068;
   border-radius: 4px;
   background: #152c3f;
   color: #f2f6fb;
 }
-.login-pf-page .pf-c-input-group .pf-c-button::after { border: 0; }
-.login-pf-page .pf-c-input-group .pf-c-form-control { border-radius: 4px 0 0 4px; }
-.login-pf-page .pf-c-input-group .pf-c-button { border-radius: 0 4px 4px 0; }
-.login-pf-page #kc-login {
+.pf-v5-c-login .pf-v5-c-form-control::before,
+.pf-v5-c-login .pf-v5-c-form-control::after,
+.pf-v5-c-login .pf-v5-c-input-group .pf-v5-c-button::after { border: 0; }
+.pf-v5-c-login .pf-v5-c-form-control > input { height: 100%; outline: 0; }
+.pf-v5-c-login .pf-v5-c-input-group .pf-v5-c-form-control { border-radius: 4px 0 0 4px; }
+.pf-v5-c-login .pf-v5-c-input-group .pf-v5-c-button { margin-left: -1px; border-radius: 0 4px 4px 0; }
+
+.pf-v5-c-login .pf-v5-c-button.pf-m-primary {
   min-height: 3rem;
-  border: 0;
   border-radius: 5px;
   background: #ffc000;
   color: #101a21;
   font-weight: 700;
 }
-.login-pf-page #kc-login:hover { background: #ffd143; }
-.login-pf-page #kc-login:active { background: #efad00; }
-.login-pf-page a { color: #a5cfff; }
-.login-pf-page :focus-visible { position: relative; z-index: 1; outline: 3px solid #ffc000; outline-offset: 3px; }
-.login-pf-page .pf-c-form__helper-text.pf-m-error { color: #ffb9ae; }
-.login-pf-page #kc-info-wrapper { background: #142b3d; color: #edf4fa; }
+.pf-v5-c-login .pf-v5-c-button.pf-m-primary:hover { background: #ffd143; }
+.pf-v5-c-login .pf-v5-c-button.pf-m-primary:active { background: #efad00; }
+.pf-v5-c-login .pf-v5-c-button.pf-m-secondary { color: #a5cfff; }
+.pf-v5-c-login .pf-v5-c-button.pf-m-secondary::after { border-color: #345068; }
+
+/* O campo mostra o foco na própria moldura, que é o span em volta do input. */
+.pf-v5-c-login :focus-visible,
+.pf-v5-c-login .pf-v5-c-form-control:focus-within {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid #ffc000;
+  outline-offset: 3px;
+}
+.pf-v5-c-login .pf-v5-c-form-control > input:focus-visible { outline: 0; }
+
+.pf-v5-c-login .kc-feedback-text.pf-m-error { color: #ffb9ae; }
+.pf-v5-c-login .pf-v5-c-helper-text__item:has(a) { margin-inline-start: auto; }
+.pf-v5-c-login .instruction { margin-bottom: 1.4rem; }
+.pf-v5-c-login #kc-info { padding: 1rem 1.25rem; background: #142b3d; }
+.pf-v5-c-login #kc-info-wrapper > span { color: #edf4fa !important; }
 
 @media (min-width: 780px) {
-  .login-pf-page {
+  .pf-v5-c-login {
     position: relative;
     grid-template-columns: minmax(0, calc(46vw - 2 * var(--gutter)));
   }
-  .login-pf-page::after {
+  .pf-v5-c-login::after {
     content: "";
     position: absolute;
     inset: 0 0 0 46%;
@@ -111,13 +135,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .login-pf-page #kc-header, .login-pf-page .card-pf, .login-pf-page::after {
+  #kc-header, .pf-v5-c-login__main, .pf-v5-c-login::after {
     animation: station-appear 320ms cubic-bezier(.2,.75,.25,1) backwards;
   }
-  .login-pf-page .card-pf { animation-delay: 60ms; }
-  .login-pf-page::after { animation-delay: 100ms; }
-  .login-pf-page .pf-c-alert { animation: station-appear 170ms ease-out; }
-  .login-pf-page #kc-login, .login-pf-page .pf-c-form-control {
+  .pf-v5-c-login__main { animation-delay: 60ms; }
+  .pf-v5-c-login::after { animation-delay: 100ms; }
+  .pf-v5-c-login .pf-v5-c-alert { animation: station-appear 170ms ease-out; }
+  .pf-v5-c-login .pf-v5-c-button.pf-m-primary, .pf-v5-c-login .pf-v5-c-form-control {
     transition: background-color 150ms ease-out, border-color 150ms ease-out;
   }
 }

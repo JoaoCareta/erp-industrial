@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from configure_directory import (ADMIN_ROLE, BROWSER_FLOW, CLIENT, FLOWS, HARDENING, RESET_FLOW, SETTINGS, SetupError, configure,
-                                 endpoints, expected_shape, flow_shape, Kcadm, smtp_settings)
+from configure_directory import (ADMIN_ROLE, ADMIN_SCOPE, BROWSER_FLOW, CLIENT, FLOWS, HARDENING, RESET_FLOW, SETTINGS, SetupError,
+                                 configure, endpoints, expected_shape, flow_shape, Kcadm, smtp_settings, write_private)
 
 
 class Realm:
@@ -26,6 +26,9 @@ class Realm:
         self.top = ["browser"]
         self.configs = {}
         self.ids = 0
+        self.version = "26.8.4"
+        self.scopes = [{"id": "profile-id", "name": "profile"}, {"id": "admin-scope-id", "name": ADMIN_SCOPE}]
+        self.client_scopes = [{"id": "profile-id", "name": "profile"}]
 
     def new_id(self):
         self.ids += 1
@@ -89,6 +92,15 @@ class Realm:
             return
         if path == "identity-provider/instances":
             return self.idps
+        if path == "serverinfo":
+            return {"systemInfo": {"version": self.version}}
+        if path == "client-scopes":
+            return self.scopes
+        if path == "clients/dedicated-id/default-client-scopes":
+            return self.client_scopes
+        if path == "clients/dedicated-id/default-client-scopes/admin-scope-id" and command == "update":
+            self.client_scopes = self.client_scopes + [self.scopes[1]]
+            return
         if path == "realms/industrial":
             if command == "get":
                 return self.settings.copy()
@@ -211,7 +223,7 @@ class DirectorySetupTest(unittest.TestCase):
         self.realm.clients[CLIENT] = dict(SETTINGS, id="dedicated-id", secret=prior)
         self.realm.roles = [{"id": "manage-id", "name": "manage-users"}]
         self.run_setup()
-        setup = [write for write in self.realm.writes if not write[1].startswith(("authentication/", "roles"))]
+        setup = [write for write in self.realm.writes if not write[1].startswith(("authentication/", "roles", "clients/"))]
         self.assertEqual([("update", "users/profile"), ("update", "realms/industrial"), ("update", "realms/industrial")], setup)
         self.assertEqual(HARDENING, {key: self.realm.settings[key] for key in HARDENING})
         writes = self.realm.writes.copy()
@@ -293,6 +305,54 @@ class DirectorySetupTest(unittest.TestCase):
             with self.assertRaises(SetupError) as failure:
                 smtp_settings(bad)
             self.assertNotIn("s3gredo", str(failure.exception))
+
+    def test_password_recovery_needs_a_server_with_the_reset_link_fix(self):
+        smtp = {"host": "smtp.example.test"}
+        for version in ("26.0.0", "26.4.14", "26.5.0", "26.5.9", "26.6.5", "26.7.0", "26.7.1", "25.0.6", "9.9.9", "", None, "nightly",
+                        "26.8", "26.7.2-SNAPSHOT"):
+            with self.subTest(version=version):
+                self.realm.version = version
+                with self.assertRaisesRegex(SetupError, "Esqueceu sua senha"):
+                    self.run_setup(smtp=smtp)
+                self.assertFalse(self.realm.writes)
+                self.assertNotIn("resetPasswordAllowed", self.realm.settings)
+        for version in ("26.4.15", "26.4.20", "26.6.6", "26.7.2", "26.8.4", "26.10.0", "27.0.0"):
+            with self.subTest(version=version):
+                self.realm = Realm()
+                self.folder = Path(tempfile.mkdtemp(dir=self.temp.name))
+                self.realm.version = version
+                self.run_setup(smtp=smtp)
+                self.assertTrue(self.realm.settings["resetPasswordAllowed"])
+
+    def test_without_the_mailbox_an_older_server_is_still_configured(self):
+        self.realm.version = "26.6.1"
+        self.run_setup()
+        self.assertNotIn("resetPasswordAllowed", self.realm.settings)
+
+    def test_the_service_client_gets_the_admin_api_scope_when_the_server_has_it(self):
+        assign = ("update", "clients/dedicated-id/default-client-scopes/admin-scope-id")
+        self.run_setup()
+        self.assertEqual(1, self.realm.writes.count(assign))
+        self.run_setup()
+        self.assertEqual(1, self.realm.writes.count(assign))
+        self.realm = Realm()
+        self.folder = Path(tempfile.mkdtemp(dir=self.temp.name))
+        self.realm.scopes = self.realm.scopes[:1]
+        self.run_setup()
+        self.assertNotIn(assign, self.realm.writes)
+
+    def test_a_private_file_held_for_an_instant_is_still_written(self):
+        held = [PermissionError("aberto por outro processo")]
+        real = os.replace
+
+        def replace(source, target):
+            if held:
+                raise held.pop()
+            real(source, target)
+
+        with tempfile.TemporaryDirectory() as folder, patch("configure_directory.os.replace", replace):
+            write_private(Path(folder) / "segredo", "x\n")
+            self.assertEqual(["segredo"], os.listdir(folder))
 
     def test_endpoint_mapping_and_commands_never_put_secret_in_argv(self):
         self.assertEqual("https://mundoeduk.lufan.com.br/auth/realms/industrial",

@@ -15,6 +15,8 @@ REPO = "JoaoCareta/erp-industrial"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
 # No status filter: GitHub can leave a running deployment out of the filtered list. eligible() checks the status.
 RUNS = "workflows/verify.yml/runs?event=push&branch=master&per_page=10"
+# Sem versão pedida, a resposta muda sozinha quando o GitHub encerra a mais antiga.
+API_VERSION = "2026-03-10"
 STORE = Path.home() / ".local/share/erp-industrial"
 CONFIG = Path.home() / ".config/erp-industrial"
 
@@ -31,7 +33,7 @@ def api(path, token):
             re.fullmatch(r"artifacts/[1-9]\d*/zip", path, re.ASCII)
             or re.fullmatch(r"runs/[1-9]\d*/artifacts\?per_page=100", path, re.ASCII)):
         raise ValueError("Unexpected Actions API route.")
-    request = Request(API + path, headers={"User-Agent": "ERP-Industrial-Deployment/1.0"})
+    request = Request(API + path, headers={"User-Agent": "ERP-Industrial-Deployment/1.0", "X-GitHub-Api-Version": API_VERSION})
     # The signed artifact redirect goes to storage. Only GitHub receives this credential.
     request.add_unredirected_header("Authorization", "Bearer " + token)
     return build_opener(SecureRedirect()).open(request, timeout=60)
