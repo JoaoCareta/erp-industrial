@@ -16,7 +16,7 @@ import {
   type EntryValues,
   type Raw,
 } from "./entryValues";
-import { formText } from "./forms";
+import { formText, resetForm } from "./forms";
 import { StatusLine } from "./StatusLine";
 import { useKeptFocus } from "./useKeptFocus";
 
@@ -144,7 +144,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const hint = preview?.(values, pending?.payload ?? pending?.values);
   const shownFields = fieldsShown(fields, pending, values);
   function confirmed(form: HTMLFormElement, intent: Intent) {
-    form.reset();
+    resetForm(form, shownFields);
     setRefusals([]);
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();

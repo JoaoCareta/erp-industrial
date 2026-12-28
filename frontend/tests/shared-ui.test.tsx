@@ -183,6 +183,42 @@ test("a busca de itens diz que abriu, conta os achados e fecha com Esc, só ela"
   document.removeEventListener("keydown", outside);
 });
 
+/** Padrão de combobox do W3C: a seta entra na lista, e a escolha fecha a lista e devolve o foco ao campo. */
+test("a busca de itens anda com as setas, e a escolha devolve o foco ao campo", () => {
+  const items = ["Chapa", "Chapéu"].map((name, i) => ({ id: "m" + i, value: { code: "M" + i, name, active: true } }));
+  const choose = vi.fn();
+  render(<ItemSearch label="Item" items={items} id="" choose={choose} />);
+  const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Item" });
+  const press = (key: string) => {
+    fireEvent.keyDown(checkNotNull(document.activeElement, "campo com o foco"), { key });
+    return document.activeElement?.textContent;
+  };
+  input.focus();
+  // Fora da lista, a seta para cima é a do próprio campo.
+  expect(fireEvent.keyDown(input, { key: "ArrowUp" })).toBe(true);
+  press("ArrowDown");
+  expect(input.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(input);
+  expect(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp"].map(press)).toEqual([
+    "M0 · Chapa",
+    "M1 · Chapéu",
+    "M1 · Chapéu",
+    "M0 · Chapa",
+  ]);
+  press("ArrowUp");
+  expect(document.activeElement).toBe(input);
+  press("ArrowDown");
+  fireEvent.click(checkNotNull(document.activeElement, "item com o foco"));
+  expect(choose).toHaveBeenCalledWith("m0");
+  expect(input.value).toBe("M0 · Chapa");
+  expect(input.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(input);
+  // Sem nada encontrado, a seta não tem para onde ir.
+  fireEvent.change(input, { target: { value: "zzz" } });
+  press("ArrowDown");
+  expect(document.activeElement).toBe(input);
+});
+
 /** Ponto 13: o aviso que nasce junto com a região pode não ser lido. Vale para toda tela, e não só para as de hoje. */
 test("nenhuma tela monta a região de aviso só quando há mensagem", () => {
   const packages = resolve(import.meta.dirname, "../packages");

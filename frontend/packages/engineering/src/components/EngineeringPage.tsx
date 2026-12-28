@@ -92,12 +92,16 @@ export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<P
     [typedSteps],
   );
   const opener = useRef<Element | null>(null);
+  const focused = useRef<Element | null>(null);
   const confirmation = useRef<HTMLDivElement>(null);
   const loading = notice === LOADING;
-  // Fechado o painel, o foco volta ao botão que o abriu, depois que a tela deixa de estar carregando.
+  // Fechado o painel, o foco volta ao botão que o abriu, depois que a tela deixa de estar carregando. Sem painel, volta a quem o
+  // tinha: a tela desabilitada enquanto carrega larga o foco no alto da página.
   useEffect(() => {
     if (catalog || loading) return;
-    if (opener.current instanceof HTMLElement) opener.current.focus();
+    const lost = document.activeElement === document.body ? focused.current : null;
+    const back = opener.current ?? lost;
+    if (back instanceof HTMLElement) back.focus();
     opener.current = null;
   }, [catalog, loading]);
   // O erro da gravação volta ao painel; a releitura do catálogo segue o aviso da página.
@@ -143,7 +147,13 @@ export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<P
         <div ref={confirmation} tabIndex={-1}>
           <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
         </div>
-        <fieldset className="engineering-workspace" disabled={loading}>
+        <fieldset
+          className="engineering-workspace"
+          disabled={loading}
+          onFocus={(event) => {
+            focused.current = event.target;
+          }}
+        >
           {catalog && (
             <CatalogPanel
               all={all}

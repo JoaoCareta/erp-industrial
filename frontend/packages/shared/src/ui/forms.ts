@@ -20,3 +20,15 @@ export const quiet = (refused: boolean) => (e: SyntheticEvent<HTMLInputElement>)
   e.preventDefault();
   e.currentTarget.focus();
 };
+
+/**
+ * Volta o formulário aos valores iniciais. O `reset` devolve a lista ao valor com que ela montou, que depois de uma recarga é
+ * o do envio guardado, já confirmado: ela volta ao inicial do campo.
+ */
+export function resetForm(form: HTMLFormElement, fields: { name: string; defaultValue?: string }[]) {
+  form.reset();
+  for (const { name, defaultValue } of fields) {
+    const input = form.elements.namedItem(name);
+    if (input instanceof HTMLSelectElement) input.value = defaultValue ?? "";
+  }
+}

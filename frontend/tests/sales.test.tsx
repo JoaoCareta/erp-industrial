@@ -128,6 +128,10 @@ test("leva a negociação a Vendas e reenvia a mesma intenção após perder a r
   await waitFor(() => expect(calls).toHaveLength(2));
   expect(calls[1]).toEqual(calls[0]);
   await waitFor(() => expect(sessionStorage.getItem(saleKey)).toBeNull());
+  // O envio era de antes da recarga: confirmado, as listas não ficam com o item dele para o próximo lançamento.
+  await screen.findByRole("button", { name: "Registrar venda" });
+  for (const field of ["Produto", "Canal"])
+    expect((screen.getByLabelText(field, { exact: true }) as HTMLSelectElement).value).toBe("");
 });
 
 test("reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho", async () => {

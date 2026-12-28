@@ -250,6 +250,8 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
   expect(added.queryByLabelText("Nova etapa")).toBeNull();
   fireEvent.change(added.getByLabelText("Peça do produto"), { target: { value: "tel" } });
   fireEvent.click(added.getByRole("button", { name: "TEL · Telhado" }));
+  // A escolha não remonta a busca: o foco fica no campo, com o texto do item.
+  expect(document.activeElement).toBe(added.getByDisplayValue("TEL · Telhado"));
   fireEvent.change(added.getByLabelText("Quantidade por unidade"), { target: { value: "3" } });
   const old = within(screen.getByRole("group", { name: "Peça 1" }));
   expect(old.getByLabelText("Nova etapa")).toBeTruthy();

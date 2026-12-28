@@ -102,7 +102,6 @@ function BundledFields({
       <TypeSelect item={item} bundle focus={focus} replace={replace} />
       <Refusable missing="Escolha o produto na lista.">
         <ItemSearch
-          key={"product:" + item.productId}
           label="Produto do kit"
           items={all.product.filter((p) => !p.value.isBundle)}
           id={item.productId}
@@ -149,7 +148,7 @@ function PieceOrMaterial(props: Readonly<Props & { item: Piece | MaterialLine; b
       <TypeSelect item={item} bundle={bundle} focus={focus} replace={replace} />
       <Refusable missing={piece ? "Escolha a peça na lista." : "Escolha o item na lista."}>
         <ItemSearch
-          key={piece ? "part:" + item.partId : "material:" + item.materialId}
+          key={piece ? "part" : "material"}
           label={piece ? "Peça do produto" : "Item direto"}
           items={piece ? all.part : all.material}
           id={piece ? item.partId : item.materialId}

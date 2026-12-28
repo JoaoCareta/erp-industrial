@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { counted } from "../domain/plural";
 
 /** Itens que a busca mostra de uma vez. */
@@ -10,7 +10,9 @@ const format = (item: SearchItem) => item.value.code + " · " + item.value.name;
 
 /**
  * Busca por código ou nome entre itens ativos. O campo só é válido com um item escolhido da lista; o [optional] vale também
- * vazio, e apagar o texto desfaz a escolha (`choose("")`). A lista aberta é anunciada com a quantidade, e Esc a fecha.
+ * vazio, e apagar o texto desfaz a escolha (`choose("")`). A lista aberta é anunciada com a quantidade; as setas andam nela,
+ * Enter escolhe, e Esc a fecha. A escolha devolve o foco ao campo. Quando o [id] muda por
+ * fora, o texto acompanha: quem usa a busca não a remonta, o que largaria o foco.
  */
 export function ItemSearch({
   label,
@@ -29,12 +31,29 @@ export function ItemSearch({
 }>) {
   const selected = items.find((item) => item.id === id);
   const [query, setQuery] = useState(selected ? format(selected) : "");
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    setQuery(selected ? format(selected) : "");
+  }
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const listId = useId();
+  useEffect(() => input.current?.setCustomValidity(""), [id]);
   const needle = query.trim().toLocaleLowerCase();
   const found = items.filter((item) => item.value.active && format(item).toLocaleLowerCase().includes(needle));
   const hits = found.slice(0, MAX_HITS);
+  /** Do campo, a seta para baixo abre a lista ou entra nela; do primeiro item, a seta para cima volta ao campo. */
+  function walk(event: React.KeyboardEvent, step: 1 | -1) {
+    const options = Array.from(list.current?.querySelectorAll("button") ?? []);
+    const at = options.findIndex((option) => option === event.target);
+    if (step < 0 && at < 0) return;
+    event.preventDefault();
+    if (!open) setOpen(true);
+    else if (at + step < 0) input.current?.focus();
+    else options[Math.min(at + step, options.length - 1)]?.focus();
+  }
   return (
     <div
       className="item-search"
@@ -42,6 +61,8 @@ export function ItemSearch({
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
       onKeyDown={(event) => {
+        if (event.key === "ArrowDown") walk(event, 1);
+        if (event.key === "ArrowUp") walk(event, -1);
         if (!open || event.key !== "Escape") return;
         // Só a lista fecha: a janela ou o menu em volta não recebem este Esc.
         event.preventDefault();
@@ -79,7 +100,7 @@ export function ItemSearch({
       </label>
       <output className="sr-only">{open && counted(found.length, "item encontrado", "itens encontrados")}</output>
       {open && (
-        <div id={listId} role="dialog" aria-label={"Itens para " + label} className="search-results">
+        <div ref={list} id={listId} role="dialog" aria-label={"Itens para " + label} className="search-results">
           {hits.map((item) => (
             <button
               type="button"
@@ -88,6 +109,7 @@ export function ItemSearch({
                 input.current?.setCustomValidity("");
                 setQuery(format(item));
                 choose(item.id);
+                input.current?.focus();
                 setOpen(false);
               }}
             >

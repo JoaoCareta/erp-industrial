@@ -60,7 +60,6 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
   return (
     <div className="step-material">
       <ItemSearch
-        key={saved?.materialId ?? ""}
         label={field.name}
         items={all.material.filter((m) => !used.has(m.id))}
         id={saved?.materialId ?? ""}

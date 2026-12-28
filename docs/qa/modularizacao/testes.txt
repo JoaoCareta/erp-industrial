@@ -1738,6 +1738,7 @@ ui|tests/sales.test.tsx#só a próxima ação da venda fica em destaque, e as da
 ui|tests/sales.test.tsx#trocar Canal remove o preço negociado e a referência da venda
 ui|tests/sales.test.tsx#trocar Produto remove o preço negociado e a referência da venda
 ui|tests/shared-ui.test.tsx#Atualizar mostra a hora da leitura e o fuso tem nome de gente
+ui|tests/shared-ui.test.tsx#a busca de itens anda com as setas, e a escolha devolve o foco ao campo
 ui|tests/shared-ui.test.tsx#a busca de itens diz que abriu, conta os achados e fecha com Esc, só ela
 ui|tests/shared-ui.test.tsx#a janela que apaga abre com o foco em manter; a comum, no botão que confirma
 ui|tests/shared-ui.test.tsx#a tabela marca a coluna de texto e a linha estornada

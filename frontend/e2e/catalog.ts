@@ -122,8 +122,11 @@ export async function openSheet(
 ) {
   const item = code + " · " + name;
   await page.getByRole("tab", { name: kind, exact: true }).click();
-  await page.getByRole("combobox", { name: kind, exact: true }).fill(item);
+  const search = page.getByRole("combobox", { name: kind, exact: true });
+  await search.fill(item);
   await page.getByRole("button", { name: item, exact: true }).click();
+  // A tela fica desabilitada enquanto lê a ficha, e o navegador larga o foco: ele volta à busca.
+  await expect(search).toBeFocused();
 }
 
 /** As células da linha de [item] na composição da versão publicada: item, quantidade e, com peças, etapas e ficha da peça. */
