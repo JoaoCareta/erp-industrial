@@ -44,7 +44,7 @@ export function moveTitle({
   originKind,
 }: Pick<PieceMove, "kind" | "orderNumber" | "originKind">): string {
   const undone = kind === "reversal" && originKind ? moveLabels[originKind] : undefined;
-  const label = undone ? "Estorno de " + undone.charAt(0).toLowerCase() + undone.slice(1) : moveLabels[kind];
+  const label = undone ? "Estorno de " + undone.charAt(0).toLowerCase() + undone.slice(1) : (moveLabels[kind] ?? kind);
   if (number == null) return label;
   const order = orderNumber(number);
   return label.endsWith(" OS") ? label.slice(0, -"OS".length) + order : label + " · " + order;
@@ -96,7 +96,7 @@ const outside: Record<string, string> = {
 };
 
 function place(kind: string, s: Side | null, part: { free: number } | undefined): string {
-  if (s === null) return outside[kind];
+  if (s === null) return outside[kind] ?? kind;
   return sides[s] + (s === "free" && part ? " (" + part.free + ")" : "");
 }
 

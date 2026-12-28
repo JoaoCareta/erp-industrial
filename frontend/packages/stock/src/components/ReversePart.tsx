@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { refusalDetail } from "@erp/shared/api/http";
+import { refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { isKey, isRecord, isText } from "@erp/shared/commands/intent";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
 import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
@@ -38,7 +38,8 @@ export function ReversePart({ partId, entry, done, say }: Readonly<Props>) {
         stage: entry.stage ?? null,
       }),
     );
-    if (outcome.status === "unconfirmed") say("Resultado pendente. Reenvie o estorno para consultar o mesmo pedido.");
+    if (outcome.status === "unconfirmed")
+      say(unansweredText(outcome.error, "Resultado pendente. Reenvie o estorno para consultar o mesmo pedido."));
     if (outcome.status === "refused")
       say("Estorno recusado. " + sentence(refusalDetail(outcome.error, "Confira o saldo e a permissão.")), true);
     if (outcome.status === "confirmed") say("Estorno registrado.");

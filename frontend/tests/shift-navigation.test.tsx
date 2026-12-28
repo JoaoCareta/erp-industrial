@@ -1,13 +1,11 @@
 import React from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { StockPage } from "../packages/stock/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
-
-afterEach(() => vi.restoreAllMocks());
 
 const plate = { id: "plate", code: "PL", name: "Placa", unitId: "unit", unitCode: "PL", canReceive: true };
 

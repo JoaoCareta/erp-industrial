@@ -138,8 +138,8 @@ export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<P
     onNew: open("new"),
   };
   return (
-    <SectorSteps.Provider value={sectorSteps}>
-      <TypedSteps.Provider value={typed}>
+    <SectorSteps value={sectorSteps}>
+      <TypedSteps value={typed}>
         <div ref={confirmation} tabIndex={-1}>
           <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
         </div>
@@ -183,7 +183,7 @@ export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<P
             </div>
           </div>
         </fieldset>
-      </TypedSteps.Provider>
-    </SectorSteps.Provider>
+      </TypedSteps>
+    </SectorSteps>
   );
 }

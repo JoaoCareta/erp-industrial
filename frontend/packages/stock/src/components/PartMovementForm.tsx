@@ -29,8 +29,8 @@ export function PartMovementForm({ partId, part, done }: Readonly<Props>) {
       command={"stock.parts:" + partId}
       label="Lançar movimento"
       fields={fields}
-      shown={{ after: "kind", label: "Peças estão em", value: (v) => currentPlace(v.kind, at(v)) }}
-      preview={(v) => describeMove(v.kind, at(v), Number(v.quantity))}
+      shown={{ after: "kind", label: "Peças estão em", value: (v) => currentPlace(v.kind ?? "", at(v)) }}
+      preview={(v) => describeMove(v.kind ?? "", at(v), Number(v.quantity))}
       // O formulário já converteu `quantity` em número e o custo em decimal canônico.
       submit={(key, v) =>
         movePart(api, partId, key, {

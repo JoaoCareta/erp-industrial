@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { cancelStart, startStage } from "../api";
 import type { Execution, StepProgress } from "../domain/execution";
@@ -53,7 +53,7 @@ export function StageClock({ orderId, target, step, update, reload, primary, say
     } catch (e) {
       const refused = e instanceof ApiError && e.refused;
       if (refused) reload();
-      say(refused ? refusalDetail(e, unconfirmed) : unconfirmed);
+      say(refused ? refusalDetail(e, unconfirmed) : unansweredText(e, unconfirmed));
     } finally {
       setBusy(false);
     }

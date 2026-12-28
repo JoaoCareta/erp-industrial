@@ -37,6 +37,6 @@ export function entryRefusals(form: HTMLFormElement, fields: EntryField[], value
 
 /** Leva o foco ao primeiro campo recusado. */
 export function focusRefused(form: HTMLFormElement, refusals: EntryRefusal[]) {
-  const control = refusals.length ? form.elements.namedItem(refusals[0].name) : null;
+  const control = refusals[0] ? form.elements.namedItem(refusals[0].name) : null;
   if (isControl(control)) control.focus();
 }

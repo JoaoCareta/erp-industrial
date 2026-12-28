@@ -134,7 +134,7 @@ export function StageHistory({ work, target, reversed, notice, started, locked =
   return (
     <section className="order-reports work-history no-print" aria-label={title}>
       <h2>{title}</h2>
-      {notice && <StatusLine>{notice}</StatusLine>}
+      <StatusLine>{notice}</StatusLine>
       {partner && <p>{partner}</p>}
       {!reports.length && !partner && (
         <p>{target ? "Nenhum apontamento nesta etapa." : "Nenhum apontamento nesta OS."}</p>

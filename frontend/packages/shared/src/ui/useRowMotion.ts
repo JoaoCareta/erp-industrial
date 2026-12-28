@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { itemAt } from "../domain/itemAt";
 import { glow, moves, slide } from "./motion";
 
 type Seen = Map<string, { top: number; voided: boolean }>;
@@ -21,7 +22,7 @@ export function useRowMotion(rows: readonly { id: string; voided?: boolean }[]) 
     const lines = body.current?.rows;
     if (!lines) return;
     const now: Seen = new Map(
-      rows.map(({ id, voided = false }, i) => [id, { top: lines[i].offsetTop, voided }] as const),
+      rows.map(({ id, voided = false }, i) => [id, { top: itemAt(lines, i).offsetTop, voided }] as const),
     );
     const before = seen.current;
     seen.current = now;
@@ -29,10 +30,10 @@ export function useRowMotion(rows: readonly { id: string; voided?: boolean }[]) 
     const added = arrivals(new Set(before.keys()), [...now.keys()]);
     rows.forEach(({ id, voided }, i) => {
       const last = before.get(id);
-      if (added.includes(id)) glow(lines[i], "rgb(255 196 0 / 28%)");
-      else if (voided && last && !last.voided) glow(lines[i], "rgb(255 183 175 / 28%)");
-      const offset = added.length && last ? last.top - lines[i].offsetTop : 0;
-      if (offset && moves()) slide(lines[i], offset);
+      if (added.includes(id)) glow(itemAt(lines, i), "rgb(255 196 0 / 28%)");
+      else if (voided && last && !last.voided) glow(itemAt(lines, i), "rgb(255 183 175 / 28%)");
+      const offset = added.length && last ? last.top - itemAt(lines, i).offsetTop : 0;
+      if (offset && moves()) slide(itemAt(lines, i), offset);
     });
   }, [rows]);
   return body;

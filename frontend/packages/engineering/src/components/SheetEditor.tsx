@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import type { Catalog, Kind } from "../domain/catalog";
 import { blankBundled, blankPiece, isBundled, isPiece, type EditableSheet, type SheetItem } from "../domain/sheet";
 import { RouteEditor } from "./RouteEditor";
@@ -47,7 +48,7 @@ export function SheetEditor(props: Readonly<Props>) {
           key={key}
           item={item}
           bundle={bundle}
-          legend={titles[index]}
+          legend={itemAt(titles, index)}
           all={all}
           focus={(select) => {
             if (select && focusLine.current === key) {

@@ -1,3 +1,4 @@
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { displayRounded, signedPercent, subtract } from "@erp/shared/format/quantity";
 
 export type FortnightArea = "materials" | "subproducts" | "parts" | "products" | "bundles";
@@ -104,7 +105,7 @@ export function dayMonth(date: string): string {
 export function dayAfter(date: string): string {
   const next = new Date(date + "T00:00:00Z");
   next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString().split("T")[0];
+  return next.toISOString().slice(0, "aaaa-mm-dd".length);
 }
 
 const list = (sources: Source[], item: (source: Source) => string) => sources.map(item).join(", ");
@@ -169,7 +170,7 @@ function saleLines(area: FortnightArea, item: FortnightItem, view: FortnightView
 
 /** O que o kit pede do produto: a soma das linhas de kit. */
 export function kitDemand(item: FortnightItem): string {
-  return item.sources.reduce((sum, s) => (BigInt(sum) + BigInt(s.quantity.split(".")[0])).toString(), "0");
+  return item.sources.reduce((sum, s) => (BigInt(sum) + BigInt(itemAt(s.quantity.split("."), 0))).toString(), "0");
 }
 
 /** A conta de quem é pedido pelas fichas: matéria-prima, subproduto e peça. */

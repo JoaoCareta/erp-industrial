@@ -32,9 +32,9 @@ function open(api: ReturnType<typeof server>, actions: Action[] = []) {
   const navigate = vi.fn();
   const plant = { id: "plant", name: "Fábrica", groupName: "Grupo", actions, sectors };
   render(
-    <PlantSessionContext.Provider value={{ plant, accountId: "account", api: api as ApiClient, navigate }}>
+    <PlantSessionContext value={{ plant, accountId: "account", api: api as ApiClient, navigate }}>
       <TeamRoster />
-    </PlantSessionContext.Provider>,
+    </PlantSessionContext>,
   );
   return navigate;
 }

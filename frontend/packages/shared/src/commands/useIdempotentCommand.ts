@@ -13,10 +13,17 @@ export type Outcome<R> =
 /**
  * A intenção é gravada codificada (`encodeURIComponent`): nenhum caractere vindo da tela ou do servidor chega cru ao
  * armazenamento. O parser já aceita só campos no formato esperado; a codificação fecha o caminho para quem lê o
- * `sessionStorage` sem passar por ele. Uma intenção antiga, gravada sem codificar, ainda é lida.
+ * `sessionStorage` sem passar por ele. Uma intenção antiga, gravada sem codificar, ainda é lida. Devolve falso quando o
+ * navegador não tem espaço; o reenvio, já guardado, não grava de novo.
  */
-function store(key: string, stored: string) {
-  sessionStorage.setItem(key, encodeURIComponent(stored));
+function store(key: string, stored: string): boolean {
+  if (storedText(key) === stored) return true;
+  try {
+    sessionStorage.setItem(key, encodeURIComponent(stored));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function storedText(key: string): string | null {
@@ -42,13 +49,16 @@ function release(key: string, intent: string) {
   if (storedText(key) === intent) sessionStorage.removeItem(key);
 }
 
-/** Prefixo das chaves de comando no `sessionStorage` (veja `useCommandKey`). */
+/** Prefixos das chaves de comando no `sessionStorage`: o de cada tela (`useCommandKey`) e o dos formulários (`EntryForm`). */
 export const COMMAND_PREFIX = "erp.command.";
+export const ENTRY_PREFIX = "erp.entry.";
+const NO_SPACE = "Nada foi enviado: o navegador está sem espaço. Feche a aba e abra o sistema de novo.";
 
 /** Ao sair, nenhum rascunho fica no computador para a próxima pessoa (plano da auditoria, P2.4). */
 export function forgetAllCommands() {
   const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
-  for (const key of keys) if (key?.startsWith(COMMAND_PREFIX)) sessionStorage.removeItem(key);
+  const command = (key: string) => key.startsWith(COMMAND_PREFIX) || key.startsWith(ENTRY_PREFIX);
+  for (const key of keys) if (key !== null && command(key)) sessionStorage.removeItem(key);
 }
 
 /** Há um comando guardado nesta aba para a chave? */
@@ -82,9 +92,10 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
       const accepted = parse(structuredClone(intent));
       if (accepted === null) return { status: "refused", error: new ApiError(Status.BAD_REQUEST, "Dados inválidos.") };
       const stored = JSON.stringify(accepted);
+      // Sem a chave guardada, uma resposta perdida não teria como ser consultada: nada é enviado.
+      if (!store(key, stored)) return { status: "refused", error: new ApiError(Status.BAD_REQUEST, NO_SPACE) };
       lock.current = true;
       setBusy(true);
-      store(key, stored);
       setPending(accepted);
       try {
         const result = await send(intent);

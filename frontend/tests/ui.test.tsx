@@ -5,8 +5,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { allowedRoute, visibleMenu } from "../packages/app/src/menu";
+import { ApiError } from "../packages/shared/src/api/http";
 import { checkNotNull } from "./support/checkNotNull";
 import { pickSheet } from "./support/pickSheet";
+import { settled } from "./support/settled";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -84,6 +86,7 @@ test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que a
   expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
   expect(window.location.search).toBe("?page=team");
   expect(window.history).toHaveLength(entries + 1);
+  await settled();
 });
 test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   const logout = vi.fn(),
@@ -124,6 +127,7 @@ test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   expect(screen.getByText("Equipe vazia")).toBeTruthy();
   await click("Sair");
   expect(logout).toHaveBeenCalled();
+  await settled();
 });
 test("seleção de unidade, setores e revogação", async () => {
   localStorage.clear();
@@ -173,10 +177,11 @@ test("seleção de unidade, setores e revogação", async () => {
   await screen.findByText("Nenhuma unidade liberada");
   expect(screen.getByRole("button", { name: "Entrar com outra conta" })).toBeTruthy();
   expect(screen.queryByText("Ana")).toBeNull();
+  await settled();
 });
 test("entrada indisponível e conta suspensa", async () => {
   const token = vi.fn(async () => "jwt");
-  token.mockRejectedValueOnce(Error());
+  token.mockRejectedValueOnce(new ApiError(401));
   const app = render(<Workspace token={token} logout={() => {}} />);
   expect(await screen.findByText("Entre novamente.")).toBeTruthy();
   app.unmount();
@@ -186,6 +191,7 @@ test("entrada indisponível e conta suspensa", async () => {
   );
   render(<Workspace token={token} logout={() => {}} />);
   expect(await screen.findByText("Acesso negado.")).toBeTruthy();
+  await settled();
 });
 test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 }, async () => {
   const kinds = ["category", "unit", "material", "product", "part"];
@@ -326,6 +332,25 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   field("Descrição", "Kit novo");
   await click("Salvar cadastro");
   expect(screen.getByLabelText("Peça do produto")).toBeTruthy();
+  await settled();
+});
+/** Um dado inesperado numa tela não leva junto o menu nem o "Sair". */
+test("a tela que falha ao desenhar mostra o aviso, mantém o menu e o Sair, e trocar de tela recomeça", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  window.history.replaceState(null, "", "/?page=team");
+  // Uma pessoa sem nome não existe no contrato: a lista quebra ao desenhar.
+  let people: unknown[] = [{ id: "1", role: null }];
+  useFetch(() => people);
+  render(<Workspace token={async () => "jwt"} logout={() => {}} />);
+  expect(await screen.findByText("Não foi possível abrir a tela. Confira a rede e tente de novo.")).toBeTruthy();
+  expect(button("Sair")).toBeTruthy();
+  people = [];
+  await click("Engenharia");
+  expect(await screen.findByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
+  expect(screen.queryByText(/Não foi possível abrir a tela/)).toBeNull();
+  await click("Equipe");
+  expect(await screen.findByText("Equipe vazia")).toBeTruthy();
+  await settled();
 });
 test("inicialização OIDC, renovação e saída", async () => {
   const init = vi.fn().mockResolvedValue(true),
@@ -350,6 +375,7 @@ test("inicialização OIDC, renovação e saída", async () => {
   await click("Sair");
   expect(updateToken).toHaveBeenCalledWith(15);
   expect(logout).toHaveBeenCalled();
+  await settled();
 });
 /** Uma versão nova no ar com a aba antiga aberta: o arquivo do módulo já não existe, e a tela não pode ficar em branco. */
 test("o módulo que não baixa oferece nova tentativa", async () => {
@@ -363,6 +389,7 @@ test("o módulo que não baixa oferece nova tentativa", async () => {
   expect(await screen.findByText("Não foi possível abrir a tela. Confira a rede e tente de novo.")).toBeTruthy();
   expect(button("Tentar novamente")).toBeTruthy();
   vi.doUnmock("../packages/engineering/src");
+  await settled();
 });
 test("login indisponível", async () => {
   vi.doMock("keycloak-js", () => ({
@@ -379,6 +406,7 @@ test("login indisponível", async () => {
   });
   await waitFor(() => expect(screen.getByRole("heading", { name: "Login indisponível" })).toBeTruthy());
   expect(button("Tentar novamente")).toBeTruthy();
+  await settled();
 });
 test("o item Equipe só aparece para quem tem algum setor para consultar", () => {
   const pages = (sectors: typeof plant.sectors, managed = false) =>

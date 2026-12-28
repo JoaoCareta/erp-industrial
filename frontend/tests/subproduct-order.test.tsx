@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { materialAccount, orderListPath } from "./support/production";
+import { settled } from "./support/settled";
 
 /** Composição, 6.3: a falta de um subproduto com ficha publicada abre a OS dele, já preenchida com o que falta. */
 const kit = { productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 1 };
@@ -106,6 +107,7 @@ test("a OS liberada com falta da placa pintada cria a OS de subproduto com a fal
   expect(screen.getByRole("combobox", { name: "Versão da ficha" })).toHaveProperty("value", "2");
   expect(screen.getByLabelText("Quantidade a produzir (PL)")).toHaveProperty("value", "4");
   expect(window.location.search).toBe("?page=newOrder&productId=pintada&quantity=4");
+  await settled();
 });
 
 /**
@@ -121,6 +123,7 @@ test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de
     within(notice).getByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
   expect(await within(notice).findByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
+  await settled();
 });
 
 /**
@@ -135,6 +138,7 @@ test("a OS liberada com falta segue somando o estoque negativo no atalho, como n
     await within(shortage).findByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
   expect(await within(shortage).findByRole("button", { name: "Criar outra OS de subproduto (4 PL)" })).toBeTruthy();
+  await settled();
 });
 
 test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece", async () => {
@@ -145,6 +149,7 @@ test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o at
   cleanup();
   portal({ ...order, status: "draft", releasedAt: null, shortages: undefined }, ["production.read"]);
   expect(within(await openShortage()).queryByRole("button")).toBeNull();
+  await settled();
 });
 
 /** Varredura V16: a OS de subproduto anda na unidade do subproduto, e não em kits: "Por PL" e "1 por PL". */
@@ -175,6 +180,7 @@ test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não p
   const pieces = screen.getByRole("region", { name: "Peças e roteiro" });
   expect(within(pieces).getByText(/1 por PL/)).toBeTruthy();
   expect(screen.queryByText(/por kit/i)).toBeNull();
+  await settled();
 });
 
 /**
@@ -205,6 +211,7 @@ test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de of
     await within(covered).findByRole("button", { name: "Já há OS-0003 em andamento, que ainda entrega 4 PL" }),
   ).toBeTruthy();
   expect(within(covered).queryByRole("button", { name: /Criar/ })).toBeNull();
+  await settled();
 });
 
 /** Kit de produtos (ADR 0028): a OS de kit não tem peças; lista os produtos do kit e o roteiro do kit. */
@@ -222,4 +229,5 @@ test("a OS de kit lista os produtos do kit e o roteiro do kit", async () => {
   expect(within(products).getByText("Shuriken")).toBeTruthy();
   expect(within(products).getByText("200 no lote")).toBeTruthy();
   expect(within(products).getByRole("list", { name: "Roteiro de " + kit.name }).textContent).toBe("Embalagem");
+  await settled();
 });

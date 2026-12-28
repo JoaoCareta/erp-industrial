@@ -1,6 +1,7 @@
 import React, { useId, useState } from "react";
 import { parameterKinds, type ParameterKind, type SectorParameter } from "@erp/shared/domain/parameters";
 import { stageName } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import type { DirectorySector } from "../domain/administration";
 import { nameProblem } from "./EditorParts";
 import type { Administration } from "./useAdministration";
@@ -24,7 +25,8 @@ function rowProblems(rows: Row[], tried: boolean) {
   const repeated = (key: string) => tried && keys.indexOf(key) !== keys.lastIndexOf(key);
   return rows.map(
     (row, index) =>
-      nameProblem(row.name, `do parâmetro ${index + 1}`, tried, NAME_MAX) || (repeated(keys[index]) ? REPEATED : ""),
+      nameProblem(row.name, `do parâmetro ${index + 1}`, tried, NAME_MAX) ||
+      (repeated(itemAt(keys, index)) ? REPEATED : ""),
   );
 }
 
@@ -36,7 +38,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
   const problems = rowProblems(rows, tried);
   const problemId = useId();
   const replace = (next: Row) => setRows(rows.map((row) => (row.key === next.key ? next : row)));
-  function save(e: React.FormEvent<HTMLFormElement>) {
+  function save(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
     const refused = rowProblems(rows, true).findIndex(Boolean);

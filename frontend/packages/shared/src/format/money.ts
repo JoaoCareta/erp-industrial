@@ -15,7 +15,7 @@ const rounded = (numerator: bigint, denominator: bigint) => (numerator + denomin
 
 /** Valores comerciais chegam como texto decimal. Preserva cada centavo, inclusive além do inteiro seguro. */
 export function minorUnits(value: string): bigint {
-  const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
+  const [whole = "", fraction = ""] = value.replace(/^-/, "").split(".");
   const units = BigInt(whole) * 100n + BigInt(fraction.padEnd(CENT_DIGITS, "0").slice(0, CENT_DIGITS));
   return value.startsWith("-") ? -units : units;
 }
@@ -44,7 +44,7 @@ const LINE_PLACES = 12;
 const LINE_SCALE = BigInt("1" + "0".repeat(LINE_PLACES));
 /** O decimal canônico em milionésimos, sem ponto flutuante. */
 const lineUnits = (value: string) => {
-  const [whole, fraction = ""] = value.split(".");
+  const [whole = "", fraction = ""] = value.split(".");
   return BigInt(whole) * LINE_SCALE + BigInt(fraction.padEnd(LINE_PLACES, "0").slice(0, LINE_PLACES));
 };
 

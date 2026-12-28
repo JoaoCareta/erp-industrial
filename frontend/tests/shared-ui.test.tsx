@@ -1,13 +1,17 @@
+import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import React, { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ConfirmDialog } from "../packages/shared/src/ui/ConfirmDialog";
 import { DataTable } from "../packages/shared/src/ui/DataTable";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
+import { ItemSearch } from "../packages/shared/src/ui/ItemSearch";
 import { RefreshButton } from "../packages/shared/src/ui/RefreshButton";
 import { Tabs } from "../packages/shared/src/ui/Tabs";
 import { useKeptFocus } from "../packages/shared/src/ui/useKeptFocus";
 import { zoneName } from "../packages/shared/src/format/dates";
+import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const tabs = [
@@ -146,4 +150,45 @@ test("o foco perdido enquanto grava volta ao botão, e o que a pessoa levou a ou
   screen.getByLabelText("Outro").focus();
   view.rerender(<Saving busy={false} />);
   expect(document.activeElement).toBe(screen.getByLabelText("Outro"));
+});
+
+/** Ponto 30 da varredura: a lista da busca fecha com Esc sem fechar a janela em volta e diz que abriu e quantos achou. */
+test("a busca de itens diz que abriu, conta os achados e fecha com Esc, só ela", () => {
+  const outside = vi.fn();
+  document.addEventListener("keydown", outside);
+  const items = ["Chapa", "Chapéu", "Tinta"].map((name, i) => ({
+    id: String(i),
+    value: { code: "M" + i, name, active: true },
+  }));
+  render(<ItemSearch label="Item" items={items} id="" choose={() => {}} />);
+  const input = screen.getByRole("combobox", { name: "Item", expanded: false });
+  const count = screen.getByRole("status");
+  expect(count.textContent).toBe("");
+  fireEvent.change(input, { target: { value: "chap" } });
+  expect(input.getAttribute("aria-expanded")).toBe("true");
+  const list = document.getElementById(input.getAttribute("aria-controls") ?? "");
+  const found = within(checkNotNull(list, "lista da busca")).getAllByRole("button");
+  expect(found.map((b) => b.textContent)).toEqual(["M0 · Chapa", "M1 · Chapéu"]);
+  expect(count.textContent).toBe("2 itens encontrados");
+  found[1].focus();
+  // `fireEvent` devolve falso quando a tela cancelou a tecla: a janela em volta não a recebe.
+  expect(fireEvent.keyDown(found[1], { key: "Escape" })).toBe(false);
+  expect(outside).not.toHaveBeenCalled();
+  expect(input.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(input);
+  expect(count.textContent).toBe("");
+  // Com a lista já fechada, o Esc é de quem está em volta.
+  expect(fireEvent.keyDown(input, { key: "Escape" })).toBe(true);
+  expect(outside).toHaveBeenCalledOnce();
+  document.removeEventListener("keydown", outside);
+});
+
+/** Ponto 13: o aviso que nasce junto com a região pode não ser lido. Vale para toda tela, e não só para as de hoje. */
+test("nenhuma tela monta a região de aviso só quando há mensagem", () => {
+  const packages = resolve(import.meta.dirname, "../packages");
+  const born = /&&\s*\(?\s*<StatusLine|\?\s*\(?\s*<StatusLine[^:]*:\s*null/;
+  const wrong = globSync("*/src/**/*.tsx", { cwd: packages }).filter((file) =>
+    born.test(readFileSync(resolve(packages, file), "utf8")),
+  );
+  expect(wrong).toEqual([]);
 });

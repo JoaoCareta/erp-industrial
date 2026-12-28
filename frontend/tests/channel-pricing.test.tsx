@@ -8,6 +8,7 @@ import { ApiError } from "../packages/shared/src/api/http";
 import { WHOLE_BPS, percentageOf, portion } from "../packages/shared/src/format/money";
 import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { settled } from "./support/settled";
 
 afterEach(cleanup);
 const channel = {
@@ -121,6 +122,7 @@ async function openProduct() {
   await screen.findByRole("option", { name: "Relógio · V1" });
   fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "p|1" } });
   await screen.findByLabelText("R$/hora em Corte");
+  await settled();
 }
 test("um custo por ficha alimenta o desconto e o resultado do canal selecionado", async () => {
   const { api, prepare } = fixture();
@@ -167,6 +169,7 @@ test("sem custo calculado, o resumo do canal leva à aba Custo do produto", asyn
   await screen.findAllByText("R$ 6,16");
   click("Preços por canal");
   expect(within(summary).queryByRole("button", { name: "Abrir a aba Custo do produto" })).toBeNull();
+  await settled();
 });
 /** Dia na fábrica, A1-33: o resultado negativo é prejuízo, com o destaque de alerta e o sinal antes do "R$". */
 test("o resultado negativo aparece como venda com prejuízo, em destaque e com o sinal antes do R$", async () => {
@@ -184,6 +187,7 @@ test("o resultado negativo aparece como venda com prejuízo, em destaque e com o
   change("Preço final (R$)", "50");
   expect((await screen.findByText("R$ 36,84")).classList.contains("price-loss")).toBe(false);
   expect(screen.queryByText(/prejuízo/)).toBeNull();
+  await settled();
 });
 /** Dia na fábrica, A1-32: o serviço externo acima do teto diz o limite e marca o campo, como os outros valores em reais. */
 test("o serviço externo acima do teto diz o limite, marca o campo e não envia a simulação", async () => {
@@ -205,15 +209,20 @@ const focused = (label: string) => expect(document.activeElement).toBe(screen.ge
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 const click = (label: string) => fireEvent.click(button(label));
+/** Clica no botão que envia o formulário, como a pessoa. */
+const send = (form: HTMLElement) =>
+  fireEvent.click(within(form).getByRole("button", { name: /^(Salvar|Adicionar e habilitar)$/ }));
 async function chooseChannel(id: string) {
   click("Preços por canal");
   await screen.findByLabelText("Canal de venda");
   change("Canal de venda", id);
+  await settled();
 }
 async function saveForm(setting: string) {
   const form = screen.getByRole("form", { name: "Editar " + setting });
-  fireEvent.click(within(form).getByRole("button", { name: "Salvar" }));
+  send(form);
   await waitFor(() => expect(form.isConnected).toBe(false));
+  await settled();
 }
 test("configura taxas por unidade, habilita canais e inclui um novo com um identificador estável", async () => {
   const { rows, unavailable } = fixture([structuredClone(unconfigured), structuredClone(channel)]);
@@ -224,14 +233,14 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   expect(trigger.closest(".channel-row")?.nextElementSibling).toBe(form);
   expect(document.activeElement).toBe(within(form).getByLabelText("Comissão (%)"));
   change("Comissão (%)", "101");
-  fireEvent.submit(form);
+  send(form);
   expect(await screen.findByText("Informe um percentual de até 100%.")).toBeTruthy();
   change("Comissão (%)", "16");
   change("Taxa fixa (R$)", "4");
   change("Meio de pagamento (%)", "0");
   change("Imposto (%)", "11");
   unavailable.add("costs/channels/ml");
-  fireEvent.submit(form);
+  send(form);
   await screen.findByText(/Não foi possível salvar/);
   unavailable.clear();
   await saveForm("Taxas e imposto");
@@ -249,12 +258,12 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   form = screen.getByRole("form", { name: "Adicionar canal" });
   expect(button("Adicionar canal").nextElementSibling).toBe(form);
   change("Nome do canal", " shopee ");
-  fireEvent.submit(form);
+  send(form);
   await screen.findByText("Já existe um canal com esse nome.");
   click("Cancelar");
   click("Adicionar canal");
   change("Nome do canal", "Loja física");
-  fireEvent.submit(screen.getByRole("form", { name: "Adicionar canal" }));
+  send(screen.getByRole("form", { name: "Adicionar canal" }));
   await screen.findByText("Loja física");
   await waitFor(() => expect(document.activeElement).toBe(button("Taxas de Loja física")));
   click("Voltar à ficha");
@@ -270,7 +279,7 @@ test("referência e taxa fixa específica pertencem ao produto; taxa em branco v
   const refForm = screen.getByRole("form", { name: "Editar Preço de referência" });
   expect(button("Editar Preço de referência").closest(".price-row")?.nextElementSibling).toBe(refForm);
   change("Preço de referência (R$)", "0");
-  fireEvent.submit(refForm);
+  send(refForm);
   await screen.findByRole("alert");
   change("Preço de referência (R$)", "20");
   await saveForm("Preço de referência");
@@ -309,16 +318,16 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   change("Comissão (%)", "60");
   change("Meio de pagamento (%)", "30");
   change("Imposto (%)", "10,01");
-  fireEvent.submit(form);
+  send(form);
   expect((await within(form).findByRole("alert")).textContent).toBe(
     "Comissão, pagamento e imposto somam no máximo 100%.",
   );
   change("Comissão (%)", "101");
-  fireEvent.submit(form);
+  send(form);
   expect((await within(form).findByRole("alert")).textContent).toBe("Informe um percentual de até 100%.");
   change("Comissão (%)", "1");
   change("Taxa fixa (R$)", "1000000000,01");
-  fireEvent.submit(form);
+  send(form);
   expect((await within(form).findByRole("alert")).textContent).toBe(
     "Informe um valor de até R$\u00a01.000.000.000,00.",
   );
@@ -328,7 +337,7 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   click("Editar Preço de referência");
   const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
   change("Preço de referência (R$)", "0");
-  fireEvent.submit(ref);
+  send(ref);
   expect((await within(ref).findByRole("alert")).textContent).toBe("Informe um preço de referência maior que zero.");
   click("Cancelar");
   change("Ajustar por", "discount");
@@ -337,6 +346,7 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   change("Ajustar por", "price");
   change("Preço final (R$)", "1000000000,01");
   expect(screen.getByRole("alert").textContent).toBe("Informe um valor de até R$\u00a01.000.000.000,00.");
+  await settled();
 });
 test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   const { unavailable } = fixture();
@@ -345,12 +355,12 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
   const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
   change("Comissão (%)", "101");
-  fireEvent.submit(form);
+  send(form);
   await within(form).findByRole("alert");
   expect([invalid("Comissão (%)"), invalid("Taxa fixa (R$)")]).toEqual(["true", "false"]);
   change("Comissão (%)", "1");
   change("Taxa fixa (R$)", "1000000000,01");
-  fireEvent.submit(form);
+  send(form);
   await within(form).findByText("Informe um valor de até R$ 1.000.000.000,00.");
   expect([invalid("Comissão (%)"), invalid("Taxa fixa (R$)")]).toEqual(["false", "true"]);
   focused("Taxa fixa (R$)");
@@ -360,7 +370,7 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   click("Editar Preço de referência");
   const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
   change("Preço de referência (R$)", "0");
-  fireEvent.submit(ref);
+  send(ref);
   await within(ref).findByRole("alert");
   expect(invalid("Preço de referência (R$)")).toBe("true");
   click("Cancelar");
@@ -380,6 +390,7 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   click("Calcular preço");
   await screen.findByText(/Confira a margem desejada/);
   expect(invalid("Margem desejada (%)")).toBe("true");
+  await settled();
 });
 test("a recusa atrasada da margem anterior é ignorada: só a resposta do valor que está no campo vale", async () => {
   const { api } = fixture();
@@ -401,6 +412,7 @@ test("a recusa atrasada da margem anterior é ignorada: só a resposta do valor 
   await act(async () => refuse());
   expect(screen.queryByText(/Confira a margem desejada/)).toBeNull();
   expect(screen.getByLabelText("Margem desejada (%)").getAttribute("aria-invalid")).toBe("false");
+  await settled();
 });
 test("corrigido o valor, a recusa do editor do canal e a marca do campo saem antes de salvar de novo", async () => {
   fixture();
@@ -409,7 +421,7 @@ test("corrigido o valor, a recusa do editor do canal e a marca do campo saem ant
   fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
   const form = screen.getByRole("form", { name: "Editar Taxas e imposto" });
   change("Comissão (%)", "101");
-  fireEvent.submit(form);
+  send(form);
   await within(form).findByRole("alert");
   change("Comissão (%)", "10");
   expect(within(form).queryByRole("alert")).toBeNull();
@@ -428,11 +440,12 @@ test("corrigido o valor, a recusa do editor do canal e a marca do campo saem ant
   click("Editar Preço de referência");
   const ref = screen.getByRole("form", { name: "Editar Preço de referência" });
   change("Preço de referência (R$)", "0");
-  fireEvent.submit(ref);
+  send(ref);
   await within(ref).findByRole("alert");
   change("Preço de referência (R$)", "45");
   expect(within(ref).queryByRole("alert")).toBeNull();
   expect(invalid("Preço de referência (R$)")).toBe("false");
+  await settled();
 });
 test("cadastro com resposta perdida pode ser reenviado usando o mesmo ID", async () => {
   const { api } = fixture();
@@ -495,6 +508,7 @@ test("sugere preço pela API com base industrial integral e soma fixa sem contam
   change("Desconto (%)", "100");
   change("Ajustar por", "price");
   expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "0,00");
+  await settled();
 });
 test("sem gestão consulta valores pendentes, sem canal habilitado e falha de leitura com recuperação", async () => {
   const { unavailable } = fixture([structuredClone(unconfigured)], false, false);
@@ -515,6 +529,7 @@ test("sem gestão consulta valores pendentes, sem canal habilitado e falha de le
   expect(screen.queryByRole("button", { name: "Usar nesta venda" })).toBeNull();
   change("Preço final (R$)", "10");
   expect(screen.queryByRole("button", { name: /Editar/ })).toBeNull();
+  await settled();
 });
 test("interpreta limites decimais do contrato sem arredondar uma taxa inválida", () => {
   expect(asUnits("1000000000")).toBe(100000000000);
@@ -537,6 +552,7 @@ test("trocar o modo preserva os centavos negociados quando o percentual exibido 
   change("Preço final (R$)", "10001");
   change("Ajustar por", "discount");
   expect(screen.getByLabelText("Desconto (%)")).toHaveProperty("value", "0");
+  await settled();
 });
 
 test("editores ficam abaixo da linha escolhida e o preço negociado sobrevive à alteração de taxa", async () => {
@@ -778,6 +794,11 @@ test("as grafias com R$/hora diferente ficam em campos separados até a pessoa i
   await waitFor(async () => expect(await rateFields()).toEqual([["Pintura (R$/hora)", "20"]]));
 });
 
+test("a grafia sem valor não escolhe entre dois valores salvos em outras grafias", async () => {
+  spelled(["PINTURA"], { Pintura: "20.00", pintura: "30.00" });
+  expect(await rateFields()).toEqual([["PINTURA (R$/hora)", ""]]);
+});
+
 test("no custo do produto, as grafias da etapa são uma linha só e a conta recebe todas", async () => {
   const { api } = spelled(["Corte", "corte"], { corte: "20.00" });
   await openProduct();
@@ -895,7 +916,7 @@ test("a taxa negativa no canal mostra o sinal digitado e recusa com a frase, mar
   const patches = () => api.mock.calls.filter(([, method]) => method === "PATCH");
   change("Comissão (%)", "-5");
   expect(commission().value).toBe("-5");
-  fireEvent.submit(form);
+  send(form);
   expect((await within(form).findByRole("alert")).textContent).toBe("Informe um percentual sem o sinal de menos.");
   expect(commission().getAttribute("aria-invalid")).toBe("true");
   expect(patches()).toHaveLength(0);

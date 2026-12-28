@@ -4,6 +4,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { MaterialPrice } from "../packages/purchasing/src/components/MaterialPrice";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { field } from "./support/field";
+import { settled } from "./support/settled";
 
 afterEach(cleanup);
 
@@ -19,10 +21,6 @@ function api(priceInUse: () => unknown = () => bought, put: (body: unknown) => u
       return { quantity: "10", amount: "240", last: "14", average: "12.5", priceInUse: priceInUse() };
     return { items: [], next: null };
   });
-}
-
-async function field(label: string, value: string) {
-  fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
 }
 
 const summaries = (fn: ReturnType<typeof api>) =>
@@ -45,6 +43,7 @@ test("ao escolher o material, os filtros mostram o fornecedor, a data e o preço
   expect(screen.getByText(SHOWN)).toBeTruthy();
   expect(histories(fn).at(-1)).toBe("purchases?materialId=mdf");
   expect(summaries(fn).at(-1)).toBe("purchases/summary?materialId=mdf&supplier=");
+  await settled();
 });
 
 test("no preço digitado, a data é a da alteração e o fornecedor fica vazio", async () => {
@@ -54,6 +53,7 @@ test("no preço digitado, a data é a da alteração e o fornecedor fica vazio",
   expect(((await screen.findByLabelText("Preço em uso (R$ por PL)")) as HTMLInputElement).value).toBe("117,10");
   expect(input("Pesquisar fornecedor").value).toBe("");
   expect(input("Data inicial").value).toBe("2026-12-10");
+  await settled();
 });
 
 test("mudar um desses campos tira o que o sistema pôs e filtra só pelo que foi digitado", async () => {
@@ -71,6 +71,7 @@ test("mudar um desses campos tira o que o sistema pôs e filtra só pelo que foi
   // Apagar o que digitou não traz de volta o que o sistema pôs: a pessoa continua no comando dos filtros.
   await field("Pesquisar fornecedor", "");
   expect(input("Pesquisar fornecedor").value).toBe("");
+  await settled();
 });
 
 test("digitar no fim do fornecedor posto pelo sistema filtra só pelo que foi digitado; apagar o fim limpa o campo", async () => {
@@ -90,6 +91,7 @@ test("digitar no fim do fornecedor posto pelo sistema filtra só pelo que foi di
   expect(input("Pesquisar fornecedor").value).toBe("");
   expect(input("Data inicial").value).toBe("");
   expect(screen.queryByText(SHOWN)).toBeNull();
+  await settled();
 });
 
 test("mudar um filtro não tira o resumo nem o preço da tela enquanto o resumo novo é lido", async () => {
@@ -115,6 +117,7 @@ test("mudar um filtro não tira o resumo nem o preço da tela enquanto o resumo 
   expect(screen.getByText("Alterar preço")).toBeTruthy();
   await act(async () => answer({ quantity: "4", amount: "56", last: "14", average: "14", priceInUse: bought }));
   expect(screen.getByText(/Quantidade: 4 PL/)).toBeTruthy();
+  await settled();
 });
 
 test("sem preço em uso nenhum campo é preenchido e o preço em uso não aparece", async () => {
@@ -125,6 +128,7 @@ test("sem preço em uso nenhum campo é preenchido e o preço em uso não aparec
   expect(input("Data inicial").value).toBe("");
   expect(screen.queryByLabelText("Preço em uso (R$ por PL)")).toBeNull();
   expect(screen.queryByText(SHOWN)).toBeNull();
+  await settled();
 });
 
 test("Alterar preço abre com o preço em uso no campo", async () => {
@@ -132,6 +136,7 @@ test("Alterar preço abre com o preço em uso no campo", async () => {
   await field("Material", "mdf");
   fireEvent.click(await screen.findByText("Alterar preço"));
   expect(input("Preço por unidade (R$ por PL)").value).toBe("14,00");
+  await settled();
 });
 
 test("cada compra da lista mostra o preço por unidade ao lado do valor total", async () => {
@@ -164,12 +169,14 @@ test("o resumo de compras espera a digitação do fornecedor, como a lista", asy
   await field("Pesquisar fornecedor", " Serr ");
   await waitFor(() => expect(summaries(fn)).toContain("purchases/summary?materialId=mdf&supplier=Serr"));
   expect(summaries(fn).filter((path) => !path.endsWith("supplier=") && !path.endsWith("supplier=Serr"))).toEqual([]);
+  await settled();
 });
 
 test("o resumo de compras mostra último preço e custo médio em reais", async () => {
   renderWithPlant(<PurchasesPage />, { api: api() });
   await field("Material", "mdf");
   expect(await screen.findByText("Último preço: R$ 14,00 · Custo médio: R$ 12,50", { exact: false })).toBeTruthy();
+  await settled();
 });
 
 test("o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum", async () => {
@@ -188,6 +195,7 @@ test("o resumo mostra o preço em uso com a origem; sem o campo de preços, não
   await field("Material", "mdf");
   await screen.findByText("Quantidade: 10 PL");
   expect(screen.queryByText(/Preço em uso/)).toBeNull();
+  await settled();
 });
 
 test("Alterar preço grava o preço digitado em reais e relê o preço em uso", async () => {
@@ -211,6 +219,7 @@ test("Alterar preço grava o preço digitado em reais e relê o preço em uso", 
   expect(price()).toBe("false");
   expect(fn).toHaveBeenCalledWith("purchases/prices/mdf", "PUT", { unitPrice: "12.5" });
   expect(await screen.findByText("Preço em uso: R$ 12,50 por PL · digitado em 07/12/2026")).toBeTruthy();
+  await settled();
 });
 
 test("o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar", async () => {
@@ -219,6 +228,7 @@ test("o subproduto com ficha publicada tem o custo calculado: Compras não mostr
   await field("Material", "mdf");
   expect(await screen.findByText("Preço em uso: custo calculado pela ficha publicada do subproduto")).toBeTruthy();
   expect(screen.queryByText("Alterar preço")).toBeNull();
+  await settled();
 });
 
 test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar", async () => {
@@ -236,6 +246,7 @@ test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez 
   await field("Preço por unidade (R$ por PL)", "11");
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   expect(await screen.findByText("Preço salvo, mas a compra de 07/12/2026 continua valendo.")).toBeTruthy();
+  await settled();
 });
 
 test("o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela", async () => {
@@ -278,6 +289,7 @@ test("compra nova do mesmo preço unitário tira o aviso, e ele não volta sem n
   await waitFor(() => expect(summaries(fn)).toHaveLength(3));
   expect(await screen.findByText("Preço em uso: R$ 30,00 por PL · compra de 11/12/2026")).toBeTruthy();
   expect(screen.queryByText(/continua valendo/)).toBeNull();
+  await settled();
 });
 
 test("Alterar preço mostra a recusa do servidor", async () => {
@@ -299,4 +311,5 @@ test("Alterar preço mostra a recusa do servidor", async () => {
   expect(input("Preço por unidade (R$ por PL)").getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Não foi possível salvar o preço."));
+  await settled();
 });

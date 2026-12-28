@@ -5,6 +5,7 @@ import { AppShell } from "../packages/app/src/AppShell";
 import { checkNotNull } from "./support/checkNotNull";
 import { useUnsavedEdits } from "../packages/app/src/ReloadGuard";
 import { ConfirmDialog } from "../packages/shared/src/ui/ConfirmDialog";
+import { settled } from "./support/settled";
 
 const plant = {
   id: "eduk",
@@ -51,6 +52,7 @@ test("clicar de novo na aba aberta recarrega a tela sem perguntar quando nada fo
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("heading", { name: "Cadastros" })).toBeNull();
+  await settled();
 });
 
 test("com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação", async () => {
@@ -67,6 +69,7 @@ test("com um cadastro alterado e não salvo, pergunta antes de recarregar e desc
   await click("Recarregar e descartar");
   await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
   expect(screen.queryByLabelText("Código")).toBeNull();
+  await settled();
 });
 
 test("com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação", async () => {
@@ -86,6 +89,7 @@ test("com um cadastro alterado e não salvo, pergunta antes de trocar de aba e s
   expect(screen.queryByLabelText("Código")).toBeNull();
   await click("Engenharia");
   expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
 });
 
 test("formulário enviado ou fechado não conta como alteração pendente", async () => {
@@ -98,11 +102,13 @@ test("formulário enviado ou fechado não conta como alteração pendente", asyn
   expect(screen.queryByRole("dialog")).toBeNull();
   await click("Novo produto");
   fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-2" } });
+  fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Vila" } });
   await act(async () => {
-    fireEvent.submit(screen.getByLabelText("Código").closest("form") as HTMLFormElement);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar cadastro" }));
   });
   await click("Engenharia");
   expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
 });
 
 /** Achado 2 do manual: a recusa do servidor não grava nada, então o digitado continua por salvar. */
@@ -121,7 +127,7 @@ test("o cadastro recusado pelo servidor volta a contar como alteração pendente
   fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Vila" } });
   const send = () =>
     act(async () => {
-      fireEvent.submit(screen.getByLabelText("Código").closest("form") as HTMLFormElement);
+      fireEvent.click(screen.getByRole("button", { name: "Salvar cadastro" }));
     });
   await send();
   expect(screen.getByRole("alert").textContent).toContain("Código já cadastrado");
@@ -133,6 +139,7 @@ test("o cadastro recusado pelo servidor volta a contar como alteração pendente
   await send();
   await click("Equipe");
   expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
 });
 
 test("no modo estrito a janela de confirmação abre uma vez só", () => {
@@ -145,7 +152,6 @@ test("no modo estrito a janela de confirmação abre uma vez só", () => {
     </StrictMode>,
   );
   expect(showModal).toHaveBeenCalledTimes(1);
-  showModal.mockRestore();
 });
 
 /** Permissões grava dentro do próprio envio, sem espera antes; a recusa da tela, que nem chama o servidor, também não grava. */
@@ -156,7 +162,7 @@ test("o formulário que grava dentro do envio e o que a tela recusa continuam po
     const edits = useUnsavedEdits();
     pending = edits.pending;
     const api = edits.guarded(saved as never);
-    const save = (event: React.FormEvent<HTMLFormElement>) => {
+    const save = (event: React.SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (new FormData(event.currentTarget).get("login") !== "0") api("people/ana", "PUT", {}).catch(() => {});
     };

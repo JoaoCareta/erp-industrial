@@ -10,7 +10,6 @@ import { renderWithPlant } from "./support/renderWithPlant";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  vi.restoreAllMocks();
 });
 test("o cursor cobre alterações entre consultas, falha temporária e saída do posto", async () => {
   vi.useFakeTimers();

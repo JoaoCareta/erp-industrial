@@ -3,7 +3,7 @@ const GROUP = 3;
 
 /** Formata decimais do banco sem perder precisão em ponto flutuante: `1234.50` vira `1.234,5 PL`. */
 export function displayQuantity(quantity: string, unit: string): string {
-  const [whole, decimals = ""] = quantity.split(".");
+  const [whole = "", decimals = ""] = quantity.split(".");
   let end = decimals.length;
   while (end > 0 && decimals[end - 1] === "0") end--;
   const fraction = decimals.slice(0, end);
@@ -36,7 +36,7 @@ const LEDGER_DIGITS = 6;
 
 /** O decimal do estoque em milionésimos, sem ponto flutuante: `-2.5` vira `-2500000n`. */
 function ledgerUnits(value: string): bigint {
-  const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
+  const [whole = "", fraction = ""] = value.replace(/^-/, "").split(".");
   const units = BigInt(whole) * LEDGER_UNIT + BigInt(fraction.padEnd(LEDGER_DIGITS, "0").slice(0, LEDGER_DIGITS));
   return value.startsWith("-") ? -units : units;
 }

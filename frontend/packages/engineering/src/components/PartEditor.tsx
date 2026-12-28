@@ -87,7 +87,7 @@ export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
       <button className="add-line" type="button" onClick={() => change(withInput(sheet))}>
         <span aria-hidden="true">+ </span>Adicionar insumo
       </button>
-      <PartInputs.Provider value={inputs}>
+      <PartInputs value={inputs}>
         <PieceRouteFields
           piece={sheet.route}
           per="peça"
@@ -95,7 +95,7 @@ export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
           all={all}
           onCatalog={onCatalog}
         />
-      </PartInputs.Provider>
+      </PartInputs>
     </>
   );
 }

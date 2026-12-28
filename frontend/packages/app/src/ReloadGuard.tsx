@@ -13,13 +13,13 @@ export function useUnsavedEdits() {
   const sent = useRef<HTMLFormElement | null>(null);
   const watch = {
     // `change` só nasce em campo de formulário, e `submit` no próprio formulário.
-    onChange: (event: React.FormEvent) => {
+    onChange: (event: React.ChangeEvent) => {
       sent.current = null;
       const form = (event.target as Element).closest("form");
       if (form && !form.matches("[data-calculates]")) edited.current.add(form);
     },
     // Na captura, antes do `submit` da tela: Permissões grava dentro dele.
-    onSubmitCapture: (event: React.FormEvent) => {
+    onSubmitCapture: (event: React.SubmitEvent) => {
       const form = event.target as HTMLFormElement;
       sent.current = edited.current.has(form) ? form : null;
     },

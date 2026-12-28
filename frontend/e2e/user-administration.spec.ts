@@ -96,7 +96,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     await other.locator("#username").fill(login);
     await other.locator("#password").fill(personal);
     await other.locator("#kc-login").click();
-    await expect(other.locator("#input-error")).toBeVisible();
+    await expect(other.getByText("Nome de usuário ou senha inválida.", { exact: true })).toBeVisible();
     await other.locator("#password").fill(replacement);
     await other.locator("#kc-login").click();
     await expect(other.locator("#password-new")).toBeVisible();

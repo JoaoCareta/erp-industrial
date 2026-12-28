@@ -59,6 +59,8 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   await page.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: sector });
   await button("Adicionar horário").click();
   const shift = page.getByRole("group", { name: "Horário 1" });
+  // `all()` não espera: sem os sete dias na tela, o laço marcaria menos.
+  await expect(shift.getByRole("checkbox")).toHaveCount(7);
   for (const day of await shift.getByRole("checkbox").all()) await day.check();
   await shift.getByLabel("Entrada", { exact: true }).fill("07:00");
   await shift.getByLabel("Saída", { exact: true }).fill("16:00");

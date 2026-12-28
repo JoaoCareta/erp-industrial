@@ -118,7 +118,7 @@ export function MaterialStock({ material, changed }: Readonly<Props>) {
       <StockSummary item={material} heading={heading} balances={summaryCells(balance)} />
       <RelatedItems category={material.category} items={material.usedIn} />
       <PriceInUseLine balance={balance} />
-      {notice && <StatusLine>{notice}</StatusLine>}
+      <StatusLine>{notice}</StatusLine>
       {canWrite && (
         <section key={open?.requestId ?? "entry"} aria-label="Lançamentos de estoque">
           <StockEntry

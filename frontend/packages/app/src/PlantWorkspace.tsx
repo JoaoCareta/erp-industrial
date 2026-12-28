@@ -196,7 +196,7 @@ export function PlantWorkspace({
   usePageTitle(label, screen);
   const main = useContentFocus(screen);
   return (
-    <PlantSessionContext.Provider value={value}>
+    <PlantSessionContext value={value}>
       <a
         className="skip-link"
         href="#conteudo"
@@ -220,6 +220,6 @@ export function PlantWorkspace({
         {page !== "orders" && page !== "kanban" && <h1>{label ?? "Nenhum módulo liberado"}</h1>}
         {current && <PageContent route={current} sale={sale} />}
       </main>
-    </PlantSessionContext.Provider>
+    </PlantSessionContext>
   );
 }

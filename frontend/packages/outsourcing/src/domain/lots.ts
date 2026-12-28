@@ -151,7 +151,7 @@ export function serviceOf(choice: string): {
   pieceIndex?: number;
   stepIndex?: number;
 } {
-  const [orderId, index, step] = choice.split("|");
+  const [orderId = "", index, step] = choice.split("|");
   const stepIndex = step === undefined ? {} : { stepIndex: Number(step) };
   return index === "kit"
     ? { orderId, contractUnit: "kit", ...stepIndex }

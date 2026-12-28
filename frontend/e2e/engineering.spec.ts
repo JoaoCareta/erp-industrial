@@ -90,7 +90,7 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
   await field("Código").fill("K1");
   await field("Descrição").fill("Kit");
   await click("Salvar cadastro");
-  await expect(page.getByRole("textbox", { name: "Produto", exact: true })).toHaveValue("K1 · Kit");
+  await expect(page.getByRole("combobox", { name: "Produto", exact: true })).toHaveValue("K1 · Kit");
   for (const [name, qty] of [
     ["Roda", "2"],
     ["Base", "1"],

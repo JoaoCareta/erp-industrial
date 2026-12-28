@@ -28,8 +28,11 @@ test("a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a d
       fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "2" } });
       fireEvent.click(screen.getByRole("button", { name: "Registrar entrada" }));
     });
+  // O leitor de tela só anuncia o que muda numa região que já existia: ela nasce vazia, e só o texto muda.
+  const region = screen.getByRole("status");
+  expect(region.textContent).toBe("");
   await send();
-  expect(screen.getByText(/Entrada recusada: a OS já foi encerrada/)).toBeTruthy();
+  expect(screen.getByText(/Entrada recusada: a OS já foi encerrada/)).toBe(region);
   await send();
   expect(submit).toHaveBeenCalledTimes(2);
   expect(screen.queryByText(/Entrada recusada/)).toBeNull();
@@ -38,7 +41,7 @@ test("a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a d
   expect(button.getAttribute("aria-busy")).toBe("true");
   expect(button.dataset.done).toBe("false");
   await act(async () => saving({}));
-  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  expect(screen.getByText("Registro confirmado.")).toBe(region);
   expect(button.getAttribute("aria-busy")).toBe("false");
   expect(button.dataset.done).toBe("true");
 });
@@ -68,9 +71,11 @@ test("a área guarda a confirmação quando a última ação tira o formulário 
     );
   }
   renderWithPlant(<Remaining />, { api: vi.fn() });
+  // A região da área já está na página, vazia, antes de a última ação tirar o formulário.
+  const region = screen.getAllByRole("status").at(-1);
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Registrar o último" })));
   expect(screen.queryByRole("button", { name: "Registrar o último" })).toBeNull();
-  expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  expect(screen.getByText("Registro confirmado.")).toBe(region);
   fireEvent.click(screen.getByRole("button", { name: "Reabrir" }));
   expect(screen.queryByText("Registro confirmado.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Fechar" }));

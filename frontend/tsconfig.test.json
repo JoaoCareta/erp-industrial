@@ -1,6 +1,10 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "types": ["node"] },
+  "compilerOptions": {
+    "types": ["node"],
+    // O teste que lê o que não existe já falha.
+    "noUncheckedIndexedAccess": false
+  },
   "include": ["tests", "e2e", "operations", "*.config.ts"],
   "references": [
     { "path": "packages/access" },

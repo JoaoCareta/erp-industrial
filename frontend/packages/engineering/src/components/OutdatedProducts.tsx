@@ -16,8 +16,7 @@ export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Ru
   const read = useRead<OutdatedProduct[]>(api, outdatedProductsPath(part));
   // A confirmação da última republicação fica mesmo quando a lista se esvazia.
   const [done, setDone] = useState("");
-  const products = read.value === "error" ? null : read.value;
-  if (!products?.length) return done ? <StatusLine>{done}</StatusLine> : null;
+  const products = (read.value !== "error" && read.value) || [];
   const republish = (product: OutdatedProduct) =>
     void run(async () => {
       const version = await republishProduct(api, product);
@@ -25,34 +24,40 @@ export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Ru
       read.refresh();
     });
   return (
-    <section className="outdated-products" aria-labelledby="outdated-products-title">
-      <h3 id="outdated-products-title">Produtos desatualizados</h3>
-      <p>A nova versão de cada produto usa a ficha publicada desta peça; as versões já publicadas não mudam.</p>
-      <DataTable
-        label="Produtos desatualizados"
-        columns={[
-          "Produto",
-          "Última versão",
-          "Ficha da peça usada",
-          ...(canPublish ? [{ label: "Ação", text: true } as const] : []),
-        ]}
-        rows={products.map((product) => ({
-          id: product.productId,
-          cells: [
-            product.name,
-            "V" + product.version,
-            "V" + product.partVersion,
-            ...(canPublish
-              ? [
-                  <button key="publish" type="button" className="plain" onClick={() => republish(product)}>
-                    Publicar nova versão
-                  </button>,
-                ]
-              : []),
-          ],
-        }))}
-      />
-      {done && <StatusLine>{done}</StatusLine>}
-    </section>
+    <>
+      {products.length > 0 && (
+        <section className="outdated-products" aria-labelledby="outdated-products-title">
+          <h3 id="outdated-products-title">Produtos desatualizados</h3>
+          <p>A nova versão de cada produto usa a ficha publicada desta peça; as versões já publicadas não mudam.</p>
+          <DataTable
+            label="Produtos desatualizados"
+            columns={[
+              "Produto",
+              "Última versão",
+              "Ficha da peça usada",
+              ...(canPublish ? [{ label: "Ação", text: true } as const] : []),
+            ]}
+            rows={products.map((product) => ({
+              id: product.productId,
+              cells: [
+                product.name,
+                "V" + product.version,
+                "V" + product.partVersion,
+                ...(canPublish
+                  ? [
+                      <button key="publish" type="button" className="plain" onClick={() => republish(product)}>
+                        Publicar nova versão
+                      </button>,
+                    ]
+                  : []),
+              ],
+            }))}
+          />
+          <StatusLine>{done}</StatusLine>
+        </section>
+      )}
+      {/* A última republicação esvazia a lista e tira o cartão: a confirmação passa para esta linha, que já estava aqui. */}
+      <StatusLine>{products.length === 0 && done}</StatusLine>
+    </>
   );
 }

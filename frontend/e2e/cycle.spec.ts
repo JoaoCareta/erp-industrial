@@ -52,7 +52,7 @@ test("a peça só com os campos do setor reserva por ciclo, custa a fração exa
   const field = (name: string) => page.getByLabel(name, { exact: true });
   await button("Engenharia").click();
   await openSheet(page, "Peça", "TIRAS-" + suffix, "Tiras Laterais " + suffix);
-  await page.getByRole("textbox", { name: "Insumo da peça", exact: true }).fill("PLC-" + suffix);
+  await page.getByRole("combobox", { name: "Insumo da peça", exact: true }).fill("PLC-" + suffix);
   await button("PLC-" + suffix + " · Placa crua " + suffix).click();
   await page.getByRole("radio", { name: "Rendimento", exact: true }).check();
   await field("1 PL rende").fill("850");

@@ -1,4 +1,5 @@
 import React, { type ReactNode } from "react";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import type { Column } from "../domain/statement";
 
 /**
@@ -27,7 +28,7 @@ function TopHeader({ columns }: Readonly<{ columns: Column[] }>) {
 
 function Cells({ columns, cells }: Readonly<{ columns: Column[]; cells: ReactNode[] }>) {
   return cells.map((cell, i) => {
-    const { label, narrow = label, text } = columns[i];
+    const { label, narrow = label, text } = itemAt(columns, i);
     return (
       <td key={narrow} data-label={narrow} data-text={text}>
         {cell}

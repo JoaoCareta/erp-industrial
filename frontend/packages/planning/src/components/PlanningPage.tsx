@@ -43,13 +43,19 @@ function SheetPicker({ selection, select }: Readonly<{ selection: string; select
   );
 }
 
+/** A escolha guarda a ficha num texto só: `produto|versão`. */
+function sheetOf(selection: string) {
+  const [productId = "", version = ""] = selection.split("|");
+  return { productId, version };
+}
+
 /** Quanto dá para montar com a ficha escolhida; quem chega pelo Painel com a ficha pronta vai direto a este cartão. */
 function AssemblyCard({ sheet }: Readonly<Props>) {
   const api = useApi();
   const [selection, setSelection] = useState(sheet ? sheet.productId + "|" + sheet.version : "");
   const [generation, setGeneration] = useState(0);
-  const [product, version] = selection.split("|");
-  const capacity = useRead<Capacity>(api, selection ? planningPaths.capacity(product, version) : null, generation);
+  const { productId, version } = sheetOf(selection);
+  const capacity = useRead<Capacity>(api, selection ? planningPaths.capacity(productId, version) : null, generation);
   const available = capacity.value && capacity.value !== "error" ? capacity.value : null;
   return (
     <section>
@@ -69,7 +75,7 @@ function AssemblyCard({ sheet }: Readonly<Props>) {
       {selection && available && (
         <AssemblySeparation
           key={selection}
-          productId={product}
+          productId={productId}
           version={version}
           capacity={available}
           refresh={() => setGeneration((n) => n + 1)}

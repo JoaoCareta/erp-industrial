@@ -27,7 +27,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   Reflect.deleteProperty(Element.prototype, "animate");
   Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
 });
@@ -49,9 +48,9 @@ test("o valor que muda guarda o anterior só para o desenho; o primeiro não ani
 test("a tela que se desmonta e volta mostra o que mudou enquanto esteve fechada", () => {
   const seen = new Map<string, string>();
   const board = (value: string) => (
-    <LiveMemory.Provider value={seen}>
+    <LiveMemory value={seen}>
       <LiveValue id="card">{value}</LiveValue>
-    </LiveMemory.Provider>
+    </LiveMemory>
   );
   render(board("300 peças")).unmount();
   render(board("240 peças"));

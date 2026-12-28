@@ -24,7 +24,7 @@ export function DecimalForm({
 }>) {
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
-  function save(e: React.FormEvent) {
+  function save(e: React.SubmitEvent) {
     e.preventDefault();
     const decimal = parsePositiveDecimal(input);
     if (decimal === null) {

@@ -3,7 +3,7 @@ import type { EngineeringSheet, Page, Route } from "@erp/shared/navigation/route
 
 /**
  * Rotas na query string (`?page=order&orderId=...`). O caminho continua `/`, então recarregar a tela
- * não depende de reescrita no servidor, e o fragmento fica livre para o retorno do login OIDC.
+ * não depende de reescrita no servidor, e o fragmento fica livre para o retorno do login OIDC (que volta à raiz, `loginReturn`).
  */
 type Read = (key: string) => string | undefined;
 

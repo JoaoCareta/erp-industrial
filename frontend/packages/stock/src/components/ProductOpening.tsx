@@ -52,7 +52,9 @@ export function ProductOpening({ product, changed }: Readonly<{ product: StockPr
             ]}
             check={coversSales(committed(product))}
             confirmation="Inventário inicial corrigido."
-            submit={(_, v) => correctOpening(api, product.id, { quantity: v.quantity, reason: v.reason })}
+            submit={(_, v) =>
+              correctOpening(api, product.id, { quantity: Number(v.quantity), reason: String(v.reason) })
+            }
             done={changed}
           />
         </details>

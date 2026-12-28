@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, unansweredText } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { correctWorked } from "../api";
@@ -34,7 +34,9 @@ function Editor({ entry, saved, close }: Readonly<Props & { close: () => void }>
       close();
     } catch (e) {
       setRefusal(
-        e instanceof ApiError && e.refused ? "Correção recusada. " + refusalDetail(e, unconfirmed) : unconfirmed,
+        e instanceof ApiError && e.refused
+          ? "Correção recusada. " + refusalDetail(e, unconfirmed)
+          : unansweredText(e, unconfirmed),
       );
       setBusy(false);
     }

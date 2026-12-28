@@ -112,7 +112,7 @@ export function PersonEditor({
   const [rules, setRules] = useState(person?.rules ?? []);
   const [profileId, setProfileId] = useState(profileOf(person));
   const canDelegate = directory.capabilities.includes("people.delegate");
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     // O navegador confere os campos sem a bolha dele: cada um diz a própria recusa, e o foco vai ao primeiro.
     if (!e.currentTarget.checkValidity()) {

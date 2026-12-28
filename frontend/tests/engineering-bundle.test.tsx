@@ -55,7 +55,7 @@ async function openBundle(more: Record<string, unknown> = {}) {
     },
   });
   fireEvent.click(await screen.findByRole("tab", { name: "Kit" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Kit" }), { target: { value: "Bandana" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Kit" }), { target: { value: "Bandana" } });
   expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
   await pickSheet("Kit", "KN · Kit Ninja");
   return write;

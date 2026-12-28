@@ -8,6 +8,7 @@ import { ReportReversal } from "../packages/production/src/components/ReportReve
 import { checkNotNull } from "./support/checkNotNull";
 import { materialAccount, materialRow, openOrdersTab, orderListPath } from "./support/production";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { settled } from "./support/settled";
 
 const grants = ["production.read", "production.create", "production.release"];
 const product = { productId: "toy", code: "CAR", name: "Carrinho de madeira", version: 1 };
@@ -108,6 +109,7 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   expect(document.querySelector(".print-routing")?.textContent).not.toContain("Corte");
   expect(document.querySelector(".print-materials")).toBeNull();
   expect(screen.queryByText("Conferência de produtos acabados")).toBeNull();
+  await settled();
 });
 /**
  * Dia na fábrica, A2-13: na impressão, a OS sai em folha branca. As cores do tema escuro viram as do papel na folha inteira
@@ -144,6 +146,7 @@ test("a OS impressa diz a situação da reserva e o que faltou no quadro da libe
   const stage = await screen.findByRole("region", { name: "Liberação da ordem" });
   expect(within(stage).getByRole("heading", { name: "Reserva com falta" })).toBeTruthy();
   expect(within(stage).getByText("Liberada com falta: 4 PL de Placa MDF.")).toBeTruthy();
+  await settled();
 });
 
 test("a OS impressa lista o roteiro do produto depois das peças", async () => {
@@ -161,6 +164,7 @@ test("a OS impressa lista o roteiro do produto depois das peças", async () => {
   expect(rows).toEqual(["Roda4400Corte → Pintura", "Carrinho de madeira1100Embalagem"]);
   const product = screen.getByRole("list", { name: "Roteiro de Carrinho de madeira" });
   expect(within(product).getByText("Embalagem")).toBeTruthy();
+  await settled();
 });
 async function open() {
   await click("Ordens de produção");
@@ -257,6 +261,7 @@ test("registra a estimativa do custeio, confere 58 placas e registra a avaria", 
     expect(screen.getByText("Aprovadas", { selector: "dt" }).nextElementSibling?.textContent).toBe("58 PL");
     expect(screen.getByText("Perdas", { selector: "dt" }).nextElementSibling?.textContent).toBe("2 PL");
   });
+  await settled();
 });
 
 /**
@@ -298,6 +303,7 @@ test("a conferência do intermediário avisa antes que falta a estimativa de cus
   await click(/Carrinho de madeira/);
   expect(await screen.findByText(warning)).toBeTruthy();
   expect(await screen.findByText("Estimativa aguardando registro.")).toBeTruthy();
+  await settled();
 });
 
 /** Terceiro dia, T2-08: registrada a estimativa no Custeio, a conferência do intermediário relê o saldo e o aviso some na hora. */
@@ -338,6 +344,7 @@ test("depois de registrar a estimativa, a conferência do intermediário deixa d
   await click("Registrar estimativa");
   await screen.findByText("Ficha do subproduto V1");
   await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+  await settled();
 });
 
 test("consulta a diferença do custeio no encerramento da produção conferida", async () => {
@@ -348,6 +355,7 @@ test("consulta a diferença do custeio no encerramento da produção conferida",
   await click("Confirmar encerramento");
   await screen.findByRole("heading", { name: "OS encerrada" });
   expect(await screen.findByText(/290,00/)).toBeTruthy();
+  await settled();
 });
 
 test("a fila de divergências abre a OS correspondente", async () => {
@@ -379,6 +387,7 @@ test("a fila de divergências abre a OS correspondente", async () => {
   expect(cells).toEqual(["OS-0019", product.name, "30 → 28 unidades", "Conferir expedição", "Conferir divergência"]);
   await click("Conferir divergência");
   expect(await screen.findByRole("heading", { name: product.name })).toBeTruthy();
+  await settled();
 });
 
 test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas", async () => {
@@ -406,7 +415,6 @@ test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas"
   const print = vi.spyOn(window, "print").mockImplementation(() => {});
   await click("Imprimir OS");
   expect(print).toHaveBeenCalledOnce();
-  print.mockRestore();
   expect((await materialRow("Placa de MDF")).Necessário).toBe("30 PL");
   expect((await materialAccount("Placa de MDF")).values).toEqual({ "Por unidade": "0,3 PL" });
   expect(screen.getByText("Pintura")).toBeTruthy();
@@ -419,6 +427,7 @@ test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas"
   expect(await screen.findByText("Liberada", { exact: true })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Liberar OS" })).toBeNull();
   expect(releaseCount).toBe(1);
+  await settled();
 });
 
 test("recupera a criação após perda de resposta usando a mesma chave e os mesmos dados", async () => {
@@ -445,6 +454,7 @@ test("recupera a criação após perda de resposta usando a mesma chave e os mes
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
   expect(sessionStorage).toHaveLength(0);
+  await settled();
 });
 
 test("ordem consultada usa a ficha da criação e separa consulta, criação e liberação", async () => {
@@ -465,6 +475,7 @@ test("ordem consultada usa a ficha da criação e separa consulta, criação e l
   await click(/OS-0019/);
   await screen.findByText("Rascunho", { exact: true });
   expect(screen.queryByRole("button", { name: "Liberar OS" })).toBeNull();
+  await settled();
 });
 
 test("liberação recusada preserva o rascunho e a mesma OS pode ser reenviada após falha de rede", async () => {
@@ -491,6 +502,7 @@ test("liberação recusada preserva o rascunho e a mesma OS pode ser reenviada a
   await click("Confirmar liberação");
   expect(await screen.findByText("Liberada", { exact: true })).toBeTruthy();
   expect(releases).toEqual(Array(3).fill(base + "/" + draft.id + "/release"));
+  await settled();
 });
 
 test("listas e detalhe permitem tentar novamente, incluindo uma unidade sem fichas", async () => {
@@ -514,6 +526,7 @@ test("listas e detalhe permitem tentar novamente, incluindo uma unidade sem fich
   await screen.findByText(/Nenhuma ficha publicada/);
   await click("Voltar para ordens");
   expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
+  await settled();
 });
 
 test("criação rejeitada libera a correção dos dados para uma nova tentativa", async () => {
@@ -537,6 +550,7 @@ test("criação rejeitada libera a correção dos dados para uma nova tentativa"
   await click("Criar OS");
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
   expect(attempts[1]).not.toBe(attempts[0]);
+  await settled();
 });
 
 test("ordem sem matéria-prima informa que a ficha dispensa reserva", async () => {
@@ -552,6 +566,7 @@ test("ordem sem matéria-prima informa que a ficha dispensa reserva", async () =
   await click("Confirmar liberação");
   expect(await screen.findByText("OS liberada", { exact: true })).toBeTruthy();
   expect(screen.queryByText("Reserva confirmada")).toBeNull();
+  await settled();
 });
 
 test("dois acionamentos antes da resposta enviam uma só criação e liberação", async () => {
@@ -592,6 +607,7 @@ test("dois acionamentos antes da resposta enviam uma só criação e liberação
   expect(puts).toHaveLength(2);
   await act(async () => finishRelease(released));
   await screen.findByText("Liberada", { exact: true });
+  await settled();
 });
 
 test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async () => {
@@ -627,6 +643,7 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
   expect(await screen.findByText("Entrada confirmada de 30 unidades.")).toBeTruthy();
   expect(screen.getByText("30 unidades")).toBeTruthy();
   expect(screen.getByText("Liberada")).toBeTruthy();
+  await settled();
 });
 
 /** Defeito 13 do manual: com 1 kit no estoque, o saldo do produto na conferência fica no singular. */
@@ -644,6 +661,7 @@ test("o saldo de 1 kit na conferência fica no singular", async () => {
   const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
   expect(await within(panel).findByText("1 unidade")).toBeTruthy();
   expect(within(panel).queryByText("1 unidades")).toBeNull();
+  await settled();
 });
 
 /**
@@ -672,6 +690,7 @@ test("Por conferir mostra só os kits que a conferência aceita e o campo vai at
   const empty = await screen.findByRole("region", { name: "Conferência de acabados" });
   expect((await within(empty).findByText("Por conferir")).nextElementSibling?.textContent).toBe("0");
   expect(within(empty).queryByRole("button", { name: "Conferir produtos" })).toBeNull();
+  await settled();
 });
 
 /**
@@ -716,6 +735,7 @@ test("a conferência acima do Por conferir diz a frase, marca o campo e não env
   fireEvent.click(screen.getByRole("button", { name: "Confirmar entrada" }));
   await screen.findByText("Entrada confirmada de 17 unidades.");
   expect(sent).toEqual([{ quantity: 17 }]);
+  await settled();
 });
 
 test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async () => {
@@ -740,6 +760,7 @@ test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async
   await click("Confirmar entrada");
   await screen.findByText(/Entrada recusada/);
   expect(sessionStorage.length).toBeLessThan(3);
+  await settled();
 });
 
 test("encerramento preserva recebimentos e permite consultar o motivo", async () => {
@@ -773,6 +794,7 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   await click(/OS-0019/);
   await screen.findByText("Encerrada", { exact: true, selector: ".order-badge" });
   expect(document.querySelector("[data-stamped]")).toBeNull();
+  await settled();
 });
 
 test("a OS encerrada separa o não produzido do produzido e não recebido (R2-09)", async () => {
@@ -795,6 +817,7 @@ test("a OS encerrada separa o não produzido do produzido e não recebido (R2-09
     ["Recebidas desta OS", "Produzidas e não recebidas", "Perdidas no roteiro", "Unidades não produzidas"].map(value),
   ).toEqual(["8", "11", "1", "0"]);
   expect(within(totals).queryByText("Por conferir")).toBeNull();
+  await settled();
 });
 
 test("a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira", async () => {
@@ -842,6 +865,7 @@ test("a correção da conferência e a fila de divergências só aparecem a quem
   expect(await screen.findByText(/Conferir expedição/)).toBeTruthy();
   await click(/OS-0019/);
   expect(await screen.findByText("Corrigir conferência")).toBeTruthy();
+  await settled();
 });
 
 test("lista de OS anda pelas páginas pelo cursor do servidor e volta às mais recentes", async () => {
@@ -857,6 +881,7 @@ test("lista de OS anda pelas páginas pelo cursor do servidor e volta às mais r
   expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
   await click("Mais recentes");
   expect(await screen.findByText("OS-0019")).toBeTruthy();
+  await settled();
 });
 
 const short = [
@@ -906,6 +931,7 @@ test("a prévia da Nova OS de um kit mostra os produtos do kit e o que falta del
   expect(await materialRow("Caixa montada")).toEqual(units);
   expect((await materialRow("Base")).Falta).toBe("1 unidade");
   expect((await materialRow("Tinta")).Necessário).toBe("0,0375 L");
+  await settled();
 });
 
 /**
@@ -925,6 +951,7 @@ test("a OS em rascunho mostra o poupado pelas peças do estoque ao lado do neces
       .map((note) => note.textContent),
   ).toEqual(["Poupado pelas peças do estoque: 4 PL"]);
   expect((await materialAccount("Placa de MDF", materials)).values).toEqual({ "Por unidade": "0,3 PL" });
+  await settled();
 });
 
 /**
@@ -955,6 +982,7 @@ test("o necessário arredondado para ciclos inteiros diz isso na linha do materi
   await click(/OS-0019/);
   const reserved = await screen.findByRole("region", { name: "Materiais da ordem" });
   expect((await materialAccount("Placa de MDF", reserved)).note).toBe(note);
+  await settled();
 });
 
 /** Sem falta na tela, a falta só aparece na recusa do servidor (o saldo mudou), que então oferece liberar mesmo assim. */
@@ -986,6 +1014,7 @@ test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra
   expect(await screen.findByText("Liberada", { exact: true })).toBeTruthy();
   expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
   expect(bodies).toEqual([null, { withShortage: true }]);
+  await settled();
 });
 
 /**
@@ -1023,6 +1052,7 @@ test("com a falta conhecida, a primeira confirmação já oferece liberar mesmo 
   await click("Confirmar liberação com falta");
   expect(await screen.findByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
   expect(bodies).toEqual([{ withShortage: true }]);
+  await settled();
 });
 
 /** A falta que aparece entre a leitura e o clique: a recusa do servidor fica na tela, e a confirmação passa ao caminho que funciona. */
@@ -1043,6 +1073,7 @@ test("a falta que surge depois da leitura mostra a recusa e passa a oferecer só
   expect((await screen.findByRole("alert")).textContent).toContain("Faltam 24 PL de Placa de MDF");
   await waitFor(() => expect(screen.queryByRole("button", { name: "Confirmar liberação" })).toBeNull());
   expect(screen.getAllByRole("button", { name: "Liberar mesmo assim" })).toHaveLength(1);
+  await settled();
 });
 
 test("quem não libera OS lê o porquê no rascunho", async () => {
@@ -1051,6 +1082,7 @@ test("quem não libera OS lê o porquê no rascunho", async () => {
   await click(/OS-0019/);
   expect(await screen.findByText("Seu acesso não permite liberar OS.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Liberar OS" })).toBeNull();
+  await settled();
 });
 
 const costed = {
@@ -1103,6 +1135,7 @@ test("o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Con
   expect(within(table).getByText("11,5 PL")).toBeTruthy();
   expect(within(table).getByText("-0,5 PL")).toBeTruthy();
   expect(within(table).getByText("-R$ 20,00")).toBeTruthy();
+  await settled();
 });
 
 test("economia líquida negativa aparece como Excesso líquido em vermelho", async () => {
@@ -1112,6 +1145,7 @@ test("economia líquida negativa aparece como Excesso líquido em vermelho", asy
   expect(net.closest("[data-tone]")?.getAttribute("data-tone")).toBe("excess");
   expect(net.closest("[data-tone]")?.textContent).toBe("Excesso líquido R$\u00a05,00");
   expect(screen.queryByText("Economia líquida")).toBeNull();
+  await settled();
 });
 
 test("a linha do material expande o detalhe por etapa e a linha Encerramento", async () => {
@@ -1127,6 +1161,7 @@ test("a linha do material expande o detalhe por etapa e a linha Encerramento", a
   expect(within(table).getByText("Corte")).toBeTruthy();
   expect(within(table).getByText("Encerramento")).toBeTruthy();
   expect(within(table).getByText("R$ 10,00")).toBeTruthy();
+  await settled();
 });
 
 test("sem orders.data.costs a aba mostra só quantidades", async () => {
@@ -1138,6 +1173,7 @@ test("sem orders.data.costs a aba mostra só quantidades", async () => {
   expect(within(table).getByText("-0,5 PL")).toBeTruthy();
   expect(within(table).queryByText("R$")).toBeNull();
   expect(screen.queryByRole("button", { name: /Economia líquida/ })).toBeNull();
+  await settled();
 });
 
 test("material com parte sem custo mostra o R$ e avisa a parte sem custo", async () => {
@@ -1146,6 +1182,7 @@ test("material com parte sem custo mostra o R$ e avisa a parte sem custo", async
   fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
   const table = await screen.findByRole("table", { name: "Consumo da ordem" });
   expect(within(table).getByText("-R$ 20,00 (parte sem custo)")).toBeTruthy();
+  await settled();
 });
 
 test("material sem custo mostra sem custo", async () => {
@@ -1154,6 +1191,7 @@ test("material sem custo mostra sem custo", async () => {
   fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
   const table = await screen.findByRole("table", { name: "Consumo da ordem" });
   expect(within(table).getByText("sem custo")).toBeTruthy();
+  await settled();
 });
 
 test("Encerrar OS abre a conferência e envia a perda por material", async () => {
@@ -1194,6 +1232,7 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   await waitFor(() =>
     expect(bodies).toEqual([{ reason: "Fim do turno", materials: [{ materialId: "mdf", quantity: "1.5" }] }]),
   );
+  await settled();
 });
 
 /** A perda maior que o estoque é aceita: a conferência avisa como o saldo vai ficar (livre + sobra − perda) e não bloqueia. */
@@ -1221,6 +1260,7 @@ test("a perda que deixa o estoque negativo avisa antes de confirmar, sem bloquea
   await waitFor(() =>
     expect(bodies).toEqual([{ reason: "Fim do turno", materials: [{ materialId: "mdf", quantity: "50" }] }]),
   );
+  await settled();
 });
 
 /** ADR 0028: a separação dos produtos é do Planejamento; a OS do kit diz quanto já foi separado e leva até lá. */
@@ -1255,6 +1295,7 @@ test.each([
   if (!link) return;
   await click("Separar no Planejamento");
   expect(await screen.findByRole("heading", { name: "Montagem por ficha" })).toBeTruthy();
+  await settled();
 });
 
 /**
@@ -1276,6 +1317,7 @@ test("o encerramento do intermediário traz o custo calculado com a perda, e sem
   await enter("Motivo do encerramento", "Fim do lote");
   await click("Confirmar encerramento");
   await screen.findByRole("heading", { name: "OS encerrada" });
+  await settled();
 });
 
 test("quem vê custos ajusta o custo calculado do intermediário", async () => {
@@ -1290,6 +1332,7 @@ test("quem vê custos ajusta o custo calculado do intermediário", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Custo total apurado (R$)").value).toBe("295");
   await click("Confirmar encerramento");
   await screen.findByRole("heading", { name: "OS encerrada" });
+  await settled();
 });
 
 /** Dia na fábrica, A2-23: o PCP, com "Encerrar OS" e sem custos, encerra a OS de intermediário sem ver nem informar o custo. */
@@ -1321,6 +1364,7 @@ test("o PCP sem custos encerra a OS de intermediário e o ERP grava o custo calc
   await click("Confirmar encerramento");
   await waitFor(() => expect(bodies).toEqual([{ reason: "Fim do lote" }]));
   expect(asked.some((path) => path.endsWith("/closure-cost"))).toBe(false);
+  await settled();
 });
 
 /** Estoque de peças: a OS que recebeu peças do estoque mostra quantas e, para quem vê custos, o valor delas. */
@@ -1346,6 +1390,7 @@ test("a aba Consumo mostra as peças do estoque e o R$ só para quem vê custos"
   fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
   await screen.findByRole("table", { name: "Consumo da ordem" });
   expect(screen.queryByText(/Peças do estoque/)).toBeNull();
+  await settled();
 });
 
 const cutReport = {
@@ -1399,6 +1444,7 @@ test("a OS lista os apontamentos por peça e etapa e estorna o apontamento errad
   expect(within(history).getByText("Apontamento estornado.")).toBeTruthy();
   expect(sent).toEqual([{ reportId: "cut" }]);
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+  await settled();
 });
 
 /** Varredura V17: o aviso do estorno concorda com a quantidade, "1 peça" sem artigo, como "60 peças". */
@@ -1422,6 +1468,7 @@ test("sem Estornar apontamento a OS lista os apontamentos sem Estornar", async (
   const history = await screen.findByRole("region", { name: "Apontamentos" });
   expect(within(history).getByRole("row", { name: /Roda Pintura/ })).toBeTruthy();
   expect(within(history).queryByRole("button", { name: "Estornar" })).toBeNull();
+  await settled();
 });
 
 /** Varredura V20: a linha do tempo da OS encerrada segue a ordem dos fatos, com a liberação antes do encerramento. */
@@ -1436,6 +1483,7 @@ test("a linha do tempo da OS encerrada vai da criação à liberação e ao ence
     "Liberação",
     "Encerramento",
   ]);
+  await settled();
 });
 
 /** Varredura V09: a recusa da conferência anterior some no novo envio, enquanto ele grava. */
@@ -1470,6 +1518,7 @@ test("a recusa da conferência anterior some enquanto a nova entrada grava", asy
   expect(screen.queryByText(/Entrada recusada/)).toBeNull();
   await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
   expect(await screen.findByText("Entrada confirmada de 5 unidades.")).toBeTruthy();
+  await settled();
 });
 /** A2-27 (dia na fábrica): a conferência que entra com divergência aberta na OS diz se a cobriu. */
 test("a conferência que cobre a divergência aberta diz isso", async () => {
@@ -1492,6 +1541,7 @@ test("a conferência que cobre a divergência aberta diz isso", async () => {
       "Entrada confirmada de 1 unidade. A entrada cobre a divergência aberta desta OS: concilie em Corrigir conferência.",
     ),
   ).toBeTruthy();
+  await settled();
 });
 
 /** Varredura V15: o lote da Nova OS para no teto do servidor, o aviso fala em kits e a recusa da prévia fica junto do campo. */
@@ -1508,6 +1558,7 @@ test("a quantidade da Nova OS para no teto e a recusa da prévia aparece junto d
   await enter("Quantidade de unidades", "1000001");
   expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 unidades na OS.");
   expect(screen.getByRole("button", { name: "Criar OS" })).toBeTruthy();
+  await settled();
 });
 
 /** Terceiro dia, Q2-05: o lote da Nova OS acima do teto marca o campo e não cria a OS; a frase já está na tela. */
@@ -1527,6 +1578,7 @@ test("o lote da Nova OS fora da faixa marca o campo e o Criar OS não envia", as
   expect(posts).toEqual([]);
   await enter("Quantidade de unidades", "1000000");
   expect(field.getAttribute("aria-invalid")).toBeNull();
+  await settled();
 });
 
 /**
@@ -1545,10 +1597,11 @@ test("a quantidade da Nova OS escrita com expoente ou decimal tem o aviso de kit
   for (const typed of ["1e3", "2.5"]) {
     await enter("Quantidade de unidades", typed);
     expect((await screen.findByRole("alert")).textContent).toBe("Informe de 1 a 1.000.000 unidades na OS.");
-    fireEvent.submit(checkNotNull(screen.getByRole("button", { name: "Criar OS" }).closest("form"), "formulário"));
+    fireEvent.click(screen.getByRole("button", { name: "Criar OS" }));
   }
   expect(reads.some((path) => path.includes("quantity=1e3") || path.includes("quantity=2.5"))).toBe(false);
   expect(posts).toEqual([]);
+  await settled();
 });
 
 /** Dia na fábrica, A2-12: liberada com falta, o título do bloco não diz "Reserva confirmada" acima de "Liberada com falta". */
@@ -1563,6 +1616,7 @@ test("a OS liberada com falta tem o título Reserva com falta, e não Reserva co
   expect(await screen.findByRole("heading", { name: "Reserva com falta" })).toBeTruthy();
   expect(screen.queryByText("Reserva confirmada")).toBeNull();
   expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
+  await settled();
 });
 
 /** Varredura V02: a OS que o servidor recusa (id inexistente) mostra o motivo, com a tela de pé e o caminho de volta. */
@@ -1578,6 +1632,7 @@ test("a OS recusada pelo servidor mostra o motivo e volta à lista", async () =>
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
   await click("Voltar para ordens");
   expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
+  await settled();
 });
 
 /**
@@ -1639,6 +1694,7 @@ test("a OS encerrada mostra o reservado, o consumido, a perda e o devolvido", as
   expect(within(materials).queryByText("Necessário para a OS")).toBeNull();
   expect(within(materials).queryByText("Reserva restante")).toBeNull();
   expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
+  await settled();
 });
 
 const orderRow = (row: HTMLElement) => [...row.querySelectorAll("td")].map((cell) => cell.textContent);
@@ -1678,6 +1734,7 @@ test("a lista de ordens tem abas, busca por OS ou produto e o andamento de cada 
   expect(document.activeElement).toBe(screen.getByLabelText("Buscar por OS ou produto"));
   expect(await screen.findByText("OS-0007")).toBeTruthy();
   expect(urls).toEqual(["status=released", "status=closed", "status=closed&q=vila", "status=closed"]);
+  await settled();
 });
 
 test("a lista do setor não mostra andamento, e a aba vazia diz qual situação não tem OS", async () => {
@@ -1693,6 +1750,7 @@ test("a lista do setor não mostra andamento, e a aba vazia diz qual situação 
   expect(await screen.findByText("Nenhum rascunho de OS nesta unidade.")).toBeTruthy();
   await openOrdersTab("Encerradas");
   expect(await screen.findByText("Nenhuma OS encerrada nesta unidade.")).toBeTruthy();
+  await settled();
 });
 
 /** Itens 16 e 28: abrir a OS foca o título e dá nome à janela; voltar cai na aba dela, com o foco na linha. */
@@ -1707,6 +1765,7 @@ test("abrir a OS foca o título, e voltar foca a linha na aba da situação dela
   await waitFor(() => expect(document.activeElement).toBe(row));
   expect(screen.getByRole("tab", { name: "Rascunhos" }).getAttribute("aria-selected")).toBe("true");
   expect(document.title).toBe("Ordens de produção · ERP Fábrica");
+  await settled();
 });
 
 /** Item 89: a última versão vem preenchida, e "Criar OS" diz o que falta em cada campo, todos de uma vez. */
@@ -1735,6 +1794,7 @@ test("a Nova OS preenche a última versão e diz o que falta em cada campo", asy
   expect(screen.queryByRole("alert")).toBeNull();
   await click("Criar OS");
   await waitFor(() => expect(sent).toEqual(['{"productId":"toy","version":3,"quantity":5}']));
+  await settled();
 });
 
 /** Sem o poupado, 30 necessários, 6 disponíveis e 20 de falta não fecham a conta. */
@@ -1743,6 +1803,7 @@ test("a prévia da Nova OS mostra na linha o que o estoque de peças já cobre",
   portal((path) => (path === base ? page([]) : path === catalog ? [product] : draft));
   await newOrder();
   expect(await screen.findByText("Poupado pelas peças do estoque: 4 PL")).toBeTruthy();
+  await settled();
 });
 
 test("a prévia da Nova OS diz que a ficha não tem material e quando a leitura falha", async () => {
@@ -1755,6 +1816,7 @@ test("a prévia da Nova OS diz que a ficha não tem material e quando a leitura 
   portal((path) => (path === base ? page([]) : path === catalog ? [product] : draft));
   await newOrder();
   expect(await screen.findByText("Não foi possível carregar os materiais desta OS.")).toBeTruthy();
+  await settled();
 });
 
 /** Itens 91 e 96: o encerramento abre pelo botão do alto, e a economia zerada não aparece. */
@@ -1772,4 +1834,5 @@ test("Encerrar OS abre e fecha o painel no alto, também a partir do Consumo", a
   expect(button.getAttribute("aria-expanded")).toBe("true");
   fireEvent.click(button);
   expect(screen.queryByRole("region", { name: "Encerramento da OS" })).toBeNull();
+  await settled();
 });

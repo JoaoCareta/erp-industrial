@@ -1,11 +1,13 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { OutsourcingPage } from "../packages/outsourcing/src";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { OPEN_LOTS_PATH, withoutPartners } from "./support/withoutPartners";
+import { settled } from "./support/settled";
+import { field } from "./support/field";
 
 // Os casos de vendas e custos com campos ocultos estão em channel-visibility.test.tsx.
 afterEach(cleanup);
@@ -52,6 +54,7 @@ test.each([
   } finally {
     vi.unstubAllGlobals();
   }
+  await settled();
 });
 
 function reading(values: Record<string, unknown>) {
@@ -70,7 +73,7 @@ test("compras exibe fornecedores, materiais e quantidades quando o gasto está o
     "purchases/summary?materialId=m&supplier=": { quantity: "12", amount: null, average: null, last: null },
   });
   renderWithPlant(<PurchasesPage />, { api });
-  fireEvent.change(await screen.findByLabelText("Material"), { target: { value: "m" } });
+  await field("Material", "m");
   await screen.findByText("Quantidade: 12 UN");
   // Sem os valores, as colunas deles não aparecem vazias.
   expect(await screen.findByRole("row", { name: "01/12/2026 Metal Chapa 12 UN Válida" })).toBeTruthy();

@@ -30,14 +30,13 @@ async function checkModuleHeader(page: Page) {
   const buttons = menu.getByRole("button");
   const banner = page.getByRole("banner");
   await expect(buttons).toHaveCount(labels.length);
+  // Na tela estreita o menu vira o botão com o nome da tela aberta; depois de aberto, continua aberto nas outras larguras.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: /^Menu · /, expanded: false }).click();
   for (const width of [320, 736, 1572]) {
     await page.setViewportSize({ width, height: 800 });
-    // Até 768 px o menu fica recolhido no botão com o nome da tela aberta.
-    const collapsed = page.getByRole("button", { name: /^Menu · /, expanded: false });
-    if (await collapsed.isVisible()) {
-      await expect(menu).toBeHidden();
-      await collapsed.click();
-    }
+    await expect(menu).toBeVisible();
     const [context, logout, navigation, content] = (
       await Promise.all([
         banner.locator(".station-context").boundingBox(),

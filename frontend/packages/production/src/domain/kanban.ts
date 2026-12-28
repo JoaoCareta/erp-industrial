@@ -1,4 +1,5 @@
 import { stageFilter } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 export { stageLabel } from "@erp/shared/navigation/routes";
 import type { Execution, PieceProgress, StepProgress } from "./execution";
 
@@ -17,7 +18,8 @@ export function routeOrder(routes: string[][]): string[] {
   for (const route of routes)
     route.forEach((step, i) => {
       const prior = before.get(step) ?? new Set<string>();
-      if (i > 0 && route[i - 1] !== step) prior.add(route[i - 1]);
+      const previous = route[i - 1];
+      if (previous !== undefined && previous !== step) prior.add(previous);
       before.set(step, prior);
     });
   const placed: string[] = [];
@@ -47,7 +49,7 @@ export function lanesFor(orders: Execution[]): Lane[] {
       const keys = piece.steps.map((step) => sameCase(stageFilter(step.name, piece.product)));
       sequences.push(keys);
       for (const [i, step] of piece.steps.entries()) {
-        const key = keys[i];
+        const key = itemAt(keys, i);
         const lane = routes.get(key) ?? { name: step.name, cards: [], finished: false, product: piece.product };
         routes.set(key, lane);
         const counts = [step.available, step.excess, step.withPartner];

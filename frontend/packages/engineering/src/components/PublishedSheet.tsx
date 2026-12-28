@@ -1,6 +1,7 @@
 import React from "react";
 import { DataTable, type TableColumn } from "@erp/shared/ui/DataTable";
 import { stageName } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import {
   frozenPart,
   materialTotals,
@@ -28,7 +29,7 @@ const quantity = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
 export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
   const productSteps = view.sheet.productSteps ?? [];
   const pieces = view.sheet.pieces.map((p, i) => ({
-    name: view.parts[i].value.name,
+    name: itemAt(view.parts, i).value.name,
     quantity: p.quantity,
     steps: pieceSteps(view, p),
   }));
@@ -45,14 +46,19 @@ export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
       const frozen = frozenPart(view, p);
       return {
         id: p.partId,
-        cells: [pieces[i].name, p.quantity, route(pieces[i].steps), frozen ? "V" + frozen.version : "—"],
+        cells: [
+          itemAt(pieces, i).name,
+          p.quantity,
+          route(itemAt(pieces, i).steps),
+          frozen ? "V" + frozen.version : "—",
+        ],
       };
     }),
     ...materialTotals(view.sheet).map((m, i) => ({
       id: m.materialId,
       cells: [
-        view.materials[i].material.value.name,
-        quantity.format(m.quantity) + " " + view.materials[i].unit.value.code,
+        itemAt(view.materials, i).material.value.name,
+        quantity.format(m.quantity) + " " + itemAt(view.materials, i).unit.value.code,
         ...blank,
       ],
     })),

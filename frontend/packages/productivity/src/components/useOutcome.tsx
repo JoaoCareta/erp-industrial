@@ -15,5 +15,5 @@ export function useOutcome() {
     action.claim(done);
     title.current?.focus();
   };
-  return { title, announce, line: action.visible(text) ? <StatusLine>{text}</StatusLine> : null };
+  return { title, announce, line: <StatusLine>{action.visible(text)}</StatusLine> };
 }

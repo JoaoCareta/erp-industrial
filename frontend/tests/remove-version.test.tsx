@@ -162,5 +162,5 @@ test.each([
   await click("Cancelar cadastro");
   expect(remove).toHaveBeenCalledExactlyOnceWith("catalog/" + kind + "/" + sheets[path].owner.id);
   expect(screen.queryByRole("button", { name: "Consultar V1" })).toBeNull();
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: label }).value).toBe("");
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: label }).value).toBe("");
 });

@@ -34,7 +34,7 @@ export function SheetForm({ canPublish, submit, cancel, saved, children }: Reado
         else submit(publish);
       }}
     >
-      <SectorCheck.Provider value={publishing}>{children}</SectorCheck.Provider>
+      <SectorCheck value={publishing}>{children}</SectorCheck>
       <div className="row">
         <button type="submit" value="save">
           Salvar rascunho

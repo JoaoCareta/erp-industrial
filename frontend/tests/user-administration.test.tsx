@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { UserAdministration } from "../packages/access/src";
 import { PeopleOverview } from "../packages/access/src/components/PeopleDirectory";
@@ -9,6 +9,7 @@ import { ApiError, type ApiClient } from "../packages/shared/src/api/http";
 import { PlantSessionContext, type Sector } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
+import { settled } from "./support/settled";
 
 afterEach(cleanup);
 
@@ -156,6 +157,7 @@ test("o login aceita até 64 caracteres, como a regra", async () => {
   renderWithPlant(<UserAdministration />, { api: server() });
   fireEvent.click(await screen.findByRole("button", { name: "Cadastrar usuário" }));
   expect(screen.getByLabelText<HTMLInputElement>("Login").maxLength).toBe(64);
+  await settled();
 });
 
 /** Dia na fábrica A1-14: a ficha diz onde vale cada ação; a negação num setor aparece numa linha à parte. */
@@ -245,6 +247,7 @@ test("o usuário em branco é recusado só pela tela, sob cada campo, com o foco
   expect(refused()).toHaveLength(2);
   expect(document.activeElement).toBe(screen.getByLabelText("Login", { exact: true }));
   expect(posted(api)).toEqual([]);
+  await settled();
 });
 
 test("o perfil em branco diz de uma vez o nome e os acessos que faltam, com o foco no nome", async () => {
@@ -259,6 +262,7 @@ test("o perfil em branco diz de uma vez o nome e os acessos que faltam, com o fo
   ]);
   expect(document.activeElement).toBe(screen.getByLabelText("Nome do perfil"));
   expect(posted(api)).toEqual([]);
+  await settled();
 });
 
 test("indica o campo inválido e mantém o foco no aviso de uma edição recusada", async () => {
@@ -348,7 +352,7 @@ test("a busca de integrante acima do limite é recusada pela tela, sem ir ao ser
   expect(screen.queryByText("Consultando pessoas…")).toBeNull();
   expect(screen.getByRole("button", { name: "Salvar equipe" })).toBeDefined();
   expect(search.value).toHaveLength(101);
-  await new Promise((settled) => setTimeout(settled, 350));
+  await act(() => new Promise<void>((done) => void setTimeout(done, 350)));
   expect(api.mock.calls.filter(([path]) => String(path).includes("?q="))).toEqual([]);
   fireEvent.change(search, { target: { value: "m".repeat(100) } });
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -356,6 +360,7 @@ test("a busca de integrante acima do limite é recusada pela tela, sem ir ao ser
   await waitFor(() =>
     expect(api.mock.calls.map(([path]) => path)).toContain("user-administration/people?q=" + "m".repeat(100)),
   );
+  await settled();
 });
 
 /** Varredura V02: a busca de pessoa que o servidor recusa mostra só o motivo, sem dizer que ninguém foi encontrado. */
@@ -382,8 +387,9 @@ test("a busca de pessoa acima do limite é recusada pela tela, com o campo marca
   expect(search.getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Nenhuma pessoa encontrada.")).toBeNull();
   expect(screen.queryByText("Consultando pessoas…")).toBeNull();
-  await new Promise((settled) => setTimeout(settled, 350));
+  await act(() => new Promise<void>((done) => void setTimeout(done, 350)));
   expect(api.mock.calls.filter(([path]) => String(path).includes("?q="))).toEqual([]);
+  await settled();
 });
 
 /** Dia na fábrica A1-19: o cartão da equipe diz quem está nela, em ordem de nome, como a documentação promete. */
@@ -407,6 +413,7 @@ test("o cartão da equipe lista os integrantes pelo nome", async () => {
     within(checkNotNull(screen.getByRole("heading", { name }).closest("section"), "cartão da equipe " + name));
   expect(card("Pintura das placas").getByText("2 pessoas: Ana Souza, Paulo")).toBeDefined();
   expect(card("Corte").getByText("Sem integrantes")).toBeDefined();
+  await settled();
 });
 
 test("edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente", async () => {
@@ -575,6 +582,7 @@ test("distingue cadastro vazio de operação indisponível", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   fireEvent.click(screen.getByRole("tab", { name: "Pessoas" }));
   expect(screen.getByRole("heading", { name: "Pessoas e acessos" })).toBeDefined();
+  await settled();
 });
 
 test("a prévia pode falhar e ser consultada novamente, com campos retornados pelo servidor", async () => {
@@ -832,11 +840,11 @@ test("os setores da sessão mudam e Permissões relê o diretório mantendo o ra
   const api = server(() => ({ ...directory, sectors }));
   const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", actions: [] };
   const screenWith = (list: Sector[]) => (
-    <PlantSessionContext.Provider
+    <PlantSessionContext
       value={{ plant: { ...plant, sectors: list }, accountId: "a", api: api as ApiClient, navigate: vi.fn() }}
     >
       <UserAdministration />
-    </PlantSessionContext.Provider>
+    </PlantSessionContext>
   );
   const view = render(screenWith(sectors));
   fireEvent.click(await screen.findByRole("tab", { name: "Equipes e setores" }));
@@ -977,6 +985,7 @@ test.each([
       false,
       false,
     ]);
+    await settled();
   },
 );
 
@@ -1001,6 +1010,7 @@ test("na ficha da pessoa, a ação marca o Consultar do módulo, e desmarcar o C
       ],
     }),
   );
+  await settled();
 });
 
 /** Terceiro dia, T1-06: o Estoque do catálogo, onde lançar pede os campos do módulo na unidade inteira. */
@@ -1085,6 +1095,7 @@ test("a dica da unidade inteira cita as caixas que Corrigir conferência marca j
   expect(
     cited.map((label) => screen.getByLabelText<HTMLInputElement>("Ordens de produção · " + label).checked),
   ).toEqual([true, true, true]);
+  await settled();
 });
 
 /** Dia na fábrica, A1-09: a equipe vale no setor dela e só oferece o que vale num setor. */
@@ -1096,6 +1107,7 @@ test("a equipe oferece só os acessos que valem num setor", async () => {
   expect(screen.getByLabelText("Ordens de produção · Consultar")).toBeDefined();
   expect(screen.queryByLabelText("Ordens de produção · Conferir kits")).toBeNull();
   expect(screen.queryByLabelText("Planejamento · Consultar")).toBeNull();
+  await settled();
 });
 
 /** Os parágrafos da confirmação de exclusão aberta. */
@@ -1137,6 +1149,7 @@ test("excluir perfil ou equipe diz quem perde os acessos no número certo, e sem
   expect(confirmationText("Excluir Corte?")).toEqual([
     "2 integrantes perderão os acessos concedidos por esta equipe. Suas contas e seus registros serão preservados.",
   ]);
+  await settled();
 });
 
 test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", async () => {
@@ -1441,6 +1454,7 @@ test("o nome do parâmetro acima de 80 caracteres fica inteiro no campo e é rec
   expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
   fireEvent.change(name, { target: { value: long.slice(0, 80) } });
   expect(within(form).queryByRole("alert")).toBeNull();
+  await settled();
 });
 
 /** Terceiro dia, Q1-02: a equipe sem setor é recusada pela tela, com a frase e o campo marcado, não pela bolha do navegador. */
@@ -1593,6 +1607,7 @@ test("o parâmetro repetido marca os campos e a recusa some quando o nome muda o
   expect(within(form).queryByRole("alert")).toBeNull();
   expect(name(2).getAttribute("aria-invalid")).toBeNull();
   expect(api.mock.calls.some(([, m]) => m === "PUT")).toBe(false);
+  await settled();
 });
 
 /** Dia na fábrica A1-06: a contagem é a dos parâmetros do setor, e sem parâmetro não há títulos sobre a lista vazia. */
@@ -1615,6 +1630,7 @@ test("o botão conta os parâmetros do setor, e o setor sem nenhum não mostra o
   expect(within(pintura).queryByText("Nome do parâmetro")).toBeNull();
   fireEvent.click(within(pintura).getByRole("button", { name: "Incluir parâmetro" }));
   expect(within(pintura).getByText("Nome do parâmetro")).toBeDefined();
+  await settled();
 });
 
 test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", async () => {
@@ -1624,6 +1640,7 @@ test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", asyn
   expect(screen.getByText("Nenhum setor cadastrado. Cadastre o setor antes de criar a equipe.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
   expect(screen.getByText("Cadastre o setor na aba Equipes e setores.")).toBeDefined();
+  await settled();
 });
 
 test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina para trás", async () => {
@@ -1816,6 +1833,7 @@ test("o setor em uso diz quem o usa no lugar de Excluir", async () => {
   expect(screen.getAllByRole("button", { name: /^Excluir setor/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
     "Excluir setor Montagem",
   ]);
+  await settled();
 });
 
 /** Auditoria de UI, item 38: no celular a ficha e o cartão ficam longe do toque; o foco leva até eles. */

@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { FortnightAreas } from "../packages/planning/src";
 import { fortnightItem, fortnightView } from "./support/fortnight";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { settled } from "./support/settled";
 
 const view = fortnightView({
   materials: [
@@ -165,4 +166,5 @@ test("a falha da leitura oferece nova tentativa, e Atualizar relê sem apagar a 
   fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
   expect(screen.getByText("07/12 a 21/12")).toBeTruthy();
   expect(reads).toBe(3);
+  await settled();
 });

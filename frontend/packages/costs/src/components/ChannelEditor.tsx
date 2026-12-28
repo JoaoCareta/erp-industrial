@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { centsDecimal, moneyText, moneyValue } from "@erp/shared/format/money";
 import {
   isPercent,
@@ -54,7 +55,7 @@ export function ChannelEditor({ id, channel, setting, write, close }: Readonly<E
     } catch (error_) {
       const fallback = "Não foi possível salvar. Confira os valores e tente novamente.";
       const text = error_ instanceof ApiError ? refusalDetail(error_, fallback) : fallback;
-      if (keys.length === 1) setRefusals({ [keys[0]]: text });
+      if (keys.length === 1) setRefusals({ [itemAt(keys, 0)]: text });
       else setError(text);
     } finally {
       setBusy(false);

@@ -7,6 +7,7 @@ import type { Action } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { OPEN_LOTS_PATH, withoutPartners } from "./support/withoutPartners";
 import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
+import { settled } from "./support/settled";
 
 const lot = {
   id: "lot",
@@ -113,8 +114,9 @@ test("a busca sem resultado diz que nenhum lote foi encontrado, mesmo com um lot
   renderWithPlant(<OutsourcingPage lotId="lot" />, { api: withoutPartners(api), actions: ["outsourcing.write"] });
   fireEvent.change(await screen.findByLabelText("Pesquisar OS, peça ou terceiro"), { target: { value: "zzz" } });
   const list = screen.getByRole("navigation", { name: "Lotes de terceiros" });
-  await vi.waitFor(() => expect(list.textContent).toContain("Nenhum lote encontrado."));
+  await waitFor(() => expect(list.textContent).toContain("Nenhum lote encontrado."));
   expect(list.querySelector("button")).toBeNull();
+  await settled();
 });
 
 test("o retorno antes do envio ou acima do que está com o terceiro é recusado no campo, com a data e o limite", async () => {
@@ -273,14 +275,15 @@ const closing = (shown: object, writes = true) => {
 test("encerrar com a perda: confirma dizendo o valor das devolvidas e envia o encerramento do lote", async () => {
   const api = closing(withLoss);
   fireEvent.click(await screen.findByRole("button", { name: "Encerrar com a perda" }));
-  expect(screen.getByRole("heading", { name: "Encerrar o lote 1 com a perda?", hidden: true })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Encerrar o lote 1 com a perda?" })).toBeTruthy();
   expect(screen.getByText(/O lote será liberado pelo que voltou: 4 produtos · R\$ 3,20\./)).toBeTruthy();
   expect(screen.getByText(/Não voltou 1 produto, e a reposição não virá/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Manter lote aberto", hidden: true }));
-  expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
+  fireEvent.click(screen.getByRole("button", { name: "Manter lote aberto" }));
+  // O encerramento vai sem corpo: conta os envios, que valem com qualquer número de argumentos.
+  expect(api.mock.calls.filter(([, method]) => method === "PUT")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Encerrar com a perda" }));
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar encerramento", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar encerramento" }));
   });
   expect(api).toHaveBeenCalledWith(expect.stringMatching(/^outsourcing\/lot\/closure\/[0-9a-f-]{36}$/), "PUT");
   expect(await screen.findByText("Lote 1 encerrado com a perda.")).toBeTruthy();
@@ -314,7 +317,7 @@ test("encerrar com a perda recusado pelo servidor mostra o motivo, e o lote ence
   renderWithPlant(<OutsourcingPage lotId="lot" />, { api: withoutPartners(refused), actions: ["outsourcing.write"] });
   fireEvent.click(await screen.findByRole("button", { name: "Encerrar com a perda" }));
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar encerramento", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar encerramento" }));
   });
   expect(await screen.findByText("Encerramento recusado. Lote encerrado.")).toBeTruthy();
   cleanup();
@@ -391,7 +394,6 @@ test("clicar no lote leva a tela ao detalhe dele, e o lote que não pôde ser li
   // O lote já aberto, clicado de novo, volta à vista.
   fireEvent.click(screen.getByRole("button", { name: /Lote 2/ }));
   expect(scroll.mock.contexts).toEqual([heading, heading]);
-  scroll.mockRestore();
   view.unmount();
   renderWithPlant(<OutsourcingPage lotId="gone" />, { api: withoutPartners(api) });
   expect(await screen.findByText("Não foi possível carregar o lote.")).toBeTruthy();

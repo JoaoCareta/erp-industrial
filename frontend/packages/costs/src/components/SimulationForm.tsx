@@ -5,6 +5,7 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { costPaths, type CostedProduct, type Quote } from "../api";
 import { stageFields, type Rates, type StageField } from "../domain/stages";
 import { CostField } from "./CostField";
@@ -92,7 +93,7 @@ function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates
               label="R$/hora desta conta"
               columns={["Etapa", "R$/hora"]}
               rows={stages.map(({ names, label, rate }, i) => ({
-                id: names[0],
+                id: itemAt(names, 0),
                 cells: [
                   label,
                   <RateInput key={rate ?? ""} index={i} stage={label} rate={rate} error={refusals["r" + i]} />,

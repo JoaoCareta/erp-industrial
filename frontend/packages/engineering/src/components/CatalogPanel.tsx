@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { usePermission } from "@erp/shared/session/PlantSession";
+import { moves } from "@erp/shared/ui/motion";
 import { itemPhotoPath } from "../api";
 import "../engineering.css";
 import {
@@ -57,7 +58,7 @@ function KindSelect({ kind, choose }: Readonly<{ kind: FormKind; choose: (next: 
 
 /** Leva a tela ao alto do painel, com o foco no primeiro [field] dele. */
 function showPanel(panel: HTMLElement | null, field: "select" | "input") {
-  panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+  panel?.scrollIntoView({ behavior: moves() ? "smooth" : "auto", block: "start" });
   panel?.querySelector(field)?.focus({ preventScroll: true });
 }
 

@@ -1,4 +1,5 @@
 import React, { type ReactNode } from "react";
+import { itemAt } from "../domain/itemAt";
 import { useRowMotion } from "./useRowMotion";
 
 /** [voided]: o registro estornado ou cancelado, em cinza e riscado. */
@@ -31,11 +32,14 @@ export function DataTable({
         <tbody ref={body}>
           {rows.map((row) => (
             <tr key={row.id} data-void={row.voided || undefined}>
-              {row.cells.map((cell, i) => (
-                <td key={labelOf(columns[i])} data-label={labelOf(columns[i])} data-text={textual(columns[i])}>
-                  {cell}
-                </td>
-              ))}
+              {row.cells.map((cell, i) => {
+                const column = itemAt(columns, i);
+                return (
+                  <td key={labelOf(column)} data-label={labelOf(column)} data-text={textual(column)}>
+                    {cell}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

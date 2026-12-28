@@ -22,11 +22,11 @@ export function Tabs<T extends string>({
   const buttons = useRef(new Map<T, HTMLButtonElement>());
   function navigate(event: React.KeyboardEvent) {
     const at = tabs.findIndex((tab) => tab.id === current);
-    const next = moved(tabs.length, at, event.key);
-    if (next === undefined) return;
+    const next = tabs[moved(tabs.length, at, event.key) ?? -1];
+    if (!next) return;
     event.preventDefault();
-    choose(tabs[next].id);
-    buttons.current.get(tabs[next].id)?.focus();
+    choose(next.id);
+    buttons.current.get(next.id)?.focus();
   }
   return (
     <div className="tabs" role="tablist" aria-label={label}>

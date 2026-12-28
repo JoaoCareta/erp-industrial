@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { refusalDetail } from "@erp/shared/api/http";
+import { refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
@@ -28,7 +28,12 @@ export function NewOrder({ start }: Readonly<{ start?: OrderStart }>) {
         "A OS foi recusada. " + refusalDetail(outcome.error, "Confira a ficha publicada e a quantidade de unidades."),
       );
     else if (outcome.status === "unconfirmed")
-      setError("Não foi possível confirmar a criação. Reenvie a mesma OS para consultar o resultado.");
+      setError(
+        unansweredText(
+          outcome.error,
+          "Não foi possível confirmar a criação. Reenvie a mesma OS para consultar o resultado.",
+        ),
+      );
   }
   const { pending, busy } = command;
   return (

@@ -5,6 +5,7 @@ import { UserAdministration } from "../packages/access/src";
 import type { Schedule } from "../packages/access/src/domain/schedule";
 import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { settled } from "./support/settled";
 
 /** Terça-feira, 15/12/2026, ao meio-dia na fábrica. */
 beforeEach(() => void vi.useFakeTimers({ now: new Date("2026-12-15T15:00:00Z"), toFake: ["Date"] }));
@@ -50,7 +51,7 @@ async function edit(schedule: Schedule | null) {
 const add = () => fireEvent.click(screen.getByRole("button", { name: "Adicionar horário" }));
 const save = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
-  await Promise.resolve();
+  await settled();
 };
 const row = (index: number) => within(screen.getByRole("group", { name: "Horário " + index }));
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
@@ -79,6 +80,7 @@ test("das 7h às 17h com 90 minutos de intervalo: a tela soma 42 h 30 e envia o 
       },
     }),
   ]);
+  await settled();
 });
 
 test("das 7h às 17h com intervalo das 11h30: envia breakStart; sem o início, a tela recusa no campo", async () => {
@@ -98,6 +100,7 @@ test("das 7h às 17h com intervalo das 11h30: envia breakStart; sem o início, a
       schedule: expect.objectContaining({ shifts: [expect.objectContaining({ breakStart: "11:30" })] }),
     }),
   ]);
+  await settled();
 });
 
 test("o cartão mostra as horas, os postos e os dias, e salvar sem mexer no bloco não envia horário", async () => {
@@ -108,6 +111,7 @@ test("o cartão mostra as horas, os postos e os dias, e salvar sem mexer no bloc
   await save();
   expect(sent()).toHaveLength(1);
   expect((sent()[0] as { schedule?: Schedule }).schedule).toBeUndefined();
+  await settled();
 });
 
 test("mudar a data corrige as semanas já apontadas, com o mesmo horário", async () => {
@@ -115,6 +119,7 @@ test("mudar a data corrige as semanas já apontadas, com o mesmo horário", asyn
   type(screen.getByLabelText("Vale desde"), "2026-11-30");
   await save();
   expect(sent()[0]).toMatchObject({ schedule: { since: "2026-11-30", stations: 1 } });
+  await settled();
 });
 
 test("remover as linhas tira o horário de hoje em diante; a linha aberta e fechada numa equipe sem horário não envia", async () => {
@@ -133,6 +138,7 @@ test("remover as linhas tira o horário de hoje em diante; a linha aberta e fech
   expect(screen.queryByLabelText("Vale desde")).toBeNull();
   await save();
   expect((other.sent()[0] as { schedule?: Schedule }).schedule).toBeUndefined();
+  await settled();
 });
 
 test("o horário recusado marca o campo, leva o foco a ele e não vai ao servidor", async () => {
@@ -166,4 +172,5 @@ test("o horário recusado marca o campo, leva o foco a ele e não vai ao servido
   type(screen.getByLabelText("Postos ao mesmo tempo"), "1");
   await save();
   expect(sent()).toHaveLength(1);
+  await settled();
 });

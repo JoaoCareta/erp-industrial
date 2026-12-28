@@ -8,6 +8,7 @@ import { PeriodEvents } from "../packages/dashboard/src/components/PeriodEvents"
 import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { checkNotNull } from "./support/checkNotNull";
+import { settled } from "./support/settled";
 
 /** O texto inteiro do elemento: o valor que muda ao vivo fica num elemento dentro dele. */
 const plain = (element: Element) => (element.textContent ?? "").replace(/\s+/g, " ");
@@ -64,6 +65,7 @@ test("a resposta negada da fábrica anterior preserva o painel e os valores da f
   expect(screen.getByRole("heading", { name: "Painel do turno" })).toBeTruthy();
   expect((screen.getByLabelText("Trocar unidade") as HTMLSelectElement).value).toBe("2");
   expect(screen.getByText(whole("Total líquido · R$ 125,00"))).toBeTruthy();
+  await settled();
 });
 
 test("o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior", async () => {

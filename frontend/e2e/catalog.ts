@@ -122,7 +122,7 @@ export async function openSheet(
 ) {
   const item = code + " · " + name;
   await page.getByRole("tab", { name: kind, exact: true }).click();
-  await page.getByRole("textbox", { name: kind, exact: true }).fill(item);
+  await page.getByRole("combobox", { name: kind, exact: true }).fill(item);
   await page.getByRole("button", { name: item, exact: true }).click();
 }
 

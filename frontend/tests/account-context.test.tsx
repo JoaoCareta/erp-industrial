@@ -1,7 +1,9 @@
 import React from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
+import { ApiError } from "../packages/shared/src/api/http";
+import { settled } from "./support/settled";
 
 const plant = {
   id: "eduk",
@@ -33,7 +35,7 @@ test("a releitura do contexto que não responde expira e a seguinte volta a vale
     }),
   );
   render(<AppShell token={async () => "jwt"} logout={() => {}} />);
-  await vi.waitFor(() => expect(reads).toBe(1));
+  await waitFor(() => expect(reads).toBe(1));
   act(() => window.dispatchEvent(new Event("focus")));
   expect(reads).toBe(1);
   await act(async () => timeouts[0].abort(new DOMException("tempo esgotado", "TimeoutError")));
@@ -41,7 +43,7 @@ test("a releitura do contexto que não responde expira e a seguinte volta a vale
   expect(await screen.findByRole("button", { name: "Engenharia" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(reads).toBe(2);
-  vi.restoreAllMocks();
+  await settled();
 });
 
 /**
@@ -70,9 +72,10 @@ test.each([
   expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("pintura");
   unit = { ...unit, ...changed };
   await act(async () => window.dispatchEvent(new Event("focus")));
-  await vi.waitFor(() => expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe(""));
+  await waitFor(() => expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe(""));
   cleanup();
   vi.unstubAllGlobals();
+  await settled();
 });
 
 /**
@@ -111,4 +114,42 @@ test("sem rede, a releitura do contexto mantém a unidade na tela e o primeiro a
   expect(screen.queryByText("Failed to fetch")).toBeNull();
   cleanup();
   vi.unstubAllGlobals();
+  await settled();
+});
+
+/** A renovação do login caiu com a rede: a sessão ainda vale, e a unidade aberta fica com o que a pessoa escolheu. */
+test("a renovação do login que falha por rede mantém a tela, avisa e volta sozinha; a sessão acabada tira a tela", async () => {
+  const corte = { id: "corte", name: "Corte" };
+  const pintura = { id: "pintura", name: "Pintura" };
+  const unit = { ...plant, actions: ["team.read"], sectors: [corte, pintura] };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path === "/api/me/context" ? Response.json({ accountId: "a", units: [unit] }) : Response.json([]),
+    ),
+  );
+  let failure: Error | null = null;
+  const token = async () => {
+    if (failure) throw failure;
+    return "jwt";
+  };
+  const focus = () => act(async () => window.dispatchEvent(new Event("focus")));
+  const sector = () => screen.getByLabelText("Setor") as HTMLSelectElement;
+  render(<AppShell token={token} logout={() => {}} />);
+  fireEvent.change(await screen.findByLabelText("Setor"), { target: { value: "pintura" } });
+  const notice = "Sem conexão com o servidor. O que você digitou continua na tela.";
+  expect(screen.queryByText(notice)).toBeNull();
+  failure = new Error("rede");
+  await focus();
+  expect(sector().value).toBe("pintura");
+  expect(screen.getByText(notice)).toBeTruthy();
+  failure = null;
+  await focus();
+  expect(sector().value).toBe("pintura");
+  expect(screen.queryByText(notice)).toBeNull();
+  failure = new ApiError(401);
+  await focus();
+  expect(await screen.findByRole("heading", { name: "Entre novamente." })).toBeTruthy();
+  expect(screen.queryByLabelText("Setor")).toBeNull();
+  await settled();
 });

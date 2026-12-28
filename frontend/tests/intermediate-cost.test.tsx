@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { IntermediateCost } from "../packages/costs/src";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { field } from "./support/field";
 
 afterEach(cleanup);
 
@@ -28,10 +29,6 @@ function show(actions: Action[], cost: object = valuation) {
   return api;
 }
 
-async function field(label: string, value: string) {
-  fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-}
-
 test("o administrador corrige a estimativa da OS aberta, com motivo", async () => {
   const api = show(["admin.open", "orders.close"]);
   fireEvent.click(await screen.findByText("Corrigir estimativa de custo"));
@@ -39,7 +36,7 @@ test("o administrador corrige a estimativa da OS aberta, com motivo", async () =
   await field("Origem da correção", "Ensaio refeito");
   await field("Motivo da correção", "Digitei 0,03");
   const button = await screen.findByRole("button", { name: "Corrigir estimativa", hidden: true });
-  fireEvent.submit(button.closest("form") as HTMLFormElement);
+  fireEvent.click(button);
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith("costs/internal-orders/os/estimate/correction", "PUT", {
       unitCost: "0.05",
@@ -67,7 +64,7 @@ test("a OS de subproduto traz a estimativa preenchida com o custo calculado da f
   });
   expect(await screen.findByLabelText("Custo provisório por unidade (R$)")).toHaveProperty("value", "49,10");
   expect(screen.getByLabelText("Origem da estimativa")).toHaveProperty("value", "Ficha do subproduto V1");
-  fireEvent.submit(screen.getByRole("button", { name: "Registrar estimativa" }).closest("form") as HTMLFormElement);
+  fireEvent.click(screen.getByRole("button", { name: "Registrar estimativa" }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith("costs/internal-orders/os/estimate", "PUT", {
       unitCost: "49.10",
@@ -113,7 +110,7 @@ test("a estimativa registrada confirma mesmo depois que o formulário sai da tel
   });
   fireEvent.change(await screen.findByLabelText("Custo provisório por unidade (R$)"), { target: { value: "0,03" } });
   fireEvent.change(screen.getByLabelText("Origem da estimativa"), { target: { value: "Ensaio" } });
-  fireEvent.submit(screen.getByRole("button", { name: "Registrar estimativa" }).closest("form") as HTMLFormElement);
+  fireEvent.click(screen.getByRole("button", { name: "Registrar estimativa" }));
   await waitFor(() => expect(screen.queryByLabelText("Custo provisório por unidade (R$)")).toBeNull());
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
 });

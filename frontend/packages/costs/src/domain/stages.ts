@@ -1,4 +1,5 @@
 import { stageName } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 
 /** R$/hora gravado por nome de etapa, na grafia de cada ficha. */
 export type Rates = Record<string, string>;
@@ -19,13 +20,14 @@ const spellings = (names: string[]) => {
  * está na ficha, para ninguém perder um valor em silêncio; a grafia sem valor usa o de outra, quando há um só.
  */
 export function stageFields(names: string[], rates: Rates): StageField[] {
-  const saved = spellings(Object.keys(rates));
   const differ = (values: string[]) => new Set(values.map(Number)).size > 1;
   return [...spellings(names)].flatMap(([key, group]): StageField[] => {
     if (differ(group.flatMap((name) => rates[name] ?? [])))
       return group.map((name) => ({ names: [name], label: name, rate: rates[name] }));
-    const others = (saved.get(key) ?? []).map((name) => rates[name]);
+    const others = Object.entries(rates).flatMap(([name, rate]) => (sameCase(name) === key ? rate : []));
     const own = group.map((name) => rates[name]).find((rate) => rate !== undefined);
-    return [{ names: group, label: stageName(group[0]), rate: own ?? (differ(others) ? undefined : others[0]) }];
+    return [
+      { names: group, label: stageName(itemAt(group, 0)), rate: own ?? (differ(others) ? undefined : others[0]) },
+    ];
   });
 }

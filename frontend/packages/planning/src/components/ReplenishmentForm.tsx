@@ -57,7 +57,7 @@ export function ReplenishmentForm({ materials, refused, edited, simulate }: Read
       .filter(isField)
       .filter((field) => !field.validity.valid);
     setRefusals(Object.fromEntries(wrong.map(({ name }) => [name, REFUSALS[name]])));
-    if (wrong.length) return wrong[0].focus();
+    if (wrong[0]) return wrong[0].focus();
     const data = new FormData(form);
     const query = new URLSearchParams(
       ["material", "from", "until", "basis"].map((name) => [name, formText(data, name)]),

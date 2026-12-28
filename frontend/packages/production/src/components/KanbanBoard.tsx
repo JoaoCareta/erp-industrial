@@ -50,7 +50,7 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
       />
     );
   return (
-    <LiveMemory.Provider value={counts}>
+    <LiveMemory value={counts}>
       <Board
         select={setTarget}
         orderId={order}
@@ -70,6 +70,6 @@ export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: s
         resume={canReport && pending ? resume : undefined}
       />
       {canAudit && <ReportHistory />}
-    </LiveMemory.Provider>
+    </LiveMemory>
   );
 }

@@ -59,7 +59,7 @@ export function ProfileEditor({
   const [empty, setEmpty] = useState(false);
   const [tried, setTried] = useState(false);
   const modules = grantableModules(directory, scope === "sectors");
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     setTried(true);

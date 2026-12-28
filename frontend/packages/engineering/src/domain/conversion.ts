@@ -1,5 +1,6 @@
 import type { components } from "@erp/shared/api/schema";
 import { stageName } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { editPart, toPartSheet, withPartRoute, type EditablePart } from "./part";
 import { minutesText } from "./cycle";
 import { normalizeSteps, stepMinutes, type RouteSector } from "./sheet";
@@ -41,7 +42,7 @@ export const routeOptions = (part: PartProposal) => [
 ];
 
 /** A peça usa a ficha publicada dela: fica fora do pedido e não ganha rascunho. */
-export const usesPublished = (part: ConvertingPart) => routeOptions(part.proposal)[part.route].published;
+export const usesPublished = (part: ConvertingPart) => itemAt(routeOptions(part.proposal), part.route).published;
 
 /** O roteiro em uma linha: as etapas com os minutos por peça (os antigos e os parâmetros de tempo). */
 export const routeText = (sheet: ProposedSheet): string =>
@@ -55,7 +56,7 @@ export const routeText = (sheet: ProposedSheet): string =>
 
 /** Troca o roteiro da peça pelo de [routeOptions] na posição [route]; os insumos ficam. */
 export function chooseRoute(part: ConvertingPart, route: number, sectors: RouteSector[] = []): ConvertingPart {
-  const { sheet } = routeOptions(part.proposal)[route];
+  const { sheet } = itemAt(routeOptions(part.proposal), route);
   return { ...part, route, editor: withPartRoute(part.editor, editPart(sheet, sectors).route) };
 }
 
