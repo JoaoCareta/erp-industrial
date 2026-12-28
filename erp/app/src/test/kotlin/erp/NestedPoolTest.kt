@@ -85,7 +85,8 @@ class NestedPoolTest @Autowired constructor(
             Executors.newFixedThreadPool(2).use { pool -> pool.invokeAll(listOf(denied, denied)).map { it.get() } }
         }
         assertEquals(listOf(403, 403), answers)
-        assertEquals(2, db.one("select count(*) from access_audit where actor=?", Int::class.javaObjectType, "$stranger"))
+        // As duas podem cair na mesma linha (JdbcAuditLog soma as repetidas do mesmo minuto): o que não se perde é a ocorrência.
+        assertEquals(2, db.one("select sum(occurrences) from access_audit where actor=?", Int::class.javaObjectType, "$stranger"))
     }
 
     @Test fun theAutomaticReservationRunsWithTheMainPoolTaken() {
