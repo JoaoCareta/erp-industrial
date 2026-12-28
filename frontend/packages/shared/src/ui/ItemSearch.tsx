@@ -38,37 +38,37 @@ export function ItemSearch({
   }
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDialogElement>(null);
   const listId = useId();
   useEffect(() => input.current?.setCustomValidity(""), [id]);
   const needle = query.trim().toLocaleLowerCase();
   const found = items.filter((item) => item.value.active && format(item).toLocaleLowerCase().includes(needle));
   const hits = found.slice(0, MAX_HITS);
   /** Do campo, a seta para baixo abre a lista ou entra nela; do primeiro item, a seta para cima volta ao campo. */
-  function walk(event: React.KeyboardEvent, step: 1 | -1) {
-    const options = Array.from(list.current?.querySelectorAll("button") ?? []);
-    const at = options.findIndex((option) => option === event.target);
+  function walk(event: React.KeyboardEvent<HTMLElement>, step: 1 | -1) {
+    const options = Array.from<HTMLElement>(list.current?.querySelectorAll("button") ?? []);
+    const at = options.indexOf(event.currentTarget);
     if (step < 0 && at < 0) return;
     event.preventDefault();
     if (!open) setOpen(true);
     else if (at + step < 0) input.current?.focus();
     else options[Math.min(at + step, options.length - 1)]?.focus();
   }
+  function press(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === "ArrowDown") walk(event, 1);
+    if (event.key === "ArrowUp") walk(event, -1);
+    if (!open || event.key !== "Escape") return;
+    // Só a lista fecha: a janela ou o menu em volta não recebem este Esc.
+    event.preventDefault();
+    event.stopPropagation();
+    input.current?.focus();
+    setOpen(false);
+  }
   return (
     <div
       className="item-search"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowDown") walk(event, 1);
-        if (event.key === "ArrowUp") walk(event, -1);
-        if (!open || event.key !== "Escape") return;
-        // Só a lista fecha: a janela ou o menu em volta não recebem este Esc.
-        event.preventDefault();
-        event.stopPropagation();
-        input.current?.focus();
-        setOpen(false);
       }}
     >
       <label>
@@ -83,6 +83,7 @@ export function ItemSearch({
             required={!optional}
             placeholder="Digite o código ou o nome"
             value={query}
+            onKeyDown={press}
             onFocus={(event) => event.target.select()}
             onChange={(event) => {
               const text = event.target.value;
@@ -100,11 +101,13 @@ export function ItemSearch({
       </label>
       <output className="sr-only">{open && counted(found.length, "item encontrado", "itens encontrados")}</output>
       {open && (
-        <div ref={list} id={listId} role="dialog" aria-label={"Itens para " + label} className="search-results">
+        // Já nasce aberto, sem `show()`, que levaria o foco do campo no meio da digitação.
+        <dialog open ref={list} id={listId} aria-label={"Itens para " + label} className="search-results">
           {hits.map((item) => (
             <button
               type="button"
               key={item.id}
+              onKeyDown={press}
               onClick={() => {
                 input.current?.setCustomValidity("");
                 setQuery(format(item));
@@ -117,10 +120,10 @@ export function ItemSearch({
             </button>
           ))}
           {!hits.length && <span>Nenhum item encontrado</span>}
-        </div>
+        </dialog>
       )}
       {create && (
-        <button type="button" className="text-action" onClick={create.open}>
+        <button type="button" className="text-action" onKeyDown={press} onClick={create.open}>
           {create.label}
         </button>
       )}

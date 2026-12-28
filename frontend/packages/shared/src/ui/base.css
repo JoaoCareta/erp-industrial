@@ -741,10 +741,13 @@ label:has(> input[type="radio"]) {
   position: absolute;
   z-index: 2;
   inset: 4.65rem 0 auto;
+  width: auto;
   max-height: 18rem;
+  margin: 0;
   overflow: auto;
   padding: 0.4rem;
   border: 1px solid var(--control-edge);
+  color: inherit;
   background: var(--field);
   box-shadow: var(--rise-3);
 }

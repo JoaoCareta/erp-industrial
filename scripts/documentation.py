@@ -30,14 +30,24 @@ JUSTIFICATION = "## Justificativa na documentação"
 CITATION = re.compile(r"^- \[[^\]]+\]\((https://[^)\s]+)\):.*\w", re.MULTILINE)
 OURS = "https://github.com/JoaoCareta/"
 Topic = namedtuple("Topic", "name link patterns")
-TOPIC = re.compile(r"^- (?P<name>.+?) - <(?P<link>https://[^>\s]+)>(?: · (?P<patterns>`.+`))?$")
 KOTLIN = re.compile(r"^import ([\w.`*]+)(?: as (\w+))?", re.MULTILINE)
-SCRIPT = re.compile(r"""^import\s+(?:type\s+)?([^;"']*?)\s*from\s*["']([^"']+)["']""", re.MULTILINE)
+SCRIPT = re.compile(r"""^import\s([^;"']*)["']([^"']+)["']""", re.MULTILINE)
 OWN = ("erp.", "@erp/", ".")
 CODE = {".kt", ".ts", ".tsx", ".js", ".mjs", ".py"}
 # Texto, saída e arquivo gerado: não usam API.
 IGNORED = ("docs/*", "output/*", "graphify-out/*", "*.md", "*.lockfile", "*package-lock.json", "*schema.d.ts",
            "erp/app/src/test/resources/contract/*", "frontend/e2e/portrait/*")
+
+
+def topic(line):
+    """O tópico da linha `- Tópico - <https://...>`, com ` · ` e os padrões entre crases, ou None se ela foge do formato."""
+    name, _, rest = line.removeprefix("- ").partition(" - <https://")
+    address, closed, patterns = rest.partition(">")
+    if not (name and address and closed) or len(address.split()) > 1:
+        return None
+    if patterns and not (patterns.startswith(" · `") and patterns.endswith("`")):
+        return None
+    return Topic(name, "https://" + address, re.findall(r"`([^`]+)`", patterns))
 
 
 def topics(root=ROOT):
@@ -46,11 +56,11 @@ def topics(root=ROOT):
     for number, line in enumerate((root / SUMMARY).read_text(encoding="utf-8").splitlines(), 1):
         if not line.startswith("- "):
             continue
-        match = TOPIC.match(line)
-        if not match:
+        read = topic(line)
+        if not read:
             raise SystemExit(f"{SUMMARY.as_posix()}:{number}: use `- Tópico - <https://...>`, com ` · ` e os padrões entre crases")
-        found.append(Topic(match["name"], match["link"], re.findall(r"`([^`]+)`", match["patterns"] or "")))
-    names = [topic.name for topic in found]
+        found.append(read)
+    names = [known.name for known in found]
     if repeated := {name for name in names if names.count(name) > 1}:
         raise SystemExit(f"Tópico repetido no sumário: {', '.join(sorted(repeated))}")
     if not found:
@@ -65,8 +75,11 @@ def kotlin_names(source):
 
 
 def script_names(source):
-    for clause, module in SCRIPT.findall(source):
-        default, _, braces = clause.partition("{")
+    for text, module in SCRIPT.findall(source):
+        clause = text.strip()
+        if not clause.endswith("from"):  # `import "./x.css"` não traz nome nenhum.
+            continue
+        default, _, braces = clause.removesuffix("from").strip().removeprefix("type ").partition("{")
         for item in [default.strip(" ,\n"), *braces.rstrip("} \n").split(",")]:
             name, _, alias = item.strip().removeprefix("type ").replace("* as ", "").partition(" as ")
             if name:

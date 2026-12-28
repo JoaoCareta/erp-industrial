@@ -102,5 +102,6 @@ test("a renovação que cai com a rede mantém a tela; a que o servidor recusa p
   identity.authenticated = false;
   await act(async () => window.dispatchEvent(new Event("focus")));
   expect(await screen.findByRole("heading", { name: "Entre novamente." })).toBeTruthy();
-  expect(sessionStorage.getItem("erp.login-route")).toBe("?page=team");
+  // Codificada, como todo texto que a aplicação guarda na aba.
+  expect(sessionStorage.getItem("erp.login-route")).toBe(encodeURIComponent("?page=team"));
 });

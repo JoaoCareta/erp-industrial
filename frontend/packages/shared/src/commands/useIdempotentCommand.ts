@@ -11,12 +11,12 @@ export type Outcome<R> =
   | { status: "busy" };
 
 /**
- * A intenção é gravada codificada (`encodeURIComponent`): nenhum caractere vindo da tela ou do servidor chega cru ao
- * armazenamento. O parser já aceita só campos no formato esperado; a codificação fecha o caminho para quem lê o
- * `sessionStorage` sem passar por ele. Uma intenção antiga, gravada sem codificar, ainda é lida. Devolve falso quando o
- * navegador não tem espaço; o reenvio, já guardado, não grava de novo.
+ * O que fica na aba (a intenção do comando e a tela pedida antes do login) é gravado codificado (`encodeURIComponent`):
+ * nenhum caractere vindo da tela ou do servidor chega cru ao armazenamento. Quem lê já aceita só o formato esperado; a
+ * codificação fecha o caminho para quem lê o `sessionStorage` sem passar por aí. Uma intenção antiga, gravada sem
+ * codificar, ainda é lida. Devolve falso quando o navegador não tem espaço; o reenvio, já guardado, não grava de novo.
  */
-function store(key: string, stored: string): boolean {
+export function store(key: string, stored: string): boolean {
   if (storedText(key) === stored) return true;
   try {
     sessionStorage.setItem(key, encodeURIComponent(stored));
@@ -26,7 +26,7 @@ function store(key: string, stored: string): boolean {
   }
 }
 
-function storedText(key: string): string | null {
+export function storedText(key: string): string | null {
   const raw = sessionStorage.getItem(key);
   if (raw === null) return null;
   try {
