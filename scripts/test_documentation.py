@@ -1,8 +1,10 @@
 """Sumário da documentação oficial (ADR 0030): formato, API sem tópico e anotação do PR."""
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from documentation import (ROOT, Topic, added_lines, changed_topics, imports, missing, topic_of, topics, touched, unjustified,
                            unproved)
@@ -19,6 +21,12 @@ import erp.shared.kernel.Money
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.event.TransactionalEventListener as AfterCommit
 """
+
+
+def setUpModule():
+    """O gancho de push exporta GIT_DIR: sem tirá-lo, o Git dos testes agiria no repositório real, e não na pasta temporária."""
+    outside = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    unittest.enterModuleContext(mock.patch.dict(os.environ, outside, clear=True))
 
 
 def repository(folder, files):
