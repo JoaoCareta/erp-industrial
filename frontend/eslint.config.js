@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import sonarjs from "eslint-plugin-sonarjs";
@@ -13,7 +14,7 @@ const MONEY_TEXT = "Dinheiro se formata com @erp/shared.";
 // Conta entre dois valores; um texto de um lado faz da expressão uma concatenação.
 const ARITHMETIC = "BinaryExpression[operator=/^[-+*/%]$/][left.type!='Literal'][right.type!='Literal']";
 
-export default tseslint.config(
+export default defineConfig(
   { ignores: ["dist", "coverage", "node_modules", "test-results", "packages/shared/src/api/schema.d.ts"] },
   // Nenhum comentário cala uma regra (ADR 0013): a correção mora no código, não num eslint-disable.
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" } },
@@ -60,7 +61,20 @@ export default tseslint.config(
     },
   },
   {
-    files: ["packages/shared/src/commands/**", "packages/app/src/plantPreference.ts"],
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { object: "AbortSignal", property: "any", message: "Use withSignals, de shared/api/signals.ts." },
+      ],
+    },
+  },
+  {
+    files: [
+      "packages/shared/src/commands/**",
+      "packages/app/src/loginReturn.ts",
+      "packages/app/src/plantPreference.ts",
+    ],
     rules: { "no-restricted-globals": "off" },
   },
   {

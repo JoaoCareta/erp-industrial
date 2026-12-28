@@ -5,6 +5,8 @@ import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { ApiError } from "../packages/shared/src/api/http";
 import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
+import { field } from "./support/field";
+import { settled } from "./support/settled";
 
 afterEach(() => {
   cleanup();
@@ -21,10 +23,6 @@ const purchase = (id: string, supplier: string) => ({
   amount: "140",
   reversed: false,
 });
-
-async function field(label: string, value: string) {
-  fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-}
 
 test("a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados", async () => {
   const puts: [string, unknown][] = [];
@@ -126,6 +124,7 @@ test("o filtro recusado mostra o motivo do servidor junto dos filtros, e Compras
   await waitFor(() => expect(marked()).toEqual([]));
   expect(screen.getByText(/Serraria/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+  await settled();
 });
 
 /** Dia na fábrica, R1-05: o filtro que não acha compra diz isso, como o Histórico de vendas. */
@@ -166,6 +165,7 @@ test("as compras e o resumo mostram a quantidade com vírgula e a unidade do mat
   expect(await screen.findByRole("row", { name: /Serraria Placa 10,5 PL/ })).toBeTruthy();
   await field("Material", "mdf");
   expect(await screen.findByText("Quantidade: 1.234,5 PL")).toBeTruthy();
+  await settled();
 });
 
 test("compra de valor total R$ 0,00 é recusada antes de enviar, com o campo marcado; R$ 0,01 grava", async () => {
@@ -254,6 +254,7 @@ test("a situação filtra a lista no servidor, e o filtro sem resultado oferece 
   expect(screen.getByLabelText<HTMLInputElement>("Pesquisar fornecedor").value).toBe("");
   expect(screen.getByLabelText<HTMLSelectElement>("Situação").value).toBe("");
   expect(screen.queryByRole("button", { name: "Limpar filtros" })).toBeNull();
+  await settled();
 });
 
 test("sem nenhuma compra, a tela diz por onde a primeira entra a quem pode registrar", async () => {

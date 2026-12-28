@@ -165,6 +165,7 @@ integration|erp.AccessSchemaTest#aStockAccountNeverPointsToAMaterialOfAnotherGro
 integration|erp.AccessSchemaTest#auditPreservesUtcMicrosecondsAfter2038
 integration|erp.AccessSchemaTest#duplicateGrantsAreRejectedAtEveryScope
 integration|erp.AccessSchemaTest#oidcIdentityUsesExactStringComparison
+integration|erp.AccessSchemaTest#theAccountIsFoundByItsIndexes
 integration|erp.AccessSchemaTest#theSectorHasNoCuttingMark
 integration|erp.AccessSchemaTest#whoCorrectedReceiptsKeepsReversingReports
 integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
@@ -252,6 +253,7 @@ integration|erp.EntryIntegrityTest#aSaleComesOnlyFromARegisteredAndEnabledChanne
 integration|erp.EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage
 integration|erp.EntryIntegrityTest#anOpeningOfZeroCountsAsRegisteredAndTheProductListSaysSo
 integration|erp.EntryIntegrityTest#catalogCodesHaveCeilingsAndIgnoreCaseAndAccents
+integration|erp.EntryIntegrityTest#malformedFiltersGetTheSameFixedMessage
 integration|erp.EntryIntegrityTest#malformedRequestsGetAFixedMessage
 integration|erp.EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited
 integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTheScreen
@@ -371,12 +373,16 @@ integration|erp.MaterialUseFlowTest#theReversalThatUndoesKitsOfANewerReportWaits
 integration|erp.MaterialUseFlowTest#theReversalThatUndoesKitsTheReadyStockPaidIsRefused
 integration|erp.MaterialUseFlowTest#theTypedConsumptionIsCheckedBeforeAnythingLeaves
 integration|erp.MaterialUseFlowTest#withoutReservationNorFreeBalanceTheReportLeavesTheStockNegative
+integration|erp.NestedPoolTest#simultaneousDenialsAnswerAndAreAudited
+integration|erp.NestedPoolTest#theAutomaticReservationRunsWithTheMainPoolTaken
+integration|erp.NestedPoolTest#theInnerTransactionNeverOpensAnother
 integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
 integration|erp.OrderShortageFlowTest#theLossAtTheClosureIsNotTheInitialReserve
 integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
 integration|erp.OrderShortageFlowTest#theOrderReleasedWithShortageReservesWhatArrivesOldestFirst
 integration|erp.OrderShortageFlowTest#theOrderShowsWhatIsRequiredAvailableAndMissing
 integration|erp.OutdatedProductsFlowTest#aRepublishedPartListsTheProductsThatFreezeTheOldSheetUntilEachIsRepublished
+integration|erp.PagedReadsTest#salesWithTheSameDateAndTimeAreReadOnceAndByTheIndex
 integration|erp.PartCostTest#theInputThatYieldsThreePiecesCostsAThirdOfTheBoard
 integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
 integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
@@ -423,8 +429,10 @@ integration|erp.PeopleProductivityFlowTest#theSectorFilterNarrowsTheList
 integration|erp.PeopleProductivityFlowTest#whoLacksTheBoxGetsNoPeople
 integration|erp.PeopleProductivityFlowTest#whoLacksTheBoxIsRefused
 integration|erp.PeopleProductivityFlowTest#whoSeesOneSectorGetsOnlyThatPart
+integration|erp.PlatformCharacterizationTest#datesInTheUrlAreIsoWhateverTheBrowserLanguage
 integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
+integration|erp.PlatformCharacterizationTest#theProtectedResourceMetadataStaysClosed
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
 integration|erp.PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage
 integration|erp.PortContractTest#aFactoryWithoutMovementHasAnEmptyFortnight
@@ -603,6 +611,9 @@ integration|erp.ProductivityFlowTest#whoSeesOneSectorGetsOnlyItsRowAndItsDays
 integration|erp.PublicationTest#concurrentRetryAndImmutableHistory
 integration|erp.PublicationTest#publicationsOfTheSameGroupNeverRunTogether
 integration|erp.QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds
+integration|erp.ReadinessFlowTest#aNewerMigrationThatFailedDoesNotHoldTheRollback
+integration|erp.ReadinessFlowTest#askingForReadinessOpensNoConnection
+integration|erp.ReadinessFlowTest#withTheDatabaseDownTheAnswerIsNotReadyAndQuick
 integration|erp.RecentUpgradeTest#keepsEveryRecordOfTheRecentInstallation
 integration|erp.RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema
 integration|erp.RecentUpgradeTest#readsEveryPlantAfterTheUpgrade
@@ -759,6 +770,7 @@ portrait|erp.portrait.SystemPortraitTest#systemMatchesTheRecordedPortrait
 ui|tests/access-layout.test.ts#a lista Pessoas não parte palavra curta
 ui|tests/access-layout.test.ts#o nome longo sem espaço quebra dentro do cartão e do formulário, sem esticar a página
 ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
+ui|tests/account-context.test.tsx#a renovação do login que falha por rede mantém a tela, avisa e volta sozinha; a sessão acabada tira a tela
 ui|tests/account-context.test.tsx#sem rede, a releitura do contexto mantém a unidade na tela e o primeiro acesso avisa em português
 ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (com a revisão do servidor)
 ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (sem a revisão, pelas ações)
@@ -809,6 +821,7 @@ ui|tests/channel-pricing.test.tsx#Alterar para a fábrica abre o R$/hora das eta
 ui|tests/channel-pricing.test.tsx#R$/hora das etapas lista todas as etapas e salva só as preenchidas que mudaram
 ui|tests/channel-pricing.test.tsx#R$/hora das etapas sem leitura tenta de novo e avisa quando não salva
 ui|tests/channel-pricing.test.tsx#Salvar R$/hora das etapas fica na linha dos campos, ao lado do último
+ui|tests/channel-pricing.test.tsx#a grafia sem valor não escolhe entre dois valores salvos em outras grafias
 ui|tests/channel-pricing.test.tsx#a recusa atrasada da margem anterior é ignorada: só a resposta do valor que está no campo vale
 ui|tests/channel-pricing.test.tsx#a recusa marca o campo recusado como inválido, e só ele
 ui|tests/channel-pricing.test.tsx#a recusa marca o campo: preço base zero ou acima do teto e nome do canal vazio ou repetido
@@ -1371,8 +1384,10 @@ ui|tests/kanban.test.tsx#cancelar o início com o apontamento pendente: o reenvi
 ui|tests/kanban.test.tsx#com peças do estoque adiante, o cartão e a etapa mostram o pedido menos o que já tem
 ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
 ui|tests/kanban.test.tsx#consumo acima do reservado é enviado e confirmado como qualquer apontamento
+ui|tests/kanban.test.tsx#correção de tempo sem resposta mantém o que foi digitado
 ui|tests/kanban.test.tsx#de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma vez só, e a contagem mostra a mudança
 ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
+ui|tests/kanban.test.tsx#estorno sem resposta não é dado como recusado
 ui|tests/kanban.test.tsx#incluir outro material da OS só aparece para quem vê a OS inteira
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
 ui|tests/kanban.test.tsx#na última etapa o excedente vai para o estoque sem perguntar
@@ -1425,7 +1440,13 @@ ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @e
 ui|tests/lint-rules.test.ts#lint do front > reprova moeda e porcentagem formatadas fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova número solto e aceita 0, 1, -1 e 100
 ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em testes, e2e e operações
+ui|tests/lint-rules.test.ts#lint do front > reprova o AbortSignal.any e aceita o AbortSignal.timeout
 ui|tests/lint-rules.test.ts#lint do front > reprova soma, desconto e texto de dinheiro montados fora de @erp/shared
+ui|tests/login-return.test.tsx#a renovação que cai com a rede mantém a tela; a que o servidor recusa pede login e guarda a tela
+ui|tests/login-return.test.tsx#o destino guardado que não é da aplicação é ignorado: //outro.exemplo/?page=order
+ui|tests/login-return.test.tsx#o destino guardado que não é da aplicação é ignorado: https://outro.exemplo/?page=order&orderId=1
+ui|tests/login-return.test.tsx#o destino guardado que não é da aplicação é ignorado: javascript:alert(1)
+ui|tests/login-return.test.tsx#o login e o Sair voltam sempre à raiz, e o link direto retoma a tela pedida depois de entrar
 ui|tests/material-preview.test.tsx#a linha sem as três colunas fica marcada na prévia, e as outras linhas são conferidas
 ui|tests/material-preview.test.tsx#abre e corrige o arquivo de prévia
 ui|tests/material-preview.test.tsx#o arquivo que não dá para ler avisa dentro da caixa da prévia, como erro, e não na página
@@ -1717,12 +1738,16 @@ ui|tests/sales.test.tsx#só a próxima ação da venda fica em destaque, e as da
 ui|tests/sales.test.tsx#trocar Canal remove o preço negociado e a referência da venda
 ui|tests/sales.test.tsx#trocar Produto remove o preço negociado e a referência da venda
 ui|tests/shared-ui.test.tsx#Atualizar mostra a hora da leitura e o fuso tem nome de gente
+ui|tests/shared-ui.test.tsx#a busca de itens anda com as setas, e a escolha devolve o foco ao campo
+ui|tests/shared-ui.test.tsx#a busca de itens diz que abriu, conta os achados e fecha com Esc, só ela
 ui|tests/shared-ui.test.tsx#a janela que apaga abre com o foco em manter; a comum, no botão que confirma
 ui|tests/shared-ui.test.tsx#a tabela marca a coluna de texto e a linha estornada
 ui|tests/shared-ui.test.tsx#as abas andam com as setas, Home e End, dão a volta e levam o foco
+ui|tests/shared-ui.test.tsx#nenhuma tela monta a região de aviso só quando há mensagem
 ui|tests/shared-ui.test.tsx#o foco perdido enquanto grava volta ao botão, e o que a pessoa levou a outro campo fica lá
 ui|tests/shared-ui.test.tsx#o formulário mostra todas as recusas de uma vez, cada uma no seu campo
 ui|tests/shared.test.tsx#a entrada que cobre a falta soma o estoque negativo
+ui|tests/shared.test.tsx#a espera pelo login tem limite: a leitura falha e a gravação, antes do envio, diz que nada foi enviado
 ui|tests/shared.test.tsx#a leitura recusada com o motivo do servidor guarda o motivo; a lista paginada fica de pé, vazia e com o aviso
 ui|tests/shared.test.tsx#a leitura sem resposta falha no limite; a gravação e a leitura que a tela largou, não
 ui|tests/shared.test.tsx#a memória do custo quebra o nome longo dentro da caixa
@@ -1731,6 +1756,7 @@ ui|tests/shared.test.tsx#comando idempotente > a intenção fica codificada no a
 ui|tests/shared.test.tsx#comando idempotente > intenção fora do formato não chega ao armazenamento nem ao servidor
 ui|tests/shared.test.tsx#comando idempotente > resposta perdida mantém a intenção; recusa a descarta; clique duplo envia uma vez
 ui|tests/shared.test.tsx#comando idempotente > sair apaga os comandos guardados e preserva o resto da aba
+ui|tests/shared.test.tsx#comando idempotente > sem espaço para guardar a chave, nada é enviado, a tela diz por quê e a trava se solta
 ui|tests/shared.test.tsx#datas no fuso da fábrica > a hora sai no fuso da fábrica, com o dia e o mês quando pedido
 ui|tests/shared.test.tsx#datas no fuso da fábrica > a semana vai do domingo até hoje no calendário da unidade
 ui|tests/shared.test.tsx#datas no fuso da fábrica > o dia civil depende do fuso, não do navegador
@@ -1752,6 +1778,7 @@ ui|tests/shared.test.tsx#o tempo trabalhado: o zero é 0 min; o resto segue o di
 ui|tests/shared.test.tsx#o texto em reais corta o sinal de menos, a não ser que o campo peça para mantê-lo na frente
 ui|tests/shared.test.tsx#os kits aparecem com separador de milhar
 ui|tests/shared.test.tsx#os minutos do Tempo valem pelo a cada: vazio, por uma unidade só
+ui|tests/shared.test.tsx#os sinais juntos param no primeiro que parar e soltam os ouvintes no fim
 ui|tests/shared.test.tsx#preço em uso > ao salvar, diz quando a compra continua valendo no lugar do preço digitado
 ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
 ui|tests/shared.test.tsx#preço em uso > o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha
@@ -1845,6 +1872,7 @@ ui|tests/ui.test.tsx#UI-A1 carregamento, equipe, lista vazia, erro e saída
 ui|tests/ui.test.tsx#UI-E2 cadastros, rascunho e histórico consultável
 ui|tests/ui.test.tsx#a nova OS pelo endereço só abre para quem cria OS
 ui|tests/ui.test.tsx#a tela proibida aberta pelo endereço troca o endereço pelo da tela que abriu
+ui|tests/ui.test.tsx#a tela que falha ao desenhar mostra o aviso, mantém o menu e o Sair, e trocar de tela recomeça
 ui|tests/ui.test.tsx#entrada indisponível e conta suspensa
 ui|tests/ui.test.tsx#estação de turno identifica o portal e o módulo em uso
 ui|tests/ui.test.tsx#inicialização OIDC, renovação e saída
@@ -1976,6 +2004,7 @@ unit|erp.AdministrationRulesTest#staleRevisionsAreConflicts
 unit|erp.AdministrationRulesTest#teamsBelongToASectorOfThePlant
 unit|erp.AdministrationRulesTest#theHistoryPeriodCoversWholePlantDays
 unit|erp.AdministrationRulesTest#theHistoryRecordsTheScopeOfAProfileRule
+unit|erp.AdministrationRulesTest#thePersonInputDoesNotShowTheTemporaryPassword
 unit|erp.AdministrationRulesTest#theTemporaryPasswordDiffersFromTheLogin
 unit|erp.AssembledPartsTest#eachReceiptAssemblesTheRegisteredPiecesOfItsOrder
 unit|erp.AuthorityTest#aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField
@@ -2042,6 +2071,8 @@ unit|erp.CostRulesTest#theEstimateComesFirstAndAClosedOrderKeepsIt
 unit|erp.CostRulesTest#valuationReportsEstimateFinalCostAndRemainder
 unit|erp.CostRulesTest#valuationTravelsWithTwoDecimalsInEveryAmount
 unit|erp.CostRulesTest#withoutChannelTheSimulationIsOnlyIndustrial
+unit|erp.DatabaseProbeTest#aPoolWithoutConnectionsAnswersNoWithoutWaitingForIt
+unit|erp.DatabaseProbeTest#aRefusedConnectionAnswersNoAndTheNextQuestionTriesAgain
 unit|erp.DirectoryIdentityTest#aConflictSaysWhetherTheLoginOrTheEmailIsTaken
 unit|erp.DirectoryIdentityTest#aReusedPasswordIsNamedInTheRefusal
 unit|erp.DirectoryIdentityTest#configurationReportsOnlyThePresenceOfServiceCredentials
@@ -2115,6 +2146,7 @@ unit|erp.ExcessRulesTest#theExcessPaysTheCutTheLeftoverDoesNotCover
 unit|erp.FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits
 unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
 unit|erp.FilteredQueryTest#onlyTheFiltersWithAValueEnterTheTextAndTheArguments
+unit|erp.FilteredQueryTest#thePositionAfterThePreviousPageAlsoLimitsTheFirstColumn
 unit|erp.FinishedLossTest#aKeyRecordsItsCheckAndItsLoss
 unit|erp.FinishedLossTest#aLossAfterARecountDownTakesTheSeparatedKitAndFreesTheClosure
 unit|erp.FinishedLossTest#aLossAfterTheRouteIsLostAndLeavesTheKitsToCheck
@@ -2199,6 +2231,7 @@ unit|erp.MaterialUseTest#theOrderShowsTheAutomaticUseAndTheAdjustmentsApart
 unit|erp.MaterialUseTest#theYieldWithoutACycleLeavesByTheExactFraction
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
 unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
+unit|erp.NestedPoolSettingsTest#bothPoolsShareTheSettingsAndCloseTogether
 unit|erp.OutsourcingRulesTest#aLotWithLossAndNothingWithThePartnerClosesPayingTheReturned
 unit|erp.OutsourcingRulesTest#aRepeatedDispatchMustCarryTheSameData
 unit|erp.OutsourcingRulesTest#balancesFollowReturnsLossesAndSupplements
@@ -2330,7 +2363,9 @@ unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
 unit|erp.PublishedBodyTest#theBodyWithTheTimePerCycleAndTheYieldReadsTheSame
 unit|erp.PublishedBodyTest#theFormatByPartSheetsReadsTheSame
 unit|erp.PublishedBodyTest#theOldFormatWithRouteOnThePieceReadsTheSame
+unit|erp.ReadinessTest#aFailedMigrationOfANewerVersionDoesNotCount
 unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
+unit|erp.ReadinessTest#notReadyWhileTheDatabaseDoesNotAnswer
 unit|erp.ReadinessTest#notReadyWithAFailedMigration
 unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
@@ -2399,6 +2434,8 @@ unit|erp.SaleOutcomeTest#feesNetAndMarginFollowThePrice
 unit|erp.SaleOutcomeTest#priceAndCostStayWithinTheUnitPriceCap
 unit|erp.SaleOutcomeTest#theProductFixedFeeReplacesTheChannelOne
 unit|erp.SaleOutcomeTest#whoDoesNotSeeTheChannelRatesGetsNoFees
+unit|erp.SeparationItemsTest#aPieceWithoutPartInTheSheetStopsTheSeparation
+unit|erp.SeparationItemsTest#anOldOrderReadsTheMissingPartFromThePublishedSheet
 unit|erp.SheetTest#aBundleHasNoIntermediate
 unit|erp.SheetTest#aBundleIsMadeOfProductsAndRawMaterials
 unit|erp.SheetTest#aBundleLineTakesAPositiveQuantityOnce

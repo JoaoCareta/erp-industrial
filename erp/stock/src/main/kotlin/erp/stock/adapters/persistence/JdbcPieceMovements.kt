@@ -31,7 +31,7 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         const val PAGE = """select m.*,exists(select 1 from piece_movement r where r.plant_id=m.plant_id and r.origin=m.id) reversed,
             (select o.kind from piece_movement o where o.plant_id=m.plant_id and o.id=m.origin) origin_kind
             from piece_movement_author m where m.plant_id=:plant and m.part_id=:part
-            and (:first or (m.created_at,m.id)<(:at,:id)) order by m.created_at desc,m.id desc limit :size"""
+            and (:first or m.created_at<=:at and (m.created_at,m.id)<(:at,:id)) order by m.created_at desc,m.id desc limit :size"""
     }
 
     private val event = RowMapper { row, _ ->

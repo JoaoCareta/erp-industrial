@@ -1,4 +1,5 @@
 import { typedNumber } from "@erp/shared/domain/decimal";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import type { PublishedPart } from "./part";
 import { isRouted, stepName, type RouteStep, type Snapshot, type StepParameter, type StoredStep } from "./sheet";
 
@@ -23,7 +24,7 @@ const isMarked = (step: StoredStep) => typeof step !== "string" && "cutting" in 
 
 /** A etapa que levava o corte: a marcada pelo setor; sem marca, a primeira que cita corte ou laser, ou a primeira. */
 const cuttingStep = (steps: StoredStep[]) =>
-  stepName(steps.find(isMarked) ?? steps.find((step) => /cort|laser/i.test(stepName(step))) ?? steps[0]);
+  stepName(steps.find(isMarked) ?? steps.find((step) => /cort|laser/i.test(stepName(step))) ?? itemAt(steps, 0));
 
 const numbers = (values: [name: string, value: number | null | undefined][]): StepParameter[] =>
   values.flatMap(([name, value]) => (value ? [{ kind: "number", name, value }] : []));

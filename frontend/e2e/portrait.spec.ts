@@ -23,9 +23,13 @@ const HAS_NUMBER = /\d/;
 const RECORD_NAME_SUFFIX =
   /^(Equipe de|Visão de|Kanban de|Ver Kanban como|Excluir setor|Configurar taxas de|Taxas de|Roteiro de) .+$/;
 
+/** Prazo de cada tela: o servidor acabou de subir e pode dividir a máquina com outra verificação. */
+const SCREEN_MS = 20_000;
+
 async function login(page: Page, user: string) {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Acessar estação", exact: true })).toBeVisible();
+  const title = page.getByRole("heading", { name: "Acessar estação", exact: true });
+  await expect(title).toBeVisible({ timeout: SCREEN_MS });
   await page.locator("#username").fill(user);
   await page.locator("#password").fill("demo-industrial");
   await page.locator("#kc-login").click();
@@ -64,7 +68,7 @@ async function readScreen(page: Page): Promise<Screen & { loading: boolean }> {
       columns: all("thead th, [role=columnheader]", text),
       fields: all("input:not([type=hidden]), select, textarea", name),
       // Só o que está à vista: um bloco fechado (como o histórico do Kanban) não consulta até ser aberto.
-      loading: /Consultando|Carregando/.test((scope as HTMLElement).innerText),
+      loading: /Consultando|Carregando|Abrindo a tela/.test((scope as HTMLElement).innerText),
     };
   }, DATA_AREAS);
   return {
@@ -76,7 +80,7 @@ async function readScreen(page: Page): Promise<Screen & { loading: boolean }> {
   };
 }
 
-/** Tempo em "Consultando" depois do qual a tela é aberta de novo pelo menu. */
+/** Tempo consultando ou abrindo a tela depois do qual a tela é aberta de novo pelo menu. */
 const STUCK_MS = 8_000;
 
 /**
@@ -100,7 +104,7 @@ async function stableScreen(page: Page, reopen?: () => Promise<void>): Promise<S
     expect(loading).toBe(false);
     expect(current).toEqual(before);
     screen = current;
-  }).toPass({ intervals: [400], timeout: 20_000 });
+  }).toPass({ intervals: [400], timeout: SCREEN_MS });
   return checkNotNull(screen, "leitura da tela");
 }
 

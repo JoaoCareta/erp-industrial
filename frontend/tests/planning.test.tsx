@@ -3,18 +3,14 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { PlanningPage } from "../packages/planning/src";
 import { ApiError } from "../packages/shared/src/api/http";
-import { checkNotNull } from "./support/checkNotNull";
 import { fortnightView } from "./support/fortnight";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { field } from "./support/field";
 
 const material = { id: "mdf", name: "Placa" };
 
-async function field(label: string, value: string) {
-  fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-}
-
 function submit(label: string) {
-  fireEvent.submit(checkNotNull(screen.getByRole("button", { name: label }).closest("form"), "formulário"));
+  fireEvent.click(screen.getByRole("button", { name: label }));
 }
 
 function planning(read: (path: string) => unknown) {
@@ -114,7 +110,6 @@ test("a ficha pedida pelo Painel vem antes da quinzena, com o foco no título, e
   expect(title.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(document.activeElement).toBe(title);
   expect(scroll).toHaveBeenCalledTimes(1);
-  scroll.mockRestore();
 });
 
 test("o resultado da reposição mostra as quantidades com vírgula e a unidade do material", async () => {
@@ -261,8 +256,8 @@ test("cancelar a separação do kit de produtos diz que os produtos voltam ao di
   renderWithPlant(<PlanningPage sheet={{ productId: "toy", version: 1 }} />, { api, actions: ["planning.write"] });
   await field("OS da montagem", "os");
   const cancel = await screen.findByRole("button", { name: "Cancelar separação" });
-  fireEvent.submit(checkNotNull(cancel.closest("form"), "formulário"));
-  expect(screen.getByRole("button", { name: "Liberar saldo", hidden: true }).className).toBe("danger");
+  fireEvent.click(cancel);
+  expect(screen.getByRole("button", { name: "Liberar saldo" }).className).toBe("danger");
   expect(
     await screen.findByText("Os produtos de 2 unidades ainda não conferidas voltam ao disponível de acabados."),
   ).toBeTruthy();

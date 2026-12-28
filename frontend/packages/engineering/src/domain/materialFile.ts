@@ -1,3 +1,4 @@
+import { itemAt } from "@erp/shared/domain/itemAt";
 const HEADER = ["código", "descrição", "unidade"];
 /** A linha quebrada fica marcada na prévia; as outras continuam conferidas. */
 const COLUMNS_REFUSAL = "Esperadas três colunas (código,descrição,unidade)";
@@ -71,7 +72,7 @@ const byCode = (references: Reference[]) => new Map(references.map((r) => [codeK
 function occurrencesByCode(rows: RecordLine[]): Map<string, number[]> {
   const occurrences = new Map<string, number[]>();
   for (const { fields, line } of rows.filter((row) => row.fields.length === HEADER.length)) {
-    const key = codeKey(fields[0]);
+    const key = codeKey(itemAt(fields, 0));
     occurrences.set(key, [...(occurrences.get(key) ?? []), line]);
   }
   return occurrences;

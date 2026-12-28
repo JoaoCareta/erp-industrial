@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { useAreaReport, useLastAction } from "@erp/shared/ui/EntryArea";
@@ -41,7 +41,7 @@ export function CloseWithLoss({
       const text =
         e instanceof ApiError && e.refused
           ? "Encerramento recusado. " + sentence(refusalDetail(e, unconfirmed))
-          : unconfirmed;
+          : unansweredText(e, unconfirmed);
       announce(text, true);
     } finally {
       setBusy(false);
@@ -65,7 +65,7 @@ export function CloseWithLoss({
           {closingText(lot)}
         </ConfirmDialog>
       )}
-      {action.visible(message.text) && <StatusLine refusal={message.refusal}>{message.text}</StatusLine>}
+      <StatusLine refusal={message.refusal}>{action.visible(message.text)}</StatusLine>
     </>
   );
 }

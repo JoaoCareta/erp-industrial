@@ -6,6 +6,7 @@ import { toJson } from "../packages/shared/src/api/http";
 import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { settled } from "./support/settled";
 
 const product = { id: "kit", value: { code: "KIT", name: "Kit", active: true } };
 const material = { id: "mdf", value: { code: "MDF", name: "Madeira", active: true, unitId: "pl" } };
@@ -156,4 +157,5 @@ test("a quantidade digitada na ficha corta a 5ª casa enquanto se digita e mostr
   // ADR 0018: a quantidade de material tem quatro casas; a cortada passou a ser a 5ª.
   fireEvent.change(quantity, { target: { value: "1.55555" } });
   expect(quantity.value).toBe("1,5555");
+  await settled();
 });

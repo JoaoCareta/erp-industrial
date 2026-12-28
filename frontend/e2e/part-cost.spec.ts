@@ -76,7 +76,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   await openSheet(page, "Peça", "CHA-" + suffix, "Chalé " + suffix);
   const choose = async (index: number, code: string, name: string) => {
     await page
-      .getByRole("textbox", { name: "Insumo da peça", exact: true })
+      .getByRole("combobox", { name: "Insumo da peça", exact: true })
       .nth(index)
       .fill(code + "-" + suffix);
     await page.getByRole("button", { name: code + "-" + suffix + " · " + name + " " + suffix, exact: true }).click();

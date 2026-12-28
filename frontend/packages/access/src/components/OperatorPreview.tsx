@@ -94,7 +94,7 @@ export function OperatorPreview({ person, back }: Readonly<{ person: Person; bac
       {value === "error" && (
         <ReadError retry={reload} refusal={refusal} message={`Não foi possível carregar o Kanban de ${person.name}.`} />
       )}
-      {value === null && <StatusLine>Consultando o acesso ao Kanban…</StatusLine>}
+      <StatusLine>{value === null && "Consultando o acesso ao Kanban…"}</StatusLine>
       {value && value !== "error" && <PreviewLanes preview={value} />}
     </section>
   );

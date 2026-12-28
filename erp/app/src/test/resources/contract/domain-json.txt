@@ -43,6 +43,9 @@ erp.access.domain.PermissionOption
 erp.access.domain.PersonEntry
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","login":"login-a","administrator":true,"teamIds":["603d461e-e364-3483-9917-7bd7a6281409"],"profileId":"b1f6c5c6-3712-36e6-89fb-19c2fa1cffd6"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","login":"login-b","administrator":false,"teamIds":["4b1f4827-d605-3aef-bb69-6a8580f699dd"],"profileId":"39fc45c3-68cc-33a5-a1a7-e3d6d331ae8a"}
+erp.access.domain.PersonInput
+  {"name":"name-a","login":"login-a","administrator":true,"teamIds":["603d461e-e364-3483-9917-7bd7a6281409"],"rules":[{"key":"key-a","sectorId":"sectorId-a","decision":"allow"}],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","temporaryPassword":"temporaryPassword-a","profileId":"b1f6c5c6-3712-36e6-89fb-19c2fa1cffd6","email":"email-a","trimmedEmail":"email-a","trimmedLogin":"login-a","trimmedName":"name-a"}
+  {"name":"name-b","login":"login-b","administrator":false,"teamIds":["4b1f4827-d605-3aef-bb69-6a8580f699dd"],"rules":[{"key":"key-b","sectorId":"sectorId-b","decision":"deny"}],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","temporaryPassword":"temporaryPassword-b","profileId":"39fc45c3-68cc-33a5-a1a7-e3d6d331ae8a","email":"email-b","trimmedEmail":"email-b","trimmedLogin":"login-b","trimmedName":"name-b"}
 erp.access.domain.PersonRecord
   {"name":"name-a","login":"login-a","revision":7,"email":"email-a"}
   {"name":"name-b","login":"login-b","revision":3,"email":"email-b"}

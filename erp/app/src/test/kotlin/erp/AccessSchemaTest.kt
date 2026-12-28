@@ -150,4 +150,25 @@ class AccessSchemaTest @Autowired constructor(private val db: JdbcTemplate) {
             ),
         )
     }
+
+    /** Quem fez cada registro é achado pelo emissor e pelo sujeito: cada linha de um histórico repete esta busca. */
+    @Test fun theAccountIsFoundByItsIndexes() {
+        fun index(condition: String) = db.query(
+            "explain select id from account where $condition",
+            { row, _ -> row.getString("type") to row.getString("key") },
+            "emissor",
+            "sujeito",
+        ).single()
+        repeat(3) { number ->
+            db.update(
+                "insert into account(id,group_id,issuer,subject,name,directory_login) values(?,'mundo-eduk','emissor',?,'Teste',?)",
+                UUID.randomUUID(),
+                "sujeito$number",
+                "login$number",
+            )
+        }
+        db.update("update account set subject='sujeito',directory_login='sujeito' where issuer='emissor' and subject='sujeito1'")
+        assertEquals("const" to "issuer", index("issuer=? and subject=?"))
+        assertEquals("const" to "account_directory_login", index("issuer=? and directory_login=?"))
+    }
 }

@@ -48,3 +48,10 @@ Não há lista de exceções. Uma regra que atrapalha uma feature é revista por
 - Regra de texto erra para os dois lados. Um falso positivo se resolve mudando a regra (com o caso no `HarnessSelfTest`), não o código para escapar dela.
 - O `noQueryPerRow` só vê a repetição quando a requisição tem mais linhas que o teto. A consulta por linha com uma ou duas linhas fica com o `noQueryInALoop`, que lê o laço no bytecode do serviço e do repositório e não depende dos dados. Uma regra que comparasse a mesma rota entre requisições (uma leitura contra duas) foi medida na integração em 07/12/2026 e descartada: os 31 casos que ela acusou eram a autoridade de duas contas na mesma requisição (quem age e a pessoa editada), não linhas. Escapa das duas a leitura por elemento feita por outra classe chamada dentro do laço. (A baixa escrita como soma de um valor negativo, o outro ponto cego da mesma revisão, o `debitsHaveACeiling` passou a reprovar.)
 - O `EXPLAIN` roda sobre a base de teste, pequena: o otimizador pode escolher varrer uma tabela que tem índice. Por isso a regra olha os índices que serviriam (`possible_keys`), e não só o tipo de acesso escolhido.
+
+## Justificativa na documentação
+
+- [ArchUnit](https://www.archunit.org/userguide/html/000_Index.html): confere a arquitetura lendo o bytecode, em qualquer framework de teste comum de Java. É a base do `BoundariesTest`.
+- [MariaDB: EXPLAIN](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain): o tipo `ALL` é a varredura da tabela inteira, ruim em tabela grande, e `possible_keys` lista os índices que serviriam; `readsUseAKey` olha os dois.
+- [detekt: MagicNumber](https://detekt.dev/docs/rules/style/): acusa número solto e pede uma constante com nome claro, que é a regra do item 8.
+- [ESLint: noInlineConfig](https://eslint.org/docs/latest/use/configure/rules): desliga todo comentário que muda regra dentro do arquivo. A página diz que calar uma regra no código não deve ser a solução padrão.

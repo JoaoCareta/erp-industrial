@@ -8,6 +8,7 @@ import { renderWithPlant } from "./support/renderWithPlant";
 import { ApiError } from "../packages/shared/src/api/http";
 import { checkNotNull } from "./support/checkNotNull";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { settled } from "./support/settled";
 
 const material = {
   id: "mdf",
@@ -62,7 +63,10 @@ function click(name: string) {
 }
 
 /** Abre o item pela tabela de saldos. */
-const see = async (name: string) => fireEvent.click(await screen.findByRole("button", { name: "Ver " + name }));
+const see = async (name: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: "Ver " + name }));
+  await settled();
+};
 
 const counted = { opening: 18, physical: 18, reserved: 1, disputed: 2, available: 15, opened: true };
 const parents = [
@@ -123,6 +127,7 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele �
   await see("Placa MDF");
   const outputs = await screen.findByRole("region", { name: "Usado em" });
   expect(within(outputs).getByRole("listitem").textContent).toBe("Subproduto · " + painted.code + " · " + painted.name);
+  await settled();
 });
 
 /** Kit de produtos (ADR 0028): os separados para OS de kit saem do disponível e os usados nas conferências, do físico. */
@@ -147,6 +152,7 @@ test("o produto do kit mostra os separados para kit e os usados em kits", async 
   await see("Quadro de rotina");
   expect(await screen.findByText("Separados para kit: 20 unidades.")).toBeTruthy();
   expect(screen.getByText("Usados em kits: 1 unidade.")).toBeTruthy();
+  await settled();
 });
 
 test("a matéria-prima da ficha de um kit diz Kit em Usado em", async () => {
@@ -210,6 +216,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   expect(screen.getByText("Nenhum subproduto vinculado a este produto nas fichas vigentes.")).toBeTruthy();
   expect(balanceReads).toBe(2);
   expect(photos).toBe(2);
+  await settled();
 });
 
 test("mostra a OS pelo número e o responsável pela entrada de produção interna, sem identificador interno", async () => {
@@ -242,6 +249,7 @@ test("mostra a OS pelo número e o responsável pela entrada de produção inter
   expect(within(row).getAllByRole("cell")[1].textContent).toBe("Produção interna · OS-0005 · Líder de corte");
   expect(row.textContent).not.toMatch(/os-10|lote-60/);
   expect(within(row).queryByRole("button")).toBeNull();
+  await settled();
 });
 
 /** Achado 18 do manual: todo movimento lançado por alguém diz quem foi, não só a produção interna. */
@@ -265,6 +273,7 @@ test("a entrada de material diz quem a lançou", async () => {
   );
   await openStock();
   expect(await screen.findByText(/· Compradora$/)).toBeTruthy();
+  await settled();
 });
 
 test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () => {
@@ -297,6 +306,7 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
   expect(screen.getByText("88 PL")).toBeTruthy();
   expect(screen.getByText("18 PL")).toBeTruthy();
   expect(screen.getByText("70 PL")).toBeTruthy();
+  await settled();
 });
 
 test("a entrada que veio de compra diz a compra e abre Compras no lugar do Estornar; a manual continua estornável", async () => {
@@ -347,6 +357,7 @@ test("material com disponível negativo mostra Estoque negativo em destaque", as
   await openStock();
   expect((await screen.findByRole("alert")).textContent).toBe("Estoque negativo");
   expect(screen.getAllByText("-3 PL").length).toBeGreaterThan(0);
+  await settled();
 });
 
 test("material com saldo positivo não mostra o alerta de estoque negativo", async () => {
@@ -354,6 +365,7 @@ test("material com saldo positivo não mostra o alerta de estoque negativo", asy
   await openStock();
   await screen.findByText("Inventário inicial");
   expect(screen.queryByText("Estoque negativo")).toBeNull();
+  await settled();
 });
 
 test("o extrato nomeia a devolução de apontamento", async () => {
@@ -374,6 +386,7 @@ test("o extrato nomeia a devolução de apontamento", async () => {
   const row = checkNotNull((await screen.findByText(/^Devolução de apontamento/)).closest("tr"), "linha do extrato");
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
   expect(within(row).getByText(/^Devolução de apontamento · OS-0012/)).toBeTruthy();
+  await settled();
 });
 
 test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {
@@ -400,6 +413,7 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
     /peças do estoque poupam da reserva da OS/,
   );
   expect(screen.queryByText(/os-vila/)).toBeNull();
+  await settled();
 });
 
 test("entrada decimal e estorno confirmado conservam valor e origem", async () => {
@@ -476,6 +490,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   expect(await screen.findByText("-0,12 PL")).toBeTruthy();
   expect(screen.getByRole("link", { name: /Origem: Entrada/ }).getAttribute("href")).toBe("#movement-addition");
   expect(within(entry).queryByRole("button")).toBeNull();
+  await settled();
 });
 
 test("uma resposta perdida conserva a intenção após recarregar, incluindo o estorno", async () => {
@@ -513,6 +528,7 @@ test("uma resposta perdida conserva a intenção após recarregar, incluindo o e
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toBe(attempts[0]);
   await waitFor(() => expect(sessionStorage).toHaveLength(0));
+  await settled();
 });
 
 test("recuperação por extrato reconhece entrada já registrada pelo servidor", async () => {
@@ -541,6 +557,7 @@ test("recuperação por extrato reconhece entrada já registrada pelo servidor",
   await screen.findByText("Entrada", { exact: true });
   expect(screen.queryByText("Reenviar lançamento")).toBeNull();
   await waitFor(() => expect(sessionStorage).toHaveLength(0));
+  await settled();
 });
 
 test("conflito descarta a tentativa recusada e consulta o saldo atualizado", async () => {
@@ -559,6 +576,7 @@ test("conflito descarta a tentativa recusada e consulta o saldo atualizado", asy
   // "100 PL" nos saldos já prova que releu), então a conta não é exata.
   await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2));
   await waitFor(() => expect(balances()).toEqual(["Físico 100 PL", "Reservado 0 PL", "Disponível 100 PL"]));
+  await settled();
 });
 
 test("o estorno recusado pela reserva mostra a frase do servidor, com ponto, sem outra frase colada", async () => {
@@ -578,6 +596,7 @@ test("o estorno recusado pela reserva mostra a frase do servidor, com ponto, sem
   // Dia na fábrica, A1-25: antes, "O estoque mudou ou o lançamento foi recusado. Saldo disponível insuficiente".
   expect(await screen.findByText(refusal + ".")).toBeTruthy();
   expect(screen.queryByText(/estoque mudou/)).toBeNull();
+  await settled();
 });
 
 test("consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada", async () => {
@@ -602,6 +621,7 @@ test("consulta sem concessão de escrita preserva casas decimais e ignora leitur
   expect(screen.getByText("1.000.000.000.000,000001 PL")).toBeTruthy();
   expect(screen.queryByText("Registrar inventário")).toBeNull();
   expect(screen.queryByRole("button", { name: "Estornar" })).toBeNull();
+  await settled();
 });
 
 test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior", async () => {
@@ -670,6 +690,7 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
   expect(receiptKeys).toHaveLength(2);
   expect(receiptKeys[1]).toBe(receiptKeys[0]);
   await waitFor(() => expect(sessionStorage).toHaveLength(0));
+  await settled();
 });
 
 test("erro de consulta permite nova tentativa e trata lista vazia ou material inativo", async () => {
@@ -689,6 +710,7 @@ test("erro de consulta permite nova tentativa e trata lista vazia ou material in
   portal(() => []);
   fireEvent.click(await screen.findByRole("button", { name: "Estoque" }));
   await waitFor(() => expect(screen.getByText(/Nenhum material disponível/)).toBeTruthy());
+  await settled();
 });
 
 function portal(handler: (path: string, init: RequestInit) => unknown, actions = ["stock.read", "stock.write"]) {
@@ -737,6 +759,7 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
   expect(balances()).toEqual(["Físico 100 PL", "Reservado 0 PL", "Disponível 100 PL"]);
   expect(screen.queryByRole("button", { name: "Registrar inventário" })).toBeNull();
   expect(put).toHaveBeenCalledTimes(1);
+  await settled();
 });
 
 test("a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras", async () => {
@@ -756,6 +779,7 @@ test("a entrada recusada na tela tira a confirmação anterior e diz o mínimo c
   expect(screen.getByRole("alert").textContent).toBe("Quantidade de entrada: informe uma quantidade a partir de 0,01.");
   expect(screen.getByLabelText("Quantidade de entrada").getAttribute("aria-invalid")).toBe("true");
   expect(screen.queryByText("Movimento registrado.")).toBeNull();
+  await settled();
 });
 
 test("extrato anda pelas páginas antigas e um lançamento volta para a mais recente", async () => {
@@ -779,6 +803,7 @@ test("extrato anda pelas páginas antigas e um lançamento volta para a mais rec
   click("Registrar entrada");
   expect(await screen.findByRole("button", { name: "Mais antigos" })).toBeTruthy();
   expect(screen.queryByText("7 PL")).toBeNull();
+  await settled();
 });
 
 test("o item recém-cadastrado abre na aba da sua categoria", () => {
@@ -910,6 +935,7 @@ async function openChale(api: ReturnType<typeof partsApi>, actions: Action[]) {
   fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
   await screen.findByText("300 peças");
+  await settled();
 }
 
 /** Estorna o lançamento da [line] do histórico, com o motivo na janela. */
@@ -1337,6 +1363,7 @@ async function openProduct(first: object, actions: Action[]) {
   fireEvent.click(screen.getByRole("tab", { name: "Produtos" }));
   await see("Quadro de rotina");
   await screen.findByRole("heading", { name: "Quadro de rotina" });
+  await settled();
   return sent;
 }
 
@@ -1351,6 +1378,7 @@ test("o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo 
   );
   expect(screen.queryByLabelText("Saldo inicial (unidades)")).toBeNull();
   expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
+  await settled();
 });
 
 test("o administrador corrige o inventário inicial do produto, com motivo e sem ficar abaixo do já vendido", async () => {
@@ -1369,10 +1397,12 @@ test("o administrador corrige o inventário inicial do produto, com motivo e sem
   expect(sent).toEqual([
     { path: "sales/products/quadro/opening/correction", body: { quantity: 15, reason: "Contagem errada" } },
   ]);
+  await settled();
 });
 
 test("quem só consulta o estoque não lança nem corrige o inventário inicial do produto", async () => {
   await openProduct({ opened: false }, ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Registrar inventário inicial" })).toBeNull();
   expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
+  await settled();
 });

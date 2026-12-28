@@ -2,13 +2,8 @@ package erp.access.adapters.persistence
 
 import erp.access.application.ProfileRepository
 import erp.access.domain.AdminProfile
-import erp.access.domain.AdminTeam
-import erp.access.domain.PersonRecord
-import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
 import erp.shared.adapters.persistence.one
-import erp.shared.kernel.Actor
-import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository

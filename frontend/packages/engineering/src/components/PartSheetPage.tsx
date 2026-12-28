@@ -5,6 +5,7 @@ import { displayQuantity } from "@erp/shared/format/quantity";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { keyed } from "@erp/shared/ui/keyed";
 import { stageName } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import type { Catalog, FormKind, Kind } from "../domain/catalog";
 import { timeText, yieldText } from "../domain/cycle";
 import { filledPart } from "../domain/filled";
@@ -62,8 +63,8 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
         rows={sheet.inputs.map((input, i) => ({
           id: input.materialId,
           cells: [
-            materials[i].material.value.name,
-            amountText(input, materials[i].unit.value.code),
+            itemAt(materials, i).material.value.name,
+            amountText(input, itemAt(materials, i).unit.value.code),
             stageName(consumedAt(input, sheet.steps)),
           ],
         }))}

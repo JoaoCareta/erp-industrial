@@ -36,7 +36,7 @@ data class Shift(val days: Set<Int>, val start: LocalTime, val end: LocalTime, v
         }
     }
 
-    fun text() = "${days.sorted().joinToString("")} $start $end $breakMinutes" + (breakStart?.let { " $it" } ?: "")
+    fun text() = "${days.sorted().joinToString("")} $start $end $breakMinutes" + breakStart?.let { " $it" }.orEmpty()
 }
 
 /**

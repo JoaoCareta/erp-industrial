@@ -69,7 +69,7 @@ class WorkedPeople(private val done: List<StageDone>, private val times: Map<Sta
             untimed,
             measured.sumOf { (_, worked) -> worked },
             percentOf(counted.map { it.first }.timed(times).first, counted.sumOf { (_, worked) -> worked }),
-            work.filter { it.typed }.size,
+            work.count { it.typed },
             work.size - measured.size,
         )
     }

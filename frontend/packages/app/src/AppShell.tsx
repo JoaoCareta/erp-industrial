@@ -1,5 +1,6 @@
 import React, { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, createHttpClient, Status } from "@erp/shared/api/http";
+import { withSignals } from "@erp/shared/api/signals";
 import type { Plant } from "@erp/shared/session/PlantSession";
 import { forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
@@ -12,6 +13,8 @@ const CONTEXT_CHECK_MS = 10_000;
 
 /** O primeiro acesso sem rede (ou com o servidor fora do ar); a conferência seguinte tenta de novo sozinha. */
 const OFFLINE = "Sem conexão com o servidor. A tela volta sozinha quando a rede voltar.";
+/** O mesmo aviso com a unidade aberta: a tela e o que foi digitado ficam. */
+const OFFLINE_OPEN = "Sem conexão com o servidor. O que você digitou continua na tela.";
 
 /** Falha de rede, ou do servidor fora do ar: passageira, não diz nada sobre o acesso da pessoa (só 401 e 403 dizem). */
 const transient = (error: unknown) =>
@@ -44,16 +47,18 @@ function useAccountContext(token: () => Promise<string>) {
       if (pending) return;
       pending = true;
       // Uma resposta retida no caminho não trava as releituras seguintes: cada uma expira no intervalo da conferência.
-      const request = AbortSignal.any([signal, AbortSignal.timeout(CONTEXT_CHECK_MS)]);
+      const limit = AbortSignal.timeout(CONTEXT_CHECK_MS);
       try {
-        const next = await api<Context>("me/context", "GET", undefined, request);
+        const next = await withSignals([signal, limit], (request) =>
+          api<Context>("me/context", "GET", undefined, request),
+        );
         const current = next.units.length === 1 ? next.units[0] : rememberedPlant(next.accountId, next.units);
         setSelected(current?.id ?? "");
         if (!current) forgetPlant(next.accountId);
         setContext(next);
         setMessage("");
       } catch (error) {
-        if (request.aborted) return;
+        if (signal.aborted || limit.aborted) return;
         // Dia na fábrica, A2-18: sem rede, a unidade já aberta continua na tela, com o que a pessoa escolheu ou digitou.
         const passing = transient(error);
         setContext((current) => (passing ? current : null));
@@ -176,14 +181,19 @@ export function AppShell({ token, logout, user }: Readonly<ShellProps>) {
   const controls = <Controls context={context} plant={plant} picker={picker} logout={logout} />;
   if (context && plant) {
     return (
-      <PlantWorkspace
-        key={context.accountId + "/" + plant.id + "/" + accessRevision(plant)}
-        session={{ plant, accountId: context.accountId, api, navigate, previous }}
-        route={route}
-        redirect={replace}
-        denied={denied}
-        controls={controls}
-      />
+      <>
+        <PlantWorkspace
+          key={context.accountId + "/" + plant.id + "/" + accessRevision(plant)}
+          session={{ plant, accountId: context.accountId, api, navigate, previous }}
+          route={route}
+          redirect={replace}
+          denied={denied}
+          controls={controls}
+        />
+        <p className="station-offline">
+          <output>{message && OFFLINE_OPEN}</output>
+        </p>
+      </>
     );
   }
   return (

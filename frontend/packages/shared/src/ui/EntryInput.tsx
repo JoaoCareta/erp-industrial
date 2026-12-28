@@ -14,7 +14,7 @@ type InputProps = {
   /** Por que o valor não serve; aparece logo abaixo do campo. */
   refusal?: string;
   /** O navegador recusou o campo (vazio, `min`, `max` ou formato) antes do envio. */
-  onInvalid?: React.FormEventHandler<HTMLInputElement | HTMLSelectElement>;
+  onInvalid?: React.ReactEventHandler<HTMLInputElement | HTMLSelectElement>;
 };
 
 /** O que o leitor de tela precisa para ligar o campo à mensagem dele. */

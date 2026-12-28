@@ -37,10 +37,13 @@ def request(rules, diff):
 
 
 def comment(response):
-    """O texto do comentário; a recusa do modelo vira um aviso, para a revisão humana seguir."""
+    """O texto do comentário; a recusa e a resposta cortada ou vazia viram aviso, para a revisão humana seguir."""
     if response.stop_reason == "refusal":
         return f"{TITLE}\n\nA revisão por IA recusou este diff; siga com a revisão humana."
     text = "\n".join(block.text for block in response.content if block.type == "text").strip()
+    if response.stop_reason != "end_turn" or not text:
+        notice = f"**Revisão incompleta** (`{response.stop_reason}`): a resposta foi cortada ou veio vazia; siga com a revisão humana."
+        text = f"{notice}\n\n{text}".strip()
     return f"{TITLE}\n\n{text}"
 
 

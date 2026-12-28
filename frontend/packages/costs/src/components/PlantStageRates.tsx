@@ -28,7 +28,7 @@ const ratesOf = (changes: Changes): Rates =>
 async function saveRates(api: ApiClient, changes: Changes): Promise<Outcome> {
   const fields = Object.keys(changes);
   if (!fields.length) return { ok: true, text: "Nenhum R$/hora alterado.", refusals: {} };
-  const over = fields.filter((field) => asUnits(changes[field].rate) === null);
+  const over = Object.entries(changes).flatMap(([field, { rate }]) => (asUnits(rate) === null ? field : []));
   if (over.length)
     return { ok: false, refusals: Object.fromEntries(over.map((field) => [field, limitRefusal(false)])) };
   try {
@@ -37,7 +37,8 @@ async function saveRates(api: ApiClient, changes: Changes): Promise<Outcome> {
   } catch (error) {
     const text = error instanceof ApiError ? refusalDetail(error, RATES_FALLBACK) : RATES_FALLBACK;
     // Com uma etapa só, o motivo é dela; com várias, o servidor não aponta qual.
-    return fields.length === 1 ? { ok: false, refusals: { [fields[0]]: text } } : { ok: false, text, refusals: {} };
+    const [only, ...others] = fields;
+    return only && !others.length ? { ok: false, refusals: { [only]: text } } : { ok: false, text, refusals: {} };
   }
 }
 

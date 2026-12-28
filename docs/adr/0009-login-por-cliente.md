@@ -19,3 +19,7 @@ Até 03/12/2026 a instalação tinha um emissor de login só (`OIDC_ISSUER`, rea
 - Um segredo vazado alcança um realm só; suspender um cliente é uma atualização de linha.
 - `TenantLoginsTest` cobre a escolha do cliente; `TenantIsolationTest` cobre o isolamento entre dois clientes com MariaDB; `PortContractTest` cobre a resposta nula para emissor desconhecido.
 - Um segundo cliente exige endereço próprio: sem `web_host`, só a instalação de cliente único o encontra.
+
+## Justificativa na documentação
+
+- [Spring Security: vários emissores](https://docs.spring.io/spring-security/reference/7.0/servlet/oauth2/resource-server/multitenancy.html): um modo de separar clientes é o emissor (`iss`) do token assinado, com o `JwtIssuerAuthenticationManagerResolver`. Para não reiniciar a aplicação a cada cliente novo, a página sugere configurá-lo com um repositório alterável em execução; aqui ele é a tabela `tenant`, lida por `TrustedIssuers`.

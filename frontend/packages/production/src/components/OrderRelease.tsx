@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { ApiError, refusalDetail, Status } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, Status, unansweredText } from "@erp/shared/api/http";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
 import { integerFormat } from "@erp/shared/format/quantity";
@@ -14,7 +14,7 @@ function releaseFailure(error: unknown): string {
     return "A reserva foi recusada. " + refusalDetail(error, "Confira o saldo disponível dos materiais no Estoque.");
   if (error instanceof ApiError && error.refused)
     return "A liberação foi recusada. " + refusalDetail(error, "Confira a OS atualizada.");
-  return "Não foi possível confirmar a liberação. Tente novamente para conferir o resultado.";
+  return unansweredText(error, "Não foi possível confirmar a liberação. Tente novamente para conferir o resultado.");
 }
 
 function History({ order }: Readonly<{ order: Order }>) {

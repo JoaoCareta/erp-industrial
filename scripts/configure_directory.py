@@ -11,9 +11,16 @@ import secrets
 import stat
 import subprocess
 import tempfile
+import time
 from urllib.parse import urlsplit
 
 CLIENT = "erp-directory"
+REPLACE_WAITS = (0.05, 0.2, 1)
+# Do Keycloak 26.8.2 em diante, a Admin API recusa com 401 o token de conta de serviço sem este escopo.
+ADMIN_SCOPE = "kc-admin-api"
+# CVE-2026-18963: antes destas versões, "Esqueceu sua senha?" deixa trocar a senha de outra pessoa sem o link do e-mail.
+RESET_LINK_FIXED = (26, 7, 2)
+RESET_LINK_FIXED_IN_LINE = {(26, 4): 15, (26, 6): 6}
 PRODUCTION_BASE = "http://127.0.0.1:38081/auth"
 PRODUCTION_ISSUER = "https://mundoeduk.lufan.com.br/auth/realms/industrial"
 HEADER = "# Managed by configure_directory.py\n"
@@ -75,6 +82,16 @@ ATTRIBUTE = {"name": "erpAccountId", "multivalued": False, "permissions": {"view
 
 class SetupError(Exception):
     pass
+
+
+def require_reset_link_fix(admin):
+    """Para antes de qualquer gravação quando o servidor não tem a correção do link de troca de senha, ou não diz a versão."""
+    version = (admin.call("get", "serverinfo").get("systemInfo") or {}).get("version")
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version or "")
+    number = tuple(int(part) for part in match.groups()) if match else (0, 0, 0)
+    if number < RESET_LINK_FIXED and number[2] < RESET_LINK_FIXED_IN_LINE.get(number[:2], number[2] + 1):
+        raise SetupError("\"Esqueceu sua senha?\" exige Keycloak 26.7.2 ou mais novo (ou 26.6.6 e 26.4.15 nas linhas deles). "
+                         "Atualize o servidor, ou entre pelo realm master, o único que mostra a versão. Nada foi alterado.")
 
 
 def smtp_settings(text):
@@ -157,6 +174,16 @@ def private_file(path):
     return path.read_text(encoding="utf-8")
 
 
+def replace(source, target):
+    """No Windows, o antivírus segura o arquivo recém-criado por milissegundos e a troca é recusada: tenta de novo."""
+    for wait in REPLACE_WAITS:
+        try:
+            return os.replace(source, target)
+        except PermissionError:
+            time.sleep(wait)
+    return os.replace(source, target)
+
+
 def write_private(path, contents):
     fd, tmp = tempfile.mkstemp(dir=path.parent)
     try:
@@ -164,7 +191,7 @@ def write_private(path, contents):
             handle.write(contents)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        replace(tmp, path)
     finally:
         with suppress(FileNotFoundError):
             Path(tmp).unlink()
@@ -335,6 +362,14 @@ def service_client(admin, credentials, pending, prefix):
     return client
 
 
+def ensure_admin_scope(admin, client_path):
+    """Dá ao cliente de serviço o escopo da Admin API, quando o servidor já o tem e o cliente não."""
+    scope = next((s for s in admin.call("get", "client-scopes") if s.get("name") == ADMIN_SCOPE), None)
+    path = client_path + "/default-client-scopes"
+    if scope and not any(s.get("name") == ADMIN_SCOPE for s in admin.call("get", path)):
+        admin.call("update", path + "/" + get_id(scope), data={})
+
+
 def service_account_roles(admin, client_path, management_id, role_id):
     """Os papéis do realm-management já dados à conta de serviço: nenhum ou só o manage-users."""
     registered = admin.call("get", client_path)
@@ -368,6 +403,8 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
     prefix = HEADER + f"# Realm: {issuer}\nERP_DIRECTORY_BASE={server}\nERP_DIRECTORY_CLIENT={CLIENT}\nERP_DIRECTORY_SECRET="
     existing = private_file(output)
     credentials = local_credentials(prefix, existing, private_file(pending))
+    if smtp is not None:
+        require_reset_link_fix(admin)
     realm_path, enable, profile = plan_settings(admin, issuer, enable_login_edit)
     management_id, role = manage_users_role(admin)
     role_id = get_id(role)
@@ -390,6 +427,7 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
         admin.call("update", realm_path, data={"smtpServer": smtp, "resetPasswordAllowed": True})
     if not roles:
         admin.call("create", mappings, data=[role])
+    ensure_admin_scope(admin, client_path)
     configure_second_factor(admin, realm_path)
     check_directory(issuer, server, CLIENT, secret)
     contents = prefix + secret + "\n"

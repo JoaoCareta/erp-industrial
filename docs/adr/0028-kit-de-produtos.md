@@ -42,3 +42,11 @@ No código, `kit` já é a unidade do produto acabado (`KitBalance`, `perKit`, `
   - Produção: `BundleOrderFlowTest#aBundleLostInThePackingGivesItsProductsBackAndTheClosureTheRest()` e `BundleOrderFlowTest#aRecountDownReturnsTheProductsToTheSeparation()`.
   - Custos: `BundleCostTest#aBundleWithoutAProductSheetSaysWhichIsMissing()`.
   - Jornada de tela: `bundle.spec.ts`.
+
+## Justificativa na documentação
+
+O kit montado por OS e com saldo próprio é decisão do cliente. A documentação sustenta a baixa segura do saldo:
+
+- [MariaDB: UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/changing-deleting-data/update): o `WHERE` diz quais linhas mudam. A baixa com `bundle_separated >= ?` não toca a linha sem saldo.
+- [Spring: JdbcOperations](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/JdbcOperations.html): `update` devolve quantas linhas mudou, e zero vira a recusa.
+- [MariaDB: CHECK](https://mariadb.com/docs/server/reference/sql-statements/data-definition/constraint): a condição é avaliada antes de incluir ou atualizar, e a linha que a contraria não é gravada. `ck_finished_stock_bundle` segura o total mesmo se o código errar.

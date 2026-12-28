@@ -6,9 +6,11 @@
   "exports": {
     "./api/http": "./src/api/http.ts",
     "./api/schema": "./src/api/schema.d.ts",
+    "./api/signals": "./src/api/signals.ts",
     "./commands/intent": "./src/commands/intent.ts",
     "./commands/useIdempotentCommand": "./src/commands/useIdempotentCommand.ts",
     "./domain/decimal": "./src/domain/decimal.ts",
+    "./domain/itemAt": "./src/domain/itemAt.ts",
     "./domain/parameters": "./src/domain/parameters.ts",
     "./domain/partBalance": "./src/domain/partBalance.ts",
     "./domain/plural": "./src/domain/plural.ts",

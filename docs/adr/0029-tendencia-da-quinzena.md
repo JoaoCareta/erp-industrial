@@ -34,3 +34,10 @@ O usuário decidiu em 21/12/2026 que a necessidade vem da ficha, em cascata: a v
   - Domínio: `FortnightRulesTest#trendFollowsTheLeastSquaresPaceOfToday()`, `FortnightRulesTest#steadyInsideTheBand()`, `FortnightRulesTest#useLandsOnThePlantDayAcrossDaylightSaving()`, `CascadeRulesTest#cascadeFromBundleToMaterial()`, `CascadeRulesTest#sharedInputWaitsForEveryConsumer()`, `FortnightPlanTest#theFiveAreasFollowTheCascade()` e `FortnightPlanTest#ordersStillDeliverWhatTheyHaveNotReceived()`.
   - Integração: `ProductionOrderTest#fortnightCascadesTheSalesTrendIntoTheSheets()` e `ProductionOrderTest#currentDashboardExplainsStagesAndFortnightSuggestions()`.
   - Tela: `planning-fortnight.test.tsx` e `domain-fortnight.test.ts`.
+
+## Justificativa na documentação
+
+A janela de 15 dias, a reta e a cascata pelas fichas são decisões do cliente. A documentação sustenta como as datas e os arredondamentos são feitos:
+
+- [Java: LocalDate](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/LocalDate.html): `atStartOfDay(ZoneId)` devolve o primeiro horário válido do dia naquele fuso, mesmo quando a mudança de horário pula a meia-noite. O começo da janela e o vencimento da leitura usam isso.
+- [Java: RoundingMode](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/RoundingMode.html): `CEILING` arredonda em direção ao infinito positivo, para a sugestão nunca ficar abaixo da falta.

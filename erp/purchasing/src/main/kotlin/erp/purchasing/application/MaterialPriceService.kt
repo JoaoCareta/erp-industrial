@@ -8,6 +8,7 @@ import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.StockCatalog
 import erp.purchasing.api.MaterialPriceChanged
 import erp.purchasing.domain.MaterialPrice
+import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -22,25 +23,35 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * O preço digitado de uma matéria-prima em Compras e o preço em uso que Compras e o Estoque mostram. O subproduto com ficha
- * publicada tem o custo calculado em Custos: não aceita preço digitado nem mostra um preço de Compras em uso.
+ * O preço em uso que Compras e o Estoque mostram. O subproduto com ficha publicada tem o custo calculado em Custos: não aceita
+ * preço digitado nem mostra um preço de Compras em uso.
  */
 @Service
-class MaterialPriceService(
-    private val purchases: PurchaseService,
-    private val prices: MaterialPriceRepository,
-    private val plants: PlantLock,
-    private val calendar: PlantDirectory,
-    private val compositions: CompositionCatalog,
-    private val catalog: StockCatalog,
-    private val audit: OperationAudit,
-    private val events: ApplicationEventPublisher,
-) : PricesInUse {
+class MaterialPriceQuery(private val purchases: PurchasePriceQuery, private val compositions: CompositionCatalog) : PricesInUse {
     override fun inUse(group: GroupId, plant: PlantId, material: UUID): PriceInUse? =
         MaterialPrice.inUse(calculated(group, material)) { purchases.inUse(plant, material) }
 
     private fun calculated(group: GroupId, material: UUID) = compositions.compositions(group, setOf(material)).isNotEmpty()
 
+    /** A última compra não estornada do [material], que precisa aceitar preço digitado. */
+    fun typable(group: GroupId, plant: PlantId, material: UUID): Purchase? {
+        val last = purchases.lastPurchase(group, plant, material)
+        MaterialPrice.requireTypable(calculated(group, material))
+        return last
+    }
+}
+
+/** O preço digitado de uma matéria-prima em Compras. */
+@Service
+class MaterialPriceService(
+    private val query: MaterialPriceQuery,
+    private val prices: MaterialPriceRepository,
+    private val plants: PlantLock,
+    private val calendar: PlantDirectory,
+    private val catalog: StockCatalog,
+    private val audit: OperationAudit,
+    private val events: ApplicationEventPublisher,
+) {
     /**
      * Grava o preço digitado sob o bloqueio da fábrica, que vem antes da leitura: dois pedidos iguais simultâneos gravam,
      * auditam e publicam uma vez só. Repetir o preço que já está em uso não grava, não audita e não publica
@@ -51,8 +62,7 @@ class MaterialPriceService(
         plants.lock(plant)
         // O histórico de acessos não lê o catálogo: o motivo leva o nome do material. Material fora do cadastro não ganha preço.
         val name = catalog.find(group, material)?.name ?: notFound("Material ausente")
-        val last = purchases.lastPurchase(group, plant, material)
-        MaterialPrice.requireTypable(calculated(group, material))
+        val last = query.typable(group, plant, material)
         val zone = calendar.timeZone(plant)
         val current = prices.stored(plant, setOf(material))[material]
         MaterialPrice.change(current, text, last, zone)?.let { price ->

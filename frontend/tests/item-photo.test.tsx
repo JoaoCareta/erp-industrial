@@ -91,7 +91,6 @@ test("descarta a leitura com erro sem reenviar a seleção anterior", async () =
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
   });
   expect(save.mock.lastCall?.[1]).not.toHaveProperty("photo");
-  vi.restoreAllMocks();
 });
 
 test("a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta", async () => {

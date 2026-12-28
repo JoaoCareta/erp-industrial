@@ -149,9 +149,9 @@ function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Reado
       </div>
       <SheetOutcome outcome={state.removed} />
       {!sheet && <SheetOutcome outcome={state.saved} />}
-      {conversion === "done" && (
-        <StatusLine>Rascunhos criados: publique a ficha de cada peça e depois a do produto.</StatusLine>
-      )}
+      <StatusLine>
+        {conversion === "done" && "Rascunhos criados: publique a ficha de cada peça e depois a do produto."}
+      </StatusLine>
       {view && !sheet ? (
         <PublishedKit state={state} view={view} convert={() => setConversion("open")} />
       ) : (

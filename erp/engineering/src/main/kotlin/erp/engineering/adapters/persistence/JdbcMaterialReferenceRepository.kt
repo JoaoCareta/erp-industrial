@@ -4,34 +4,12 @@ import erp.engineering.api.MaterialReference
 import erp.engineering.api.SheetKind
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
-import erp.engineering.application.CatalogRepository
-import erp.engineering.application.ItemPhotoRepository
 import erp.engineering.application.MaterialReferenceRepository
-import erp.engineering.application.PublicationAuthor
-import erp.engineering.application.PublicationRecord
-import erp.engineering.application.PublishedProductRow
-import erp.engineering.application.SheetRepository
-import erp.engineering.application.StoredPhoto
-import erp.engineering.application.StoredPublication
-import erp.engineering.domain.Draft
-import erp.engineering.domain.Item
-import erp.engineering.domain.ItemInput
-import erp.engineering.domain.Kind
-import erp.engineering.domain.PhotoContent
-import erp.engineering.domain.PublicationSnapshot
-import erp.engineering.domain.Sheet
-import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.conflict
 import erp.shared.kernel.stored
-import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
-import tools.jackson.databind.ObjectMapper
-import tools.jackson.databind.node.ObjectNode
-import tools.jackson.module.kotlin.readValue
-import java.time.LocalDateTime
 import java.util.UUID
 
 /** Um UUID em texto, como a coluna `char(36)` dos ids. */

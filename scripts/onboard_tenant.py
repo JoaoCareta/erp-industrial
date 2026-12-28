@@ -79,19 +79,30 @@ def sql_text(value):
 
 
 def database_rows(args, issuer, jwks, subject, account):
+    """Grava as cinco linhas e as confere antes do commit.
+
+    O `insert ignore` torna a repetição segura, mas também cala o conflito com outro cliente. Por isso a linha que não
+    ficou com os valores pedidos gera um erro: o cliente do banco sai nele e a transação aberta se desfaz.
+    """
     group, plant = sql_text(args.group), sql_text(args.plant)
-    return "\n".join([
-        "start transaction;",
-        "insert ignore into business_group(id,name) values(%s,%s);" % (group, sql_text(args.name)),
-        "insert ignore into plant(id,group_id,name) values(%s,%s,%s);" % (plant, group, sql_text(args.plant_name)),
-        "insert ignore into tenant(group_id,issuer,jwks_uri,realm,web_host) values(%s,%s,%s,%s,%s);"
-        % (group, sql_text(issuer), sql_text(jwks), sql_text(args.group), sql_text(args.host)),
-        "insert ignore into account(id,group_id,issuer,subject,name,directory_login,email) values(%s,%s,%s,%s,%s,%s,%s);"
-        % (sql_text(str(account)), group, sql_text(issuer), sql_text(subject), sql_text(args.admin_name),
-           sql_text(args.admin_login), sql_text(args.admin_email)),
-        "insert ignore into user_policy(plant_id,account_id,administrator) values(%s,%s,true);" % (plant, sql_text(str(account))),
-        "commit;",
-    ]) + "\n"
+    owner, issued = sql_text(str(account)), sql_text(issuer)
+    rows = [
+        ("business_group", [("id", group), ("name", sql_text(args.name))]),
+        ("plant", [("id", plant), ("group_id", group), ("name", sql_text(args.plant_name))]),
+        ("tenant", [("group_id", group), ("issuer", issued), ("jwks_uri", sql_text(jwks)), ("realm", group),
+                    ("web_host", sql_text(args.host))]),
+        ("account", [("id", owner), ("group_id", group), ("issuer", issued), ("subject", sql_text(subject)),
+                     ("name", sql_text(args.admin_name)), ("directory_login", sql_text(args.admin_login)),
+                     ("email", sql_text(args.admin_email))]),
+        ("user_policy", [("plant_id", plant), ("account_id", owner), ("administrator", "true")]),
+    ]
+    inserts = ["insert ignore into %s(%s) values(%s);" % (table, ",".join(c for c, _ in row), ",".join(v for _, v in row))
+               for table, row in rows]
+    checks = ["if not exists(select 1 from %s where %s) then set conflict=concat(conflict,' %s'); end if;"
+              % (table, " and ".join("%s<=>%s" % pair for pair in row), table) for table, row in rows]
+    return "\n".join(["start transaction;"] + inserts + ["delimiter //", "begin not atomic", "declare conflict text default '';"]
+                     + checks + ["if conflict<>'' then", "set conflict=concat('dados diferentes dos já gravados em:',conflict);",
+                                 "signal sqlstate '45000' set message_text=conflict;", "end if;", "end//", "delimiter ;", "commit;"]) + "\n"
 
 
 def apply_sql(sql, run=subprocess.run):
@@ -100,7 +111,9 @@ def apply_sql(sql, run=subprocess.run):
     result = run(["mariadb", "-h", host, "-P", port, "-u", api["DB_MIGRATE_USER"], name, "--batch"], input=sql.encode(),
                  env=dict(os.environ, MYSQL_PWD=api["DB_MIGRATE_PASSWORD"]), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if result.returncode != 0:
-        raise SetupError("o banco recusou o cadastro: " + result.stderr.decode(errors="replace").strip())
+        message = result.stderr.decode(errors="replace").strip()
+        # O cliente do banco repete o comando inteiro antes do erro; ao operador interessa o erro.
+        raise SetupError("o banco recusou o cadastro: " + message[max(message.find("ERROR "), 0):])
 
 
 def onboard(args, root, admin_for, check, run=subprocess.run, secrets_dir=SECRETS):
@@ -112,7 +125,12 @@ def onboard(args, root, admin_for, check, run=subprocess.run, secrets_dir=SECRET
     subject = ensure_admin(admin_for(args.group), args.admin_login, args.admin_name, args.admin_email,
                            secrets_dir / (args.group + ".first-login"), account)
     check(issuer, args.server, "erp-directory", secret)
-    apply_sql(database_rows(args, issuer, jwks, subject, account), run)
+    try:
+        apply_sql(database_rows(args, issuer, jwks, subject, account), run)
+    except SetupError as error:
+        # O nome pode ser o de um cliente que já existe: a mensagem não manda apagar.
+        raise SetupError("%s. O realm %s continua no Keycloak; confira de quem ele é antes de repetir ou apagar"
+                         % (error, args.group)) from error
     return issuer
 
 

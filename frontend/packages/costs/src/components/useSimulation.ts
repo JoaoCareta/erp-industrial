@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { moneyValue } from "@erp/shared/format/money";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { formText } from "@erp/shared/ui/forms";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { simulate, type CostedProduct, type Quote } from "../api";
 import { costInputsRefusals, type CostInputs, type InputRefusals } from "../domain/pricing";
 import type { Rates, StageField } from "../domain/stages";
@@ -23,7 +24,7 @@ function typedIn(form: HTMLFormElement, stages: StageField[]): CostInputs {
 /** O servidor pede cada etapa como está na ficha: o valor do campo vai em todas as grafias dela. */
 const everySpelling = (typed: CostInputs, stages: StageField[]): CostInputs => ({
   ...typed,
-  stages: typed.stages.flatMap(({ rate }, i) => stages[i].names.map((name) => ({ name, rate }))),
+  stages: typed.stages.flatMap(({ rate }, i) => itemAt(stages, i).names.map((name) => ({ name, rate }))),
 });
 
 type Options = {

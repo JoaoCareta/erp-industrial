@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { refusalDetail } from "@erp/shared/api/http";
+import { refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths, reportStage } from "../api";
@@ -74,7 +74,13 @@ function StepSection({
       const detail = refusalDetail(outcome.error, "Confira o que há para fazer na etapa e o consumo informado.");
       setFeedback({ ...quiet, error: "Apontamento recusado. " + detail });
     } else if (outcome.status === "unconfirmed")
-      setFeedback({ ...quiet, error: "A confirmação não chegou. Reenvie o apontamento para verificar o resultado." });
+      setFeedback({
+        ...quiet,
+        error: unansweredText(
+          outcome.error,
+          "A confirmação não chegou. Reenvie o apontamento para verificar o resultado.",
+        ),
+      });
   }
   return (
     <section className="order-stage" aria-label="Etapa da peça">

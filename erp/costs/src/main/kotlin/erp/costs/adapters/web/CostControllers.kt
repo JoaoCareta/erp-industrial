@@ -13,6 +13,7 @@ import erp.costs.application.CostingService
 import erp.costs.application.InternalCostService
 import erp.costs.application.ItemCostService
 import erp.costs.application.SalesChannelService
+import erp.costs.application.StageRateService
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelSettings
 import erp.costs.domain.CostFields
@@ -64,7 +65,12 @@ data class ChannelView(
 @RestController
 @RequestMapping("/api/units/{plant}/costs")
 @UnitRoutes(UnitModule.COSTS)
-class CostingController(private val costing: CostingService, private val itemCosts: ItemCostService, private val authorizer: Authorizer) {
+class CostingController(
+    private val costing: CostingService,
+    private val stageRates: StageRateService,
+    private val itemCosts: ItemCostService,
+    private val authorizer: Authorizer,
+) {
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Permission.COSTS_OPEN)
@@ -112,12 +118,12 @@ class CostingController(private val costing: CostingService, private val itemCos
     @GetMapping("/stage-rates")
     @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
     fun rates(access: PlantAccess): Map<String, String> =
-        costing.rates(access.plant, CostFields.of(authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)))
+        stageRates.rates(access.plant, CostFields.of(authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)))
 
     /** A taxa por hora é configuração da gestão: grava quem configura Custos, por nome da etapa. Simular não grava. */
     @PutMapping("/stage-rates")
     @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE)
-    fun saveRates(access: PlantAccess, @RequestBody rates: Map<String, String>) = costing.saveRates(access.plant, rates, access.actor)
+    fun saveRates(access: PlantAccess, @RequestBody rates: Map<String, String>) = stageRates.save(access.plant, rates, access.actor)
 }
 
 /** Configuração dos canais de venda: taxas da fábrica e preço de referência por produto. */

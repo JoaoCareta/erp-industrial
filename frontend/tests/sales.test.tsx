@@ -7,6 +7,7 @@ import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
 import { ApiError } from "../packages/shared/src/api/http";
 import { DEFAULT_TIME_ZONE, formatDate, todayIn } from "../packages/shared/src/format/dates";
+import { settled } from "./support/settled";
 
 const seller: Action[] = ["sales.read", "sales.write"];
 const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];
@@ -127,6 +128,10 @@ test("leva a negociação a Vendas e reenvia a mesma intenção após perder a r
   await waitFor(() => expect(calls).toHaveLength(2));
   expect(calls[1]).toEqual(calls[0]);
   await waitFor(() => expect(sessionStorage.getItem(saleKey)).toBeNull());
+  // O envio era de antes da recarga: confirmado, as listas não ficam com o item dele para o próximo lançamento.
+  await screen.findByRole("button", { name: "Registrar venda" });
+  for (const field of ["Produto", "Canal"])
+    expect((screen.getByLabelText(field, { exact: true }) as HTMLSelectElement).value).toBe("");
 });
 
 test("reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho", async () => {
@@ -280,9 +285,8 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
   async function enter(values: Record<string, string>, button: string) {
     for (const [label, value] of Object.entries(values))
       fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-    fireEvent.submit(
-      checkNotNull((await screen.findByRole("button", { name: button, hidden: true })).closest("form"), "formulário"),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: button, hidden: true }));
+    await settled();
   }
   await enter({ "Data da expedição": "2026-11-24", "Unidades a expedir": "10" }, "Registrar expedição");
   // Revalidação R2CN01: a venda toda expedida tira o formulário, e a confirmação fica no lugar dele.
@@ -309,6 +313,7 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
   await waitFor(() => expect(screen.queryByLabelText("Aproveitáveis")).toBeNull());
   // Dia na fábrica, R1-09: só a confirmação da última ação fica.
   expect(screen.getAllByText("Registro confirmado.")).toHaveLength(1);
+  await settled();
 });
 
 /** Dia na fábrica, R1-09: na venda selecionada, como em Terceiros (A1-43), só a confirmação da última ação fica. */
@@ -343,9 +348,8 @@ test("o estorno e depois a expedição da venda deixam uma confirmação só, a 
   async function enter(values: Record<string, string>, button: string) {
     for (const [label, value] of Object.entries(values))
       fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-    fireEvent.submit(
-      checkNotNull((await screen.findByRole("button", { name: button, hidden: true })).closest("form"), "formulário"),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: button, hidden: true }));
+    await settled();
   }
   await enter(
     { "Data do estorno": "2026-12-11", "Unidades estornadas": "2", "Motivo do estorno": "Ajuste" },
@@ -358,6 +362,7 @@ test("o estorno e depois a expedição da venda deixam uma confirmação só, a 
   expect(
     screen.getByRole("button", { name: "Reconhecer estorno", hidden: true }).closest("form")?.textContent,
   ).not.toContain("Registro confirmado.");
+  await settled();
 });
 
 test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado", async () => {
@@ -401,23 +406,13 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
   ).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   fireEvent.change(await screen.findByLabelText("Data do cancelamento"), { target: { value: "2026-11-24" } });
-  fireEvent.submit(
-    checkNotNull(
-      (await screen.findByRole("button", { name: "Confirmar cancelamento", hidden: true })).closest("form"),
-      "formulário",
-    ),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Confirmar cancelamento", hidden: true }));
   fireEvent.click(await screen.findByRole("button", { name: "Manter venda" }));
   expect(api).not.toHaveBeenCalledWith("sales/c/cancellation", "PUT", expect.anything());
-  fireEvent.submit(
-    checkNotNull(
-      screen.getByRole("button", { name: "Confirmar cancelamento", hidden: true }).closest("form"),
-      "formulário",
-    ),
-  );
-  const dialog = within(await screen.findByRole("dialog", { name: "Cancelar venda?", hidden: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelamento", hidden: true }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Cancelar venda?" }));
   expect(dialog.getByText("A reserva de 2 unidades volta ao disponível. A venda cancelada não reabre.")).toBeTruthy();
-  fireEvent.click(dialog.getByRole("button", { name: "Cancelar venda", hidden: true }));
+  fireEvent.click(dialog.getByRole("button", { name: "Cancelar venda" }));
   expect(await screen.findByRole("heading", { name: /Cancelada/ })).toBeTruthy();
   // Revalidação R2CN01: o cancelamento tira o formulário e o "Cancelar venda", e a confirmação fica.
   expect(await screen.findByText("Registro confirmado.")).toBeTruthy();
@@ -731,7 +726,7 @@ test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto"
   async function refused(button: string, values: Record<string, string>, field: string, text: string) {
     for (const [label, value] of Object.entries(values))
       fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-    fireEvent.submit(form(button));
+    fireEvent.click(screen.getByRole("button", { name: button, hidden: true }));
     expect(await within(form(button)).findByText(text)).toBeTruthy();
     expect(screen.getByLabelText(field, { exact: true }).getAttribute("aria-invalid")).toBe("true");
   }
@@ -756,7 +751,7 @@ test("as recusas de Vendas dizem o número, marcam o campo e terminam com ponto"
   );
   expect(api).not.toHaveBeenCalledWith(expect.anything(), "PUT", expect.anything());
   fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "2" } });
-  fireEvent.submit(form("Registrar venda"));
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   expect(await screen.findByText("Operação recusada. Saldo de acabados insuficiente.")).toBeTruthy();
 });
 
@@ -1047,7 +1042,7 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
     "Motivo da inspeção": "Retorno",
   }))
     fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-  fireEvent.submit(form("Registrar inspeção"));
+  fireEvent.click(screen.getByRole("button", { name: "Registrar inspeção", hidden: true }));
   expect(
     await within(form("Registrar inspeção")).findByText(
       "A inspeção cabe até 1 unidade: 3 estornadas nesta expedição, 2 já inspecionadas.",
@@ -1069,12 +1064,12 @@ test("a inspeção cabe só nos kits estornados, e a lançada errada é estornad
   fireEvent.change(screen.getByLabelText("Motivo do estorno da inspeção", { exact: true }), {
     target: { value: "Os kits não voltaram" },
   });
-  fireEvent.submit(form("Estornar inspeção"));
-  const dialog = within(await screen.findByRole("dialog", { name: "Estornar inspeção?", hidden: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Estornar inspeção", hidden: true }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Estornar inspeção?" }));
   expect(
     dialog.getByText("2 unidades aproveitáveis saem do estoque de acabados, e a expedição volta a aceitar inspeção."),
   ).toBeTruthy();
-  fireEvent.click(dialog.getByRole("button", { name: "Confirmar estorno da inspeção", hidden: true }));
+  fireEvent.click(dialog.getByRole("button", { name: "Confirmar estorno da inspeção" }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(
       expect.stringMatching(/^sales\/sale\/dispatches\/ship\/inspections\/wrong\/reversals\/[\w-]+$/),
@@ -1119,7 +1114,7 @@ test("clicar na venda leva a tela ao título dela, e clicar de novo volta a ele"
   fireEvent.click(open);
   expect(document.activeElement).toBe(title());
   expect(scroll).toHaveBeenCalledTimes(2);
-  scroll.mockRestore();
+  await settled();
 });
 
 test("a falha diz qual parte de Vendas não carregou, e o registro fica quando só o histórico falha", async () => {

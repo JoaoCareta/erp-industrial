@@ -63,7 +63,7 @@ test("a conversão assistida cria os rascunhos das fichas das peças sem publica
   const form = page.getByRole("form", { name: "Converter para fichas de peça" });
   const part = form.getByRole("group", { name: "Chalé " + suffix + " · 3 por unidade", exact: true });
   await part.getByRole("button", { name: "Adicionar insumo", exact: true }).click();
-  await part.getByRole("textbox", { name: "Insumo da peça", exact: true }).fill("PBP-" + suffix);
+  await part.getByRole("combobox", { name: "Insumo da peça", exact: true }).fill("PBP-" + suffix);
   await part.getByRole("button", { name: "PBP-" + suffix + " · Placa branca pintada " + suffix, exact: true }).click();
   await part.getByRole("radio", { name: "Rendimento", exact: true }).check();
   await part.getByLabel("1 PL rende", { exact: true }).fill("33");

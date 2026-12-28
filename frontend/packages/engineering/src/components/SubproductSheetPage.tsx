@@ -4,6 +4,7 @@ import { timeName } from "@erp/shared/domain/parameters";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { stageName } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { itemsOf, type Catalog, type FormKind, type Kind } from "../domain/catalog";
 import {
   editSubproduct,
@@ -74,8 +75,8 @@ function PublishedSubproduct({ view, words }: Readonly<{ view: SubproductSnapsho
         rows={sheet.materials.map((m, i) => ({
           id: m.materialId,
           cells: [
-            materials[i].material.value.name,
-            amountText(m, materials[i].unit.value.code, words),
+            itemAt(materials, i).material.value.name,
+            amountText(m, itemAt(materials, i).unit.value.code, words),
             ...(steps.length ? [stageName(materialStep(m.step, steps))] : []),
           ],
         }))}

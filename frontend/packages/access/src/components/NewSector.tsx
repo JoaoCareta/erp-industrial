@@ -15,7 +15,7 @@ export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
   const [sending, setSending] = useState(false);
   const problem = nameProblem(name, SECTOR, tried);
   const problemId = useId();
-  async function create(e: React.FormEvent<HTMLFormElement>) {
+  async function create(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
     if (nameProblem(name, SECTOR)) return e.currentTarget.querySelector<HTMLInputElement>('[name="name"]')?.focus();

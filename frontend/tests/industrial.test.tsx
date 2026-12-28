@@ -17,6 +17,8 @@ import { emptyStatement, OPEN_LOTS_PATH, withoutPartners } from "./support/witho
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { checkNotNull } from "./support/checkNotNull";
 import { fortnightItem, fortnightView } from "./support/fortnight";
+import { field } from "./support/field";
+import { settled } from "./support/settled";
 
 const key = "7f480b4c-bde2-4585-8ad8-369ba08c3300";
 const product = { productId: "toy", name: "Kit", version: 1 };
@@ -31,12 +33,9 @@ type Api = Parameters<typeof renderWithPlant>[1]["api"];
 const page = (items: unknown[]) => ({ items, next: null });
 const show = (ui: React.ReactElement, api: Api, actions: Action[] = []) => renderWithPlant(ui, { api, actions });
 const sheet = { productId: "toy", version: 1 };
-async function field(label: string, value: string) {
-  fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-}
 async function send(label: string) {
-  const button = await screen.findByRole("button", { name: label, hidden: true });
-  fireEvent.submit(checkNotNull(button.closest("form"), "formulário"));
+  fireEvent.click(await screen.findByRole("button", { name: label, hidden: true }));
+  await settled();
 }
 async function sent(fn: ReturnType<typeof vi.fn>, path: string, body: unknown) {
   await waitFor(() => expect(fn).toHaveBeenCalledWith(expect.stringContaining(path), "PUT", body));
@@ -96,6 +95,7 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
     undefined,
     expect.anything(),
   );
+  await settled();
 });
 test("a origem de um estorno no painel abre a compra correspondente", async () => {
   const purchase = {
@@ -223,19 +223,21 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
       ? [{ id: "os", number: 7, productName: "Vila", pieces: [], kits: true, productSteps: [] }]
       : p === "outsourcing/summary"
         ? []
-        : page([
-            {
-              ...lot,
-              id: "done",
-              lotNumber: 103,
-              date: "2024-12-30",
-              delivered: 100,
-              pending: 0,
-              releasedOn: "2026-11-30",
-              supplements: [{ id: "s", date: "2026-11-30", quantity: 5, note: "Substituição de avarias" }],
-            },
-            lot,
-          ]),
+        : /^outsourcing\/[\da-f-]{36}$/.test(p)
+          ? { ...lot, id: p.slice("outsourcing/".length), lotNumber: 105, delivered: 0, deliveries: [] }
+          : page([
+              {
+                ...lot,
+                id: "done",
+                lotNumber: 103,
+                date: "2024-12-30",
+                delivered: 100,
+                pending: 0,
+                releasedOn: "2026-11-30",
+                supplements: [{ id: "s", date: "2026-11-30", quantity: 5, note: "Substituição de avarias" }],
+              },
+              lot,
+            ]),
   );
   show(<OutsourcingPage lotId="kit" />, withoutPartners(m.fn), ["outsourcing.write"]);
   expect(await screen.findByText("95% concluído")).toBeTruthy();
@@ -302,6 +304,7 @@ test("planejamento mostra o gargalo e simula reposição", async () => {
   await send("Simular reposição");
   await waitFor(() => expect(m.fn.mock.calls.some(([url]) => String(url).includes("threshold=25.12"))).toBe(true));
   await screen.findByText(/Consumo no período: 25/);
+  await settled();
 });
 test("reposição recupera a consulta e mostra saldo acima do consumo", async () => {
   let failed = false;
@@ -320,6 +323,7 @@ test("reposição recupera a consulta e mostra saldo acima do consumo", async ()
   await send("Simular reposição");
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   expect(await screen.findByText(/Saldo suficiente/)).toBeTruthy();
+  await settled();
 });
 test("ficha aberta pelo painel simula, separa componentes pela OS e libera o restante", async () => {
   let separated = false;
@@ -375,12 +379,13 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   const cancellation = () => fn.mock.calls.some(([path]) => path === "planning/orders/os/separations/sep/cancellation");
   await send("Cancelar separação");
   expect(screen.getByText("As peças de 1 unidade ainda não conferida voltam ao saldo livre.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Manter separação", hidden: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Manter separação" }));
   expect(cancellation()).toBe(false);
   await send("Cancelar separação");
-  fireEvent.click(screen.getByRole("button", { name: "Liberar saldo", hidden: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Liberar saldo" }));
   await screen.findByText(/Capacidade de montagem: 5/);
   expect(cancellation()).toBe(true);
+  await settled();
 });
 test("a prévia da separação usa primeiro as peças que a OS guarda, depois as livres (R2-06)", async () => {
   const fn = vi.fn(async (path: string) => {
@@ -532,6 +537,7 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   // O custo antigo sai na hora: a tela nunca mostra um valor que não bate com os campos.
   await field("Custo dos materiais", "last");
   expect(screen.queryByText("R$ 6,40", { exact: true })).toBeNull();
+  await settled();
 });
 test("o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {
   const fn = vi.fn(async (p: string) =>
@@ -590,6 +596,7 @@ test("o subproduto com ficha publicada entra pelo custo calculado; o indetermina
   expect(screen.getByRole("status").textContent).toBe(
     "Valor parcial, sem o custo calculado de Placa preta pintada. Custo indeterminado: falta o R$/hora de Pintura.",
   );
+  await settled();
 });
 test("painel filtra datas, abre origem e só exibe áreas autorizadas", async () => {
   const m = mock((p) =>
@@ -626,6 +633,7 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
   await field("Início do período", "2026-01-01");
   await field("Fim do período", "2026-11-27");
   await screen.findByText("Produtos conferidos líquidos ·", { exact: false, selector: "summary" });
+  await settled();
 });
 test("correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa", async () => {
   const m = mock((p) =>
@@ -678,6 +686,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
   await field("Movimento que regularizou o saldo", "Entrada extra");
   await send("Conciliar divergência");
   await sent(m.fn, "a/resolution", { reason: "Entrada extra" });
+  await settled();
 });
 /**
  * Terceiro dia, T2-11: com a divergência aberta da conferência (12 → 0, 9 kits retidos), voltar a 12 não é recusado e a
@@ -723,6 +732,7 @@ test("a recontagem refeita com a divergência aberta diz o efeito antes de confi
   await field("Motivo da correção", "Eram 10");
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "rec", revision: 0, counted: 10, reason: "Eram 10" });
+  await settled();
 });
 /** Varredura V10: a correção que o servidor recusaria avisa antes de confirmar e não envia nada. */
 test("corrigir conferência avisa o total acima do lote e a recontagem igual antes de confirmar", async () => {
@@ -758,6 +768,7 @@ test("corrigir conferência avisa o total acima do lote e a recontagem igual ant
   expect(confirm.disabled).toBe(false);
   await send("Confirmar correção");
   await sent(m.fn, "os/corrections/", { receiptId: "five", revision: 0, counted: 7, reason: "Recontagem" });
+  await settled();
 });
 /** Achado 13 do manual: a prévia não promete o ajuste acima do que a última etapa terminou, que o servidor recusa. */
 test("corrigir conferência avisa antes de confirmar o total acima do que ficou pronto", async () => {
@@ -799,6 +810,7 @@ test("corrigir conferência apaga a recusa anterior quando a recontagem muda", a
   await field("Quantidade recontada", "3");
   expect(await screen.findByText("Ajuste de -2 unidades. Saldo projetado: 3.")).toBeTruthy();
   expect(screen.queryByText(/Operação recusada/)).toBeNull();
+  await settled();
 });
 test("conferências do intermediário mostram data, conferente e quantidades, sem o código interno", async () => {
   const m = mock((p) =>
@@ -867,6 +879,7 @@ test("lançamento retoma a mesma chave após perder resposta e descarta rejeiç�
   await screen.findByText(/Operação recusada/);
   expect(submit.mock.calls[0]).toEqual(submit.mock.calls[1]);
   expect(sessionStorage.getItem(storageKey)).toBeNull();
+  await settled();
 });
 test("vendas filtra o histórico; o inventário inicial de acabados fica em Estoque", async () => {
   const m = mock((p) =>
@@ -970,6 +983,7 @@ test("mostra módulos liberados no menu do posto", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+  await settled();
 });
 test("planejamento exige OS para simular e mostra a quinzena antes da ficha e da reposição", async () => {
   const m = mock((p) =>
@@ -998,6 +1012,7 @@ test("planejamento exige OS para simular e mostra a quinzena antes da ficha e da
   const fortnight = screen.getByRole("region", { name: "Tendência e sugestão da quinzena" });
   expect(fortnight.compareDocumentPosition(simulate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(fortnight.compareDocumentPosition(replenish) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await settled();
 });
 test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", async () => {
   const lot = {
@@ -1048,6 +1063,7 @@ test("a última conferência do intermediário confirma mesmo sem restante a con
   await send("Confirmar conferência");
   await waitFor(() => expect(screen.queryByLabelText("Unidades aprovadas")).toBeNull());
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  await settled();
 });
 
 /** Revalidação R2CN01: a divergência conciliada vira "Aplicada", e a confirmação da conciliação fica. */
@@ -1069,4 +1085,5 @@ test("a divergência conciliada confirma depois que o formulário sai da tela", 
   expect(await screen.findByRole("cell", { name: "Aplicada" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Conciliar divergência", hidden: true })).toBeNull();
   expect(screen.getByText("Registro confirmado.")).toBeTruthy();
+  await settled();
 });

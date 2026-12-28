@@ -6,6 +6,7 @@ import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import type { ApiClient } from "../packages/shared/src/api/http";
 import { PlantSessionContext, type Action, type PlantSession } from "../packages/shared/src/session/PlantSession";
+import { settled } from "./support/settled";
 
 afterEach(() => {
   cleanup();
@@ -53,6 +54,7 @@ test("uma sessão aberta recebe e perde módulos e campos quando o administrador
   apply(4);
   await screen.findByRole("heading", { name: "Nenhum módulo liberado" });
   expect(screen.queryByRole("heading", { name: "Equipe" })).toBeNull();
+  await settled();
 });
 
 test("painel acompanha concessões de módulo, setor e valores financeiros", async () => {
@@ -70,9 +72,9 @@ test("painel acompanha concessões de módulo, setor e valores financeiros", asy
     navigate: vi.fn(),
   });
   const view = (actions: Action[]) => (
-    <PlantSessionContext.Provider value={session(actions)}>
+    <PlantSessionContext value={session(actions)}>
       <ShiftDashboard />
-    </PlantSessionContext.Provider>
+    </PlantSessionContext>
   );
   const { rerender } = render(view(["board.open"]));
   await screen.findByText(/Peças apontadas nas etapas/);
@@ -112,7 +114,7 @@ test("sem nenhum movimento liberado, o painel avisa no lugar das datas e não co
   });
   const actions: Action[] = ["dashboard.unit", "purchases.unit", "purchases.write.unit", "planning.unit", "stock.unit"];
   render(
-    <PlantSessionContext.Provider
+    <PlantSessionContext
       value={{
         plant: { id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [], managed: true },
         accountId: "carla",
@@ -121,7 +123,7 @@ test("sem nenhum movimento liberado, o painel avisa no lugar das datas e não co
       }}
     >
       <ShiftDashboard />
-    </PlantSessionContext.Provider>,
+    </PlantSessionContext>,
   );
   // Dia na fábrica, A1-44: antes, só as datas e o fuso, sem nada embaixo.
   expect(await screen.findByText(/^Nenhum movimento do período está liberado para o seu perfil\./)).toBeTruthy();
@@ -177,4 +179,5 @@ test("trocar a fábrica ou revogar Gestão em sessão aberta retira os valores e
   fireEvent.click(await screen.findByRole("button", { name: "Painel do turno" }));
   await screen.findByText("0 etapas com ordens liberadas.");
   expect(screen.queryByRole("heading", { name: "Gestão" })).toBeNull();
+  await settled();
 });

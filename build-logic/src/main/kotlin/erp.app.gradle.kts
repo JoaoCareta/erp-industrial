@@ -10,6 +10,16 @@ application {
 }
 base.archivesName.set("erp-industrial")
 
+// O harness lê estes arquivos pelo caminho (RepoFiles), fora do classpath: sem declará-los, mudar o código de outro módulo ou
+// um contrato deixava o teste como já feito.
+tasks.test {
+    val sources = rootProject.subprojects.filter { it.buildFile.isFile }.flatMap { listOf(it.buildFile, it.file("src")) }
+    inputs.files(sources, rootDir.resolve("settings.gradle.kts"), rootDir.resolve("docs/openapi.json"))
+        .withPropertyName("harnessSources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(rootDir.resolve("frontend/packages")) { exclude("**/node_modules/**") })
+        .withPropertyName("harnessFrontend").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // O relatório JaCoCo do erp:app junta todos os módulos Kotlin: classes, fontes e execuções de cada um. É ele que
 // coverage.py e o Sonar leem. tools/ fica fora: não é código do produto. As pastas que só agrupam (:erp, :platform)
 // não têm build.gradle.kts.
@@ -33,13 +43,25 @@ val detektFixtures = tasks.register<dev.detekt.gradle.Detekt>("detektLayersFixtu
     setSource(files("src/test/detekt"))
     ignoreFailures = true
 }
+// O mesmo para o detekt.yml, que precisa dos tipos (ADR 0032): sem as bibliotecas, estas duas regras não rodam.
+val detektTypedFixtures = tasks.register<dev.detekt.gradle.Detekt>("detektTypedFixture") {
+    config.setFrom(rootDir.resolve("detekt.yml"))
+    buildUponDefaultConfig = true
+    setSource(files("src/test/detekt"))
+    libraries.setFrom(configurations.named("compileClasspath"))
+    ignoreFailures = true
+}
 val detektSelfTest = tasks.register("detektLayersSelfTest") {
-    val report = detektFixtures.flatMap { it.reports.checkstyle.outputLocation }
-    dependsOn(detektFixtures)
+    val passes = listOf(
+        detektFixtures.flatMap { it.reports.checkstyle.outputLocation } to
+            listOf("CyclomaticComplexMethod", "ComplexCondition", "MagicNumber"),
+        detektTypedFixtures.flatMap { it.reports.checkstyle.outputLocation } to listOf("LongParameterList", "UnusedImport"),
+    )
+    dependsOn(detektFixtures, detektTypedFixtures)
     doLast {
-        val found = report.get().asFile.readText()
-        listOf("CyclomaticComplexMethod", "ComplexCondition", "MagicNumber").forEach { rule ->
-            check("detekt.$rule" in found) { "A passada das camadas não acusou $rule em src/test/detekt" }
+        passes.forEach { (report, rules) ->
+            val found = report.get().asFile.readText()
+            rules.forEach { rule -> check("detekt.$rule" in found) { "O detekt não acusou $rule em src/test/detekt" } }
         }
     }
 }

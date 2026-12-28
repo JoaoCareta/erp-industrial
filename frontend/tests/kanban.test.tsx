@@ -378,7 +378,6 @@ test("de volta ao quadro, as peças apontadas viajam para a etapa seguinte uma v
   document.querySelector(".travelling")?.remove();
   Reflect.deleteProperty(Element.prototype, "animate");
   Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
-  vi.restoreAllMocks();
 });
 
 test("uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave", async () => {
@@ -584,16 +583,13 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   await click("Kanban");
   await click(cut);
   await click("Tentar novamente");
-  const form = checkNotNull(
-    (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form"),
-    "formulário",
-  );
+  const send = await screen.findByRole("button", { name: "Registrar apontamento" });
   await change("Peças concluídas", "601");
-  fireEvent.submit(form);
+  fireEvent.click(send);
   expect((await screen.findByRole("alert")).textContent).toBe(overLot);
   await change("Peças concluídas", "1");
   await change(plateField, "");
-  fireEvent.submit(form);
+  fireEvent.click(send);
   expect((await screen.findByRole("alert")).textContent).toMatch(/consumo real de cada material/);
   // Varredura V22 (ADR 0016): o campo corta o sinal e a 3ª casa enquanto se digita, e o ponto vira vírgula.
   const plate = screen.getByLabelText<HTMLInputElement>(plateField);
@@ -738,11 +734,8 @@ test("apontamento registra só a perda da etapa e mostra as perdas no histórico
   });
   await click("Kanban");
   await click(cut);
-  const form = checkNotNull(
-    (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form"),
-    "formulário",
-  );
-  fireEvent.submit(form);
+  const send = await screen.findByRole("button", { name: "Registrar apontamento" });
+  fireEvent.click(send);
   expect((await screen.findByRole("alert")).textContent).toMatch(/concluídas ou perdidas/);
   await change("Peças perdidas", "4");
   await click("Registrar apontamento");
@@ -856,6 +849,21 @@ test("recusa do estorno mostra a mensagem do servidor", async () => {
   await click("Estornar apontamento");
   expect((await screen.findByRole("alert")).textContent).toBe("Estorno recusado. " + message);
   expect(screen.getByRole("button", { name: "Estornar" })).toBeTruthy();
+});
+
+test("estorno sem resposta não é dado como recusado", async () => {
+  portal((path) => {
+    if (path === board) return [afterCut];
+    if (path === execution) return afterCut;
+    return new Response(null, { status: 500 });
+  }, correcting);
+  await click("Kanban");
+  await click(cut);
+  await click("Estornar");
+  await click("Estornar apontamento");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "O estorno não foi confirmado. Consulte a etapa e tente de novo.",
+  );
 });
 
 test("o histórico da fábrica marca o apontamento estornado", async () => {
@@ -1672,6 +1680,23 @@ test("a recusa do servidor aparece na linha, e o tempo vazio recusa sem ir ao se
   expect(puts).toBe(1);
   await click("Cancelar");
   expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+});
+
+test("correção de tempo sem resposta mantém o que foi digitado", async () => {
+  portal(
+    (path, method) => {
+      if (path === "production-orders/reports") return [timedEntry];
+      return method === "PUT" ? new Response(null, { status: 500 }) : [initial];
+    },
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  fireEvent.click(await screen.findByText("Histórico de apontamentos"));
+  await click("Corrigir tempo");
+  fireEvent.change(screen.getByLabelText("min"), { target: { value: "30" } });
+  await click("Salvar");
+  expect(await screen.findByText("A correção não foi confirmada. Consulte o histórico e tente de novo.")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("min").value).toBe("30");
 });
 
 test("o apontamento estornado não oferece a correção; o sem tempo mostra o traço e a oferece", async () => {

@@ -114,6 +114,9 @@ function ReportBar({ asked, started }: Readonly<{ asked: string; started: boolea
   );
 }
 
+/** A quantidade digitada; o campo ainda vazio vale zero. */
+const countOf = (text: string) => Number(text || 0);
+
 /**
  * Peças concluídas e perdidas na etapa e o consumo real de cada material (Economia). O previsto acompanha concluídas mais
  * perdidas até o operador alterar o campo: o exato do servidor quando ele responde, senão o estimado proporcional. Só vai o
@@ -129,8 +132,12 @@ export function ReportForm(props: Readonly<Props>) {
   const [asked, setAsked] = useState("");
   const [choice, setChoice] = useState<ExcessTo | null>(null);
   const lot = lotAt(piece, step);
-  const [done, lost] = [typedCounts.pieces, typedCounts.losses].map((text) => Number(text || 0));
-  const split = splitReport({ ...step, kits: !!piece.product }, lot, done, lost);
+  const split = splitReport(
+    { ...step, kits: !!piece.product },
+    lot,
+    countOf(typedCounts.pieces),
+    countOf(typedCounts.losses),
+  );
   const refusal = typeof split === "string" ? split : undefined;
   const counts = typeof split === "string" ? null : split;
   const route = excessRoute(piece, step);
@@ -140,7 +147,7 @@ export function ReportForm(props: Readonly<Props>) {
   const warning = excessWarning(counts, { lot, ...route, choice });
   const passes = counts !== null && counts.excess > 0 && !route.last;
   const unsettled = passes && !subproduct && !choice;
-  function submit(e: React.FormEvent) {
+  function submit(e: React.SubmitEvent) {
     e.preventDefault();
     typed.ask();
     if (!counts || typeof consumption === "string" || typeof typed.worked === "string" || unsettled)

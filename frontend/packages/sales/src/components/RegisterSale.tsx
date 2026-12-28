@@ -84,6 +84,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
   if (!channels.value) return <p>Consultando canais de venda…</p>;
   const active = channels.value;
   const draft = usableDraft(initialDraft, products, active);
+  const stockOf = (values: Record<string, string>) => availability.get(values.productId ?? draft?.productId ?? "");
   return (
     <>
       {!active.length && <NoChannels />}
@@ -121,7 +122,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
             after: "productId",
             label: "Disponível",
             value: (values) => {
-              const stock = availability.get(values.productId ?? draft?.productId);
+              const stock = stockOf(values);
               return stock ? kits(stock.available) : "";
             },
           }}
@@ -142,7 +143,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
               .join(" · ");
           }}
           check={(values) => {
-            const stock = availability.get(values.productId);
+            const stock = stockOf(values);
             return atMost("quantity", stock?.available ?? 0, (n) => available(n, stock?.disputed))(values);
           }}
           submit={(id, v) => registerSale(api, id, v)}

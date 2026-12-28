@@ -2,6 +2,7 @@ package erp.shared.adapters.persistence
 
 import erp.shared.kernel.Keyed
 import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.MigrationState
 import org.flywaydb.core.api.configuration.Configuration
 import org.flywaydb.core.api.configuration.FluentConfiguration
 import org.springframework.beans.factory.annotation.Value
@@ -34,6 +35,22 @@ data class SchemaModule(override val key: String, val location: String, val orde
     }
 }
 
+/** O que o histórico de um módulo diz da versão no ar: quantas migrações valem e quantas falharam. */
+data class SchemaHistory(val applied: Int, val failed: Int) {
+    val finished get() = applied > 0 && failed == 0
+
+    companion object {
+        /**
+         * A migração de uma versão mais nova que falhou não conta como falha: depois da volta, a versão no ar não a conhece
+         * nem depende dela, e contá-la impediria a própria volta de ficar pronta.
+         */
+        fun of(history: List<MigrationState>) = SchemaHistory(
+            history.count { it.isApplied && !it.isFailed },
+            history.count { it.isFailed && it != MigrationState.FUTURE_FAILED },
+        )
+    }
+}
+
 /**
  * As instâncias do Flyway, uma por módulo registrado, na ordem de [SchemaModule.order], derivadas da configuração que o
  * Spring Boot monta (`spring.flyway.*`). `ERP_MIGRATIONS_ROOT` só serve ao ensaio de upgrade (`filesystem:` de outra
@@ -50,7 +67,19 @@ class Migrations(flyway: Flyway, registered: List<SchemaModule>, @param:Value("\
 
     val modules: List<Flyway> = schemas.map { it.configure(flyway.configuration, root).load() }
 
-    fun migrate() = modules.forEach { it.migrate() }
+    @Volatile
+    private var finished: List<SchemaHistory> = emptyList()
+
+    /**
+     * O histórico de cada módulo, lido uma vez, ao fim da partida: ele só muda com outra partida, e lê-lo abre conexões
+     * fora do pool. Vazio enquanto as migrações não terminam.
+     */
+    val history: List<SchemaHistory> get() = finished
+
+    fun migrate() {
+        modules.forEach { it.migrate() }
+        finished = modules.map { module -> SchemaHistory.of(module.info().applied().map { it.state }) }
+    }
 
     /** O Spring Boot chama a estratégia antes de liberar o acesso ao banco: os módulos migram em ordem. */
     @Bean

@@ -18,7 +18,7 @@ type Props = {
 export function ConfirmedEntry({ when, effect, children, ...dialog }: Readonly<Props>) {
   const [form, setForm] = useState<HTMLFormElement | null>(null);
   const confirmed = useRef(false);
-  const intercept = (e: React.FormEvent) => {
+  const intercept = (e: React.SubmitEvent) => {
     const target = e.target as HTMLFormElement;
     if (confirmed.current || when?.(target) === false) {
       confirmed.current = false;

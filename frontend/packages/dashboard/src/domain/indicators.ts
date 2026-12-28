@@ -30,7 +30,7 @@ export function eventTotal(kind: string, rows: ShiftEvent[]): string {
 }
 
 /** Unidades contadas do movimento, no singular e no plural; as demais (`OS`) não mudam. */
-const countedUnits = new Map([
+const countedUnits = new Map<string, readonly [string, string]>([
   ["kits", ["unidade", "unidades"]],
   ["peças", ["peça", "peças"]],
 ]);

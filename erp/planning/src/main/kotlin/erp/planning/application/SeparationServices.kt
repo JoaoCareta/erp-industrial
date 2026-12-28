@@ -24,12 +24,10 @@ import erp.stock.api.MaterialBalances
 import erp.stock.api.PartStock
 import erp.stock.api.Separation
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -44,20 +42,11 @@ data class AssemblyOrder(
     val held: Map<UUID, Long>,
 )
 
-/** Separação de peças livres para as OS de montagem liberadas. */
+/** As OS de montagem que o Planejamento ainda separa. */
 @Service
-class SeparationService(
-    private val orders: ProductionOrders,
-    private val route: SeparationRoute,
-    private val sheets: ProductionCatalog,
-    private val partStock: PartStock,
-    private val assembly: AssemblyStock,
-    private val finished: FinishedStock,
-    private val audit: OperationAudit,
-    private val events: ApplicationEventPublisher,
-) {
+class SeparationChoices(private val orders: ProductionOrders, private val assembly: AssemblyStock) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun choices(group: GroupId, plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
+    fun list(group: GroupId, plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
         val open = orders.assemblyChoices(plant, product, version)
         val ids = open.map { it.id }
         val selections = assembly.forOrders(plant, ids)
@@ -70,7 +59,42 @@ class SeparationService(
             AssemblyOrder(order.id, order.number, remaining, rows, known?.held.orEmpty())
         }
     }
+}
 
+/** O que cada kit da separação leva, peças ou produtos acabados, e se o livre de cada um basta. */
+@Component
+class SeparationItems(private val sheets: ProductionCatalog, private val partStock: PartStock, private val finished: FinishedStock) {
+    /** A peça de cada linha da OS, por kit; a OS antiga sem a peça gravada a lê da ficha publicada. */
+    fun parts(group: GroupId, order: OrderView): Map<UUID, Int> {
+        val legacy by lazy { sheets.sheet(group, order.productId, order.version).pieces }
+        return order.pieces.mapIndexed { index, piece -> (piece.partId ?: checkNotNull(legacy[index].partId)) to piece.perKit }.toMap()
+    }
+
+    /** As peças já bloqueadas: [kits] kits pedem de cada uma menos que o livre mais as prontas que a OS guarda ([held]). */
+    fun requireParts(group: GroupId, plant: PlantId, order: OrderView, parts: Map<UUID, Int>, kits: Int, held: Map<UUID, Long>) {
+        val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
+    }
+
+    /** Os produtos da OS de kit de produtos, bloqueados em ordem estável antes de conferir o disponível para [kits] kits. */
+    fun requireProducts(plant: PlantId, order: OrderView, kits: Int) {
+        val lines = order.bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }
+        val products = lines.map { it.partId }.toSet()
+        products.sorted().forEach { finished.lock(plant, it) }
+        AssemblyRules.requireFree(kits, lines, finishedBalances(finished.balances(plant, products)), emptyMap())
+    }
+}
+
+/** Separação de peças livres para as OS de montagem liberadas. */
+@Service
+class SeparationService(
+    private val orders: ProductionOrders,
+    private val route: SeparationRoute,
+    private val items: SeparationItems,
+    private val assembly: AssemblyStock,
+    private val audit: OperationAudit,
+    private val events: ApplicationEventPublisher,
+) {
     /**
      * O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. A separação tira
      * primeiro as prontas que a OS guarda, depois as livres, e grava as que tirou da OS (R2-07). Na OS de kit de produtos
@@ -82,13 +106,12 @@ class SeparationService(
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, listOf(id)).getValue(id), selections, kits)
-        val parts = parts(group, order)
+        val parts = items.parts(group, order)
         val held = orders.separable(group, plant)[id]?.held.orEmpty()
         val fromHeld = AssemblyRules.fromHeld(kits, parts, held)
         val separation = Separation(key, kits, 0, false, route.requireSeparable(plant, id, kits, fromHeld), fromHeld)
         assembly.lockParts(plant, parts.keys)
-        val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
+        items.requireParts(group, plant, order, parts, kits, held)
         return created(plant, order, separation, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 
@@ -99,16 +122,8 @@ class SeparationService(
     private fun created(plant: PlantId, order: OrderView, separation: Separation, parts: Map<UUID, Int>, actor: Actor): Separation {
         if (order.bundleLines.isEmpty()) return assembly.create(plant, order.id, separation, parts, actor)
         val products = order.bundleLines.associate { it.productId to it.perBundle }
-        products.keys.sorted().forEach { finished.lock(plant, it) }
-        val lines = order.bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }
-        AssemblyRules.requireFree(separation.quantity, lines, finishedBalances(finished.balances(plant, products.keys)), emptyMap())
+        items.requireProducts(plant, order, separation.quantity)
         return assembly.createBundle(plant, order.id, separation, products, actor)
-    }
-
-    /** A peça de cada linha da OS, por kit; a OS antiga sem a peça gravada a lê da ficha publicada. */
-    private fun parts(group: GroupId, order: OrderView): Map<UUID, Int> {
-        val legacy by lazy { sheets.sheet(group, order.productId, order.version).pieces }
-        return order.pieces.mapIndexed { index, piece -> (piece.partId ?: checkNotNull(legacy[index].partId)) to piece.perKit }.toMap()
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

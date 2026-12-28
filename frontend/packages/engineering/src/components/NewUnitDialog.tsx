@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { openDialog } from "@erp/shared/ui/motion";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { blankValue, dimensions, type Item, type ItemValue } from "../domain/catalog";
 import { DimensionSelect } from "./DimensionSelect";
 import { CodeInput, TextInput } from "./TextInput";
@@ -21,7 +22,7 @@ export function NewUnitDialog({
   close: () => void;
 }>) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [value, setValue] = useState<ItemValue>({ ...blankValue(), dimension: dimensions[0] });
+  const [value, setValue] = useState<ItemValue>({ ...blankValue(), dimension: itemAt(dimensions, 0) });
   const { feedback, saving, send, clear } = useSaveFeedback();
   useEffect(() => openDialog(ref.current), []);
   return (

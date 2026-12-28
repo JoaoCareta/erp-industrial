@@ -14,7 +14,6 @@ test("no modo estrito a janela abre uma vez só e, sem unidades, diz que não h�
   );
   expect(showModal).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Já cadastradas: nenhuma")).toBeTruthy();
-  showModal.mockRestore();
 });
 
 test("o erro do servidor fica na janela e Cancelar fecha sem escolher unidade", async () => {

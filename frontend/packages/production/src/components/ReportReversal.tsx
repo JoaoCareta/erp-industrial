@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { reverseReport } from "../api";
@@ -37,7 +37,11 @@ export function ReportReversal({ orderId, report, kits, consumed, done, start, r
       await reverseReport(api, orderId, crypto.randomUUID(), report.requestId);
       done();
     } catch (e) {
-      refused(e instanceof ApiError && e.refused ? "Estorno recusado. " + refusalDetail(e, unconfirmed) : unconfirmed);
+      refused(
+        e instanceof ApiError && e.refused
+          ? "Estorno recusado. " + refusalDetail(e, unconfirmed)
+          : unansweredText(e, unconfirmed),
+      );
     } finally {
       setBusy(false);
     }

@@ -146,6 +146,20 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         )
     }
 
+    /** Os filtros que a rota recebe num objeto recusam o valor malformado como os recebidos um a um, e o vazio não filtra. */
+    @Test fun malformedFiltersGetTheSameFixedMessage() {
+        fun read(route: String) = mvc.get("$base/$route") { with(admin) }.andReturn().response
+        val malformed =
+            listOf("purchases?from=ontem", "purchases?materialId=x", "outsourcing?from=ontem", "outsourcing/statement?until=ontem")
+        for (route in malformed) {
+            val refused = read(route)
+            assertEquals(400 to """{"error":"Dados inválidos."}""", refused.status to refused.getContentAsString(Charsets.UTF_8), route)
+        }
+        for (route in listOf("purchases?from=&materialId=", "outsourcing?by=&from=", "outsourcing/statement?by=&until=")) {
+            assertEquals(200, read(route).status, route)
+        }
+    }
+
     @Test fun onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited(events: ApplicationEvents) {
         put("/sales/products/$product/opening/correction", mapOf("quantity" to 5, "reason" to "Digitação"), 409)
         put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 1_000_000))

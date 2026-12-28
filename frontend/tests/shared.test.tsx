@@ -4,7 +4,8 @@ import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/re
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
 import { fromSearch, toSearch, useRoute } from "../packages/app/src/navigation";
-import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
+import { ApiError, apiUrl, createHttpClient, unansweredText } from "../packages/shared/src/api/http";
+import { withSignals } from "../packages/shared/src/api/signals";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
 import {
   decimalRefusal,
@@ -30,6 +31,7 @@ import { routes, type Route } from "../packages/shared/src/navigation/routes";
 import { checkNotNull } from "./support/checkNotNull";
 import { quiet } from "../packages/shared/src/ui/forms";
 import { keyed } from "../packages/shared/src/ui/keyed";
+import { settled } from "./support/settled";
 
 describe("decimal", () => {
   test("aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 2 casas (ADR 0016)", () => {
@@ -238,10 +240,29 @@ describe("comando idempotente", () => {
   test("sair apaga os comandos guardados e preserva o resto da aba", () => {
     sessionStorage.setItem('erp.command.["a"]', "1");
     sessionStorage.setItem('erp.command.["b"]', "2");
+    // O envio sem resposta de um formulário comum: preço, fornecedor e quantidade.
+    sessionStorage.setItem('erp.entry.["c"]', "4");
     sessionStorage.setItem("outra", "3");
     forgetAllCommands();
     expect(Object.keys(sessionStorage)).toEqual(["outra"]);
     sessionStorage.clear();
+  });
+  /** Armazenamento cheio: sem a chave guardada nada é enviado, e o formulário continua utilizável. */
+  test("sem espaço para guardar a chave, nada é enviado, a tela diz por quê e a trava se solta", async () => {
+    const { result } = renderHook(() => useIdempotentCommand("full", parse));
+    const send = vi.fn().mockResolvedValue("ok");
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("cheio", "QuotaExceededError");
+    });
+    const outcome = await act(() => result.current.submit("a", send).catch((error: unknown) => error));
+    expect(outcome).toMatchObject({
+      status: "refused",
+      error: { serverMessage: "Nada foi enviado: o navegador está sem espaço. Feche a aba e abra o sistema de novo." },
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ pending: null, busy: false });
+    full.mockRestore();
+    expect(await act(() => result.current.submit("a", send))).toEqual({ status: "confirmed", result: "ok" });
   });
   test("a intenção fica codificada no armazenamento e a gravada sem codificar ainda é lida", async () => {
     const { result } = renderHook(() => useIdempotentCommand("coded", parse));
@@ -321,7 +342,6 @@ test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do se
   await expect(api("x")).rejects.toMatchObject({ status: 409, message: "Saldo insuficiente." });
   reply(403, { timestamp: "2026-12-02T13:25:09Z", status: 403, error: "Forbidden", path: "/api/me/context" });
   await expect(api("x")).rejects.toMatchObject({ status: 403, message: "Acesso negado.", serverMessage: undefined });
-  vi.restoreAllMocks();
 });
 
 /** Achado 6 do manual: a resposta que não chega vira falha depois do limite, e a tela oferece "Tentar novamente". */
@@ -339,16 +359,67 @@ test("a leitura sem resposta falha no limite; a gravação e a leitura que a tel
   const { result } = renderHook(() => useRead(api, "y"));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(timeout).toHaveBeenCalledWith(30_000);
-  act(() => limit.abort(new DOMException("tempo", "TimeoutError")));
-  await expect(late).rejects.toMatchObject({
+  const refused = expect(late).rejects.toMatchObject({
     status: 503,
     message: "O servidor demorou a responder. Tente novamente.",
   });
+  await act(async () => limit.abort(new DOMException("tempo", "TimeoutError")));
+  await refused;
   await waitFor(() => expect(result.current.value).toBe("error"));
+  // O limite da gravação é só o da espera do login: depois do envio, nenhum.
+  timeout.mockReturnValue(new AbortController().signal);
   void api("z", "POST", {});
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
   expect(fetch.mock.lastCall?.[1]?.signal).toBeUndefined();
-  vi.restoreAllMocks();
+  await settled();
+});
+
+/** A renovação do login presa ou caída: a leitura falha no limite; a gravação diz que nada foi enviado e guarda a chave. */
+test("a espera pelo login tem limite: a leitura falha e a gravação, antes do envio, diz que nada foi enviado", async () => {
+  const limits: AbortController[] = [];
+  vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+    limits.push(new AbortController());
+    return checkNotNull(limits.at(-1), "limite").signal;
+  });
+  const fetch = vi.spyOn(globalThis, "fetch");
+  const onAccessLost = vi.fn();
+  const stuck = createHttpClient({ token: () => new Promise(() => {}), onAccessLost });
+  const late = [stuck("x"), stuck("x", "POST", {})];
+  const expired = Promise.allSettled(late);
+  for (const limit of limits) limit.abort(new DOMException("tempo", "TimeoutError"));
+  const [read, write] = (await expired) as PromiseRejectedResult[];
+  expect(read.reason).toMatchObject({ status: 503, message: "O servidor demorou a responder. Tente novamente." });
+  const unsent = "Sem conexão com o servidor: nada foi enviado agora. Tente de novo.";
+  expect(write.reason).toMatchObject({ status: 503, message: unsent });
+  const down = createHttpClient({ token: () => Promise.reject(new Error("rede")), onAccessLost });
+  await expect(down("x")).rejects.toMatchObject({ status: 503, message: "Sem conexão com o servidor." });
+  const { result } = renderHook(() => useIdempotentCommand("unsent", (raw) => raw as string));
+  const outcome = await act(() => result.current.submit("a", () => down("x", "POST", {})));
+  expect(outcome).toMatchObject({ status: "unconfirmed", error: { message: unsent } });
+  expect(unansweredText((outcome as { error: unknown }).error, "Reenvie.")).toBe(unsent);
+  expect(unansweredText(new Error("rede"), "Reenvie.")).toBe("Reenvie.");
+  expect(result.current.pending).toBe("a");
+  expect(onAccessLost).not.toHaveBeenCalled();
+  const ended = createHttpClient({ token: () => Promise.reject(new ApiError(401)), onAccessLost });
+  await expect(ended("x")).rejects.toMatchObject({ status: 401 });
+  expect(onAccessLost).toHaveBeenCalledExactlyOnceWith("x");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("os sinais juntos param no primeiro que parar e soltam os ouvintes no fim", async () => {
+  const [screen, limit] = [new AbortController(), new AbortController()];
+  const freed = vi.spyOn(screen.signal, "removeEventListener");
+  let seen: AbortSignal | undefined;
+  await withSignals([screen.signal, limit.signal], async (signal) => {
+    seen = signal;
+    expect(signal.aborted).toBe(false);
+    limit.abort("limite");
+    expect(signal.reason).toBe("limite");
+  });
+  expect(freed).toHaveBeenCalledOnce();
+  await withSignals([limit.signal, undefined], async (signal) => expect(signal.reason).toBe("limite"));
+  screen.abort("tela");
+  expect(seen?.reason).toBe("limite");
 });
 
 test("o pedido nunca sai de /api/ na própria origem", async () => {
@@ -358,7 +429,6 @@ test("o pedido nunca sai de /api/ na própria origem", async () => {
   const api = createHttpClient({ token: () => Promise.resolve("t"), onAccessLost: () => {} });
   await expect(api("../auth")).rejects.toMatchObject({ status: 400 });
   expect(fetch).not.toHaveBeenCalled();
-  vi.restoreAllMocks();
 });
 
 describe("formatos e chaves", () => {

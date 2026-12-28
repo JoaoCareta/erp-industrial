@@ -219,7 +219,7 @@ class OutsourcingService(
     fun summary(plant: PlantId): List<LotSummary> = lots.summary(plant)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun dispatch(group: GroupId, plant: PlantId, id: UUID, request: Dispatch, actor: Actor): Shipment {
+    fun dispatch(plant: PlantId, id: UUID, request: Dispatch, actor: Actor): Shipment {
         val order = orders.lock(plant, request.orderId)
         val dispatch = request.placed(order)
         val piece = dispatch.piece(order)

@@ -32,3 +32,10 @@ O cliente pediu a produtividade de cada setor e o registro da manutenção das m
 - O que o setor produziu antes do **Vale desde** entra na conta sem horas e sobe a porcentagem. A conta não descarta a produção: a linha do setor avisa em quantos dias faltou horário, e o administrador corrige a data.
 - A parada desconta as horas do setor inteiro, não as do posto daquela máquina: num setor com várias máquinas, 2 horas de uma parada são 2 horas a menos do setor.
 - `MachineryTest` e `MachineMaintenanceFlowTest` protegem as máquinas e as manutenções. `WorkedPeriodTest` protege a conta, `ProductivityFlowTest` o caminho do horário à porcentagem e `PortContractTest` as respostas das portas sem registro.
+
+## Justificativa na documentação
+
+A conta da produtividade é regra do cliente. A documentação sustenta como o tempo é guardado:
+
+- [Java: LocalDate](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/LocalDate.html): data sem hora nem fuso. A vigência do horário e o dia de produção são dias da fábrica, não instantes.
+- [Java: ZoneId](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/ZoneId.html): guarda as regras que convertem um instante em data e hora locais. O apontamento gravado em UTC cai no dia certo da fábrica por ele.

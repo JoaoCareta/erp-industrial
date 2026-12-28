@@ -1,5 +1,6 @@
 import type { Page, Route } from "@erp/shared/navigation/routes";
 import type { Action, Plant } from "@erp/shared/session/PlantSession";
+import { itemAt } from "@erp/shared/domain/itemAt";
 
 /**
  * Entrada do menu: rótulo da tela, a concessão operacional exigida (`action`) e, numa unidade com
@@ -34,7 +35,9 @@ const management: Omit<Entry, "group">[] = [
 ];
 
 const grouped = [production, commercial, management];
-export const menu: Entry[] = menuGroups.flatMap((group, at) => grouped[at].map((entry) => ({ ...entry, group })));
+export const menu: Entry[] = menuGroups.flatMap((group, at) =>
+  itemAt(grouped, at).map((entry) => ({ ...entry, group })),
+);
 
 /** As telas de uma OS pertencem ao item "Ordens de produção". */
 export function menuPage(route: Route): Page {
@@ -60,7 +63,7 @@ export function allowedRoute(route: Route, plant: Plant): Route | null {
   const entries = visibleMenu(plant);
   const creates = route.page !== "newOrder" || plant.actions.includes("production.create");
   if (creates && entries.some((entry) => entry.page === menuPage(route))) return route;
-  return entries.length ? ({ page: entries[0].page } as Route) : null;
+  return entries[0] ? ({ page: entries[0].page } as Route) : null;
 }
 
 /** O nome da tela pedida, para dizer a que a pessoa não tem acesso. */

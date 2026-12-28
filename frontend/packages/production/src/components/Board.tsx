@@ -10,6 +10,7 @@ import { RefreshButton } from "@erp/shared/ui/RefreshButton";
 import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { Loading } from "@erp/shared/ui/Loading";
 import { travel } from "@erp/shared/ui/motion";
+import { itemAt } from "@erp/shared/domain/itemAt";
 
 type Props = {
   select: (target: WorkTarget) => void;
@@ -141,7 +142,7 @@ function phoneLane(lanes: Lane[], stage: string, left: WorkTarget | null): strin
   if (stage) return stage;
   const lane =
     lanes.find(({ cards }) => cards.some((card) => isCard(left, card))) ?? lanes.find(({ cards }) => cards.length > 0);
-  return laneKey(lane ?? lanes[0]);
+  return laneKey(lane ?? itemAt(lanes, 0));
 }
 
 function BoardContent(

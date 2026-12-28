@@ -17,7 +17,6 @@ import erp.access.domain.Sector
 import erp.access.domain.SectorSchedule
 import erp.access.domain.SectorUsage
 import erp.access.domain.TeamMember
-import erp.access.domain.TeamSchedule
 import erp.access.domain.TenantAddress
 import erp.access.domain.TenantRealm
 import erp.shared.kernel.Actor

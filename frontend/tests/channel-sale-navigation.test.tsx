@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { settled } from "./support/settled";
 
 const offer = {
   productId: "produto",
@@ -66,10 +67,12 @@ test("leva a negociação a Vendas uma vez e mantém a edição sujeita à conce
   fireEvent.click(screen.getByRole("button", { name: "Equipe" }));
   fireEvent.click(screen.getByRole("button", { name: "Vendas" }));
   expect(await screen.findByText("Venda em branco")).toBeTruthy();
+  await settled();
 });
 
 test("consulta de custos ou de vendas sozinha não libera gravações", async () => {
   await openCosts(["sales.read"]);
   expect(screen.queryByRole("button", { name: "Preparar negociação" })).toBeNull();
   expect(screen.queryByText("Editor habilitado")).toBeNull();
+  await settled();
 });

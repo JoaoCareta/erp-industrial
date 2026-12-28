@@ -91,12 +91,31 @@ h2 + p,
 h3 + p {
   margin-top: 0.5rem;
 }
+/* O texto só do leitor de tela. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 /* O retorno de uma operação é um <output> dentro do parágrafo. */
 p:has(> output) {
   margin-bottom: 1rem;
 }
+/*
+ * Sem texto, a região continua na página (o leitor de tela só anuncia o que muda numa região que já existia), mas fora do
+ * fluxo: não ocupa linha nem o espaço entre os itens. A animação de entrada das telas espera o texto.
+ */
 p:has(> output:empty) {
-  display: none;
+  position: absolute;
+  padding: 0;
+  border: 0;
+  animation: none !important;
+}
+/* A linha vazia entre o título e o texto não tira o respiro dele. */
+:is(h2, h3) + p:has(> output:empty) + p {
+  margin-top: 0.5rem;
 }
 :focus-visible {
   outline: 3px solid var(--accent);
@@ -247,6 +266,18 @@ p:has(> output:empty) {
   border-inline-start: 3px solid var(--warning);
   background: var(--panel-inset);
   color: var(--text);
+}
+/* A queda da rede com a tela aberta: por cima do pé da página, para nada mudar de lugar enquanto a pessoa digita. */
+.station-offline {
+  position: fixed;
+  z-index: 4;
+  inset: auto 0 0;
+  margin: 0;
+  padding: 0.6rem var(--page-gutter);
+  border-top: 1px solid var(--warning);
+  background: var(--warning-panel);
+  color: var(--text);
+  pointer-events: none;
 }
 .workspace-content > p + button {
   margin-block-start: 1rem;
@@ -710,10 +741,13 @@ label:has(> input[type="radio"]) {
   position: absolute;
   z-index: 2;
   inset: 4.65rem 0 auto;
+  width: auto;
   max-height: 18rem;
+  margin: 0;
   overflow: auto;
   padding: 0.4rem;
   border: 1px solid var(--control-edge);
+  color: inherit;
   background: var(--field);
   box-shadow: var(--rise-3);
 }

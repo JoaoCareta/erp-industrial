@@ -63,7 +63,7 @@ test.each([
 ])("o endereço com o item que %s abre só a aba, sem erro", async (_, itemId) => {
   const api = await open({ sheet: "part", itemId });
   expect(selected()).toBe("Peça");
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Peça" }).value).toBe("");
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Peça" }).value).toBe("");
   expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(api.mock.calls.filter(([path]) => path.startsWith("parts/"))).toEqual([]);
@@ -74,6 +74,6 @@ test("a ficha do endereço abre uma vez só: trocar de aba e voltar deixa a busc
   fireEvent.click(screen.getByRole("tab", { name: "Kit" }));
   fireEvent.click(screen.getByRole("tab", { name: "Peça" }));
   await act(async () => {});
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Peça" }).value).toBe("");
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Peça" }).value).toBe("");
   expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
 });

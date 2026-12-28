@@ -28,8 +28,6 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
-private val LINE_BREAK = Regex("[\r\n]")
-
 /** Negativas repetidas da mesma pessoa, ação e alvo dentro desta janela somam numa linha só da auditoria. */
 private val DENIAL_WINDOW: Duration = Duration.ofMinutes(1)
 

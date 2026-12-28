@@ -1,5 +1,6 @@
 import { JsonDecimal } from "../domain/decimal";
 import type { components } from "./schema";
+import { untilAborted, withSignals } from "./signals";
 
 /** Porta de saída única para o backend. Os caminhos são relativos a `/api/` ou ao prefixo da unidade. */
 export type ApiClient = <T = unknown>(
@@ -88,7 +89,7 @@ export function apiUrl(path: string): string {
   if (
     url.origin !== window.location.origin ||
     !url.pathname.startsWith("/api/") ||
-    /\.\.|%2e/i.test(path.split("?")[0])
+    /\.\.|%2e/i.test(path.split("?")[0] ?? "")
   ) {
     throw new ApiError(Status.BAD_REQUEST, "Endereço inválido.");
   }
@@ -96,18 +97,33 @@ export function apiUrl(path: string): string {
 }
 
 /**
- * Quanto uma leitura espera pela resposta. Passa da maior espera que o servidor faz de propósito (os 25 s de `dashboard/changes`): a
- * resposta retida no caminho vira falha, e a tela oferece "Tentar novamente" (achado 6 do manual). A gravação não tem limite: sem a
- * resposta, a pessoa não saberia se o comando valeu.
+ * Quanto uma leitura espera pela resposta, contando a renovação do login. Passa da maior espera que o servidor faz de propósito
+ * (os 25 s de `dashboard/changes`): a resposta retida no caminho vira falha, e a tela oferece "Tentar novamente" (achado 6 do
+ * manual). A gravação enviada não tem limite: sem a resposta, a pessoa não saberia se o comando valeu. Só a espera do login,
+ * antes do envio, tem.
  */
-const READ_LIMIT_MS = 30_000;
+const WAIT_LIMIT_MS = 30_000;
 const TOO_LATE = "O servidor demorou a responder. Tente novamente.";
+const NO_CONNECTION = "Sem conexão com o servidor.";
+const NOT_SENT = "Sem conexão com o servidor: nada foi enviado agora. Tente de novo.";
 
-/** Faz a leitura [read] com o limite de espera, somado ao cancelamento da tela ([screen]). */
-async function withinLimit<T>(read: (signal: AbortSignal) => Promise<T>, screen?: AbortSignal): Promise<T> {
-  const limit = AbortSignal.timeout(READ_LIMIT_MS);
+/** A gravação que parou antes do envio. Não é recusa do servidor: a chave do comando continua a mesma na nova tentativa. */
+class NotSentError extends ApiError {
+  constructor() {
+    super(Status.UNAVAILABLE, NOT_SENT);
+  }
+}
+
+/** O que dizer da gravação sem resposta: que nada foi enviado, quando é certo; senão, a orientação da tela. */
+export function unansweredText(error: unknown, fallback: string): string {
+  return error instanceof NotSentError ? error.message : fallback;
+}
+
+/** Faz [work] com o limite de espera, somado ao cancelamento da tela ([screen]). */
+async function withinLimit<T>(work: (signal: AbortSignal) => Promise<T>, screen?: AbortSignal): Promise<T> {
+  const limit = AbortSignal.timeout(WAIT_LIMIT_MS);
   try {
-    return await read(screen ? AbortSignal.any([screen, limit]) : limit);
+    return await withSignals([screen, limit], work);
   } catch (error) {
     if (limit.aborted && !screen?.aborted) throw new ApiError(Status.UNAVAILABLE, TOO_LATE);
     throw error;
@@ -115,28 +131,31 @@ async function withinLimit<T>(read: (signal: AbortSignal) => Promise<T>, screen?
 }
 
 type Session = {
+  /** O token em dia. Rejeita com `ApiError` 401 quando a sessão acabou; qualquer outra falha é da rede e passa sozinha. */
   token: () => Promise<string>;
   /** Chamado em 401 e 403: a sessão ou as permissões mudaram e o contexto deve ser relido. */
   onAccessLost: (path: string) => void;
 };
 
 export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
-  async function send<T>(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-    let credential: string;
+  async function bearer(path: string, signal: AbortSignal): Promise<string> {
     try {
-      credential = await token();
-    } catch {
-      signal?.throwIfAborted();
+      return await untilAborted(token(), signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!(error instanceof ApiError) || error.status !== Status.UNAUTHORIZED)
+        throw new ApiError(Status.UNAVAILABLE, NO_CONNECTION);
       onAccessLost(path);
-      throw new ApiError(Status.UNAUTHORIZED);
+      throw error;
     }
+  }
+  async function send<T>(path: string, init: RequestInit, credential: string): Promise<T> {
+    const { signal } = init;
     signal?.throwIfAborted();
     const response = await fetch(apiUrl(path), {
-      signal,
-      method,
+      ...init,
       cache: "no-store",
       headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : toJson(body),
     });
     // A resposta de uma tela já desmontada não altera a sessão nem o estado.
     signal?.throwIfAborted();
@@ -147,10 +166,20 @@ export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
     const text = await response.text();
     return (text ? JSON.parse(text) : undefined) as T;
   }
+  async function write<T>(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    let credential: string;
+    try {
+      credential = await withinLimit((limited) => bearer(path, limited), signal);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === Status.UNAVAILABLE) throw new NotSentError();
+      throw error;
+    }
+    return send<T>(path, { signal, method, body: body === undefined ? undefined : toJson(body) }, credential);
+  }
   return <T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> =>
     method === "GET"
-      ? withinLimit((limited) => send<T>(path, method, body, limited), signal)
-      : send<T>(path, method, body, signal);
+      ? withinLimit(async (limited) => send<T>(path, { signal: limited, method }, await bearer(path, limited)), signal)
+      : write<T>(path, method, body, signal);
 }
 
 /** Prefixa os caminhos com a unidade. */

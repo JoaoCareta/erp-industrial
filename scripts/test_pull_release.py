@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from deploy_release import release_proof
-from pull_release import eligible, poll, select_artifact
+from pull_release import RUNS, api, eligible, poll, select_artifact
 
 
 class PullReleaseTest(unittest.TestCase):
@@ -19,6 +19,13 @@ class PullReleaseTest(unittest.TestCase):
         for change in (dict(event="pull_request"), dict(head_branch="feature"), dict(status="completed"),
                        dict(run_number=13), dict(head_repository={"full_name": "fork/erp-industrial"})):
             self.assertFalse(eligible(dict(run, **change), 14))
+
+    def test_every_request_names_the_api_version_and_keeps_the_token_out_of_redirects(self):
+        with patch("pull_release.build_opener") as opener:
+            api(RUNS, "segredo")
+        request = opener.return_value.open.call_args[0][0]
+        self.assertEqual("2026-03-10", request.get_header("X-github-api-version"))
+        self.assertNotIn("Authorization", request.headers)
 
     def test_receipt_for_an_active_release_requires_the_directory_check(self):
         release = {"sha": "a" * 40, "run": 15}

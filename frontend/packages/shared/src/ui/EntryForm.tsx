@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { refusalDetail } from "../api/http";
+import { refusalDetail, unansweredText } from "../api/http";
 import { isRecord } from "../commands/intent";
-import { useIdempotentCommand } from "../commands/useIdempotentCommand";
+import { ENTRY_PREFIX, useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
@@ -16,7 +16,7 @@ import {
   type EntryValues,
   type Raw,
 } from "./entryValues";
-import { formText } from "./forms";
+import { formText, resetForm } from "./forms";
 import { StatusLine } from "./StatusLine";
 import { useKeptFocus } from "./useKeptFocus";
 
@@ -117,7 +117,7 @@ const refusedHint = "Confira os dados, o saldo e a permissão.";
 /** Mantém os campos enviados e a identidade do comando entre recargas até o servidor confirmar. */
 export function EntryForm(props: Readonly<Props>) {
   const { accountId, plant } = usePlantSession();
-  return <EntryCommand {...props} storageKey={"erp.entry." + JSON.stringify([accountId, plant.id, props.command])} />;
+  return <EntryCommand {...props} storageKey={ENTRY_PREFIX + JSON.stringify([accountId, plant.id, props.command])} />;
 }
 
 /** Só formulários com campos viram cartão; um comando de botão único fica solto na seção. */
@@ -140,12 +140,11 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     report(text);
     action.claim(text);
   };
-  const inform = (text: string) => announce(text);
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
   const hint = preview?.(values, pending?.payload ?? pending?.values);
   const shownFields = fieldsShown(fields, pending, values);
   function confirmed(form: HTMLFormElement, intent: Intent) {
-    form.reset();
+    resetForm(form, shownFields);
     setRefusals([]);
     setValues({});
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
@@ -160,19 +159,19 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
    * inválido. No lugar dela, cada campo recusado mostra o porquê, todos de uma vez, e o foco vai ao primeiro (Terceiro
    * dia, T1-11 e Q1-08; auditoria de UI, item 8).
    */
-  const explain = (e: React.FormEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const explain = (e: React.SyntheticEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { form, name } = e.currentTarget;
     if (!form) return;
     const found = entryRefusals(form, shownFields, read(form, shownFields), props.check);
     if (!found.some((r) => r.name === name)) return;
     e.preventDefault();
-    inform("");
+    announce("");
     setRefusals(found);
     focusRefused(form, found);
   };
   async function send(form: HTMLFormElement) {
     const intent = pending ?? createIntent(props, read(form, shownFields));
-    if (intent === null) return inform("");
+    if (intent === null) return announce("");
     const base = intent.payload ?? intent.values;
     const refusal = screenRefusal(base);
     if (refusal) {
@@ -186,13 +185,14 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     const converted = convertEntry(fieldsAt(fields, base), base);
     if (converted === null) return;
     // Só a mensagem da última ação: a recusa anterior some enquanto a nova tentativa grava.
-    inform("");
+    announce("");
     const outcome = await command.submit(intent, (i) => submit(i.id, { ...base, ...converted }));
     if (outcome.status === "confirmed") confirmed(form, intent);
     else if (outcome.status === "refused") {
       announce(refused + sentence(refusalDetail(outcome.error, refusedHint)), "refused");
       done();
-    } else if (outcome.status === "unconfirmed") inform("Resultado pendente. Reenvie para consultar a mesma operação.");
+    } else if (outcome.status === "unconfirmed")
+      announce(unansweredText(outcome.error, "Resultado pendente. Reenvie para consultar a mesma operação."));
   }
   return (
     <form
@@ -206,7 +206,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
           setRefusals(left.filter((r) => refusalOf(r.name) !== undefined));
         }
         // Só a mensagem da última ação: mudar um campo começa outra, e a recusa anterior não fica ao lado da prévia nova.
-        inform("");
+        announce("");
       }}
       onSubmit={(e) => {
         e.preventDefault();
@@ -245,7 +245,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
       >
         {buttonText(label, command)}
       </button>
-      {action.visible(message.text) && <StatusLine refusal={message.tone === "refused"}>{message.text}</StatusLine>}
+      <StatusLine refusal={message.tone === "refused"}>{action.visible(message.text)}</StatusLine>
     </form>
   );
 }

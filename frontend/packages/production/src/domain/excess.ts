@@ -149,7 +149,9 @@ export const coveredByStock = (step: StepProgress) => Number(step.coveredByStock
 export function stockAccount({ piece, step, finished }: Card): string {
   const stock = coveredByStock(step);
   if (finished || !stock) return "";
-  const [done, lost, away] = [step.completed, step.lost, step.withPartner].map((n) => Number(n ?? 0));
+  const done = Number(step.completed ?? 0);
+  const lost = Number(step.lost ?? 0);
+  const away = Number(step.withPartner ?? 0);
   const missing = Number(piece.total) - stock - done - lost - away - Number(step.available);
   const taken: [number, string][] = [
     [stock, "do estoque"],
@@ -211,9 +213,9 @@ export function lostAmount({ lost = 0, excessLost }: ExcessOf & { lost?: number 
  */
 export function pendingCounts(data: ReportData, kits = false): string {
   const lostTotal = (data.lost ?? 0) + (data.excessLost ?? 0);
-  const words = kits ? ["unidade", "unidades", "perdida", "perdidas"] : ["peça", "peças", "perdida", "perdidas"];
-  const lost = lostTotal ? " · " + lostAmount(data) + " " + pluralOf(lostTotal, words[2], words[3]) : "";
-  return amount(data.quantity) + " " + pluralOf(Number(data.quantity), words[0], words[1]) + excessNote(data) + lost;
+  const [one, many] = kits ? ["unidade", "unidades"] : ["peça", "peças"];
+  const lost = lostTotal ? " · " + lostAmount(data) + " " + pluralOf(lostTotal, "perdida", "perdidas") : "";
+  return amount(data.quantity) + " " + pluralOf(Number(data.quantity), one, many) + excessNote(data) + lost;
 }
 
 /** O [pendingCounts] do apontamento na OS: em unidades quando ele é do roteiro do produto. */

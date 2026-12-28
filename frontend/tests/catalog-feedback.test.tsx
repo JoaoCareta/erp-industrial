@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { StockPage } from "../packages/stock/src";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { settled } from "./support/settled";
 
 afterEach(cleanup);
 
@@ -69,7 +70,11 @@ test("clicar num item da lista leva a tela e o foco ao formulário dele", async 
   fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
   expect(scroll.mock.contexts).toEqual([document.querySelector(".catalog-panel")]);
   expect(document.activeElement).toBe(screen.getByLabelText("Código"));
-  scroll.mockRestore();
+  // Com "reduzir movimento", a tela vai direto; sem ele, desliza.
+  expect(scroll).toHaveBeenLastCalledWith({ behavior: "auto", block: "start" });
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
+  expect(scroll).toHaveBeenLastCalledWith({ behavior: "smooth", block: "start" });
 });
 
 test("mostra o erro do servidor no painel e mantém o que foi digitado", async () => {
@@ -247,7 +252,7 @@ test.each([
   expect(screen.getByText(confirmation + "N-1 · Item novo. Monte a ficha abaixo.")).toBeTruthy();
   // O botão que abriu o painel saiu com a ficha anterior: o foco vai para a confirmação.
   expect(document.activeElement?.textContent).toBe(confirmation + "N-1 · Item novo. Monte a ficha abaixo.");
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: tab }).value).toBe("N-1 · Item novo");
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: tab }).value).toBe("N-1 · Item novo");
 });
 
 test("a lista de cadastros é uma tabela com unidade e situação, e diz quando a busca não acha nada", async () => {
@@ -609,6 +614,7 @@ async function editPinus(api: ReturnType<typeof pricedApi>, actions = ["engineer
   fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
   type("Tipo", "material");
   fireEvent.click(screen.getByRole("button", { name: "PIN · Pinus" }));
+  await settled();
 }
 
 const typedPrice = { unitPrice: "117.10", source: "typed", date: "2026-12-10", supplier: null };
@@ -624,6 +630,7 @@ test("ao editar a matéria-prima, o campo de preço abre com o preço em uso e s
   expect(writes.map(([path]) => path)).toEqual(["catalog/material/pinus"]);
   expect(screen.getByText("Alterações salvas: PIN · Pinus")).toBeTruthy();
   expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
+  await settled();
 });
 
 test("ao editar a matéria-prima, o preço mudado no campo vai para Compras", async () => {
@@ -636,6 +643,7 @@ test("ao editar a matéria-prima, o preço mudado no campo vai para Compras", as
   await submit("Salvar alterações");
   expect(writes.map(([path]) => path)).toEqual(["catalog/material/pinus", "purchases/prices/pinus"]);
   expect(writes[1][1]).toEqual({ unitPrice: "120" });
+  await settled();
 });
 
 test("o preço em uso de uma compra também abre no campo; sem preço em uso, o campo fica vazio", async () => {
@@ -650,6 +658,7 @@ test("o preço em uso de uma compra também abre no campo; sem preço em uso, o 
   await act(async () => {});
   expect((screen.getByLabelText("Preço por unidade (R$ por UN)") as HTMLInputElement).value).toBe("");
   expect(api.mock.calls.map(([path]) => path)).toContain("purchases/summary?materialId=pinus");
+  await settled();
 });
 
 test("quem não altera preços nem lê o preço em uso no cadastro", async () => {
@@ -658,6 +667,7 @@ test("quem não altera preços nem lê o preço em uso no cadastro", async () =>
   await act(async () => {});
   expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
   expect(api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("purchases/"))).toEqual([]);
+  await settled();
 });
 
 test("o item inativo aparece marcado como inativo em Itens cadastrados", async () => {

@@ -3,6 +3,7 @@ package erp.access.adapters.web
 import erp.access.api.PlantSector
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
+import erp.access.application.AccessHistoryQuery
 import erp.access.application.AdministrationQuery
 import erp.access.application.PersonAdministrationService
 import erp.access.application.ProfileAdministrationService
@@ -41,6 +42,7 @@ import java.util.UUID
 @UnitRoutes(UnitModule.ADMINISTRATION)
 class UserAdministrationController(
     private val directory: AdministrationQuery,
+    private val history: AccessHistoryQuery,
     private val people: PersonAdministrationService,
     private val teams: TeamAdministrationService,
     private val profiles: ProfileAdministrationService,
@@ -55,7 +57,7 @@ class UserAdministrationController(
         @RequestParam(required = false) from: LocalDate?,
         @RequestParam(required = false) until: LocalDate?,
         @RequestParam(required = false) before: Long?,
-    ): AuditPage = directory.history(currentActor(), PlantId(plant), person, from, until, before)
+    ): AuditPage = history.history(currentActor(), PlantId(plant), person, from, until, before)
 
     @GetMapping("/people")
     fun people(

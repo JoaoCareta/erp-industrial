@@ -11,20 +11,16 @@ import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.Execution
 import erp.production.api.OrderView
-import erp.production.application.Correction
+import erp.production.application.ClosureCosts
 import erp.production.application.ExecutionService
-import erp.production.application.OrderLifecycle
-import erp.production.application.OrderService
+import erp.production.application.OrderClosing
+import erp.production.application.OrderCreation
+import erp.production.application.OrderRelease
 import erp.production.application.ProductionVisibility
-import erp.production.application.ReceiptLine
-import erp.production.application.ReceiptService
-import erp.production.application.ReceiptTotals
-import erp.production.application.RecountRequest
-import erp.production.application.RecountService
+import erp.production.application.ReportVisibility
 import erp.production.application.StageReportEntry
 import erp.production.domain.ClosureEstimate
 import erp.production.domain.OrderFilter
-import erp.production.domain.RecountState
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
@@ -41,7 +37,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
-import java.math.BigDecimal
 import java.util.UUID
 
 data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity: JsonNode)
@@ -60,47 +55,6 @@ data class ClosureCostView(val total: Money, val unitCosts: Map<UUID, String>, v
 /** O apontamento que o estorno desfaz. */
 data class ReportReversal(val reportId: UUID)
 
-data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
-
-/**
- * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
- * e não como o texto da `Quantity`. [missing] são os kits que a divergência aberta da OS ainda espera no saldo; nulo sem
- * divergência aberta (A2-27). [produced] é o que a OS terminou (R2-09); [checkable], o "Por conferir" (T2-12).
- * [finishedLost] são as unidades perdidas depois do roteiro do produto, que só a OS com [finishedLossAllowed] aponta (A1), e
- * [partnerLost], as que se perderam no terceiro que as montou.
- */
-data class FinishedTotals(
-    val received: Int,
-    val remaining: Int,
-    val stock: BigDecimal,
-    val lost: Int,
-    val missing: Long?,
-    val estimateMissing: Boolean,
-    val produced: Long,
-    val checkable: Long,
-    val finishedLost: Long,
-    val finishedLossAllowed: Boolean,
-    val partnerLost: Long,
-) {
-    constructor(totals: ReceiptTotals, missing: Long?) : this(
-        totals.balance.received,
-        totals.balance.remaining,
-        totals.balance.stock.value,
-        totals.balance.lost,
-        missing,
-        totals.balance.estimateMissing,
-        totals.produced,
-        totals.checkable,
-        totals.finishedLost,
-        totals.finishedLossAllowed,
-        totals.partnerLost,
-    )
-}
-
-data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)
-
-data class ReasonInput(val reason: String)
-
 /** "Liberar mesmo assim" (composição, 5.5a): com [withShortage], a liberação reserva o disponível e grava a falta. */
 data class ReleaseOrder(val withShortage: Boolean = false)
 
@@ -108,8 +62,10 @@ data class ReleaseOrder(val withShortage: Boolean = false)
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
 class ProductionOrderController(
-    private val orders: OrderService,
-    private val lifecycle: OrderLifecycle,
+    private val creation: OrderCreation,
+    private val release: OrderRelease,
+    private val closing: OrderClosing,
+    private val closureCosts: ClosureCosts,
     private val catalog: ProductionCatalog,
     private val authorizer: Authorizer,
     private val visibility: ProductionVisibility,
@@ -138,7 +94,7 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
         val access = authorizer.require(actor, Permission.ORDERS_CREATE, PlantId(plant))
-        val order = lifecycle.create(
+        val order = creation.create(
             access.group,
             PlantId(plant),
             id,
@@ -163,7 +119,7 @@ class ProductionOrderController(
         return visibility.fullOrder(
             PlantId(plant),
             reading,
-            lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost, reading, losses),
+            closing.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost, reading, losses),
         )
     }
 
@@ -174,7 +130,7 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
-        return ClosureCostView(lifecycle.closureCost(PlantId(plant), id, reading))
+        return ClosureCostView(closureCosts.estimate(PlantId(plant), id, reading))
     }
 
     @ScopedProjection
@@ -183,7 +139,7 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Permission.ORDERS_RELEASE, PlantId(plant))
-        val released = lifecycle.release(reading.group, PlantId(plant), id, actor, input?.withShortage == true)
+        val released = release.release(reading.group, PlantId(plant), id, actor, input?.withShortage == true)
         return visibility.fullOrder(PlantId(plant), reading, released)
     }
 }
@@ -191,7 +147,11 @@ class ProductionOrderController(
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
-class ExecutionController(private val visibility: ProductionVisibility, private val execution: ExecutionService) {
+class ExecutionController(
+    private val visibility: ProductionVisibility,
+    private val reports: ReportVisibility,
+    private val execution: ExecutionService,
+) {
     @ScopedProjection
     @GetMapping("/kanban")
     fun board(@PathVariable plant: String): List<Execution> = visibility.board(currentActor(), PlantId(plant))
@@ -213,7 +173,7 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         @PathVariable id: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: ReportInput,
-    ): Execution = visibility.report(currentActor(), PlantId(plant), id, requestId, input.command())
+    ): Execution = reports.report(currentActor(), PlantId(plant), id, requestId, input.command())
 
     /** Estorno do apontamento errado, no setor da etapa (dia na fábrica, A2-15), recortado como o apontamento. */
     @ScopedProjection
@@ -223,70 +183,5 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         @PathVariable id: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: ReportReversal,
-    ): Execution = visibility.reverse(currentActor(), PlantId(plant), id, requestId, input.reportId)
-}
-
-@RestController
-@RequestMapping("/api/units/{plant}/production-orders")
-@UnitRoutes(UnitModule.ORDERS)
-class ReceiptController(private val receipts: ReceiptService, private val recounts: RecountService, private val authorizer: Authorizer) {
-    @ScopedProjection
-    @GetMapping("/{id}/finished-receipts")
-    @RequiresAction(Permission.ORDERS_OPEN)
-    fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedTotals =
-        FinishedTotals(receipts.current(access.plant, id), recounts.missing(access.plant, id))
-
-    @ScopedProjection
-    @PutMapping("/{id}/finished-receipts/{requestId}")
-    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_RECEIVE)
-    fun receive(
-        access: PlantAccess,
-        @PathVariable id: UUID,
-        @PathVariable requestId: UUID,
-        @RequestBody input: CheckedKits,
-    ): FinishedTotals = FinishedTotals(
-        receipts.receive(
-            access.plant,
-            id,
-            requestId,
-            input.quantity.integerAtLeast(0),
-            input.lost?.integerAtLeast(0) ?: 0,
-            access.actor,
-            access.actorName,
-        ),
-        recounts.missing(access.plant, id),
-    )
-
-    @ScopedProjection
-    @GetMapping("/{id}/receipt-lines")
-    fun lines(@PathVariable plant: String, @PathVariable id: UUID): List<ReceiptLine> =
-        receipts.lines(PlantId(plant), id, authorizer.unitScope(currentActor(), Permission.ORDERS_OPEN, PlantId(plant)))
-
-    @GetMapping("/corrections")
-    @RequiresAction(Permission.ORDERS_OPEN)
-    fun history(
-        access: PlantAccess,
-        @RequestParam(required = false) order: UUID?,
-        @RequestParam(required = false) state: String?,
-        @RequestParam(required = false) after: String?,
-    ): Page<Correction> = recounts.history(access.plant, order, state?.let(RecountState::parse), after)
-
-    @PutMapping("/{id}/corrections/{key}")
-    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
-    fun recount(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody body: Recount): Correction {
-        val counted = body.counted.integerAtLeast(0)
-        val revision = body.revision.integerAtLeast(0)
-        return recounts.recount(
-            access.plant,
-            id,
-            key,
-            RecountRequest(body.receiptId, revision, counted, Reason.of(body.reason)),
-            access.actor,
-        )
-    }
-
-    @PutMapping("/{id}/corrections/{key}/resolution")
-    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
-    fun resolve(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody body: ReasonInput): Correction =
-        recounts.resolve(access.plant, id, key, Reason.of(body.reason), access.actor)
+    ): Execution = reports.reverse(currentActor(), PlantId(plant), id, requestId, input.reportId)
 }

@@ -148,6 +148,8 @@ describe("movimentos de peças", () => {
     expect(moveTitle({ kind: "reversal", orderNumber: 3 })).toBe("Estorno · OS-0003");
     expect(moveTitle({ kind: "allocate" })).toBe("Reserva automática para OS");
     expect(moveTitle({ kind: "opening", orderNumber: null })).toBe("Inventário inicial");
+    // Um tipo novo do servidor, que esta tela ainda não conhece, aparece como veio.
+    expect(moveTitle({ kind: "transfer", orderNumber: 4 })).toBe("transfer · OS-0004");
   });
 
   test("o estorno diz qual movimento desfez (A2-28)", () => {

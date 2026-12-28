@@ -18,3 +18,9 @@ No terceiro dia de teste, três campos numéricos (Conferir kits, Nova OS e Kits
 - Conferir kits ("A conferência cabe até 17 kits: é o que está em «Por conferir»."), Nova OS ("Informe de 1 a 1.000.000 kits na OS.") e Kits para simular ("Informe de 1 a 1.000.000 kits.") dizem a mesma frase na tela, marcam o campo e não enviam.
 - Campo novo com `min`/`max` e frase própria usa o `quiet`; campo sem frase segue com a validação do navegador.
 - Testes que protegem a decisão: `shared.test.tsx › quiet cala a bolha do navegador só quando a tela já mostra a frase do campo`, `production.test.tsx › a conferência acima do Por conferir diz a frase, marca o campo e não envia`, `production.test.tsx › o lote da Nova OS fora da faixa marca o campo e o Criar OS não envia` e `planning.test.tsx › Kits para simular vai até o teto de 1.000.000 kits e diz o limite em kits`.
+
+## Justificativa na documentação
+
+- [HTML: validação do formulário](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html): o evento `invalid` pode ser cancelado, e o campo cancelado sai da lista que o navegador avisa ao usuário. É o que `quiet` faz, só quando a tela já mostra a frase.
+- [MDN: aria-invalid](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-invalid): com o valor inválido ou fora da faixa, marque `aria-invalid="true"` e diga o erro, de preferência com a forma de corrigir.
+- [MDN: validação de formulário](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Constraint_validation): a validação no navegador não substitui a do servidor, que deve ser coerente com ela. A frase da tela repete a recusa do servidor.

@@ -29,3 +29,9 @@ Cada correção na Engenharia publica uma versão e nenhuma saía: a errada cont
 - As etapas com R$/hora em Custos e a sugestão de estimativa da OS de subproduto seguem a versão atual, como já seguiam quando uma versão nova mudava a etapa: a OS antiga mantém a taxa e a estimativa gravadas.
 - O produto que congelou a versão excluída de uma peça fica desatualizado: a regra compara com a versão atual da peça por diferença, não por "anterior".
 - Não há restauração. Para voltar ao conteúdo, publica-se uma versão nova.
+
+## Justificativa na documentação
+
+- [MariaDB: chaves estrangeiras](https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/optimization-and-indexes/foreign-keys): com `RESTRICT`, o padrão, apagar a linha que outra tabela cita falha com o erro 1451. A chave da `production_order` decide, sem contagem, se a versão pode sair do banco.
+- [MariaDB: LOCK IN SHARE MODE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/lock-in-share-mode): garante que ninguém altere a linha até o fim da transação e deixa outras sessões lerem. É como a criação da OS lê a versão.
+- [MariaDB: CREATE TRIGGER](https://mariadb.com/docs/server/server-usage/triggers-events/triggers/create-trigger) e [SIGNAL](https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/signal): o gatilho `BEFORE DELETE` roda antes de cada linha, com os valores antigos em `OLD`, e o `SIGNAL` levanta um erro próprio. É como o banco recusa apagar versão que não foi excluída pelo administrador.

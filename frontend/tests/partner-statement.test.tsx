@@ -371,7 +371,6 @@ test("o lote aberto por outra tela, mesmo encerrado, abre na aba Lotes com a tel
   await waitFor(() => expect(called(api, "outsourcing?q=x")).toHaveLength(1));
   expect(document.activeElement).toBe(search);
   expect(scroll).toHaveBeenCalledTimes(1);
-  scroll.mockRestore();
 });
 
 test("sem número nenhum de peças ou de produtos, o grupo de colunas não aparece", async () => {
@@ -417,7 +416,6 @@ test("outra página dos lotes volta ao começo da tabela, com o foco no nome do 
   expect(document.activeElement).toBe(name);
   expect(scroll.mock.contexts).toEqual([name]);
   expect(await screen.findByRole("button", { name: "Lote 2 · OS-0032" })).toBeTruthy();
-  scroll.mockRestore();
 });
 
 test("a frase do que falta entregar só existe com lote em aberto e cita só a unidade que falta", () => {

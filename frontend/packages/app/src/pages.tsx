@@ -1,17 +1,31 @@
-import React, { lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import React, { Component, lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import type { PreparedSale } from "@erp/costs";
 import type { Page, Route } from "@erp/shared/navigation/routes";
 import { allows, usePlantSession } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { Loading } from "@erp/shared/ui/Loading";
 
-/** O módulo não baixou: sem rede ou uma versão nova no ar com a aba antiga aberta. Recarregar resolve os dois. */
+/** A tela não abriu: o módulo não baixou (sem rede, ou versão nova no ar com a aba antiga aberta) ou ela falhou ao desenhar. */
 const NotLoaded = () => (
   <ReadError
     message="Não foi possível abrir a tela. Confira a rede e tente de novo."
     retry={() => window.location.reload()}
   />
 );
+
+/**
+ * Segura o erro de desenho de uma tela, que sem isto apagaria a página inteira: o menu e o "Sair" continuam. Trocar de tela
+ * recomeça, porque o conteúdo é remontado a cada uma (a `key` do `<main>`).
+ */
+class ScreenBoundary extends Component<Readonly<{ children: ReactNode }>, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? <NotLoaded /> : this.props.children;
+  }
+}
 
 /** Cada módulo só é baixado quando a tela dele abre: [pick] escolhe o componente do pacote. */
 const page = <M, P>(load: () => Promise<M>, pick: (module: M) => ComponentType<P>) =>
@@ -115,5 +129,9 @@ const screens: Screens = {
 
 export function PageContent({ route, sale }: Readonly<{ route: Route; sale: SaleDraft }>) {
   const render = screens[route.page] as (route: Route, sale: SaleDraft) => ReactNode;
-  return <Suspense fallback={<Loading>Abrindo a tela…</Loading>}>{render(route, sale)}</Suspense>;
+  return (
+    <ScreenBoundary>
+      <Suspense fallback={<Loading>Abrindo a tela…</Loading>}>{render(route, sale)}</Suspense>
+    </ScreenBoundary>
+  );
 }

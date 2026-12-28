@@ -27,3 +27,10 @@ O cliente pediu a produtividade de cada funcionário e escolheu ver o total por 
 - O relatório lê os apontamentos do período um a um. Com 50 mil num ano, o ano inteiro leva 1,3 s e uma semana, 0,3 s; com centenas de milhares, o índice `(plant_id, occurred_at)` entra.
 - Não há meta nem comparação entre pessoas: a tela mostra peças, perdas, dias, média por dia e o tempo produzido.
 - `WorkedPeopleTest` protege a conta, `PeopleProductivityFlowTest` quem vê o quê e a lista em páginas, e `productivity-people.test.tsx` a tela.
+
+## Justificativa na documentação
+
+Mostrar nomes por permissão, sem porcentagem por pessoa, é decisão do cliente. A documentação sustenta quem é a pessoa:
+
+- [RFC 7519, seção 4.1.2](https://www.rfc-editor.org/rfc/rfc7519.html): o `sub` identifica o titular do token e é único dentro do emissor. Por isso a soma é pela conta do login, e não pelo nome, que se repete e muda.
+- [Spring Security: autorização](https://docs.spring.io/spring-security/reference/7.0/servlet/authorization/authorize-http-requests.html): negar o que não foi liberado evita esquecer uma regra. Sem `productivity.data.people`, o relatório vem sem pessoas.

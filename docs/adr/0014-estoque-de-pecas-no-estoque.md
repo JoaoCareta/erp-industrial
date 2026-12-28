@@ -22,3 +22,8 @@ O saldo de cada peça (as que passam pela última etapa de uma OS de montagem, o
 - Quem tem só o Estoque consulta o saldo das peças sem 403; quem lança precisa ser administrador (desde o 0017, também quem tem `stock.write`), e o Planejamento deixou de ter qualquer forma de lançar.
 - O Estoque não depende da Produção: é a Produção que implementa a SPI `CompletedParts`, declarada na `stock-api`, e ela continua sem conhecer o Estoque além dessa `api`.
 - Testes que protegem a decisão: `stockWritersAndAdministratorsMovePartsAndReadersSeeThem`, `legacyOrderRecoversPieceIdentityFromFrozenVersion` (OS antiga sem `partId` nas linhas), `aMoveAndASeparationCannotTakeTheLastFreePartTwice` (`@Races`, `[200, 409]`), `listsEveryActivePartAndThoseWithStock`, `partUsesKeepTheLatestVersionOfEachProduct`, `usedInKeepsOnlyTheLatestKitSheetOfActiveProducts`, o `ModuleGraphTest`, o `TableOwnershipTest` e a jornada `frontend/e2e/stock.spec.ts`.
+
+## Justificativa na documentação
+
+- [MariaDB: SELECT ... FOR UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update): a trava da linha vale até o fim da transação. Com o saldo e a separação no mesmo contexto, os dois decidem sob a mesma linha, `piece_account`.
+- [Gradle: api e implementation](https://docs.gradle.org/9.1.0/userguide/java_library_plugin.html): o consumidor só compila contra o que está na API publicada. O Planejamento lê o saldo por `PartStock`, da `stock-api`, sem alcançar as tabelas nem as regras do Estoque.

@@ -1,4 +1,4 @@
-import { ApiError, refusalDetail, Status } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, Status, unansweredText } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 import type { Schedule } from "./schedule";
 
@@ -230,10 +230,14 @@ function decisionOf(allowed: boolean) {
 export function administrationError(error: unknown, kind: DirectoryKind, mode?: "delete") {
   const status = error instanceof ApiError ? error.status : undefined;
   if (status === Status.UNAVAILABLE && kind === "people")
-    return "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.";
+    return unansweredText(
+      error,
+      "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.",
+    );
   if (status === Status.UNAUTHORIZED || status === Status.FORBIDDEN) return "Acesso negado.";
   const refusal = refusalText(status, kind, mode);
-  if (refusal === undefined) return "O servidor não confirmou a operação. Confira os dados antes de reenviar.";
+  if (refusal === undefined)
+    return unansweredText(error, "O servidor não confirmou a operação. Confira os dados antes de reenviar.");
   return refusalDetail(error as ApiError, refusal);
 }
 

@@ -1,5 +1,6 @@
 import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { stageName } from "@erp/shared/navigation/routes";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import type { Catalog, Kind } from "../domain/catalog";
 import type { Per } from "../domain/cycle";
 import { cleanText, normalizeSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
@@ -96,7 +97,8 @@ export function RouteEditor({
     const known = choices.find((c) => same(c, name));
     if (!known) typed.add(name);
     const choice = known ?? name;
-    if (!has(choice)) update(insertStep(steps, [...choices, name], normalizeSteps([choice], undefined, sectors)[0]));
+    if (!has(choice))
+      update(insertStep(steps, [...choices, name], itemAt(normalizeSteps([choice], undefined, sectors), 0)));
   }
   const uncheck = (name: string) => update(steps.filter((s) => !same(s.name, name)));
   /** "Excluir etapa" tira a etapa e, se foi digitada, também a opção dela; desmarcar só a tira do roteiro. */
@@ -110,7 +112,7 @@ export function RouteEditor({
   function move(from: number, to: number) {
     if (to < 0 || to >= steps.length || from === to) return;
     const next = [...steps];
-    next.splice(to, 0, next.splice(from, 1)[0]);
+    next.splice(to, 0, ...next.splice(from, 1));
     update(next);
   }
   const handle = (i: number, name: string): ButtonHTMLAttributes<HTMLButtonElement> => ({
@@ -136,7 +138,7 @@ export function RouteEditor({
     },
   });
   return (
-    <StepUnit.Provider value={unit}>
+    <StepUnit value={unit}>
       <div className="route-editor">
         <strong>{title}</strong>
         <div className="route-choices">
@@ -170,6 +172,6 @@ export function RouteEditor({
           ))}
         </ol>
       </div>
-    </StepUnit.Provider>
+    </StepUnit>
   );
 }

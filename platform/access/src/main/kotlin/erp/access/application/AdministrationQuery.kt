@@ -30,9 +30,7 @@ class AdministrationQuery(
     private val teams: TeamRepository,
     private val profiles: ProfileRepository,
     private val authorization: AuthorizationService,
-    private val audit: AuditLog,
     private val sectors: PlantSectors,
-    private val plants: PlantDirectory,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun view(actor: Actor, plant: PlantId): DirectoryView {
@@ -57,7 +55,16 @@ class AdministrationQuery(
         authorization.requireAdmin(actor, plant)
         return gate.person(plant, id)
     }
+}
 
+/** O histórico de acessos e operações da fábrica. */
+@Service
+class AccessHistoryQuery(
+    private val accounts: AccountRepository,
+    private val authorization: AuthorizationService,
+    private val audit: AuditLog,
+    private val plants: PlantDirectory,
+) {
     /**
      * Histórico de acessos e operações da fábrica (auditoria P4.7), só para o administrador, de quem fez ([person]) e do
      * período em dias da fábrica.

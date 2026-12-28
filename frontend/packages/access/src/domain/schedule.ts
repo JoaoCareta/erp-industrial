@@ -2,6 +2,7 @@ import type { components } from "@erp/shared/api/schema";
 import { counted } from "@erp/shared/domain/plural";
 import { formatDate } from "@erp/shared/format/dates";
 import { displayHours } from "@erp/shared/format/hours";
+import { itemAt } from "@erp/shared/domain/itemAt";
 
 export type Schedule = components["schemas"]["TeamSchedule"];
 type Shift = components["schemas"]["TeamShift"];
@@ -124,7 +125,7 @@ const shiftOf = ({ days, start, end, breakMinutes, breakStart }: ShiftRow): Shif
 
 const clock = (time: string) => time.slice(0, CLOCK_LENGTH);
 const minuteOf = (time: string) => {
-  const [hours, minutes] = time.split(":").map(Number);
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
   return hours * HOUR_MINUTES + minutes;
 };
 const minutesOf = (shift: Pick<ShiftRow, "start" | "end" | "breakMinutes">) =>
@@ -133,9 +134,9 @@ const minutesOf = (shift: Pick<ShiftRow, "start" | "end" | "breakMinutes">) =>
 /** `seg a sex`, `seg, qua e sex`, `sáb`: três ou mais dias seguidos viram "de ponta a ponta". */
 export function dayList(days: number[]): string {
   const sorted = inOrder(days);
-  const names = sorted.map((day) => weekDays[day - 1].name);
+  const names = sorted.map((day) => itemAt(weekDays, day - 1).name);
   const [first, last] = [names[0], names.at(-1)];
-  const span = Math.max(...sorted) - sorted[0] + 1;
+  const span = Math.max(...sorted) - Math.min(...sorted) + 1;
   if (sorted.length >= RUN_DAYS && span === sorted.length) return `${first} a ${last}`;
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${last}` : (first ?? "");
 }
@@ -156,11 +157,11 @@ export function scheduleSummary(schedule: Schedule | null | undefined): string[]
 
 /** A linha da trilha (`2026-12-07|1|12345 07:00 17:00 90 11:30,6 07:00 12:00 0`) por extenso. */
 export function scheduleHistory(text: string): string {
-  const [since, stations, list] = text.split("|");
+  const [since = "", stations, list] = text.split("|");
   const from = "desde " + formatDate(since);
   if (!list) return "sem horário " + from;
   const shifts = list.split(",").map((shift) => {
-    const [days, start, end, rest, breakStart] = shift.split(" ");
+    const [days = "", start = "", end = "", rest, breakStart] = shift.split(" ");
     const hours = shiftText({ days: Array.from(days, Number), start, end, breakMinutes: 0 });
     if (rest === "0") return hours + " sem intervalo";
     return hours + ` com ${rest} min de intervalo` + (breakStart ? ` às ${breakStart}` : "");

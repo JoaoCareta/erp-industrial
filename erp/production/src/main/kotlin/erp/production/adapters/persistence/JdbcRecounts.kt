@@ -1,35 +1,18 @@
 package erp.production.adapters.persistence
 
-import erp.production.api.Consumption
-import erp.production.api.OrderMaterial
-import erp.production.api.OrderOutput
-import erp.production.api.OrderPiece
-import erp.production.api.StageReport
-import erp.production.application.KitReceiptRepository
-import erp.production.application.NewOrder
-import erp.production.application.OrderRepository
 import erp.production.application.RecountRepository
-import erp.production.application.StageReports
 import erp.production.application.StoredRecount
 import erp.production.domain.KitRecount
-import erp.production.domain.ProductionOrder
-import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
-import erp.production.domain.StageCommand
-import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.pageCursor
-import erp.shared.kernel.plain
 import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
-import tools.jackson.databind.ObjectMapper
-import tools.jackson.module.kotlin.readValue
-import java.sql.ResultSet
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -59,7 +42,7 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
         val (sql, args) = FilteredQuery("select * from kit_correction_author where plant_id=?", plant.value)
             .and("order_id=?", order)
             .and("state=?", state?.key)
-            .andAll("(created_at,id)<(?,?)", after)
+            .before("created_at,id", after)
             .page("created_at desc,id desc", Page.SIZE + 1)
         val rows = db.query(sql, { row, n -> recount.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
         return Page.ofKeyed(rows) { stored, created -> listOf(created, stored.id) }

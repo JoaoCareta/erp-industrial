@@ -83,6 +83,14 @@ describe("lint do front", () => {
     }
   });
 
+  /** Falta em parte dos navegadores que o build aceita (Safari antes do 17.4): a tela ficaria em "Carregando…". */
+  it("reprova o AbortSignal.any e aceita o AbortSignal.timeout", async () => {
+    expect(
+      await rules("export const either = (a: AbortSignal, b: AbortSignal) => AbortSignal.any([a, b]);\n"),
+    ).toContain("no-restricted-properties");
+    expect(await rules("export const soon = () => AbortSignal.timeout(100);\n")).toEqual([]);
+  });
+
   it("não deixa comentário calar uma regra", async () => {
     const text =
       "// eslint-disable-next-line @typescript-eslint/no-magic-numbers\nexport const late = (days: number) => days > 7;\n";

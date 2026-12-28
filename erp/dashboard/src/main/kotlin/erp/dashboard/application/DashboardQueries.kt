@@ -191,15 +191,11 @@ class ManagementQuery(private val ledger: ManagementLedger, private val authoriz
     }
 }
 
-/** Situação atual da fábrica, composta pelas leituras publicadas de Planejamento, Produção e Terceirização. */
+/** As etapas do Kanban no Painel, recortadas pelo escopo de quem lê. */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-class CurrentSituation(
-    private val planning: PlanningQueries,
+class CurrentStages(
     private val stages: StageTotals,
-    private val outsourcing: PendingServices,
-    private val negativeStock: NegativeStock,
-    private val orders: ProductionOrders,
     private val clock: Clock,
     private val authorizer: Authorizer,
     private val locator: StageLocator,
@@ -213,7 +209,18 @@ class CurrentSituation(
         val sectors = locator.sectors(plant)
         return CurrentRows(clock.instant(), rows.mapNotNull { sectors.visibleColumn(it, panel, source) })
     }
+}
 
+/** Situação atual da fábrica, composta pelas leituras publicadas de Planejamento, Estoque e Terceirização. */
+@Service
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+class CurrentSituation(
+    private val planning: PlanningQueries,
+    private val outsourcing: PendingServices,
+    private val negativeStock: NegativeStock,
+    private val orders: ProductionOrders,
+    private val clock: Clock,
+) {
     fun assembly(group: GroupId, plant: PlantId): CurrentRows<AssemblyOption> =
         CurrentRows(clock.instant(), planning.assembly(group, plant))
 

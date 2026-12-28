@@ -20,3 +20,11 @@ A ficha do produto guardava tudo numa camada só: cada linha de peça trazia o r
 - A ficha do produto ganha um nível de indireção: o editor mostra o calculado (materiais, minutos e custo) do rascunho salvo, e a peça republicada lista os produtos desatualizados.
 - O "Usado em" do Estoque e a recusa de ciclo leem os insumos das fichas de subproduto e de peça, inclusive os congelados na versão do produto.
 - Testes que protegem a decisão: `ProductOfPartsTest#thePublicationFreezesThePartSheetsAndCalculatesTheKit()`, `ProductOfPartsFlowTest#theKitOfThePlanCostsTheSameByItsPartsAndInTheSimulation()`, `KitCostTest#theKitOfThePlanCostsFiveReaisAndFourteenCents()`, `CostRollupTest#theCostKeepsFullPrecisionUntilTheOutput()`, `PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods()`, `PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod()`, `PublishedBodyTest#theOldFormatWithRouteOnThePieceReadsTheSame()`, `PublishedBodyTest#theFormatByPartSheetsReadsTheSame()`, o `OutdatedProductsFlowTest`, o `ConversionFlowTest` e o `UsedInFlowTest`.
+
+## Justificativa na documentação
+
+As camadas e a regra do preço em uso são do cliente. A documentação sustenta a conta e o congelamento:
+
+- [Java: MathContext](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/MathContext.html): `DECIMAL128` tem 34 dígitos de precisão, o que deixa os níveis somarem sem arredondar no meio.
+- [Java: BigDecimal](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html): a divisão sem fim, como 1 por 3, lança exceção quando se pede o resultado exato; por isso o rateio da peça e do kit divide com um `MathContext`.
+- [MariaDB: tipo JSON](https://mariadb.com/docs/server/reference/data-types/string-data-types/json): o texto gravado é mantido como veio, e a ficha da peça congelada na versão do produto não muda com a tabela.

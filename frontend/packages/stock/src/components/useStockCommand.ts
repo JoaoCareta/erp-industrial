@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { unansweredText } from "@erp/shared/api/http";
 import { useIdempotentCommand, type Outcome } from "@erp/shared/commands/useIdempotentCommand";
 import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { sentence } from "@erp/shared/ui/entryValues";
@@ -15,7 +16,10 @@ function outcomeNotice(outcome: Outcome<Balance>): string {
         ? sentence(outcome.error.serverMessage)
         : "O estoque mudou ou o lançamento foi recusado. Confira o extrato atualizado.";
     case "unconfirmed":
-      return "Não foi possível confirmar o lançamento. Reenvie para verificar o resultado.";
+      return unansweredText(
+        outcome.error,
+        "Não foi possível confirmar o lançamento. Reenvie para verificar o resultado.",
+      );
     default:
       return "";
   }

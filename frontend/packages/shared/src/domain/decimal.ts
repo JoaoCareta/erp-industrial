@@ -43,7 +43,7 @@ export function parsePositiveDecimal(input: string, places = TYPED_DIGITS): stri
 /** O número digitado está bem formado, mas tem mais de [places] casas. */
 export const hasExtraPlaces = (input: string, places = TYPED_DIGITS) => {
   const text = canonical(input);
-  return NUMBER.test(text) && text.split(".")[1].length > places;
+  return NUMBER.test(text) && (text.split(".")[1] ?? "").length > places;
 };
 
 /** A recusa de um decimal fora do formato: a de casas a mais, como a do servidor, ou [otherwise]. */
@@ -57,9 +57,9 @@ export const decimalRefusal = (input: string, otherwise: string, places = TYPED_
  */
 export function typedDecimal(text: string, places = TYPED_DIGITS): string {
   const negative = text.startsWith("-");
-  const [whole, fraction = ""] = text.replace(/^-/, "").split(".");
+  const [whole = "", fraction = ""] = text.replace(/^-/, "").split(".");
   if (fraction.length <= places) return text;
-  const units = BigInt(whole + fraction.slice(0, places)) + (fraction[places] >= "5" ? 1n : 0n);
+  const units = BigInt(whole + fraction.slice(0, places)) + (fraction.charAt(places) >= "5" ? 1n : 0n);
   const digits = units.toString().padStart(places + 1, "0");
   const rest = digits.slice(-places);
   let end = places;

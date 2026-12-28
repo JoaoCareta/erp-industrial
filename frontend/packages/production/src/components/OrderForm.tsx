@@ -64,7 +64,7 @@ export function OrderForm({ published, start, save }: Readonly<Props>) {
   const outputUnit = selected?.outputUnitCode;
   const refused = refusals(choice, outputUnit ?? "unidades", tried);
   const ids = { product: errorId + "product", quantity: errorId + "quantity" };
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (selected && validLot(quantity))
       return save(

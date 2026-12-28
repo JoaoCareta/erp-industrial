@@ -21,3 +21,11 @@ O [ADR 0008](0008-dinheiro-com-duas-casas.md) limitou o dinheiro a duas casas. O
 - O coeficiente que precisava de mais casas (0,13333 placa por kit) perde precisão ao ser digitado de novo; a ficha publicada antes continua valendo até a próxima versão. A placa do corte segue exata, porque é contada pelas peças por placa, não digitada.
 - Abrir uma ficha antiga no editor e salvar sem mexer grava os números arredondados.
 - Testes que protegem a decisão: `KernelValuesTest#typedDecimalsTakeAtMostTwoPlaces()`, `SheetTest#whatIsTypedInTheSheetTakesAtMostTwoPlaces()`, `PartSheetTest#whatIsTypedInThePartSheetTakesAtMostTwoPlaces()`, `SubproductSheetTest#whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces()`, `ConversionTest#aRoutedLineBecomesAPartSheetWithTheMinutesPerPiece()`, `EngineeringTest#aDraftTakesTwoPlacesAndFourInTheMaterialQuantity()`, `PartSheetFlowTest#aPartSheetTakesTwoPlacesAndFourInTheQuantityPerPiece()`, `SubproductSheetFlowTest#aSubproductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit()`, `StockTest#checksPrecisionUnitAndHistoricalCatalog()`, `ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToTwoPlaces()` e, na tela, `shared.test.tsx › o valor salvo ou calculado com mais casas abre no campo arredondado meio para cima`.
+
+## Justificativa na documentação
+
+As duas casas no que se digita são regra do cliente. A documentação sustenta como o sistema a cumpre:
+
+- [Java: BigDecimal](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html): a escala, quando positiva, é o número de casas à direita da vírgula. É o que `fitsTyped()` confere, sem passar por ponto flutuante.
+- [Java: RoundingMode](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/RoundingMode.html): `HALF_UP` arredonda ao vizinho mais próximo e, no empate, para cima, como `roundedTyped()` faz ao abrir o valor antigo.
+- [MDN: validação de formulário](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Constraint_validation): a validação no navegador não dispensa a do servidor, e as duas devem ser coerentes. Por isso o corte ao digitar tem a mesma recusa na API.

@@ -122,9 +122,9 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   const { received, remaining, lost = 0, checkable } = balance.value;
   const limits = { lot: received + remaining + lost, checkable };
   const corrections = history.items;
-  const open = (v: Record<string, string>) => openDivergence(corrections, v.receipt);
-  const refusal = (v: Record<string, string>) =>
-    recountRefusal(receipts, limits, { receipt: v.receipt, counted: v.counted }, open(v));
+  const open = (v: Record<string, string>) => openDivergence(corrections, v.receipt ?? "");
+  const typed = ({ receipt = "", counted = "" }: Record<string, string>) => ({ receipt, counted });
+  const refusal = (v: Record<string, string>) => recountRefusal(receipts, limits, typed(v), open(v));
   return (
     <details className="action-disclosure no-print">
       <summary>Corrigir conferência</summary>
@@ -143,9 +143,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },
           { name: "reason", label: "Motivo da correção", maxLength: 500 },
         ]}
-        preview={(v) =>
-          refusal(v) || recountPreview(receipts, available, { receipt: v.receipt, counted: v.counted }, open(v))
-        }
+        preview={(v) => refusal(v) || recountPreview(receipts, available, typed(v), open(v))}
         capture={(v) => (refusal(v) ? null : v)}
         blocked={(v) => !!refusal(v)}
         submit={(key, v) => {

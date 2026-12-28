@@ -8,7 +8,6 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.UUID
 
 /**
  * Exige as ações informadas na fábrica da rota `{plant}` antes de executar o handler.

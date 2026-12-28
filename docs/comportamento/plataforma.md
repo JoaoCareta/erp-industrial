@@ -27,9 +27,9 @@ Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`
 
 | Rota | Autorização | O que faz e regras | Prova |
 |---|---|---|---|
-| `GET /api/ready` | pública (`@PublicRoute`, em `PUBLIC_ROUTES`, `permitAll`) | Responde `{"ready": true}` com 200 quando todo módulo do Flyway carregado (plataforma, ERP e, com `ERP_DEMO=true`, demonstração) tem ao menos uma migração aplicada e nenhuma falhada **e** o diretório de identidades está configurado (`ERP_DIRECTORY_BASE`, `ERP_DIRECTORY_CLIENT` e `ERP_DIRECTORY_SECRET` não vazios, sem contatar o Keycloak); senão `{"ready": false}` com 503. Não detalha o estado interno. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory()`, `ReadinessTest#notReadyWithAFailedMigration()`, `ReadinessTest#notReadyWhileAnyModuleLacksMigrations()`, `EngineeringTest#httpErrorsAndReadiness()` |
+| `GET /api/ready` | pública (`@PublicRoute`, em `PUBLIC_ROUTES`, `permitAll`) | Responde `{"ready": true}` com 200 quando todo módulo do Flyway carregado (plataforma, ERP e, com `ERP_DEMO=true`, demonstração) tem ao menos uma migração aplicada e nenhuma falhada, o diretório de identidades está configurado (`ERP_DIRECTORY_BASE`, `ERP_DIRECTORY_CLIENT` e `ERP_DIRECTORY_SECRET` não vazios, sem contatar o Keycloak) **e** o banco responde a um `select 1` pelo pool da API em até 2 s; senão `{"ready": false}` com 503. As migrações são lidas uma vez, ao fim da partida, e o pedido não abre conexão nova; a migração de uma versão mais nova que falhou não conta, para a volta à versão anterior ficar pronta. Não detalha o estado interno. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory()`, `ReadinessTest#notReadyWithAFailedMigration()`, `ReadinessTest#notReadyWhileAnyModuleLacksMigrations()`, `ReadinessTest#aFailedMigrationOfANewerVersionDoesNotCount()`, `ReadinessTest#notReadyWhileTheDatabaseDoesNotAnswer()`, `ReadinessFlowTest#askingForReadinessOpensNoConnection()`, `ReadinessFlowTest#withTheDatabaseDownTheAnswerIsNotReadyAndQuick()`, `ReadinessFlowTest#aNewerMigrationThatFailedDoesNotHoldTheRollback()`, `DatabaseProbeTest#aPoolWithoutConnectionsAnswersNoWithoutWaitingForIt()`, `EngineeringTest#httpErrorsAndReadiness()` |
 | `GET /api/ready/detail` | conta autenticada (`@SignedInRoute`); sem token 401 | Devolve `{"migrations": <total de migrações aplicadas sem falha em todos os módulos>, "directoryConfigured": <bool>}`. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `EngineeringTest#httpErrorsAndReadiness()` |
-| `* /error` | conta autenticada (fora de `PUBLIC_ROUTES`); sem token 401 | Rota do Spring (`BasicErrorController`) para onde o servidor desvia um erro não tratado: responde com o status do erro e sem a mensagem da exceção (`server.error.include-message=never`). Nenhuma tela a chama. | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
+| `* /error` | conta autenticada (fora de `PUBLIC_ROUTES`); sem token 401 | Rota do Spring (`BasicErrorController`) para onde o servidor desvia um erro não tratado: responde com o status do erro e sem a mensagem da exceção (`spring.web.error.include-message=never`). Nenhuma tela a chama. | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
 
 ## Regras de negócio
 
@@ -38,7 +38,7 @@ Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
 | API sem sessão, sem CSRF; só `PUBLIC_ROUTES` (`/api/ready`, `/api/tenant`) abrem sem token; o resto exige JWT. | 401 sem corpo | `EngineeringTest#httpErrorsAndReadiness()`, `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
-| O 401 responde só `WWW-Authenticate: Bearer`, sem o endereço de metadados do host interno (auditoria P2.5). | 401, cabeçalho `Bearer` | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
+| O 401 responde só `WWW-Authenticate: Bearer`, sem o endereço de metadados do host interno (auditoria P2.5). O próprio endereço (`/.well-known/oauth-protected-resource`), que o Spring Security 7 publicaria sem token, responde o mesmo 401. | 401, cabeçalho `Bearer` | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()`, `PlatformCharacterizationTest#theProtectedResourceMetadataStaysClosed()` |
 | Toda rota declara a autorização (`@RequiresAction`, chamada ao `Authorizer`, `@SignedInRoute` ou `@PublicRoute`); as rotas `@PublicRoute` são exatamente `PUBLIC_ROUTES`. | falha de arquitetura | `BoundariesTest#everyRouteDeclaresItsAuthorization()` |
 | O emissor do token escolhe o validador a cada requisição (`TenantAuthentication`): emissor desconhecido ou de cliente suspenso é recusado antes da assinatura. | 401 (`InvalidBearerTokenException` "Emissor não aceito") | `TenantIsolationTest#onlyIssuersOfActiveClientsAreAccepted()` |
 | O validador exige o emissor exato, a assinatura do JWKS daquele realm e a audiência `erp-api`; token sem audiência é recusado. | 401 | `TenantIsolationTest#onlyTokensIssuedForTheErpApiAreAccepted()` |
@@ -55,9 +55,10 @@ Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`
 | `DomainError.Conflict` (`conflict`, `ensureNoConflict`) vira 409 com a mensagem. | 409 | `UserAdministrationTest#anAdministratorCannotResetAnotherAdministratorsPassword()` |
 | `DomainError.Unavailable` vira 503 com a mensagem. | 503 | `FoundationRulesTest#unavailableDependencyAnswers503WithMessage()` |
 | `DomainError.Forbidden` vira 403 **sem corpo**: a negativa não revela se a unidade, o recurso ou a ação existem. | 403 vazio | `JourneyTest#sectorAndSuspension()` |
-| `IllegalArgumentException`, `HttpMessageNotReadableException` e `MethodArgumentTypeMismatchException` viram 400 com a mensagem fixa, sem o texto da biblioteca (auditoria 2.16 e 3.7). | 400 "Dados inválidos." | `WebErrorsTest#malformedInputGetsAFixedMessage()` |
-| `server.error.include-message=never`: erros não tratados não expõem a mensagem. | 500 sem mensagem | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
-| Na tela, a leitura (`GET`) espera a resposta por até 30 s, mais do que os 25 s da espera longa do painel: passou disso, ela falha e a tela oferece "Tentar novamente" (achado 6 do manual). A gravação não tem limite, porque sem a resposta não se saberia se ela valeu. | "O servidor demorou a responder. Tente novamente." | `shared.test.tsx › a leitura sem resposta falha no limite; a gravação e a leitura que a tela largou, não` |
+| `IllegalArgumentException`, `HttpMessageNotReadableException`, `MethodArgumentTypeMismatchException` e `BindException` (o filtro malformado de uma rota que os recebe num objeto) viram 400 com a mensagem fixa, sem o texto da biblioteca (auditoria 2.16 e 3.7). | 400 "Dados inválidos." | `WebErrorsTest#malformedInputGetsAFixedMessage()`, `EntryIntegrityTest#malformedFiltersGetTheSameFixedMessage()` |
+| `spring.web.error.include-message=never`: erros não tratados não expõem a mensagem. | 500 sem mensagem | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
+| Data na URL só no formato do contrato (`2026-02-01`), qualquer que seja o idioma do navegador (`spring.mvc.format.date=iso`). | 400 "Dados inválidos." | `PlatformCharacterizationTest#datesInTheUrlAreIsoWhateverTheBrowserLanguage()` |
+| Na tela, a leitura (`GET`) espera a resposta por até 30 s, mais do que os 25 s da espera longa do painel: passou disso, ela falha e a tela oferece "Tentar novamente" (achado 6 do manual). A gravação não tem limite depois de enviada, porque sem a resposta não se saberia se ela valeu; a espera do login, antes do envio, tem 30 s. | "O servidor demorou a responder. Tente novamente."; "Sem conexão com o servidor: nada foi enviado agora. Tente de novo." | `shared.test.tsx › a leitura sem resposta falha no limite; a gravação e a leitura que a tela largou, não`, `shared.test.tsx › a espera pelo login tem limite: a leitura falha e a gravação, antes do envio, diz que nada foi enviado` |
 
 ### Entradas e valores do kernel (`shared/kernel`)
 
@@ -82,6 +83,7 @@ Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`
 |---|---|---|
 | Página de no máximo 100 itens; `next` é o cursor da última linha mostrada (chaves separadas por `~`) e é nulo na última página. | — | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()` |
 | `pageCursor`: cursor com outro número de partes ou que não converte. | 400 "Página inválida" | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()`, `UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone()` |
+| A página seguinte (`FilteredQuery.before`) limita também a primeira coluna da ordem, além da comparação da tupla: o MariaDB não usa a tupla para achar a faixa no índice. | — | `FilteredQueryTest#thePositionAfterThePreviousPageAlsoLimitsTheFirstColumn()`, `PagedReadsTest#salesWithTheSameDateAndTimeAreReadOnceAndByTheIndex()` |
 | `Search.of`: texto limpo, vazio vira nulo, até 100 caracteres; `Search.contains` escapa `%`, `_` e `\`; `Search.like` compara no banco sem caixa nem acento (`collate utf8mb4_unicode_ci`), nas buscas de Compras, Vendas, Terceiros e Pessoas (Terceiro dia, T1-08). | 400 "Busque com até 100 caracteres" | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
 | `IN_CHUNK`: listas `in (...)` em lotes de 500 parâmetros. | — | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
 
@@ -123,6 +125,7 @@ O corte do ADR 0011 (linhas de base da plataforma e do ERP aplicadas sobre o ban
 |---|---|---|
 | Nenhuma consulta passa de 30 s (`connection-init-sql=set session max_statement_time=30`, auditoria P5.3). | erro do banco | `QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds()` |
 | Pool de 10 conexões (`hikari.maximum-pool-size`); o Painel usa no máximo 3, e quem espera a vaga não segura conexão. | 503 "Painel ocupado; tente de novo em instantes" | `ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp()`; `ReportGateTest#whoWaitsForASlotHoldsNoConnection()` |
+| A transação de dentro (`REQUIRES_NEW`: auditoria da negativa, reserva automática de peças) usa um pool só dela, de 2 conexões, com a mesma configuração: o pool principal ocupado não a segura. Ela não abre outra transação ([ADR 0031](../adr/0031-transacao-de-dentro-com-pool-proprio.md)). | 500 "A transação de dentro não abre outra transação (ADR 0031)" (`IllegalStateException`) | `NestedPoolTest#simultaneousDenialsAnswerAndAreAudited()`, `NestedPoolTest#theAutomaticReservationRunsWithTheMainPoolTaken()`, `NestedPoolTest#theInnerTransactionNeverOpensAnother()`, `NestedPoolSettingsTest#bothPoolsShareTheSettingsAndCloseTogether()` |
 | Isolamento padrão `READ_COMMITTED`: quem esperou uma trava vê o commit anterior. | — | `PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData()` |
 | `one(...)` exige exatamente um valor/linha; nulo é invariante quebrada (o projeto não usa `!!`). | 500 "Consulta sem valor: …" (`IllegalStateException`); com o `RowMapper`, nenhuma ou mais de uma linha também falha | `PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow()` |
 | `Clock` da aplicação em UTC (`Application.clock()`), substituível nos testes. | — | `FoundationRulesTest#applicationClockIsUtc()` |
@@ -154,12 +157,13 @@ Chaves de `application.properties` e variáveis lidas pela plataforma:
 |---|---|---|
 | `spring.datasource.url`, `.username`, `.password` | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexão da API. |
 | `spring.datasource.hikari.transaction-isolation` | `TRANSACTION_READ_COMMITTED` | Isolamento padrão. |
-| `spring.datasource.hikari.maximum-pool-size` | `10` | Tamanho do pool. |
+| `spring.datasource.hikari.maximum-pool-size` | `10` | Tamanho do pool principal; o da transação de dentro tem 2. |
 | `spring.datasource.hikari.connection-init-sql` | `set session max_statement_time=30` | Teto de 30 s por consulta. |
 | `spring.flyway.locations` | `classpath:db/platform` | Base da configuração; `Migrations` deriva um Flyway por módulo. |
 | `spring.flyway.placeholders.issuer`, `.jwks` | `OIDC_ISSUER`, `OIDC_JWKS` | Linhas de `tenant` gravadas pela demonstração. |
 | `spring.flyway.url`, `.user`, `.password` | `DB_URL`, `DB_MIGRATE_USER:${DB_USER}`, `DB_MIGRATE_PASSWORD:${DB_PASSWORD}` | Conta separada das migrações (P4.1). |
-| `server.error.include-message` | `never` | Sem mensagem em erros não tratados. |
+| `spring.web.error.include-message` | `never` | Sem mensagem em erros não tratados. |
+| `spring.mvc.format.date` | `iso` | Data da URL só em `aaaa-mm-dd`. |
 | `server.tomcat.max-swallow-size` | `1MB` | Corpo recusado não é lido além disto. |
 | `server.forward-headers-strategy` | `native` | IP do cliente pelo `X-Forwarded-For` do proxy local. |
 | `ERP_DEMO` | `false` por padrão | Liga o módulo `demo` das migrações. |

@@ -54,8 +54,8 @@ class JdbcMaintenance(private val db: JdbcTemplate) : MaintenanceRepository {
             range.from,
             range.until,
         ).andAll("m.sector_id in (${sectors.orEmpty().joinToString(",") { "?" }})", sectors?.toList())
-            .andAll(
-                "(m.event_date,m.sequence_id)<(?,?)",
+            .before(
+                "m.event_date,m.sequence_id",
                 pageCursor(cursor, CURSOR_FIELDS) { (day, sequence) -> listOf(LocalDate.parse(day), sequence.toLong()) },
             ).page("m.event_date desc,m.sequence_id desc", Page.SIZE + 1)
         val rows = db.query(

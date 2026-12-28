@@ -16,7 +16,7 @@ const Latest = createContext<Scope | null>(null);
 export function LastAction({ children }: Readonly<{ children: ReactNode }>) {
   const [latest, setLatest] = useState("");
   const scope = useMemo(() => ({ claim: setLatest, shown: (id: string) => latest === "" || latest === id }), [latest]);
-  return <Latest.Provider value={scope}>{children}</Latest.Provider>;
+  return <Latest value={scope}>{children}</Latest>;
 }
 
 /**
@@ -47,11 +47,14 @@ export function EntryArea({ open, children }: Readonly<{ open: boolean; children
   const scope = useMemo(() => ({ claim: take, shown: () => shown }), [take, shown]);
   const report = useCallback((message: string) => setLast({ open, message }), [open]);
   if (last.open !== open) setLast({ open, message: open ? "" : last.message });
-  if (open)
-    return (
-      <Latest.Provider value={scope}>
-        <Reported.Provider value={report}>{children}</Reported.Provider>
-      </Latest.Provider>
-    );
-  return last.message && action.shown ? <StatusLine>{last.message}</StatusLine> : null;
+  return (
+    <>
+      {open && (
+        <Latest value={scope}>
+          <Reported value={report}>{children}</Reported>
+        </Latest>
+      )}
+      <StatusLine>{open ? "" : action.visible(last.message)}</StatusLine>
+    </>
+  );
 }

@@ -177,7 +177,8 @@ export function historyTarget(target: string, names: HistoryNames, action = ""):
   // O servidor codifica o "/" e o "%" do nome num trecho do alvo (`auditSegment`): o nome sai inteiro (revalidação R2AN01).
   const parts = target.split("/").map((part) => part.replace(/%(25|2F)/g, (code) => (code === "%25" ? "%" : "/")));
   const own = parts[0] === names.plant ? parts.slice(1) : parts;
-  if (own[0] === "catalog") return catalogKinds[own[1]] ?? own[1];
+  const [area, kind = ""] = own;
+  if (area === "catalog") return catalogKinds[kind] ?? kind;
   const money = moneyTargets.has(action);
   const shownParts = own
     .map((part) => (money && MONEY_CHANGE.test(part) ? moneyChange(part) : phrase(part, names)))

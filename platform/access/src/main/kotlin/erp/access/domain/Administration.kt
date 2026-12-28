@@ -23,7 +23,7 @@ import java.util.UUID
 fun personId(group: GroupId, requestKey: UUID): UUID = UUID.nameUUIDFromBytes("person:${group.value}:$requestKey".toByteArray())
 
 /** Ficha de pessoa enviada pela administração. `login` nulo numa edição mantém o login atual. */
-class PersonInput(
+data class PersonInput(
     val name: String,
     val login: String? = null,
     val administrator: Boolean = false,
@@ -35,6 +35,9 @@ class PersonInput(
     val profileId: UUID? = null,
     val email: String? = null,
 ) {
+    /** Sem a senha temporária, que o texto gerado pela `data class` mostraria. */
+    override fun toString() = "PersonInput(id=$id)"
+
     val trimmedName get() = Text.clean(name)
     val trimmedLogin get() = login?.trim().orEmpty()
 

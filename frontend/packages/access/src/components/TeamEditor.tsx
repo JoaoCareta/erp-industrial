@@ -125,7 +125,7 @@ export function TeamEditor({
     if (tries) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [tries]);
   const sectorProblem = tried && !sector ? "Escolha o setor da equipe." : "";
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     if (nameProblem(formText(data, "name"), TEAM) || !sector || schedule.refused) {

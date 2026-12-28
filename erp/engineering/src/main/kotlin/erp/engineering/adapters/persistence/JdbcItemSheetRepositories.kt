@@ -29,7 +29,7 @@ import java.util.UUID
  * classes do domínio não declaram; o corpo sem `kind` é de ficha de produto, como todos os gravados antes da composição. As
  * leituras da publicação ficam nos cadastros do tipo [ownerKind] que atendem hoje a [owner], condição sobre `i`.
  */
-abstract class JdbcItemSheetRepository<S : Any, P : Any>(
+open class JdbcItemSheetRepository<S : Any, P : Any>(
     protected val db: JdbcTemplate,
     private val json: ObjectMapper,
     sheet: Class<S>,

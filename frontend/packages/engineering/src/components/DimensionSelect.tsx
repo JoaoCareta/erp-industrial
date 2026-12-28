@@ -2,7 +2,7 @@ import React from "react";
 import { Refusable } from "./Refusable";
 import { dimensions, knownDimension } from "../domain/catalog";
 
-const labelOf = (dimension: string) => dimension[0].toUpperCase() + dimension.slice(1);
+const labelOf = (dimension: string) => dimension.charAt(0).toUpperCase() + dimension.slice(1);
 
 /**
  * A grandeza da unidade, com a mesma lista no cadastro e no cadastro rápido (achado 5 do manual). A que foi gravada como texto livre,

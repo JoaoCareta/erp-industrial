@@ -6,6 +6,7 @@ import { toJson } from "../packages/shared/src/api/http";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { pickSheet } from "./support/pickSheet";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { settled } from "./support/settled";
 
 const item = (id: string, code: string, name: string, more: object = {}) => ({
   id,
@@ -150,11 +151,13 @@ test("a quantidade inválida não sai da tela e a recusa diz de qual peça é; c
   const form = await screen.findByRole("form", { name: "Converter para fichas de peça" });
   const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por unidade" });
   fireEvent.click(within(chaletPart).getByRole("button", { name: "Adicionar insumo" }));
+  fireEvent.change(within(chaletPart).getByLabelText("Insumo da peça"), { target: { value: "COLA" } });
+  fireEvent.click(within(chaletPart).getByRole("button", { name: "COLA · Cola" }));
   fireEvent.change(within(chaletPart).getByLabelText("Quantidade por peça", { exact: true }), {
     target: { value: "0" },
   });
   await act(async () => {
-    fireEvent.submit(form);
+    fireEvent.click(within(form).getByRole("button", { name: "Criar rascunhos" }));
   });
   expect(write).not.toHaveBeenCalled();
   expect(
@@ -167,6 +170,7 @@ test("a quantidade inválida não sai da tela e a recusa diz de qual peça é; c
   fireEvent.click(within(form).getByRole("button", { name: "Cancelar conversão" }));
   expect(screen.queryByRole("form", { name: "Converter para fichas de peça" })).toBeNull();
   expect(button("Editar composição")).toBeTruthy();
+  await settled();
 });
 
 test("só converte a última versão do formato antigo, e só quem edita fichas", async () => {

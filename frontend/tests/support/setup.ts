@@ -8,6 +8,12 @@ import { afterEach, vi } from "vitest";
  */
 configure({ asyncUtilTimeout: 5000 });
 
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+/** O React só confere o `act` com isto ligado; a Testing Library liga e desliga em volta das próprias esperas. */
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
 /** O jsdom ainda não abre `<dialog>` como janela modal. */
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
@@ -27,5 +33,6 @@ afterEach(() => {
   localStorage.clear();
   window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });

@@ -198,7 +198,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
           }}
         />
       )}
-      {notice && <StatusLine>{notice}</StatusLine>}
+      <StatusLine>{notice}</StatusLine>
     </section>
   );
 }

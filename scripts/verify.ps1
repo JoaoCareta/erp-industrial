@@ -5,6 +5,8 @@ if ($Update -and $Stage -ne 'Portraits') { throw '-Update só vale com -Stage Po
 # Estágio rápido, sem Docker: estilo, arquitetura, regras de domínio, scripts e front. Roda antes de cada push.
 if ($Stage -eq 'Fast') {
     Get-ChildItem scripts/test_*.py | ForEach-Object { python $_.FullName }
+    # ADR 0030: os tópicos da documentação oficial que a mudança usa, no formato que a descrição do PR pede.
+    python scripts/documentation.py --base $(if ($Base) { $Base } else { 'origin/master' })
     # Ruff fixado por hash num venv próprio: o que o Sonar acusaria nos scripts cai aqui, antes do merge.
     $lintVenv = Join-Path (Get-Location).Path 'build/lint-python'
     $lintPython = Join-Path $lintVenv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })

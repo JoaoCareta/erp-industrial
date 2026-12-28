@@ -20,3 +20,10 @@ O [ADR 0016](0016-campo-digitado-com-duas-casas.md) limitou todo decimal digitad
 - A recusa tem dois textos: "Informe no máximo 2 casas decimais" no resto da ficha e "Informe no máximo 4 casas decimais" na quantidade de matéria-prima.
 - A ficha publicada antes com duas casas continua igual; a que tinha mais de quatro (antiga, de seis casas) abre arredondada a quatro e grava o arredondado antes de publicar.
 - Testes que protegem a decisão: `KernelValuesTest#sheetQuantitiesTakeAtMostFourPlaces()`, `SheetTest#theMaterialOfTheSheetTakesFourPlaces()`, `PartSheetTest#theQuantityPerPieceTakesFourPlaces()`, `SubproductSheetTest#theQuantityPerUnitTakesFourPlaces()`, `ConversionTest#aRoutedLineBecomesAPartSheetWithTheMinutesPerPiece()`, `EngineeringTest#aDraftTakesTwoPlacesAndFourInTheMaterialQuantity()`, `PartSheetFlowTest#aPartSheetTakesTwoPlacesAndFourInTheQuantityPerPiece()`, `SubproductSheetFlowTest#aSubproductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit()` e, na tela, `shared.test.tsx › a quantidade de matéria-prima da ficha aceita quatro casas e recusa a quinta`, `decimal-input.test.tsx › o campo da quantidade de matéria-prima da ficha corta a 5ª casa` e `engineering-draft.test.tsx › o rascunho com a quantidade de material em quatro casas retomado e publicado não grava de novo`.
+
+## Justificativa na documentação
+
+As quatro casas na matéria-prima da ficha são regra do cliente. A documentação sustenta como o sistema a cumpre:
+
+- [Java: BigDecimal](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html): a escala diz quantas casas o número tem, e cada campo pode ter a sua. `requireSheetQuantity()` confere quatro, e `requireTyped()`, duas.
+- [MariaDB: DECIMAL](https://mariadb.com/docs/server/reference/data-types/numeric-data-types/decimal): a coluna guarda um número exato com as casas declaradas. O razão tem seis (`decimal(18,6)`), então 0,0037 entra sem perda.

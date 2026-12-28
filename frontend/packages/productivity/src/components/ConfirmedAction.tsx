@@ -1,6 +1,6 @@
 import React, { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { sentence } from "@erp/shared/ui/entryValues";
@@ -22,7 +22,7 @@ type Props = {
 const failureOf = (e: unknown) =>
   e instanceof ApiError && e.refused
     ? "Operação recusada. " + sentence(refusalDetail(e, "Confira sua permissão"))
-    : "Sem confirmação do servidor. Tente de novo.";
+    : unansweredText(e, "Sem confirmação do servidor. Tente de novo.");
 
 /** Botão que pede confirmação antes de estornar ou excluir; a recusa do servidor fica junto dele. */
 export function ConfirmedAction({ label, of, title, confirm, cancel, children, act, done }: Readonly<Props>) {
@@ -52,7 +52,7 @@ export function ConfirmedAction({ label, of, title, confirm, cancel, children, a
       >
         {label}
       </button>
-      {failure && <StatusLine refusal>{failure}</StatusLine>}
+      <StatusLine refusal={failure !== ""}>{failure}</StatusLine>
       {/* Fora da lista, que dá aos botões das linhas a aparência de link. */}
       {confirming &&
         createPortal(

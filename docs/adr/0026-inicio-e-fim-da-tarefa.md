@@ -43,3 +43,11 @@ O turno da equipe guardava entrada, saída e os minutos do intervalo, sem a hora
   - Na tela da etapa, o "até agora" é o relógio da parede no mesmo dia; o início de outro dia mostra só a data e a hora, sem o tempo correndo.
 - Quem aponta com o login de outra pessoa tem o tempo na conta dela, como no 0024.
 - Protegem a decisão: `WorkedTimeTest` e `StageStartsTest` (regra), `TeamScheduleTest` e `PortContractTest` (trechos), `ProductionOrderTest`, `CommandRacesTest` e `PeopleProductivityFlowTest` (fluxos e corridas), `kanban.test.tsx` e `productivity-people.test.tsx` (telas).
+
+## Justificativa na documentação
+
+O início por pessoa e o tempo só no horário da equipe são regras do cliente. A documentação sustenta a conta:
+
+- [Java: ZoneId](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/ZoneId.html): define as regras que convertem um instante em data e hora locais. O início e o apontamento chegam em UTC, e o corte pelos turnos é feito na hora da fábrica.
+- [Java: LocalDate](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/LocalDate.html): data sem hora nem fuso, a chave dos turnos de cada dia da fábrica.
+- [RFC 7519, seção 4.1.2](https://www.rfc-editor.org/rfc/rfc7519.html): o `sub` identifica o titular do token no emissor, e é por ele que o início aberto é da própria conta.

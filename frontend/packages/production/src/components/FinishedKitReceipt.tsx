@@ -1,6 +1,6 @@
 import { integerFormat, kits } from "@erp/shared/format/quantity";
 import React, { useState, type ReactNode } from "react";
-import { refusalDetail } from "@erp/shared/api/http";
+import { refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -137,7 +137,8 @@ export function FinishedKitReceipt({
       balance.refresh();
       const refused = intent.quantity ? "Entrada recusada. " : "Perda recusada. ";
       setMessage(refused + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));
-    } else if (outcome.status === "unconfirmed") setMessage("Reenvie a mesma conferência para confirmar a entrada.");
+    } else if (outcome.status === "unconfirmed")
+      setMessage(unansweredText(outcome.error, "Reenvie a mesma conferência para confirmar a entrada."));
   }
   const totals = balance.value;
   return (

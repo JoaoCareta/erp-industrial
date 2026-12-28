@@ -2,7 +2,7 @@
 
 Receita em sete passos, na ordem em que as dependências apontam: do domínio para fora. O exemplo é a feature de **perfis de acesso** (V57, commit `558dbd3`), no contexto Access. Troque `access` pelo contexto da sua feature.
 
-Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.md)). Cada contexto tem dois módulos do Gradle, `erp/<contexto>-api` e `erp/<contexto>` (o acesso fica em `platform/access-api` e `platform/access`), e um pacote do npm, `frontend/packages/<contexto>` ([ADR 0012](adr/0012-modulos-por-contexto.md)). Rode só o módulo com `./gradlew :erp:<contexto>:test`.
+Antes do primeiro passo, leia a página oficial de cada tópico que a feature vai usar, pelo [sumário](documentacao.md) ([ADR 0030](adr/0030-documentacao-oficial-em-cada-mudanca.md)). Depois, comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.md)). Cada contexto tem dois módulos do Gradle, `erp/<contexto>-api` e `erp/<contexto>` (o acesso fica em `platform/access-api` e `platform/access`), e um pacote do npm, `frontend/packages/<contexto>` ([ADR 0012](adr/0012-modulos-por-contexto.md)). Rode só o módulo com `./gradlew :erp:<contexto>:test`.
 
 Em qualquer passo, nada cala o lint: nenhum `@Suppress` do detekt ou do ktlint (`BoundariesTest.lintIsNeverSilenced`), nenhum comentário do SonarCloud (`sonarIsNeverSilenced` no `scripts/test_code_rules.py`) e nenhum `eslint-disable` (`noInlineConfig`). Uma regra que atrapalha é revista por um ADR, nunca calada no arquivo.
 
@@ -59,9 +59,10 @@ Em qualquer passo, nada cala o lint: nenhum `@Suppress` do detekt ou do ktlint (
 ## 7. Documentação
 
 - **Termo novo em `docs/glossario.md`**, com o nome da tela, o nome do código e o contexto dono.
-- Dependência nova em `docs/versoes.md`.
+- Dependência nova em `docs/versoes.md`, e cada API nova com o seu tópico em `docs/documentacao.md`.
+- `python scripts/documentation.py --base origin/master` lista os tópicos que a mudança usa; cada um vai para "Documentação consultada", na descrição do PR, com o que a página confirmou.
 - KDoc/TSDoc nas regras não óbvias, colado na declaração que descreve: seguido de linha em branco ou de outro KDoc, `BoundariesTest.docsSitOnTheirDeclaration` reprova. O teste novo entra depois do KDoc do vizinho, nunca entre o KDoc e o teste dele.
-- ADR em `docs/adr/` se a feature tomou uma decisão de arquitetura.
+- ADR em `docs/adr/` se a feature tomou uma decisão de arquitetura, com a seção "Justificativa na documentação" ([formato](adr/README.md#formato)); `scripts/documentation.py` reprova o ADR sem ela.
 - **Mapa de comportamento e retratos no mesmo PR.** Tela, botão, rota ou permissão nova ganha a linha em `docs/comportamento/<contexto>.md`, com o teste que a prova; `python scripts/behavior_map.py` reprova lacuna. Depois dos estágios que rodou, `./scripts/verify.ps1 -Stage Portraits -Update` regenera de uma vez os três retratos (sistema, HTTP e telas), o inventário de testes, o grafo e o mapa: rota e fato novos ganham a linha no arquivo do contexto dono, com `**a descrever**` e `**sem prova**` para você preencher, e permissão e página novas saem listadas. Quem implementa só revisa a diferença no PR. O retrato HTTP traz quantos comandos SQL cada rota executa (`q=`): uma consulta a mais aparece ali.
 
 ## Contexto novo

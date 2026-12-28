@@ -11,9 +11,11 @@ import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.planning.application.PartPlanning
 import erp.production.api.Consumption
-import erp.production.application.ExecutionService
-import erp.production.application.OrderLifecycle
+import erp.production.application.OrderClosing
+import erp.production.application.OrderCreation
+import erp.production.application.OrderRelease
 import erp.production.application.ReportReversals
+import erp.production.application.StageReporting
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -52,8 +54,10 @@ class StockLedgerRegressionTest @Autowired constructor(
     private val stock: MaterialLedgerService,
     private val planning: PartPlanning,
     private val windows: MaterialBalances,
-    private val orders: OrderLifecycle,
-    private val execution: ExecutionService,
+    private val creation: OrderCreation,
+    private val release: OrderRelease,
+    private val closing: OrderClosing,
+    private val execution: StageReporting,
     private val reversals: ReportReversals,
     private val catalog: CatalogService,
     private val sheets: SheetService,
@@ -96,7 +100,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     private fun createOrder(productId: UUID, quantity: Int): UUID = UUID.randomUUID().also {
-        orders.create(GroupId(group), PlantId(plant), it, productId, 1, quantity, operator)
+        creation.create(GroupId(group), PlantId(plant), it, productId, 1, quantity, operator)
     }
 
     private fun producer(outputUnit: UUID): UUID {
@@ -112,7 +116,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         )
         sheets.publishIn(db, plant, GroupId(group), productId, draft, draft.revision, Actor("teste", "Engenharia"))
         val order = createOrder(productId, 20)
-        orders.release(GroupId(group), PlantId(plant), order, operator)
+        release.release(GroupId(group), PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
         execution.report(operating(), order, UUID.randomUUID(), StageCommand(0, 0, 20, typedMinutes = 30))
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
@@ -124,7 +128,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val opening = UUID.randomUUID()
         stock.open(GroupId(group), PlantId(plant), material, opening, actor, 20.toBigDecimal(), unit)
         val early = createOrder(product, 5)
-        orders.release(GroupId(group), PlantId(plant), early, operator)
+        release.release(GroupId(group), PlantId(plant), early, operator)
         fun consume(id: UUID, quantity: Int) = execution.report(
             operating(),
             id,
@@ -145,7 +149,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         assertEquals(before, stock.balance(GroupId(group), PlantId(plant), material))
 
         val later = createOrder(product, 7)
-        orders.release(GroupId(group), PlantId(plant), later, operator)
+        release.release(GroupId(group), PlantId(plant), later, operator)
         consume(later, 7)
         val draws = db.query(
             """select r.request_id,c.quantity from internal_receipt r join internal_consumption c
@@ -192,7 +196,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val path = "planning/orders/$order/separations/$key"
         val one = mapOf("quantity" to 1)
         put(path, one, 409)
-        orders.release(GroupId(group), PlantId(plant), order, operator)
+        release.release(GroupId(group), PlantId(plant), order, operator)
         for (invalid in listOf(1.5, 2147483648L, 0)) put(path, mapOf("quantity" to invalid), 400)
         put(path, mapOf("quantity" to 3), 409)
         put(path, one, 409)
@@ -241,8 +245,8 @@ class StockLedgerRegressionTest @Autowired constructor(
         publish(BigDecimal.ONE)
         stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 62.toBigDecimal(), unit)
         val order = UUID.randomUUID()
-        orders.create(GroupId(group), PlantId(plant), order, product, 1, 60, operator)
-        orders.release(GroupId(group), PlantId(plant), order, operator)
+        creation.create(GroupId(group), PlantId(plant), order, product, 1, 60, operator)
+        release.release(GroupId(group), PlantId(plant), order, operator)
         val asOf = Instant.parse("2026-11-28T13:20:00Z")
         val start = asOf.minus(168, ChronoUnit.HOURS)
         val consumptions = listOf(
@@ -295,7 +299,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         publish(BigDecimal.ONE)
         stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 10.toBigDecimal(), unit)
         val order = createOrder(product, 5)
-        orders.release(GroupId(group), PlantId(plant), order, operator)
+        release.release(GroupId(group), PlantId(plant), order, operator)
         val (recent, old) = UUID.randomUUID() to UUID.randomUUID()
         for ((report, quantity) in listOf(recent to 3, old to 2)) {
             val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))), typedMinutes = 30)
@@ -418,8 +422,8 @@ class StockLedgerRegressionTest @Autowired constructor(
                 ArrayDeque(
                     listOf(
                         Step("reserva OS $index", required) {
-                            orders.create(GroupId(group), PlantId(plant), order, product, 1, kits, operator)
-                            orders.release(GroupId(group), PlantId(plant), order, operator)
+                            creation.create(GroupId(group), PlantId(plant), order, product, 1, kits, operator)
+                            release.release(GroupId(group), PlantId(plant), order, operator)
                         },
                         Step("consumo OS $index", -consumed, LedgerEntry(MovementKind.CONSUMPTION, report, -consumed, order)) {
                             execution.report(operating(plant), order, report, command)
@@ -428,7 +432,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                             val reading = erp.access.api.RecordScope(erp.shared.kernel.GroupId(plant), true, emptySet(), true) { _, _ ->
                                 true
                             }
-                            orders.close(PlantId(plant), order, operator, erp.shared.kernel.Reason.of("Fim do lote"), null, reading)
+                            closing.close(PlantId(plant), order, operator, erp.shared.kernel.Reason.of("Fim do lote"), null, reading)
                         },
                     ),
                 ),

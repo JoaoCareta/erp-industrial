@@ -31,9 +31,7 @@ export function renderWithPlant(ui: ReactElement, options: Options) {
     api: options.api as ApiClient,
     navigate,
   };
-  const wrap = (node: ReactElement) => (
-    <PlantSessionContext.Provider value={session}>{node}</PlantSessionContext.Provider>
-  );
+  const wrap = (node: ReactElement) => <PlantSessionContext value={session}>{node}</PlantSessionContext>;
   const view = render(wrap(ui));
   return { ...view, navigate, rerender: (next: ReactElement) => view.rerender(wrap(next)) };
 }

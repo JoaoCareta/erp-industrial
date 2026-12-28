@@ -22,7 +22,6 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
-import erp.production.domain.ofReport
 import erp.production.domain.responsible
 import erp.production.domain.stageLanes
 import erp.shared.kernel.Actor
@@ -47,7 +46,7 @@ data class PreviewLane(
 
 data class PreviewCard(val order: String, val label: String, val fields: List<PreviewField>)
 
-/** Leituras e apontamentos recortados pelo escopo de cada pessoa, conforme a [ProductionView]. */
+/** Leituras recortadas pelo escopo de cada pessoa, conforme a [ProductionView]. */
 @Service
 class ProductionVisibility(
     private val plantSectors: PlantSectors,
@@ -57,7 +56,6 @@ class ProductionVisibility(
     private val people: PersonScopes,
     private val orders: OrderService,
     private val execution: ExecutionService,
-    private val reversals: ReportReversals,
 ) : StageLocator {
     override fun sectors(plant: PlantId) = StageSectors(plantSectors.sectors(plant).map { it.id to it.name })
 
@@ -98,27 +96,6 @@ class ProductionVisibility(
         val order = orders.get(plant, id)
         filter.order(order)?.let { filter.step(order, command.pieceIndex, command.stepIndex) } ?: unavailableOrder()
         return execution.planned(plant, id, command)
-    }
-
-    /** Quem alcança só alguns setores aponta somente nas etapas desses setores e só o material previsto na etapa. */
-    fun report(actor: Actor, plant: PlantId, id: UUID, request: UUID, command: StageCommand): Execution {
-        val board = boardCommand(actor, plant, id, command.pieceIndex, command.stepIndex)
-        val result = execution.report(board.access, id, request, command, board.whole)
-        return execution(plant, board.filter, ProductionView.BOARD, result) ?: unavailableOrder()
-    }
-
-    /**
-     * Dia na fábrica, A2-15: o estorno vale no setor da etapa do apontamento ("Estornar apontamento" nesse setor), para quem
-     * vê a etapa no Kanban ou em Ordens; a resposta vem recortada pela tela em que a pessoa vê a etapa. Quem não vê a etapa
-     * recebe a OS como inexistente.
-     */
-    fun reverse(actor: Actor, plant: PlantId, id: UUID, request: UUID, report: UUID): Execution {
-        val sector = sectors(plant).ofReport(orders.get(plant, id), stageReports.forOrder(plant, id), report)
-        val board = authorizer.availableScope(actor, ProductionView.BOARD.open, plant)
-        val view = ProductionView.reversal(board, authorizer.availableScope(actor, ProductionView.ORDERS.open, plant), sector)
-        val access = authorizer.require(actor, Permission.BOARD_REVERSE, plant, sector)
-        val result = reversals.reverse(access.group, plant, id, request, report, access.actor, access.actorName)
-        return execution(plant, viewing(actor, plant, view), view, result) ?: notFound("OS ausente nesta unidade")
     }
 
     /** A prévia usa a concessão real da pessoa e o mesmo trabalho projetado do Kanban. */
@@ -185,7 +162,7 @@ class ProductionVisibility(
      * O recorte da tela [view] pela leitura da pessoa, pelo que ela pode apontar, onde a tela aponta, e pelo que ela pode
      * estornar.
      */
-    private fun viewing(actor: Actor, plant: PlantId, view: ProductionView): StageProjection {
+    internal fun viewing(actor: Actor, plant: PlantId, view: ProductionView): StageProjection {
         val reading = authorizer.scope(actor, view.open, plant)
         val writing = view.report?.let { authorizer.availableScope(actor, it, plant) }
         val reversing = authorizer.availableScope(actor, Permission.BOARD_REVERSE, plant)

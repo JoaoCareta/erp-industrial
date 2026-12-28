@@ -4,14 +4,9 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.KitBalance
-import erp.stock.api.Separation
 import erp.stock.application.FinishedAccounts
-import erp.stock.application.Separations
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.jdbc.core.RowMapper
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
 import java.util.UUID
 

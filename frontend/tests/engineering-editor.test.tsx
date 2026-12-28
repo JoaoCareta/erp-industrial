@@ -114,13 +114,15 @@ test("a composição não tem destino da produção: a ficha antiga com destino 
 });
 
 test("classifica um material já cadastrado como subproduto", async () => {
-  const write = await openProduct();
+  const family = { id: "chapas", value: { code: "CH", name: "Chapas", active: true } };
+  const write = await openProduct(true, [], { "catalog/category": [family] });
   fireEvent.click(button("Novo produto"));
   change("Tipo", "material");
   fireEvent.click(button("MDF · Madeira"));
   change("Tipo", "subproduct");
+  change("Família do material", "chapas");
   await act(async () => {
-    fireEvent.submit(checkNotNull(button("Salvar alterações").closest("form"), "formulário"));
+    fireEvent.click(button("Salvar alterações"));
   });
   expect(write).toHaveBeenCalledWith(
     "catalog/material/mdf",
@@ -176,7 +178,7 @@ test("cancelar a primeira composição permite recomeçar no mesmo produto", asy
   change("Quantidade por unidade", "8");
   fireEvent.click(button("Cancelar edição"));
   expect(screen.queryByLabelText("Peça do produto")).toBeNull();
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Produto" }).value).toBe("KIT · Kit");
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Produto" }).value).toBe("KIT · Kit");
   fireEvent.click(button("Criar composição"));
   expect(screen.getByLabelText<HTMLInputElement>("Quantidade por unidade").value).toBe("1");
   expect(write).not.toHaveBeenCalled();
@@ -191,7 +193,6 @@ test("Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo p
   expect(scroll.mock.contexts).toEqual([panel]);
   expect(document.activeElement).toBe(screen.getByLabelText("Tipo", { exact: true }));
   expect((document.activeElement as HTMLSelectElement).value).toBe("part");
-  scroll.mockRestore();
 });
 
 const routes = () => screen.getAllByRole("list", { name: "Prévia do roteiro" });
@@ -249,6 +250,8 @@ test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem e
   expect(added.queryByLabelText("Nova etapa")).toBeNull();
   fireEvent.change(added.getByLabelText("Peça do produto"), { target: { value: "tel" } });
   fireEvent.click(added.getByRole("button", { name: "TEL · Telhado" }));
+  // A escolha não remonta a busca: o foco fica no campo, com o texto do item.
+  expect(document.activeElement).toBe(added.getByDisplayValue("TEL · Telhado"));
   fireEvent.change(added.getByLabelText("Quantidade por unidade"), { target: { value: "3" } });
   const old = within(screen.getByRole("group", { name: "Peça 1" }));
   expect(old.getByLabelText("Nova etapa")).toBeTruthy();
@@ -791,15 +794,15 @@ test("as fichas são abas: trocar de aba abre a escolha do outro tipo, e as seta
   expect(document.activeElement).toBe(tab("Kit"));
   expect(screen.getByRole("tabpanel", { name: "Kit" })).toBeTruthy();
   fireEvent.click(tab("Peça"));
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Peça" }).value).toBe("");
-  expect(screen.queryByRole("textbox", { name: "Produto" })).toBeNull();
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Peça" }).value).toBe("");
+  expect(screen.queryByRole("combobox", { name: "Produto" })).toBeNull();
   fireEvent.click(tab("Produto"));
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Produto" }).value).toBe("");
+  expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Produto" }).value).toBe("");
 });
 
 test("a escolha da ficha busca por código ou nome, e apagar o texto não fecha a ficha em edição", async () => {
   await openProduct();
-  const search = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Produto" });
+  const search = () => screen.getByRole<HTMLInputElement>("combobox", { name: "Produto" });
   for (const text of ["KIT", "kit", "it · K"]) {
     fireEvent.change(search(), { target: { value: text } });
     expect(button("KIT · Kit")).toBeTruthy();
@@ -817,6 +820,6 @@ test("a escolha da ficha busca por código ou nome, e apagar o texto não fecha 
 
 test("quem só consulta escolhe a ficha e não vê o botão de cadastrar outro", async () => {
   renderWithPlant(<EngineeringPage />, { api: async <T,>() => [] as T });
-  expect(await screen.findByRole("textbox", { name: "Produto" })).toBeTruthy();
+  expect(await screen.findByRole("combobox", { name: "Produto" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Novo produto" })).toBeNull();
 });

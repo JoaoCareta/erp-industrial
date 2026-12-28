@@ -12,7 +12,7 @@ As telas do ERP são listas e painéis: Kanban, histórico de apontamentos, even
   - `JdbcStageReports.recent` devolve `StageReportEntry` (tipo da `production.api`) com OS, peça e etapa numa consulta;
   - `JdbcEngineering.publishedProducts` devolve `PublishedProductRow`;
   - `JdbcDashboard` lê as visões `shift_event` e `management_posting` e devolve `ShiftEventRow` e `ManagementEntry`.
-- **Escrita:** todo comando carrega o agregado, aplica a regra no `domain` e grava. O serviço de aplicação abre a transação e mantém o bloqueio (por exemplo, `ExecutionService.report` valida com `RoutingProgress.accepts` antes de inserir).
+- **Escrita:** todo comando carrega o agregado, aplica a regra no `domain` e grava. O serviço de aplicação abre a transação e mantém o bloqueio (por exemplo, `StageReporting.report` valida com `RoutingProgress.accepts` antes de inserir).
 - A porta de leitura fica em `application`, como qualquer outra porta. O SQL continua só em `adapters/persistence`.
 - Não há barramento de consultas nem banco de leitura separado: é CQRS informal, no mesmo banco e na mesma transação.
 
@@ -22,3 +22,8 @@ As telas do ERP são listas e painéis: Kanban, histórico de apontamentos, even
 - O tipo de resposta pode divergir do agregado. Uma regra de exibição que dependa de regra de negócio (saldo disponível da etapa, por exemplo) continua calculada no domínio, não no SQL.
 - Consultas que cruzam tabelas só podem citar tabelas do próprio contexto: `TableOwnershipTest.onlyTheOwnerQueriesItsTables`.
 - `BoundariesTest.sqlStaysInPersistenceAdapters` impede SQL fora do adaptador.
+
+## Justificativa na documentação
+
+- [Spring: JdbcTemplate](https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/core.html): a página mostra uma consulta preenchendo direto uma lista de objetos com um `RowMapper`, que é como a leitura devolve o tipo de resposta sem montar o agregado.
+- [Spring: RowMapper](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/RowMapper.html): ele converte uma linha por vez em um objeto e costuma não guardar estado, o que o torna próprio para deixar num lugar só a conversão da linha.

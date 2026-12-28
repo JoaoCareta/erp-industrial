@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.validation.BindException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -41,13 +42,15 @@ class ErrorHandler {
     }
 
     /**
-     * Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número. A mensagem é fixa: o texto
-     * da biblioteca (`No enum constant…`, `Invalid UUID string…`) expõe detalhes internos (auditoria 2.16 e 3.7).
+     * Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número, também nos filtros que a
+     * rota recebe num objeto. A mensagem é fixa: o texto da biblioteca (`No enum constant…`, `Invalid UUID string…`) expõe
+     * detalhes internos (auditoria 2.16 e 3.7).
      */
     @ExceptionHandler(
         IllegalArgumentException::class,
         HttpMessageNotReadableException::class,
         MethodArgumentTypeMismatchException::class,
+        BindException::class,
     )
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun invalid() = refusal(INVALID_INPUT)

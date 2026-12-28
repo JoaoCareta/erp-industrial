@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
@@ -37,7 +37,7 @@ function useReversal(done: () => void) {
       say(
         refused
           ? "Estorno recusado. " + refusalDetail(e, "Confira o saldo e a permissão.")
-          : "O estorno não foi confirmado. Tente de novo.",
+          : unansweredText(e, "O estorno não foi confirmado. Tente de novo."),
         true,
       );
     } finally {
