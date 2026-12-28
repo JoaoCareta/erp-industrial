@@ -24,3 +24,10 @@ Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com o
 - Comandos do mesmo dono correm um de cada vez; a espera é curta porque cada transação é curta.
 - `PublicationTest.publicationsOfTheSameGroupNeverRunTogether` prova a trava do catálogo; os ensaios concorrentes de estoque, OS e compras (`concurrent*`, `serializes*`) provam as demais. Desde a volta ao 10/10, toda rota de comando tem o seu ensaio, marcado com `@Races` (o `CommandRacesTest` reúne os que não cabiam nos testes do contexto), e o `scripts/inventory.py` reprova a rota que não tem.
 - Ainda não há teste de arquitetura para "trava antes da leitura": o nome do método não basta para reconhecer uma trava (`aggregate(lock = true)`). A revisão confere com a receita, passo 2.
+
+## Justificativa na documentação
+
+- [MariaDB: SELECT ... FOR UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update): as linhas lidas ficam travadas até o fim da transação, e as outras transações não conseguem alterá-las nem travá-las. É o que faz dois comandos do mesmo dono andarem um de cada vez.
+- [MariaDB: níveis de isolamento](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/set-commands/set-transaction): em `READ COMMITTED`, cada leitura cria o próprio retrato, mesmo dentro da transação; em `REPEATABLE READ`, todas usam o retrato da primeira. Por isso a leitura feita depois da trava enxerga o último commit.
+- [MariaDB: INSERT ... ON DUPLICATE KEY UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/inserting-loading-data/insert-on-duplicate-key-update): atualiza a linha existente quando a chave já está lá, numa instrução só; é como a trava sem linha nasce.
+- [Spring: JdbcOperations](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/JdbcOperations.html): `update` devolve quantas linhas mudou, e essa contagem diz se a baixa com `where saldo >= ?` aconteceu.

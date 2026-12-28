@@ -69,3 +69,9 @@ Front (10), todos equivalentes:
 - Uma regra nova sem teste unitário que a quebre derruba o placar e o workflow noturno.
 - O piso fica abaixo do número atual para absorver mutantes equivalentes de código novo; subir o número não exige mudar o piso.
 - Mudanças nos modelos do domínio aparecem como diferença no retrato JSON, revisada no PR.
+
+## Justificativa na documentação
+
+- [Pitest: o que é teste de mutação](https://pitest.org/): a cobertura tradicional só diz qual código foi executado, não se o teste percebe um erro nele; a qualidade é medida pela porcentagem de mutantes mortos, que é o piso desta decisão.
+- [Pitest: uso avançado](https://pitest.org/quickstart/advanced/): o filtro de mutantes recebe a lista de cada classe e pode retirar itens por um critério próprio. É o ponto de extensão do `PlatformNullCheckFilter`.
+- [Stryker: configuração](https://stryker-mutator.io/docs/stryker-js/configuration/): com a nota abaixo de `thresholds.break`, o Stryker termina com código 1 e o build falha.

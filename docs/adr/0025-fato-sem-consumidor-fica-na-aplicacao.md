@@ -20,3 +20,8 @@ O [ADR 0012](0012-modulos-por-contexto.md) pôs os fatos (`PlantEvent`) no `-api
 - O `-api` guarda só o que outro contexto usa, e o limite de 250 linhas volta a medir contrato, não fato interno.
 - Fica mais difícil: quem procura os fatos de um contexto olha em dois lugares, o `-api` dos outros contextos e a `application` da Produção. O mapa de comportamento (`docs/comportamento/`, seção "Fatos publicados") continua listando todos.
 - Nenhum teste confere o lugar do fato. O ouvinte novo de outro contexto não compila importando um fato da `application`: pelas regras D2 e D4 do 0012, só o `erp/app` depende do módulo de implementação da Produção (`ModuleGraphTest`). É o sinal de que o fato tem de ir para o `-api`.
+
+## Justificativa na documentação
+
+- [Gradle: api e implementation](https://docs.gradle.org/9.1.0/userguide/java_library_plugin.html): o que é de uso interno fica na implementação e não chega à compilação de quem consome. O fato que ninguém de fora escuta é interno.
+- [Spring: eventos](https://docs.spring.io/spring-framework/reference/7.0/core/beans/context-introduction.html): o tipo do parâmetro do ouvinte diz qual evento ele recebe. O Painel escuta o `PlantEvent` genérico e recebe os fatos sem importar a classe de cada um.

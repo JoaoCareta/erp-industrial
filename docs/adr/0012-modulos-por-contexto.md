@@ -41,3 +41,11 @@ No front, cada contexto é um pacote do npm em `frontend/packages/<contexto>` (`
 - No Sonar, cada módulo vira um módulo de análise. Caminho de relatório é relativo à pasta do módulo, por isso o `verify.yml` passa o caminho absoluto do JaCoCo. A análise do Kotlin também passa a ser feita módulo a módulo.
 - Uma mudança de comportamento precisa atualizar `docs/comportamento/` e os retratos (sistema, HTTP e telas) no mesmo PR. O `behavior_map.py` e o `inventory.py` reprovam lacunas.
 - Mais arquivos de build. Os plugins de convenção mantêm cada `build.gradle.kts` com poucas linhas.
+
+## Justificativa na documentação
+
+- [Gradle: api e implementation](https://docs.gradle.org/9.1.0/userguide/java_library_plugin.html): a dependência `implementation` não vaza para a compilação de quem consome, e o uso acidental de um tipo interno falha ao compilar. É o que faz do `-api` a única porta de um contexto.
+- [Gradle: plugins de convenção](https://docs.gradle.org/9.1.0/userguide/implementing_gradle_plugins_precompiled.html): servem para impor o padrão do projeto e simplificar o build, e é o que mantém curto cada `build.gradle.kts`.
+- [npm: workspaces](https://docs.npmjs.com/cli/v11/using-npm/workspaces): gerencia vários pacotes locais dentro de um pacote raiz, que é a forma de `frontend/packages`.
+- [Node: exports](https://nodejs.org/docs/latest-v24.x/api/packages.html): só o que está em `exports` pode ser importado do pacote. Cada pacote expõe só o `index.ts`.
+- [TypeScript: project references](https://www.typescriptlang.org/docs/handbook/project-references.html): dividir o programa em projetos reforça a separação lógica entre as partes e melhora o tempo de compilação.

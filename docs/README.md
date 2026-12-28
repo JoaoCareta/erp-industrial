@@ -19,7 +19,7 @@
 - [Composição em camadas e custo calculado: matéria-prima → subproduto → peça → produto, com aviso de falta e baixa automática](plano-composicao-por-peca.md)
 - [Transferir e conferir os dados de uma instalação PostgreSQL no MariaDB](migracao-mariadb.md)
 - [Publicação na hospedagem da Mundo Eduk e deploy após merge](deploy.md)
-- [Versões e referências oficiais](versoes.md)
+- [Versões e referências oficiais](versoes.md) e a [documentação oficial por tópico](documentacao.md), consultada em cada mudança ([ADR 0030](adr/0030-documentacao-oficial-em-cada-mudanca.md))
 - [Contrato HTTP OpenAPI](openapi.json)
 
 **Fronteiras.** Acesso mantém contas, setores, concessões e auditoria. Engenharia mantém cadastros, rascunhos e publicações. Os identificadores UUID de material e unidade fazem parte do contrato com Estoque. Uma ficha publicada identifica um produto e uma versão numérica. Cada linha de peça representa quantidade por kit e contém as etapas em ordem. Cada linha de material representa consumo por produto na unidade de referência. Os registros publicados guardam cópias das descrições e unidades.

@@ -29,3 +29,8 @@ A autoridade de uma conta numa fábrica é `access.domain.Authority`, e a respos
 - O alcance efetivo exige ler quatro fontes (regras, perfil, equipes, legado). A tela de administração mostra o resumo por `Authority.summary()`.
 - Uma chave digitada errado não compila no back nem passa no `typecheck` do front.
 - Testes: `AuthorityTest`, `AccessDecisionsTest`, `UnitProjectionGuardTest`, `UnitFieldProjectionTest`, `UserAdministrationTest`, `PermissionKeysTest`.
+
+## Justificativa na documentação
+
+- [Spring Security: authorizeHttpRequests](https://docs.spring.io/spring-security/reference/7.0/servlet/authorization/authorize-http-requests.html): negar tudo o que nenhuma regra liberou é uma boa estratégia para não esquecer de atualizar a autorização. A projeção negada por padrão aplica o mesmo critério aos registros e campos.
+- [Spring MVC: interceptação](https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-servlet/handlermapping-interceptor.html): o `preHandle` roda antes do handler e, ao interromper, o handler não é chamado; é ali que ficam `@RequiresAction` e `UnitProjectionGuard`. A mesma página avisa que interceptor não é o lugar ideal para segurança, porque o caminho dele pode divergir do caminho do controller, e recomenda o Spring Security. Por isso a autenticação fica no Spring Security, que exige login em toda rota não pública, e a ação é lida da anotação do próprio handler, não de um caminho repetido. O `UnitProjectionGuard` ainda é ligado por caminho (`/api/units/**`): rota de unidade fora desse prefixo não passa por ele.

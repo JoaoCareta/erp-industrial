@@ -24,3 +24,10 @@ O bloco fixo "Cálculo do corte a laser" faz três contas que os campos do setor
 - Nenhuma migração: os campos moram no JSON do rascunho e da versão, e a versão publicada antes é lida igual ([ADR 0004](0004-publicacao-com-corpo-gravado.md)). Depois da primeira ficha publicada com eles, voltar o sistema a uma versão anterior deixa de ser opção, porque ela não conhece os campos.
 - Fica de fora o rendimento no item direto do produto.
 - Testes que protegem a decisão: `RouteTest#minutesAreDividedByTheUnitsOfEachCycle()`, `PartSheetTest#theYieldAndTheTimePerCycleCountTheClientSheets()`, `PartSheetTest#twoTimesOfAStepAddUpEachByItsCycle()`, `PublishedBodyTest#theBodyWithTheTimePerCycleAndTheYieldReadsTheSame()`, `MaterialUseFlowTest#theInputWithAYieldIsReservedAndConsumedByTheWholeCycle()`, `SubproductSheetTest#theYieldReachesTheOrderWithoutTheWholeUnit()`, `ProductionRulesTest#theYieldWithoutACycleReservesTheExactFraction()`, `SubproductOrderFlowTest#theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction()`, `PartCostTest#theInputThatYieldsThreePiecesCostsAThirdOfTheBoard()` e, na tela, `cycle-plan.test.tsx › a ficha só com campos do setor mostra uma tabela e um total por etapa, do produto inclusive` `cycle.spec.ts › a peça só com os campos do setor reserva por ciclo, custa a fração exata e entra no planejamento` e `subproduct-yield.spec.ts › a tinta por rendimento custa e reserva a fração exata, e o rascunho reaberto se identifica`.
+
+## Justificativa na documentação
+
+O "a cada" e o rendimento são pedidos do cliente. A documentação sustenta a conta e a recusa:
+
+- [Java: MathContext](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/MathContext.html): `DECIMAL128` divide com 34 dígitos, e os 120 minutos por 474 peças não perdem a precisão que as duas casas perdiam.
+- [Jackson: DeserializationFeature](https://www.javadoc.io/static/tools.jackson.core/jackson-databind/3.1.0/tools.jackson.databind/tools/jackson/databind/DeserializationFeature.html): `ACCEPT_FLOAT_AS_INT` decide se um número com casas pode virar inteiro. Desligado, o 4.5 num campo inteiro é recusado.

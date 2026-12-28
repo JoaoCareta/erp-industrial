@@ -37,3 +37,10 @@ O setor marcado como "Setor de corte a laser" levava à etapa um bloco que o cli
 - O histórico de acessos ainda mostra "Corte a laser" nos eventos gravados antes.
 - Depois da primeira ficha publicada com os campos novos, voltar o sistema a uma versão anterior deixa de ser opção, como já dizia a ADR 0022.
 - Testes que protegem a decisão: `LegacyCutTest#theSheetsInProductionKeepTheirNumbers()`, `LegacyCutTest#theVillageInTheOldFormatKeepsItsMinutes()`, `LegacyCutTest#theLineCountsTheCycleInKits()`, `PartSheetFlowTest#aSheetWithTheOldLaserBlockBecomesTheFieldsOfTheClient()`, `AccessSchemaTest#theSectorHasNoCuttingMark()`, `UserAdministrationTest#sectorParametersReachTheRouteStepsAndTheOldCuttingMarkIsIgnored()` e, na tela, `legacy-cut.test.ts › a peça publicada vira os campos do cliente` e `cycle-plan.test.tsx › a Vila Natalina 1 em 150 kits dá 34 ciclos e 2.458 min na versão antiga e pelos campos do setor`.
+
+## Justificativa na documentação
+
+A retirada do bloco é decisão do cliente. A documentação sustenta como a ficha antiga continua legível:
+
+- [Jackson: ValueDeserializer](https://www.javadoc.io/static/tools.jackson.core/jackson-databind/3.1.0/tools.jackson.databind/tools/jackson/databind/ValueDeserializer.html): é o ponto de extensão para ler um tipo de um JSON que não corresponde às propriedades dele. `SheetJson` o usa para reconhecer o formato antigo e traduzi-lo na leitura.
+- [MariaDB: tipo JSON](https://mariadb.com/docs/server/reference/data-types/string-data-types/json): o texto gravado é mantido como veio, então traduzir só na leitura preserva a versão publicada.

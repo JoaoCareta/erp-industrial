@@ -36,6 +36,24 @@ Cada registro da auditoria também sai no log `erp.audit` da API, uma linha por 
 
 O administrador vê o histórico em **Pessoas e acessos → Histórico de acessos**: quem fez, o quê, quando, de qual IP e o resultado, só da fábrica dele e dos acessos sem fábrica do próprio grupo, 50 por página. Atrás do Cloudflare, o IP registrado é o da borda até o Apache repassar o IP do visitante (`mod_remoteip`), junto com os ajustes do Cloudflare.
 
+### Migração que falhou no servidor
+
+O MariaDB confirma cada `alter table` e `create table` na hora em que os executa, e nenhum rollback os desfaz ([commit implícito](https://mariadb.com/docs/server/reference/sql-statements/transactions/sql-statements-that-cause-an-implicit-commit)). Por isso, uma migração que para no meio deixa no banco o que veio antes da linha com erro, e o Flyway a marca como falha no histórico do módulo. A versão nova não sobe, e o instalador devolve a anterior, que funciona com a falha registrada, desde que os comandos já aplicados sejam compatíveis com ela (regra M5 do [ADR 0011](adr/0011-migracoes-por-modulo.md)). Entregar de novo não adianta: o Flyway recusa o módulo até a falha ser retirada. O caminho é o do [Flyway](https://documentation.red-gate.com/flyway/reference/usage/frequently-asked-questions): desfazer à mão, `repair`, corrigir e entregar.
+
+1. Cancele a execução do **Deploy ERP** no GitHub. Enquanto ela está em andamento, `pull_release.py` tenta de novo a cada 30 s.
+2. Faça uma cópia do banco do ERP antes de mexer nele.
+3. No log da API, anote o arquivo e a linha do erro (`Location` e `Line`). O módulo é a pasta do arquivo: `db/platform` usa a tabela `flyway_history_platform`, `db/erp` usa `flyway_history_erp`, e a demonstração, `flyway_history_demo`. Confira a falha: `select version, description, success from flyway_history_erp where success = 0;`
+4. Abra o arquivo e confira, com `show create table`, o que os comandos anteriores à linha do erro já criaram ou mudaram. Desfaça do último para o primeiro, com a conta de migração. Um `update` ou `delete` seguido de um comando de esquema também ficou gravado; se não houver como desfazê-lo com segurança, restaure a cópia anterior à entrega.
+5. Rode o [`repair`](https://documentation.red-gate.com/flyway/reference/commands/repair) só no histórico desse módulo. Ele tira a linha da falha e não limpa o que a migração deixou no banco, daí o passo 4 vir antes. Use a versão do Flyway do [catálogo](versoes.md) e, em `MIGRACOES`, as mesmas pastas da versão que está no ar, para o `repair` não mudar mais nada no histórico. A senha vai na variável `FLYWAY_PASSWORD`, nunca no comando.
+
+   ```sh
+   flyway -url="jdbc:mariadb://ENDERECO:3306/BANCO" -user=CONTA_DE_MIGRACAO -table=flyway_history_erp -locations=filesystem:MIGRACOES/db/erp,filesystem:MIGRACOES/db/callback repair
+   ```
+
+   Depois, `info` com os mesmos parâmetros não mostra mais a falha.
+6. Corrija a causa. Se foi um dado do servidor, corrija o dado e repita a entrega. Se foi o SQL, mude o próprio arquivo: ele nunca terminou no servidor, e uma migração nova viria depois dele e não seria alcançada. O banco de teste em que a versão antiga do arquivo passou precisa ser recriado, porque o checksum muda.
+7. Ensaie numa cópia dos dados do servidor e faça a nova entrega. `/api/ready` só responde pronto quando o histórico de todos os módulos termina sem falha.
+
 ## Corte das migrações (ADR 0011)
 
 A release que troca `db/migration` pelas baselines por módulo não sobe sobre o banco atual: a API nova recusa um banco sem `flyway_history_platform`, e a antiga recusa um banco sem `flyway_schema_history`. O corte é feito na máquina local, sobre uma réplica da produção, e chega ao servidor por restauração num banco novo. O banco atual fica intacto e é o caminho de volta. Os dados do cliente ficam só em `.erp-local/` (fora do git); os relatórios em `.erp-local/replica/ensaio/` têm só contagens e hashes. [ADR 0011](adr/0011-migracoes-por-modulo.md) · [Ferramenta](../scripts/cutover.ps1)
@@ -124,9 +142,51 @@ password=SENHA-DA-CAIXA
 name=ERP Mundo Eduk
 ```
 
-Depois, rode o configurador com `--smtp-file CAMINHO/DO/ARQUIVO`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo.
+Depois, rode o configurador com `--smtp-file CAMINHO/DO/ARQUIVO`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". Ele para sem gravar nada se a versão do servidor não tiver a correção descrita em [Atualizar o Keycloak](#atualizar-o-keycloak); a sessão da CLI precisa ser do realm `master`, o único que mostra a versão. As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo.
 
 **Segundo fator (OTP) para administradores.** O configurador cria o papel `erp-administrador` e os fluxos `erp-navegador` (login) e `erp-redefinir-senha` ("Esqueceu sua senha?"), e os liga ao realm. Quem tem o papel responde a um código de aplicativo autenticador (Google Authenticator, Microsoft Authenticator, FreeOTP) depois da senha, também ao redefini-la por e-mail. No primeiro login depois de virar administrador, o Keycloak mostra o QR code para cadastrar o aplicativo. Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele. **Desligado em 03/12/2026, depois de um incidente no cliente:** a API não concede o papel a ninguém, e ninguém o recebe à mão. Sem o papel, os fluxos não pedem código. Quem perder o celular pede ao suporte, que confere a identidade da pessoa e apaga a credencial `otp` dela (`kcadm.sh get users/ID/credentials` e `kcadm.sh delete users/ID/credentials/CREDENCIAL`); no login seguinte, o Keycloak pede um novo cadastro. Se um fluxo com esses nomes já existir com outra estrutura, o configurador para e não o altera. O realm de demonstração (`infra/realm.json`) traz o papel, mas não exige OTP, para os testes de ponta a ponta.
+
+### Atualizar o Keycloak
+
+A versão do projeto está em `compose.yaml`. Antes de atualizar um servidor, leia no [guia de atualização](https://www.keycloak.org/docs/latest/upgrading/index.html) as mudanças entre a versão dele e a nova. A versão nova altera o banco `identity` na primeira partida, e o Keycloak não desfaz essa mudança: a única volta é a instalação anterior com a cópia do banco.
+
+**Enquanto a versão for menor que 26.7.2** (ou 26.6.6 e 26.4.15, nas linhas delas), deixe "Esqueceu sua senha?" desligado em todos os realms. Nessas versões, um defeito permite trocar a senha de outra pessoa sem o link do e-mail ([CVE-2026-18963](https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh)). O configurador recusa `--smtp-file` nelas. Quem esquecer a senha pede uma provisória ao administrador.
+
+Os comandos abaixo usam uma sessão `kcadm` no realm `master`. `REALM` é cada realm de cliente, um por vez.
+
+```sh
+K=/CAMINHO/keycloak/bin/kcadm.sh
+$K update realms/REALM -s resetPasswordAllowed=false
+```
+
+**Troca.**
+
+1. Ensaie numa cópia do banco `identity`, com a versão nova: login, troca de senha e cadastro de um usuário pelo ERP.
+2. Baixe a versão nova do site do Keycloak e extraia-a numa pasta ao lado da atual. Copie `conf/` (menos `cache-ispn.xml`), `providers/` e `themes/` da instalação atual.
+3. Troque a pasta `themes/estacao` pela de `infra/themes/estacao` desta revisão. O tema parte do `keycloak.v2`, que já existe na 26.6, e por isso também pode ser instalado antes da troca de versão.
+4. Pare o Keycloak e só então copie o banco `identity`. Guarde a cópia fora da pasta da instalação. Com ele parado, ninguém entra, e quem está dentro sai quando o token vence.
+5. Aponte o serviço para a instalação nova e inicie. A mudança do banco roda sozinha na partida; acompanhe o log até o fim.
+6. Dê ao `erp-directory` de cada realm o escopo `kc-admin-api`. Desde a 26.8.2, a Admin API responde 401 à conta de serviço que não o tem, e o cadastro de pessoas pelo ERP para até este passo. O login não depende dele.
+
+   ```sh
+   CLIENTE=$($K get clients -r REALM -q clientId=erp-directory --fields id --format csv --noquotes)
+   ESCOPO=$($K get client-scopes -r REALM --fields id,name --format csv --noquotes | grep ',kc-admin-api$' | cut -d, -f1)
+   $K update clients/$CLIENTE/default-client-scopes/$ESCOPO -r REALM -n -b '{}'
+   ```
+
+7. Confira antes de liberar: a versão em `$K get serverinfo --fields 'systemInfo(version)'`; o login, a senha errada e o "Sair" no endereço de cada cliente, com o visual da estação; o código de saída de `check-directory`; e a edição do nome de uma conta de teste pelo ERP.
+8. Religue "Esqueceu sua senha?" nos realms que têm caixa de envio (`-s resetPasswordAllowed=true`) e faça uma troca completa pelo e-mail com uma conta de teste.
+
+**Endereço de retorno dos realms que já existem.** Os realms novos aceitam só a raiz do endereço ([ADR 0033](adr/0033-o-login-volta-sempre-para-a-raiz.md)). Nos antigos, faça a troca **depois** que a tela que volta sempre para a raiz estiver no ar naquele endereço. A tela anterior volta para a página aberta, e o Keycloak recusaria o login dela.
+
+```sh
+WEB=$($K get clients -r REALM -q clientId=erp-web --fields id --format csv --noquotes)
+$K update clients/$WEB -r REALM -s 'redirectUris=["https://ENDERECO-DO-CLIENTE/"]'
+```
+
+Entre por um link direto de uma tela e use o "Sair". Se a interface precisar voltar a uma versão anterior a essa tela, devolva antes `https://ENDERECO-DO-CLIENTE/*`.
+
+**Volta.** Pare o Keycloak, restaure a cópia do banco `identity`, aponte o serviço para a instalação anterior, com o tema dela, e inicie. O que mudou no Keycloak depois da cópia, como senhas trocadas e contas novas, se perde: confira no histórico de acessos do ERP quem foi criado nesse intervalo. Volte a deixar "Esqueceu sua senha?" desligado, se a versão anterior for menor que as citadas acima.
 
 ### Conferência antes de ativar uma distribuição
 

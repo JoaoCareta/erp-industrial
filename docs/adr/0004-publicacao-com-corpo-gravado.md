@@ -19,3 +19,8 @@ Uma ficha publicada é imutável: a OS copia a versão no momento da criação. 
 - O contrato dessa rota é o que foi gravado, não o tipo Kotlin atual. Um campo novo em `PublicationSnapshot` precisa de valor padrão para ler publicações antigas e não aparece nas respostas delas.
 - O `RecentUpgradeTest` (ensaio do `verify.ps1`) confere esquema, contagem de registros e leituras depois de atualizar a instalação da master.
 - `PublishedBodyTest` (unitário) grava um corpo de release antiga, sem `output`, com chave desconhecida e quantidades no limite do razão, e exige a resposta byte a byte. Ele pegou uma perda real: lido com `double`, `999999999999.999999` voltava como `1.0E12`; o corpo agora é lido com `USE_BIG_DECIMAL_FOR_FLOATS`.
+
+## Justificativa na documentação
+
+- [MariaDB: tipo JSON](https://mariadb.com/docs/server/reference/data-types/string-data-types/json): `JSON` é um `LONGTEXT` com verificação de validade, e o texto gravado é mantido como veio. O corpo lido depois é o mesmo que a publicação gravou.
+- [Jackson: DeserializationFeature](https://www.javadoc.io/static/tools.jackson.core/jackson-databind/3.1.0/tools.jackson.databind/tools/jackson/databind/DeserializationFeature.html): `USE_BIG_DECIMAL_FOR_FLOATS` lê número com casas decimais como `BigDecimal` quando não há um tipo declarado, o caso do `readTree` do corpo. É o que evita a perda registrada nas consequências.

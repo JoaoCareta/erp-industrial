@@ -33,6 +33,11 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0027](0027-subproduto-de-subproduto.md) | O subproduto leva outro subproduto, sem limite de níveis: só o ciclo é recusado, o custo soma todos os níveis e cada nível tem a OS dele |
 | [0028](0028-kit-de-produtos.md) | O kit de produtos é um produto marcado (`bundle`), montado por OS com produtos do estoque de acabados: a separação os tira do disponível, a conferência do físico, e o custo soma a última ficha de cada um |
 | [0029](0029-tendencia-da-quinzena.md) | A quinzena sugere compra, produção e montagem pela tendência da venda dos últimos 15 dias, descida pelas fichas do kit à matéria-prima; o uso passado da matéria-prima é só referência |
+| [0030](0030-documentacao-oficial-em-cada-mudanca.md) | Cada mudança consulta a documentação oficial dos tópicos que usa: o sumário cobre toda API importada, e o CI reprova o PR sem a anotação do que a página confirmou |
+| [0031](0031-transacao-de-dentro-com-pool-proprio.md) | A transação de dentro (`REQUIRES_NEW`) usa um pool próprio de 2 conexões, para não disputar a conexão com quem espera por ela |
+| [0032](0032-o-detekt-conhece-os-tipos.md) | O detekt roda com os tipos do módulo (`detektMain`), e o limite de 7 parâmetros vale de verdade: serviço grande se divide por caso de uso, rota com muitos filtros recebe um objeto de consulta |
+| [0033](0033-o-login-volta-sempre-para-a-raiz.md) | O login e o "Sair" voltam sempre para a raiz; a tela pedida pelo link fica guardada na aba e só é retomada se for uma rota da aplicação |
+| [0034](0034-keycloak-26-8-tema-v2-e-retorno-fixo.md) | Keycloak 26.8 com o tema sobre o `keycloak.v2`, o endereço de retorno exato e "Esqueceu sua senha?" só em versão com a correção do link |
 
 ## Formato
 
@@ -49,4 +54,9 @@ O que se faz, com os nomes reais do código.
 
 ## Consequências
 O que fica mais fácil, o que fica mais difícil e qual teste protege a decisão.
+
+## Justificativa na documentação
+- [Título da página](https://endereco-oficial): o que a página diz e por que isso sustenta esta decisão.
 ```
+
+**Todo ADR tem a justificativa na documentação.** Abra a página antes de citar e escreva só o que ela diz. A decisão que é regra do cliente diz isso numa frase e cita a documentação do mecanismo que a cumpre. `scripts/documentation.py` reprova o ADR sem ao menos um link oficial, de um site que o [sumário](../documentacao.md) já cita, com texto depois. Num ADR antigo, só essa seção é acrescentada; a decisão continua como foi escrita.

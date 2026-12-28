@@ -17,3 +17,11 @@ Em 03/12/2026 a fábrica decidiu que valor em reais tem só duas casas depois da
 - O front não arredonda mais preço por unidade: mostra o que chega com `money`/`currency`.
 - `BoundariesTest.moneyTextLivesInTheKernel` falha numa cópia do regex de reais fora do kernel; `KernelInputsTest` cobre centavos e tetos.
 - Uma tela nova que mostre um custo unitário recebe o valor já em centavos e não precisa decidir arredondamento.
+
+## Justificativa na documentação
+
+As duas casas são regra do cliente. A documentação sustenta como o sistema a cumpre:
+
+- [Java: BigDecimal](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html): decimal de precisão arbitrária, em que quem programa escolhe a escala e o arredondamento. Permite fazer a conta com precisão cheia e arredondar só o resultado.
+- [Java: RoundingMode](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/RoundingMode.html): `HALF_UP` vai para o vizinho mais próximo e, no empate, para cima, que é o "meio para cima" do `Money`.
+- [MariaDB: DECIMAL](https://mariadb.com/docs/server/reference/data-types/numeric-data-types/decimal): número exato de ponto fixo, com a quantidade de casas definida na coluna; `decimal(18,2)` guarda os centavos sem erro binário.

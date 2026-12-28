@@ -31,3 +31,11 @@ Até aqui o ERP tinha uma pasta só (`db/migration`, V1–V72) e um histórico s
 - O corte é a única exceção a M5: o banco antigo fica intacto e é o caminho de volta.
 - O Flyway antigo recusa o banco novo (não tem `flyway_schema_history`) e a API nova recusa o antigo: nenhuma das duas versões sobe no banco errado.
 - `scripts/migrate_database.py` (PostgreSQL → MariaDB) e o SQL de checksums do piloto saem do repositório; a migração de 26/11 está registrada em [migracao-mariadb.md](../migracao-mariadb.md).
+
+## Justificativa na documentação
+
+- [Flyway: perguntas frequentes](https://documentation.red-gate.com/flyway/reference/usage/frequently-asked-questions): para partes com ciclo de vida próprio, a página manda usar várias instâncias do Flyway, cada uma com o próprio histórico e a própria pasta. Ela separa por esquema do banco; aqui o esquema é um só, e a separação é pela tabela de histórico.
+- [Flyway: table](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-table-setting): o nome da tabela de histórico é configurável, o que permite um `flyway_history_<key>` por módulo no mesmo esquema.
+- [Flyway: baselineOnMigrate](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-baseline-on-migrate-setting): sobre um esquema com tabelas e sem histórico, o `migrate` marca uma linha de base e aplica só o que vem acima dela. Os módulos seguintes usam isso com a V0; a plataforma não usa, para recusar um banco desconhecido.
+- [Flyway: validate](https://documentation.red-gate.com/flyway/reference/commands/validate): compara o checksum da migração aplicada com o do arquivo e acusa a diferença, o que sustenta a M4 (imutável depois do merge).
+- [MariaDB: commit implícito](https://mariadb.com/docs/server/reference/sql-statements/transactions/sql-statements-that-cause-an-implicit-commit): comando de esquema confirma a transação e não pode ser desfeito por rollback. É um motivo da M5: a correção vai para frente, e o esquema novo precisa servir à versão anterior.

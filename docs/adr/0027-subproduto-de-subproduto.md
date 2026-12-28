@@ -27,3 +27,10 @@ O [ADR 0015](0015-composicao-em-camadas-e-custo-calculado.md) recusava o subprod
 - As mensagens e a tela da ficha do subproduto dizem "insumo", como a da peça.
 - Nenhuma migração: o corpo publicado não muda de forma ([ADR 0004](0004-publicacao-com-corpo-gravado.md)).
 - Protegem a decisão: `SubproductSheetTest#aSubproductIsMadeOfRawMaterialsAndOtherSubproducts()`, `SheetTest#aSubproductIsNotMadeOfWhatItGoesInto()`, `SubproductSheetFlowTest#onlyASheetThatClosesACycleIsRefused()`, `VersionRemovalFlowTest#aSubproductVersionThatWouldCloseACycleDoesNotReturn()`, `CommandRacesTest#twoPublicationsNeverCloseACycle()`, `CostRollupTest#aSubproductMadeOfAnotherCostsEveryLevelBelow()`, `ItemCostTest#aSubproductMadeOfAnotherCostsEveryLevelBelow()`, `SubproductOrderFlowTest#aSubproductMadeOfAnotherIsProducedFromTheStockOfTheFirst()` e `subproduct-levels.spec.ts`.
+
+## Justificativa na documentação
+
+A cadeia sem limite de níveis é pedido do cliente. A documentação sustenta a leitura:
+
+- [MariaDB: CTE recursiva](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/common-table-expressions/recursive-common-table-expressions-overview): a consulta se repete até não trazer linha nova, própria para hierarquia, e o `UNION` descarta o que já apareceu. É assim que `CompositionCatalog.nested` traz todos os níveis numa leitura e termina mesmo se houver um ciclo.
+- [Java: MathContext](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/MathContext.html): `DECIMAL128` mantém 34 dígitos, e o custo sobe de nível em nível sem arredondar no meio.

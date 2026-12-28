@@ -22,3 +22,7 @@ As fronteiras do código eram verificadas (`BoundariesTest`, `TableOwnershipTest
 - Publicar uma visão nova é uma decisão explícita: entra na lista `published` do teste e neste ADR.
 - O dono pode mudar suas tabelas desde que mantenha as colunas da visão publicada.
 - Não se optou por um modelo de leitura alimentado por eventos: as visões já dão o resultado sem dado duplicado, e os eventos de negócio (`PlantEvent`) servem para avisar o Painel, não para reconstruir o histórico.
+
+## Justificativa na documentação
+
+- [MariaDB: CREATE VIEW](https://mariadb.com/docs/server/server-usage/views/create-view): a visão pode ler tabelas ou outras visões, com nomes de coluna próprios, e a definição fica congelada na criação: coluna nova na tabela não aparece nela. A visão publicada funciona assim como contrato do dono, e as visões do Painel se apoiam nela.

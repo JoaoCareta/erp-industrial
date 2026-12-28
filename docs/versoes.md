@@ -1,6 +1,6 @@
 # Catálogo de versões
 
-O Gradle valida as dependências resolvidas contra o lock durante o build. O npm instala o lockfile com `npm ci`. A distribuição do Gradle, as quatro imagens do ERP e a imagem PostgreSQL do ensaio de migração têm digest fixado. Este índice fica disponível offline no checkout.
+O Gradle valida as dependências resolvidas contra o lock durante o build. O npm instala o lockfile com `npm ci`. A distribuição do Gradle, as quatro imagens do ERP e a imagem PostgreSQL do ensaio de migração têm digest fixado. Este índice fica disponível offline no checkout. A página oficial de cada recurso usado no código está na [documentação por tópico](documentacao.md).
 
 | Componente | Versão | Consumidor e finalidade | Origem | Manual oficial | Versão publicada |
 |---|---|---|---|---|---|
@@ -32,8 +32,9 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | keycloak-js | 26.2.0 | Frontend / keycloak-js | frontend/package-lock.json | [API](https://www.keycloak.org/securing-apps/javascript-adapter) | [Release](https://www.npmjs.com/package/keycloak-js/v/26.2.0) |
 | react | 19.2.4 | Frontend / react | frontend/package-lock.json | [API](https://react.dev/reference/react) | [Release](https://www.npmjs.com/package/react/v/19.2.4) |
 | react-dom | 19.2.4 | Frontend / react-dom | frontend/package-lock.json | [API](https://react.dev/reference/react-dom) | [Release](https://www.npmjs.com/package/react-dom/v/19.2.4) |
-| eslint-plugin-sonarjs | 4.2.3 | Frontend / regras do SonarCloud no lint de `src/` | frontend/package-lock.json | [API](https://github.com/SonarSource/SonarJS/blob/master/packages/jsts/src/rules/README.md) | [Release](https://www.npmjs.com/package/eslint-plugin-sonarjs/v/4.2.3) |
+| eslint-plugin-sonarjs | 4.2.3 | Frontend / regras do SonarCloud no lint de `src/` | frontend/package-lock.json | [API](https://github.com/SonarSource/SonarJS/blob/master/packages/analysis/src/jsts/rules/README.md) | [Release](https://www.npmjs.com/package/eslint-plugin-sonarjs/v/4.2.3) |
 | @playwright/test | 1.60.0 | Frontend / @playwright/test | frontend/package-lock.json | [API](https://playwright.dev/docs/intro) | [Release](https://www.npmjs.com/package/@playwright/test/v/1.60.0) |
+| @testing-library/dom | 10.4.2 | Frontend / @testing-library/dom, exigida pela @testing-library/react | frontend/package-lock.json | [API](https://testing-library.com/docs/dom-testing-library/intro) | [Release](https://www.npmjs.com/package/@testing-library/dom/v/10.4.2) |
 | @testing-library/react | 16.3.2 | Frontend / @testing-library/react | frontend/package-lock.json | [API](https://testing-library.com/docs/react-testing-library/intro/) | [Release](https://www.npmjs.com/package/@testing-library/react/v/16.3.2) |
 | @types/react | 19.2.14 | Frontend / @types/react | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped) | [Release](https://www.npmjs.com/package/@types/react/v/19.2.14) |
 | @types/react-dom | 19.2.3 | Frontend / @types/react-dom | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped) | [Release](https://www.npmjs.com/package/@types/react-dom/v/19.2.3) |
@@ -56,11 +57,11 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | Kotlin | 2.3.20 | Ambiente | gradle/libs.versions.toml | [API](https://kotlinlang.org/docs/home.html) | [Release](https://github.com/JetBrains/kotlin/releases/tag/v2.3.20) |
 | MariaDB | 11.8.10 | Banco do ERP | compose.yaml | [API](https://mariadb.com/docs/server) | [Release](https://mariadb.com/docs/release-notes/community-server/11.8/11.8.10) |
 | PyMySQL | 1.1.2 | Corte e comparação de bancos (ADR 0011) | scripts/migration-requirements.txt | [API](https://pymysql.readthedocs.io/en/latest/) | [Release](https://pypi.org/project/PyMySQL/1.1.2/) |
-| Keycloak | 26.6.1 | Ambiente | compose.yaml | [API](https://www.keycloak.org/documentation) | [Release](https://github.com/keycloak/keycloak/releases/tag/26.6.1) |
+| Keycloak | 26.8.4 | Ambiente | compose.yaml | [API](https://www.keycloak.org/documentation) | [Release](https://github.com/keycloak/keycloak/releases/tag/26.8.4) |
 | Node.js | 24.12.0 | Ambiente | .github/workflows/verify.yml | [API](https://nodejs.org/docs/latest-v24.x/api/) | [Release](https://nodejs.org/en/blog/release/v24.12.0) |
 | JDK | 25 | Ambiente | .github/workflows/verify.yml | [API](https://docs.oracle.com/en/java/javase/25/) | [Release](https://openjdk.org/projects/jdk/25/) |
-| GitHub REST API | 2022-11-28 | Consulta ao PR que introduziu o commit de produção | scripts/merged_release.py | [API](https://docs.github.com/en/rest/commits/commits?apiVersion=2022-11-28#list-pull-requests-associated-with-a-commit) | [Release](https://docs.github.com/en/rest/about-the-rest-api/api-versions) |
-| nginx | 1.28 | Ambiente | compose.yaml | [API](https://nginx.org/en/docs/) | [Release](https://nginx.org/en/CHANGES-1.28) |
+| GitHub REST API | 2026-03-10 | Consulta às execuções e aos artefatos da entrega | scripts/pull_release.py | [API](https://docs.github.com/en/rest/actions/artifacts?apiVersion=2026-03-10) | [Release](https://docs.github.com/en/rest/about-the-rest-api/api-versions) |
+| nginx | 1.30 | Ambiente | compose.yaml | [API](https://nginx.org/en/docs/) | [Release](https://nginx.org/en/CHANGES-1.30) |
 
 ## Recursos do Gradle 9.1.0 usados pelos módulos
 
