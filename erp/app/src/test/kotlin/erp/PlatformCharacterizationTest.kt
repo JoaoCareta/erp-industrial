@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.core.env.Environment
+import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
@@ -23,7 +24,7 @@ import java.sql.Connection
 @AutoConfigureMockMvc
 class PlatformCharacterizationTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val environment: Environment) {
     @Test fun unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage() {
-        assertEquals("never", environment.getProperty("server.error.include-message"))
+        assertEquals("never", environment.getProperty("spring.web.error.include-message"))
         mvc.get("/error") {
             accept = MediaType.APPLICATION_JSON
             requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500)
@@ -47,6 +48,26 @@ class PlatformCharacterizationTest @Autowired constructor(val mvc: MockMvc, val 
     @Test fun theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders() {
         assertEquals("1MB", environment.getProperty("server.tomcat.max-swallow-size"))
         assertEquals("native", environment.getProperty("server.forward-headers-strategy"))
+    }
+
+    /** Sem token, nada sobre como a API se autentica: o Spring Security publicaria aqui o endereço interno dela. */
+    @Test fun theProtectedResourceMetadataStaysClosed() {
+        for (path in listOf("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/ready")) {
+            val response = mvc.get(path).andExpect { status { isUnauthorized() } }.andReturn().response
+            assertEquals("Bearer", response.getHeader(HttpHeaders.WWW_AUTHENTICATE))
+            assertEquals("", response.contentAsString)
+        }
+    }
+
+    @Test fun datesInTheUrlAreIsoWhateverTheBrowserLanguage() {
+        val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
+        fun purchases(from: String) = mvc.get("/api/units/eduk/purchases") {
+            param("from", from)
+            header(HttpHeaders.ACCEPT_LANGUAGE, "pt-BR")
+            with(admin)
+        }.andReturn().response.status
+        assertEquals(200, purchases("2026-02-01"))
+        assertEquals(400, purchases("01/02/2026"))
     }
 
     @Test fun everyPooledConnectionReadsCommittedData() {

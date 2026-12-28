@@ -1,5 +1,8 @@
 package erp.shared.web
 
+import jakarta.servlet.Filter
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpHeaders
@@ -18,6 +21,8 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider
 import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.logout.LogoutFilter
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import java.util.concurrent.ConcurrentHashMap
 
 /** Emissores aceitos: os dos clientes ativos, cada um com o endereço das suas chaves. */
@@ -59,6 +64,8 @@ class TenantAuthentication(private val issuers: TrustedIssuers) : Authentication
 /**
  * API sem sessão, autenticada por JWT do provedor OIDC; só as [PUBLIC_ROUTES] são abertas.
  * O 401 responde só `Bearer`: o padrão do Spring anexa o endereço de metadados montado com o host interno da API (plano da auditoria, P2.5).
+ * O próprio endereço de metadados, que o Spring Security 7 publica antes da autorização e sem opção para desligar, responde
+ * o mesmo 401.
  */
 @Configuration
 class Security {
@@ -66,13 +73,34 @@ class Security {
     fun filterChain(http: HttpSecurity, issuers: TrustedIssuers): SecurityFilterChain = http
         .csrf { it.disable() }
         .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
-        .authorizeHttpRequests { it.requestMatchers(*PUBLIC_ROUTES.toTypedArray()).permitAll().anyRequest().authenticated() }
+        .addFilterBefore(refusal(RESOURCE_METADATA), LogoutFilter::class.java)
+        .authorizeHttpRequests { requests ->
+            PUBLIC_ROUTES.forEach { requests.requestMatchers(it).permitAll() }
+            requests.anyRequest().authenticated()
+        }
         .oauth2ResourceServer {
             it.authenticationManagerResolver(JwtIssuerAuthenticationManagerResolver(TenantAuthentication(issuers)))
-            it.authenticationEntryPoint { _, response, _ ->
-                response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                response.status = HttpStatus.UNAUTHORIZED.value()
-            }
+            it.authenticationEntryPoint { _, response, _ -> response.unauthorized() }
         }
         .build()
+
+    private fun refusal(path: String): Filter {
+        val refused = PathPatternRequestMatcher.withDefaults().matcher(path)
+        return Filter { request, response, chain ->
+            if (refused.matches(request as HttpServletRequest)) {
+                (response as HttpServletResponse).unauthorized()
+            } else {
+                chain.doFilter(request, response)
+            }
+        }
+    }
+
+    private fun HttpServletResponse.unauthorized() {
+        setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+        status = HttpStatus.UNAUTHORIZED.value()
+    }
+
+    private companion object {
+        const val RESOURCE_METADATA = "/.well-known/oauth-protected-resource/**"
+    }
 }

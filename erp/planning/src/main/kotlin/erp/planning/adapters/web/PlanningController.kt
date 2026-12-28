@@ -12,12 +12,11 @@ import erp.planning.application.FortnightQuery
 import erp.planning.application.PartPlanning
 import erp.planning.application.Replenishment
 import erp.planning.application.Restock
+import erp.planning.application.SeparationChoices
 import erp.planning.application.SeparationService
 import erp.planning.domain.Capacity
 import erp.planning.domain.PlannedProduct
 import erp.planning.domain.RestockQuery
-import erp.shared.kernel.BusinessDate
-import erp.shared.kernel.ensure
 import erp.shared.web.integerAtLeast
 import erp.stock.api.Separation
 import org.springframework.web.bind.annotation.GetMapping
@@ -30,7 +29,6 @@ import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.UUID
 
 data class SeparateKits(val quantity: JsonNode)
@@ -40,6 +38,7 @@ data class SeparateKits(val quantity: JsonNode)
 @UnitRoutes(UnitModule.PLANNING)
 class PlanningController(
     private val planning: PartPlanning,
+    private val choices: SeparationChoices,
     private val separations: SeparationService,
     private val replenishment: Replenishment,
     private val fortnights: FortnightQuery,
@@ -77,7 +76,7 @@ class PlanningController(
     @GetMapping("/products/{product}/versions/{version}/orders")
     @RequiresAction(Permission.PLANNING_OPEN)
     fun choices(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<AssemblyOrder> =
-        separations.choices(access.group, access.plant, product, version)
+        choices.list(access.group, access.plant, product, version)
 
     @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}")

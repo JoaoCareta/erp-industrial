@@ -8,6 +8,7 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
+import erp.purchasing.application.MaterialPriceQuery
 import erp.purchasing.application.MaterialPriceService
 import erp.purchasing.application.PurchasableMaterials
 import erp.purchasing.application.PurchaseQuery
@@ -48,6 +49,18 @@ data class PurchaseInput(
     val supplier: String,
 )
 
+/** Os filtros do histórico, lidos dos parâmetros da URL; cada um só filtra quando vem. */
+data class PurchaseFilter(
+    val id: UUID? = null,
+    val materialId: UUID? = null,
+    val supplier: String? = null,
+    val from: LocalDate? = null,
+    val until: LocalDate? = null,
+    val state: String? = null,
+) {
+    fun query() = PurchaseQuery(id, materialId, Search.of(supplier), from, until, state?.let(PurchaseState::parse))
+}
+
 /** Preço em texto decimal (`35.90`); número JSON é recusado, como nos valores das compras. */
 data class MaterialPriceInput(val unitPrice: JsonNode)
 
@@ -58,6 +71,7 @@ class PurchaseController(
     private val purchases: PurchaseService,
     private val purchasable: PurchasableMaterials,
     private val prices: MaterialPriceService,
+    private val pricesInUse: MaterialPriceQuery,
     private val authorizer: Authorizer,
     private val json: ObjectMapper,
     private val calendar: PlantDirectory,
@@ -66,21 +80,11 @@ class PurchaseController(
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.PURCHASES_OPEN)
-    fun history(
-        access: PlantAccess,
-        @RequestParam(required = false) id: UUID?,
-        @RequestParam(required = false) materialId: UUID?,
-        @RequestParam(required = false) supplier: String?,
-        @RequestParam(required = false) from: LocalDate?,
-        @RequestParam(required = false) until: LocalDate?,
-        @RequestParam(required = false) state: String?,
-        @RequestParam(required = false) after: String?,
-    ): Page<ObjectNode> {
+    fun history(access: PlantAccess, filter: PurchaseFilter, @RequestParam(required = false) after: String?): Page<ObjectNode> {
         val hidden = purchases.hiddenMembers(scope(access))
         // A compra é a entrada do Estoque: o nome de quem a registrou segue o campo de pessoas de lá.
         val people = authorizer.availableScope(access.actor, Permission.STOCK_OPEN, access.plant).shows(Permission.STOCK_PEOPLE)
-        val query = PurchaseQuery(id, materialId, Search.of(supplier), from, until, state?.let(PurchaseState::parse))
-        return purchases.history(access.plant, query, after, people).map { page ->
+        return purchases.history(access.plant, filter.query(), after, people).map { page ->
             page.map { purchase -> json.valueToTree<ObjectNode>(purchase).remove(hidden) }
         }
     }
@@ -102,7 +106,7 @@ class PurchaseController(
     ): PurchaseSummary {
         val (start, end) = PurchasePeriod.summary(from, until) { calendar.today(access.plant) }
         return purchases.summary(access.plant, materialId, start, end, Search.of(supplier), scope(access)) {
-            prices.inUse(access.group, access.plant, materialId)
+            pricesInUse.inUse(access.group, access.plant, materialId)
         }
     }
 

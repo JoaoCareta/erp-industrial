@@ -72,7 +72,7 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
             .and("purchase_date>=?", query.from)
             .and("purchase_date<=?", query.until)
             .and("$REVERSED=?", query.state?.let { it == PurchaseState.REVERSED })
-            .andAll("(purchase_date,created_at,id)<(?,?,?)", after)
+            .before("purchase_date,created_at,id", after)
             .page("purchase_date desc,created_at desc,id desc", Page.SIZE + 1)
         val rows = db.query(sql, { row, n -> purchase.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
         return Page.ofKeyed(rows) { bought, created -> listOf(bought.date, created, bought.id) }

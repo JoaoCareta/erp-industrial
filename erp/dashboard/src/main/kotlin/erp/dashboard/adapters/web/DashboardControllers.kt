@@ -9,6 +9,7 @@ import erp.access.api.UnitRoutes
 import erp.dashboard.application.ChangeNotifier
 import erp.dashboard.application.CurrentRows
 import erp.dashboard.application.CurrentSituation
+import erp.dashboard.application.CurrentStages
 import erp.dashboard.application.ManagementPeriod
 import erp.dashboard.application.ManagementQuery
 import erp.dashboard.application.ShiftEvent
@@ -102,7 +103,11 @@ class DashboardController(private val shifts: ShiftQuery, private val management
 @RestController
 @RequestMapping("/api/units/{plant}/dashboard/current")
 @UnitRoutes(UnitModule.DASHBOARD)
-class CurrentDashboardController(private val current: CurrentSituation, private val fortnights: PlanningFortnight) {
+class CurrentDashboardController(
+    private val current: CurrentSituation,
+    private val stages: CurrentStages,
+    private val fortnights: PlanningFortnight,
+) {
     @ScopedProjection
     @GetMapping("/fortnight")
     @RequiresAction(Permission.DASHBOARD_OPEN, Permission.PLANNING_OPEN, Permission.STOCK_OPEN)
@@ -110,7 +115,7 @@ class CurrentDashboardController(private val current: CurrentSituation, private 
 
     @ScopedProjection
     @GetMapping("/stages")
-    fun stages(@PathVariable plant: String): CurrentRows<StageTotal> = current.stages(currentActor(), PlantId(plant))
+    fun stages(@PathVariable plant: String): CurrentRows<StageTotal> = stages.stages(currentActor(), PlantId(plant))
 
     @ScopedProjection
     @GetMapping("/assembly")

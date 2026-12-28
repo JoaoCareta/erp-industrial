@@ -1,12 +1,8 @@
 package erp.access.adapters.persistence
 
 import erp.access.application.AccountRepository
-import erp.access.domain.AdminProfile
-import erp.access.domain.AdminTeam
 import erp.access.domain.PersonEntry
 import erp.access.domain.PersonRecord
-import erp.access.domain.PersonRule
-import erp.access.domain.ProfileInput
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -55,8 +51,8 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
             args.add(Search.contains(search))
         }
         if (after != null) {
-            sql.append(" and (a.name,a.id)>(?,?)")
-            args.addAll(after)
+            sql.append(" and a.name>=? and (a.name,a.id)>(?,?)")
+            args.addAll(after.take(1) + after)
         }
         sql.append(" order by a.name,a.id limit ?")
         args.add(Page.SIZE + 1)

@@ -56,6 +56,11 @@ data class ReturnInput(val date: LocalDate, val returned: JsonNode, val lost: Js
 
 data class SupplementInput(val date: LocalDate, val quantity: JsonNode, val note: String)
 
+/** O período da consulta, lido dos parâmetros da URL: pela liberação ([by] `release`) ou, sem escolha, pelo envio (`dispatch`). */
+data class LotDates(val by: String = "", val from: LocalDate? = null, val until: LocalDate? = null) {
+    fun period() = LotPeriod.of(by.ifEmpty { "dispatch" }, from, until)
+}
+
 @RestController
 @RequestMapping("/api/units/{plant}/outsourcing")
 @UnitRoutes(UnitModule.OUTSOURCING)
@@ -84,13 +89,11 @@ class OutsourcingController(
         @PathVariable plant: String,
         @RequestParam(required = false) q: String?,
         @RequestParam(required = false) partner: String?,
-        @RequestParam(defaultValue = "dispatch") by: String,
-        @RequestParam(required = false) from: LocalDate?,
-        @RequestParam(required = false) until: LocalDate?,
+        dates: LotDates,
         @RequestParam(required = false) state: List<String>?,
         @RequestParam(required = false) after: String?,
     ): Page<Shipment> {
-        val query = LotQuery(Search.of(q), partner, LotPeriod.of(by, from, until), state?.map(LotState::parse)?.ifEmpty { null })
+        val query = LotQuery(Search.of(q), partner, dates.period(), state?.map(LotState::parse)?.ifEmpty { null })
         return outsourcing.list(PlantId(plant), scope(PlantId(plant)), query, after, people(PlantId(plant)))
     }
 
@@ -100,16 +103,12 @@ class OutsourcingController(
     @RequiresAction(Permission.OUTSOURCING_OPEN)
     fun partners(access: PlantAccess): List<String> = statements.names(access.plant)
 
-    /** O resumo por terceiro no período da liberação ([by] `release`) ou do envio (`dispatch`). */
+    /** O resumo por terceiro no período da liberação ([LotDates.by] `release`) ou do envio (`dispatch`). */
     @ScopedProjection
     @GetMapping("/statement")
     @RequiresAction(Permission.OUTSOURCING_OPEN)
-    fun statement(
-        access: PlantAccess,
-        @RequestParam(defaultValue = "dispatch") by: String,
-        @RequestParam(required = false) from: LocalDate?,
-        @RequestParam(required = false) until: LocalDate?,
-    ): PartnerStatement = statements.statement(access.plant, scope(access.plant), LotPeriod.of(by, from, until))
+    fun statement(access: PlantAccess, dates: LotDates): PartnerStatement =
+        statements.statement(access.plant, scope(access.plant), dates.period())
 
     @ScopedProjection
     @GetMapping("/{key}")
@@ -137,7 +136,7 @@ class OutsourcingController(
             input.quantity.integerAtLeast(1),
             input.unitPrice,
         )
-        return outsourcing.dispatch(access.group, access.plant, key, dispatch, access.actor)
+        return outsourcing.dispatch(access.plant, key, dispatch, access.actor)
     }
 
     @PutMapping("/{key}/returns/{event}")

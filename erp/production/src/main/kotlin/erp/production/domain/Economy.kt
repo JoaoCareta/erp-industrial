@@ -42,10 +42,10 @@ data class MaterialUsage(
 data class StockPartsUsage(val quantity: Int, val amount: Money?) {
     companion object {
         /** Nulo sem peças do estoque; o valor soma `quantidade × custo` das peças com custo e arredonda uma vez só. */
-        fun of(parts: List<StockPart>, showCosts: Boolean): StockPartsUsage? = parts.takeIf { it.isNotEmpty() }?.let {
-            val costed = parts.mapNotNull { part -> part.unitCost?.let { it.amount * part.quantity.toBigDecimal() } }
+        fun of(parts: List<StockPart>, showCosts: Boolean): StockPartsUsage? = parts.takeIf { it.isNotEmpty() }?.let { received ->
+            val costed = received.mapNotNull { part -> part.unitCost?.let { it.amount * part.quantity.toBigDecimal() } }
             val amount = costed.takeIf { showCosts && it.isNotEmpty() }?.let { Money.of(it.fold(BigDecimal.ZERO, BigDecimal::add)) }
-            StockPartsUsage(parts.sumOf { it.quantity }, amount)
+            StockPartsUsage(received.sumOf { it.quantity }, amount)
         }
     }
 }

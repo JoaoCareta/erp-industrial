@@ -5,8 +5,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.stock.api.AssemblyEffect
-import erp.stock.api.AssemblyStock
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
@@ -15,7 +13,6 @@ import erp.stock.api.MovementKind
 import erp.stock.api.NegativeStock
 import erp.stock.api.OrderDebit
 import erp.stock.api.ReservationLine
-import erp.stock.api.Separation
 import erp.stock.api.StockAlert
 import erp.stock.api.StockReservations
 import erp.stock.api.StockWentNegative
@@ -27,7 +24,6 @@ import erp.stock.domain.PartSaving
 import erp.stock.domain.ReportDebit
 import erp.stock.domain.ReservableAccount
 import erp.stock.domain.afterUse
-import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.consumableInTurn
 import erp.stock.domain.partSavings

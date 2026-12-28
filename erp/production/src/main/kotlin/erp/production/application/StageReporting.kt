@@ -1,0 +1,137 @@
+package erp.production.application
+
+import erp.access.api.PlantAccess
+import erp.access.api.PlantDirectory
+import erp.access.api.PlantSectors
+import erp.access.api.SectorShifts
+import erp.production.api.Execution
+import erp.production.api.MaterialCosts
+import erp.production.api.StageReport
+import erp.production.api.StageSectors
+import erp.production.domain.PlantHours
+import erp.production.domain.ProductionOrder
+import erp.production.domain.ReportMaterial
+import erp.production.domain.ReportMaterials
+import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
+import erp.production.domain.StageStart
+import erp.production.domain.StageStartRules.withStarts
+import erp.production.domain.Worked
+import erp.production.domain.WorkedTime
+import erp.shared.kernel.PlantId
+import erp.stock.api.StockReservations
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Component
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+/** Apontamento de etapa no Kanban, com o tempo de quem aponta e o consumo real de material. */
+@Service
+class StageReporting(
+    private val progress: OrderProgress,
+    private val reports: StageReports,
+    private val times: StageTimes,
+    private val consumption: ReportConsumption,
+    private val route: SeparatedKitRoute,
+    private val clock: Clock,
+    private val events: ApplicationEventPublisher,
+) {
+    /**
+     * O mesmo bloqueio protege a liberação, o saldo por etapa, os inícios e a deduplicação da OS até o commit do consumo. O
+     * apontamento fecha o início de quem aponta e grava o tempo ([StageTimes.close]) antes de qualquer gravação: sem início e sem
+     * tempo informado, a recusa não deixa nada gravado. Depois dele vêm as peças e os materiais
+     * ([ReportConsumption]). A resposta traz os inícios que continuam abertos, vistos por quem aponta.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
+        val plant = access.plant
+        val order = progress.order(plant, id, lock = true)
+        val recorded = reports.forOrder(plant, id)
+        val before = RoutingProgress.of(order, recorded)
+        val open = times.open(plant, id)
+        if (!RoutingProgress.accepts(order, before, request, command)) {
+            return progress.of(plant, order, recorded).withStarts(open, access.actor)
+        }
+        val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
+        val (closed, worked) = times.close(access, order, open, command, occurredAt)
+        val materials = consumption.consume(access, order, before.reports, request, command, wholePlant, occurredAt)
+        reports.insert(access, id, request, command, materials, occurredAt, worked)
+        val after = reports.forOrder(plant, id)
+        route.lose(plant, order, after)
+        events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
+        return progress.of(plant, order, after).withStarts(open.filterNot { it == closed }, access.actor)
+    }
+}
+
+/** Os inícios abertos na OS e o tempo que o apontamento tira deles. Roda na transação do apontamento, com a OS travada. */
+@Component
+class StageTimes(
+    private val starts: StageStarts,
+    private val shifts: SectorShifts,
+    private val plants: PlantDirectory,
+    private val sectors: PlantSectors,
+) {
+    /** Os inícios abertos da OS [id]. */
+    fun open(plant: PlantId, id: UUID): List<StageStart> = starts.open(plant, listOf(id))[id].orEmpty()
+
+    /**
+     * O tempo do apontamento de quem aponta ([WorkedTime.close]), com os setores da fábrica e o horário do setor da etapa lidos
+     * só quando há início; o início que ele fecha deixa de estar aberto.
+     */
+    fun close(
+        access: PlantAccess,
+        order: ProductionOrder,
+        open: List<StageStart>,
+        command: StageCommand,
+        at: LocalDateTime,
+    ): Pair<StageStart?, Worked> {
+        val plant = access.plant
+        val hours = PlantHours(
+            plants.timeZone(plant),
+            { StageSectors(sectors.sectors(plant).map { it.id to it.name }) },
+            { sector, from, until -> shifts.windows(plant, sector, from, until) },
+        )
+        val closing = WorkedTime.close(order, open, access.actor, command, at, hours)
+        closing.first?.let { starts.remove(plant, order.id, it.id) }
+        return closing
+    }
+}
+
+/** O que o apontamento tira e põe no Estoque. Roda na transação do apontamento, com a OS travada. */
+@Component
+class ReportConsumption(private val costs: MaterialCosts, private val excess: ExcessEntries, private val reservations: StockReservations) {
+    /**
+     * Baixa o consumo real de cada material, que volta com o previsto e o custo médio daquele momento (Economia). Sem
+     * [wholePlant], só o material previsto na etapa. O excedente que vai ao estoque de peças entra antes da baixa (OS → peças →
+     * materiais).
+     */
+    fun consume(
+        access: PlantAccess,
+        order: ProductionOrder,
+        before: List<StageReport>,
+        request: UUID,
+        command: StageCommand,
+        wholePlant: Boolean,
+        occurredAt: LocalDateTime,
+    ): List<ReportMaterial> {
+        val used = ReportMaterials.of(order, before, command, wholePlant)
+        val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, access.plant, used.map { it.materialId }.toSet())
+        val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
+        excess.enter(access, order, before, materials, request, command)
+        reservations.consume(
+            access.group,
+            access.plant,
+            order.id,
+            request,
+            ReportMaterials.debit(order, materials),
+            access.actor,
+            occurredAt,
+        )
+        return materials
+    }
+}

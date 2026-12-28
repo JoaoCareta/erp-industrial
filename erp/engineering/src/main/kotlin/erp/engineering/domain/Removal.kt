@@ -3,7 +3,6 @@ package erp.engineering.domain
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
-import java.util.UUID
 
 /**
  * Excluir uma versão publicada da ficha (ADR 0020): ela some das listas, as OS criadas com ela continuam, e o número dela não

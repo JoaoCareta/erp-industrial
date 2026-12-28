@@ -81,7 +81,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             .andAll("s.partner in (${spellings.orEmpty().joinToString(",") { "?" }})", spellings)
             .andAll("${query.period.column} between ? and ?", listOf(query.period.from, query.period.until))
             .andAll("$STATE in (${query.states.orEmpty().joinToString(",") { "?" }})", query.states?.map { it.key })
-            .andAll("(s.shipped,s.plant_lot_number)<(?,?)", after)
+            .before("s.shipped,s.plant_lot_number", after)
             .page(NEWEST, Page.SIZE + 1)
         return Page.of(shipments(plant, sql, *args)) { listOf(it.date, it.lotNumber) }
     }

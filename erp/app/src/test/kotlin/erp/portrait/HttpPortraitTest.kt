@@ -47,7 +47,9 @@ class HttpPortraitTest @Autowired constructor(
 
     @Test fun readsAndDenialsMatchTheRecordedPortrait() {
         val (reads, writes) = swept.partition { it.startsWith("GET ") }
-        val lines = (reads + writes).flatMap { key ->
+        // O histórico vem antes de todas: as negativas somam por minuto do relógio do banco, e o número de linhas dependeria de
+        // quanto a varredura demorou.
+        val lines = (reads.sortedBy { it !in UNSTABLE } + writes).flatMap { key ->
             val (method, template) = key.split(" ", limit = 2)
             val plants = if ("{plant}" in template) RouteSamples.plants else listOf(null)
             plants.flatMap { plant ->

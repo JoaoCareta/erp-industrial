@@ -89,56 +89,20 @@ interface MaterialPriceRepository {
 
 private const val PURCHASE_MISSING = "Compra ausente nesta fábrica"
 
-/** Compras de matéria-prima: cada compra gera uma entrada no estoque e pode ser estornada uma única vez. */
+/** A marca de estorno consulta só os movimentos das compras em mãos. */
+private fun MaterialStock.markReversed(plant: PlantId, page: List<Purchase>): List<Purchase> {
+    val reversed = reversedMovements(plant, page.map { it.movementId })
+    return page.map { it.copy(reversed = it.movementId in reversed) }
+}
+
+/** O preço de Compras: o de cada método para os outros contextos e o em uso, pela compra não estornada e pelo preço digitado. */
 @Service
-class PurchaseService(
+class PurchasePriceQuery(
     private val purchases: PurchaseRepository,
     private val prices: MaterialPriceRepository,
     private val stock: MaterialStock,
-    private val catalog: StockCatalog,
-    private val plants: PlantLock,
     private val calendar: PlantDirectory,
-    private val audit: OperationAudit,
-    private val events: ApplicationEventPublisher,
 ) : PurchasePrices {
-    /** Com [people], cada compra diz quem a registrou (achado 18 do manual). */
-    fun history(plant: PlantId, query: PurchaseQuery, cursor: String?, people: Boolean): Page<Purchase> {
-        BusinessDate.ordered(query.from, query.until)
-        return purchases.page(plant, query, cursor).map { page ->
-            val authors = if (people) purchases.authors(plant, page.map { it.id }) else emptyMap()
-            markReversed(plant, page).map { it.copy(actorName = authors[it.id]) }
-        }
-    }
-
-    /** A marca de estorno consulta só os movimentos das compras em mãos. */
-    private fun markReversed(plant: PlantId, page: List<Purchase>): List<Purchase> {
-        val reversed = stock.reversedMovements(plant, page.map { it.movementId })
-        return page.map { it.copy(reversed = it.movementId in reversed) }
-    }
-
-    /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
-    fun showsPrices(scope: RecordScope) = scope.shows(Permission.PURCHASES_PRICES)
-
-    /** Membros que o histórico omite de cada compra: sem o campo de preços, o valor (`amount`) e o preço por unidade. */
-    fun hiddenMembers(scope: RecordScope): List<String> = if (showsPrices(scope)) emptyList() else listOf("amount", "unitPrice")
-
-    fun summary(
-        plant: PlantId,
-        material: UUID,
-        from: LocalDate,
-        until: LocalDate,
-        supplier: String?,
-        scope: RecordScope,
-        inUse: () -> PriceInUse?,
-    ): PurchaseSummary {
-        BusinessDate.ordered(from, until)
-        return PurchaseMath.summary(
-            markReversed(plant, purchases.ofMaterial(plant, material, from, until, supplier)).filterNot { it.reversed },
-            showsPrices(scope),
-            inUse,
-        )
-    }
-
     override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> = PurchaseMath.unitCosts(
         if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials),
         method,
@@ -161,12 +125,55 @@ class PurchaseService(
 
     /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */
     private fun standing(plant: PlantId, materials: Set<UUID>) =
-        markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }
+        stock.markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }
 
     /** A última compra de cada material vem do banco; só o material cuja última foi estornada relê o histórico. */
     private fun lastPurchases(plant: PlantId, materials: Set<UUID>): List<Purchase> {
-        val (reversed, kept) = markReversed(plant, purchases.latest(plant, materials)).partition { it.reversed }
+        val (reversed, kept) = stock.markReversed(plant, purchases.latest(plant, materials)).partition { it.reversed }
         return kept + standing(plant, reversed.map { it.materialId }.toSet())
+    }
+}
+
+/** Compras de matéria-prima: cada compra gera uma entrada no estoque e pode ser estornada uma única vez. */
+@Service
+class PurchaseService(
+    private val purchases: PurchaseRepository,
+    private val stock: MaterialStock,
+    private val catalog: StockCatalog,
+    private val plants: PlantLock,
+    private val audit: OperationAudit,
+    private val events: ApplicationEventPublisher,
+) {
+    /** Com [people], cada compra diz quem a registrou (achado 18 do manual). */
+    fun history(plant: PlantId, query: PurchaseQuery, cursor: String?, people: Boolean): Page<Purchase> {
+        BusinessDate.ordered(query.from, query.until)
+        return purchases.page(plant, query, cursor).map { page ->
+            val authors = if (people) purchases.authors(plant, page.map { it.id }) else emptyMap()
+            stock.markReversed(plant, page).map { it.copy(actorName = authors[it.id]) }
+        }
+    }
+
+    /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
+    fun showsPrices(scope: RecordScope) = scope.shows(Permission.PURCHASES_PRICES)
+
+    /** Membros que o histórico omite de cada compra: sem o campo de preços, o valor (`amount`) e o preço por unidade. */
+    fun hiddenMembers(scope: RecordScope): List<String> = if (showsPrices(scope)) emptyList() else listOf("amount", "unitPrice")
+
+    fun summary(
+        plant: PlantId,
+        material: UUID,
+        from: LocalDate,
+        until: LocalDate,
+        supplier: String?,
+        scope: RecordScope,
+        inUse: () -> PriceInUse?,
+    ): PurchaseSummary {
+        BusinessDate.ordered(from, until)
+        return PurchaseMath.summary(
+            stock.markReversed(plant, purchases.ofMaterial(plant, material, from, until, supplier)).filterNot { it.reversed },
+            showsPrices(scope),
+            inUse,
+        )
     }
 
     /** O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada. */
@@ -204,7 +211,7 @@ class PurchaseService(
         return stored(plant, id)
     }
 
-    private fun find(plant: PlantId, id: UUID) = purchases.find(plant, id)?.let { markReversed(plant, listOf(it)).single() }
+    private fun find(plant: PlantId, id: UUID) = purchases.find(plant, id)?.let { stock.markReversed(plant, listOf(it)).single() }
 
     private fun stored(plant: PlantId, id: UUID) = find(plant, id) ?: notFound(PURCHASE_MISSING)
 }

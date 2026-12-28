@@ -107,14 +107,14 @@ private fun requireTyped(steps: List<RouteStep>, values: List<BigDecimal?>, quan
  * material com quatro (ADR 0018). Fica fora do [Sheet.validate], que segue aceitando as seis casas da ficha salva antes, para
  * publicar, republicar e converter o que já existe.
  */
-fun Sheet.typed(): Sheet = also {
+fun Sheet.typed(): Sheet = apply {
     requireTyped(pieces.flatMap { it.steps } + productSteps, pieces.flatMap { it.stageMinutes.values }, materials.map { it.quantity })
 }
 
 /** Como [Sheet.typed], para a ficha da peça. */
-fun PartSheet.typed(): PartSheet = also {
+fun PartSheet.typed(): PartSheet = apply {
     requireTyped(steps, stageMinutes.values.toList(), inputs.map { it.perPiece })
 }
 
 /** Como [Sheet.typed], para a ficha do subproduto. */
-fun SubproductSheet.typed(): SubproductSheet = also { requireTyped(steps, stageMinutes.values.toList(), materials.map { it.perUnit }) }
+fun SubproductSheet.typed(): SubproductSheet = apply { requireTyped(steps, stageMinutes.values.toList(), materials.map { it.perUnit }) }

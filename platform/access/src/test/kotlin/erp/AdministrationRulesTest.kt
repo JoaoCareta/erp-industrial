@@ -94,6 +94,10 @@ class AdministrationRulesTest {
         assertEquals("unit", ProfileScope.UNIT.toString())
     }
 
+    @Test fun thePersonInputDoesNotShowTheTemporaryPassword() {
+        assertFalse("segredo-segredo" in PersonInput("Ana", temporaryPassword = "segredo-segredo").toString())
+    }
+
     @Test fun personNameLoginAndPasswordHaveBounds() {
         PersonInput(" Ana ", " ana ").validate(sectors)
         PersonInput("A".repeat(128), "l".repeat(64), temporaryPassword = "x".repeat(12)).validate(sectors)

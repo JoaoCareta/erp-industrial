@@ -48,7 +48,6 @@ class CatalogService(
     private val photos: ItemPhotoRepository,
     private val stocked: StockedMaterials,
     private val sheets: SheetRepository,
-    private val materials: MaterialReferenceRepository,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
     private val removals: SheetRemovalRepository,

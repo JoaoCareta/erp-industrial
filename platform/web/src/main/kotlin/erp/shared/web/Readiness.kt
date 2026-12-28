@@ -1,7 +1,7 @@
 package erp.shared.web
 
+import erp.shared.adapters.persistence.DatabaseProbe
 import erp.shared.adapters.persistence.Migrations
-import org.flywaydb.core.Flyway
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -17,22 +17,18 @@ interface DirectoryStatus {
  * (migrações e diretório) fica na rota autenticada, para não expor o estado interno a qualquer um.
  */
 @RestController
-class Readiness(private val migrations: Migrations, private val directory: DirectoryStatus) {
+class Readiness(private val migrations: Migrations, private val database: DatabaseProbe, private val directory: DirectoryStatus) {
     @PublicRoute
     @GetMapping("/api/ready")
     fun ready(): ResponseEntity<Map<String, Boolean>> {
-        val ready = migrations.modules.all { applied(it) > 0 && failed(it) == 0 } && directory.configured
+        val ready = migrated() && directory.configured && database.answers()
         return ResponseEntity.status(if (ready) HttpStatus.OK else HttpStatus.SERVICE_UNAVAILABLE).body(mapOf("ready" to ready))
     }
 
     @SignedInRoute
     @GetMapping("/api/ready/detail")
-    fun detail() = mapOf("migrations" to appliedTotal(), "directoryConfigured" to directory.configured)
-
-    private fun appliedTotal() = migrations.modules.sumOf(::applied)
+    fun detail() = mapOf("migrations" to migrations.history.sumOf { it.applied }, "directoryConfigured" to directory.configured)
 
     /** Cada módulo (plataforma, ERP e, se ligada, a demonstração) precisa de migrações aplicadas e de nenhuma falhada. */
-    private fun applied(module: Flyway) = module.info().applied().count { it.state.isApplied && !it.state.isFailed }
-
-    private fun failed(module: Flyway) = module.info().applied().count { it.state.isFailed }
+    private fun migrated() = migrations.history.isNotEmpty() && migrations.history.all { it.finished }
 }

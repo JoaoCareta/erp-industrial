@@ -7,6 +7,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -15,12 +16,14 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
@@ -68,7 +71,9 @@ class PublicationTest @Autowired constructor(
                     sheets.publishIn(db, plant, group, product.id, draft, draft.revision, Actor("teste", "teste"))
                 },
             )
-            Thread.sleep(500)
+            assertTimeoutPreemptively(Duration.ofSeconds(20), "a publicação não chegou à trava do grupo") {
+                while (waitingForTheLock() == 0) Thread.sleep(POLL_MILLIS)
+            }
             assertFalse(waiting.isDone, "a publicação não pode correr junto com outra do mesmo grupo")
             release.countDown()
             other.get(20, TimeUnit.SECONDS)
@@ -78,6 +83,10 @@ class PublicationTest @Autowired constructor(
             pool.shutdownNow()
         }
     }
+
+    /** As sessões paradas na instrução da trava; quem a segura está ocioso, e a conta da API vê as próprias sessões. */
+    private fun waitingForTheLock() =
+        db.one("select count(*) from information_schema.processlist where info like 'insert into catalog_lock%'", Int::class.javaObjectType)
 
     @Test fun concurrentRetryAndImmutableHistory() {
         val code = "zz-" + UUID.randomUUID()
@@ -123,5 +132,9 @@ class PublicationTest @Autowired constructor(
             sheets.publishIn(db, plant, group, product.id, invalidated, 1, Actor("teste", "teste"))
         }
         assertEquals(listOf(1, 2, 3), sheets.versions(group, product.id))
+    }
+
+    companion object {
+        private const val POLL_MILLIS = 20L
     }
 }

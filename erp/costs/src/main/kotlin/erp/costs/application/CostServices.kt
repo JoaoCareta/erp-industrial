@@ -75,10 +75,6 @@ interface StageRateRepository {
 class CostingService(
     private val sheets: ProductionCatalog,
     private val prices: PurchasePrices,
-    private val rates: StageRateRepository,
-    private val audit: OperationAudit,
-    private val plants: PlantLock,
-    private val events: ApplicationEventPublisher,
     private val itemCosts: ItemCostService,
     private val compositions: CompositionCatalog,
 ) {
@@ -104,7 +100,16 @@ class CostingService(
         val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) + itemCosts.products(group, plant, it, kit) }.orEmpty()
         return CostSimulation.quote(materials, sheet.steps(), minutes, input, unitCosts, visible, calculated)
     }
+}
 
+/** O R$/hora de cada etapa, por fábrica. */
+@Service
+class StageRateService(
+    private val rates: StageRateRepository,
+    private val audit: OperationAudit,
+    private val plants: PlantLock,
+    private val events: ApplicationEventPublisher,
+) {
     /** Taxas gravadas da fábrica; quem não vê custos ([visible]) recebe a lista vazia, sem consulta. */
     fun rates(plant: PlantId, visible: CostFields): Map<String, String> {
         if (!visible.costs) return emptyMap()
@@ -116,7 +121,7 @@ class CostingService(
      * fábrica vem antes da leitura, então a comparação é sempre com o valor gravado por último.
      */
     @Transactional
-    fun saveRates(plant: PlantId, input: Map<String, String>, actor: Actor) {
+    fun save(plant: PlantId, input: Map<String, String>, actor: Actor) {
         plants.lock(plant)
         val stored = rates.stored(plant)
         val changed = StageRates.validate(input).filter { (stage, rate) -> stored[stage] != rate }

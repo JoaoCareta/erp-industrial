@@ -15,6 +15,7 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.production.api.MaterialCosts
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.PurchasePrices
 import erp.purchasing.application.MaterialPriceService
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.PurchaseOrder
@@ -42,6 +43,7 @@ class IndustrialCostingTest @Autowired constructor(
     private val catalog: CatalogService,
     private val sheets: SheetService,
     private val purchases: PurchaseService,
+    private val prices: PurchasePrices,
     private val costing: CostingService,
     private val materialCosts: MaterialCosts,
     private val typedPrices: MaterialPriceService,
@@ -197,7 +199,7 @@ class IndustrialCostingTest @Autowired constructor(
         buy(materials[0], "2026-11-25", "12.00")
         buy(materials[1], "2026-11-20", "20.00")
         purchases.reverse(GroupId(group), PlantId(plant), buy(materials[1], "2026-11-25", "30.00"), admin)
-        val costs = purchases.unitCosts(PlantId(plant), PriceMethod.LAST, materials.toSet())
+        val costs = prices.unitCosts(PlantId(plant), PriceMethod.LAST, materials.toSet())
         assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.toString() })
     }
 
@@ -218,6 +220,6 @@ class IndustrialCostingTest @Autowired constructor(
         assertThrows<DomainError.NotFound> { typedPrices.setPrice(GroupId(group), PlantId(plant), UUID.randomUUID(), "1.50", admin) }
         val average = materialCosts.average(GroupId(group), PlantId(plant), setOf(bought, typed, none))
         assertEquals(mapOf(bought to "3.5", typed to "1.5"), average.mapValues { it.value.toString() })
-        assertEquals(purchases.unitCosts(PlantId(plant), PriceMethod.AVERAGE, setOf(bought, typed, none)), average)
+        assertEquals(prices.unitCosts(PlantId(plant), PriceMethod.AVERAGE, setOf(bought, typed, none)), average)
     }
 }

@@ -44,7 +44,7 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         val query = FilteredQuery("select * from product_sale where plant_id=?", plant.value)
         search?.let { query.andAll(it.condition(), it.values()) }
         val (sql, args) = query
-            .andAll("(sale_date,created_at,request_id)<(?,?,?)", after)
+            .before("sale_date,created_at,request_id", after)
             .page("sale_date desc,created_at desc,request_id desc", Page.SIZE + 1)
         val rows = db.query(sql, { row, n -> sale.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
         return Page.ofKeyed(rows) { sale, created -> listOf(sale.date, created, sale.id) }

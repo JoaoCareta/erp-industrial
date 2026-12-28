@@ -15,6 +15,10 @@ complexity:
     allowedFunctionsPerClass: 15
     allowedFunctionsPerInterface: 15
     allowedFunctionsPerObject: 15
+performance:
+  SpreadOperator:
+    # O JDBC do Spring recebe os parâmetros da consulta como vararg: a cópia da lista curta não pesa ao lado da ida ao banco.
+    excludes: ['**/adapters/persistence/**']
 style:
   MaxLineLength:
     active: false

@@ -2,15 +2,11 @@ package erp.access.adapters.persistence
 
 import erp.access.application.PolicyRepository
 import erp.access.domain.Authority
-import erp.access.domain.Decision
-import erp.access.domain.PersonRule
 import erp.access.domain.RevisionFacts
 import erp.access.domain.Sector
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
-import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.util.UUID

@@ -11,7 +11,13 @@ plugins {
 }
 
 repositories { mavenCentral() }
-kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_21) } }
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+        // Só o alvo não basta: com um JDK mais novo, uma API que o Java 21 não tem compilaria e falharia no servidor.
+        freeCompilerArgs.add("-Xjdk-release=21")
+    }
+}
 java { targetCompatibility = JavaVersion.VERSION_21 }
 // Sem isto, um JDK mais novo que o alvo recusa compilar Java (fonte 25, alvo 21).
 tasks.withType<JavaCompile>().configureEach { options.release.set(21) }
@@ -28,10 +34,19 @@ dependencies {
     "pitest"(project(":tools:mutation-filter"))
 }
 
+/**
+ * O Mockito carregado na partida da JVM, e não no meio dela, que o JDK avisa que vai proibir. O jar sai do próprio
+ * classpath do teste: módulo sem Mockito não ganha argumento.
+ */
+class MockitoAgent(@get:Classpath val classpath: FileCollection) : CommandLineArgumentProvider {
+    override fun asArguments() = classpath.filter { it.name.startsWith("mockito-core-") }.map { "-javaagent:$it" }
+}
+
 val testSuite = providers.gradleProperty("testSuite").getOrElse("all")
 tasks.test {
     // RepoFiles (erp/app/src/test/kotlin/erp/harness) lê os arquivos do repositório a partir daqui.
     systemProperty("erp.root", rootDir.path)
+    jvmArgumentProviders.add(MockitoAgent(classpath))
     // Gradle 9: sem isto, um módulo com testes mas nenhum da suíte pedida reprova o build. Quem garante que os testes
     // rodaram é o inventário (scripts/inventory.py).
     failOnNoDiscoveredTests.set(false)
@@ -93,4 +108,9 @@ val detektLayers = tasks.register<dev.detekt.gradle.Detekt>("detektLayers") {
     setSource(files("src/main/kotlin"))
     include("**/application/**", "**/adapters/**")
 }
-tasks.named("detekt") { dependsOn(detektLayers) }
+// ADR 0032: quem confere o detekt.yml é a detektMain, com os tipos do módulo; sem eles, regras como LongParameterList e
+// UnusedImport não rodam. A `detekt` só junta as passadas: desligada, ela não analisa tudo outra vez sem os tipos.
+tasks.named("detekt") {
+    enabled = false
+    dependsOn("detektMain", detektLayers)
+}
