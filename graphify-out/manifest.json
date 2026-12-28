@@ -3150,8 +3150,8 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1798486458.2043326,
-    "seen": 1798491310.0092945,
+    "mtime": 1798491771.546803,
+    "seen": 1798498387.4246287,
     "ast_hash": "6158a3703543339af2f86731f83f2d12",
     "semantic_hash": ""
   },
@@ -3162,9 +3162,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/commands/useIdempotentCommand.ts": {
-    "mtime": 1798474652.5526206,
-    "seen": 1798485176.2326047,
-    "ast_hash": "c8b0201ad6f902c59771983da8d16356",
+    "mtime": 1798497993.1486971,
+    "seen": 1798498387.4251065,
+    "ast_hash": "ff9d5e8ea4cbbd0f92b76348f12a93e8",
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/domain/decimal.ts": {
@@ -3264,9 +3264,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/ui/ItemSearch.tsx": {
-    "mtime": 1798489073.7136512,
-    "seen": 1798491310.0151613,
-    "ast_hash": "971eb226a89fb1bd8212ec388d31f7e8",
+    "mtime": 1798497985.3620503,
+    "seen": 1798498387.4318864,
+    "ast_hash": "49811105cb160814864f86f4845a6614",
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/ui/ReadError.tsx": {
@@ -6888,9 +6888,9 @@
     "semantic_hash": ""
   },
   "scripts/documentation.py": {
-    "mtime": 1798473843.2291071,
-    "seen": 1798485176.2838204,
-    "ast_hash": "844021b5a56c7042e3302d9b1dc63baf",
+    "mtime": 1798497985.361551,
+    "seen": 1798498387.497375,
+    "ast_hash": "268b270d8c82517d4e8e7c1f1906dd8c",
     "semantic_hash": ""
   },
   "scripts/test_documentation.py": {
@@ -7014,9 +7014,9 @@
     "semantic_hash": ""
   },
   "frontend/packages/app/src/loginReturn.ts": {
-    "mtime": 1798474403.785342,
-    "seen": 1798485176.1686475,
-    "ast_hash": "f37515b9e6683695301805d48a56b46c",
+    "mtime": 1798497985.3640509,
+    "seen": 1798498387.3574066,
+    "ast_hash": "c3a1e07c29aa9579be41f457b8c75efc",
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/signals.ts": {
@@ -7032,9 +7032,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/login-return.test.tsx": {
-    "mtime": 1798478129.5866642,
-    "seen": 1798485176.2518754,
-    "ast_hash": "5c09d262126ba4948cb4286479c7d9b5",
+    "mtime": 1798497985.3645513,
+    "seen": 1798498387.4561403,
+    "ast_hash": "88b7318005d889063d36cd7e5598a814",
     "semantic_hash": ""
   },
   "frontend/tests/support/field.ts": {
