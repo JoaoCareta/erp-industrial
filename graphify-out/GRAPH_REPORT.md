@@ -1,17 +1,17 @@
 # Graph Report - documentacao-oficial  (2026-12-28)
 
 ## Corpus Check
-- 1222 files · ~1,029,272 words
+- 1222 files · ~1,029,883 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 64 file(s) not represented in the graph (top: .lockfile 27, .css 17, (none) 6)
 
 ## Summary
-- 14349 nodes · 48697 edges · 406 communities (277 shown, 129 thin omitted)
+- 14353 nodes · 48706 edges · 406 communities (291 shown, 115 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 1749 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `39c99e9a`
+- Built from commit: `6e051df5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,96 +21,96 @@
 - PlantId
 - VersionRemovalFlowTest
 - PartSheetFlowTest
-- PlantSession.tsx
+- usePlantSession
 - pages.tsx
 - ExcessStockFlowTest
 - domain/fortnight.ts
 - ProductionRulesTest
-- EntryForm.tsx
+- DataTable
 - deploy_release.py
-- money.ts
+- pricing.ts
 - PermissionCatalog
 - Script do diretório (Keycloak)
-- ReceiptQuery
+- ReceiptQuery.kt
 - Separation
-- react
+- useApi
 - vitest
 - Documentação do ERP Industrial
 - ensureNoConflict
 - quantity.ts
 - Permissões (access-api)
 - quantity.ts
-- FinishedLossTest
+- SheetVersion
 - Corte das migrações
 - coverage.py
 - http.ts
 - Estoque de peças e excedente (item 2b)
-- money
+- ProductionOrder
 - Recounts.kt
 - onboard_tenant.py
 - frontend/package.json
 - PersonRule
 - machines.ts
-- in_chunk
-- EngineeringTest.kt
+- JdbcSalesChannels.kt
+- ItemInput
 - CommandRacesTest
-- .of
+- RoutingRulesTest
 - documentation.py
 - ItemComposition
 - InternalCost
 - KitSeparationFlowTest
 - SeparatedKits
-- RecentUpgradeTest.kt
+- MaterialLedgerService
 - argparse
 - docs/ui: Central de Produção (UI board)
 - checkNotNull
-- ProductionOrder
+- Quantity
 - docs/comportamento: custos.md
 - ItemCostTest.kt
 - plano-modularizacao.md
 - ReservationLine
 - frontend/e2e: assembly.spec.ts
 - erp/app: HarnessSelfTest
-- ItemInput
+- assertequals
 - SheetPage.tsx
-- RequiresAction
+- PlantAccess
 - frontend/packages/shared: shared/package.json
 - PartBalance
 - execution.ts
-- RecordScope
-- Actor
+- StageProjectionTest
+- StockLedgerRegressionTest.kt
 - SubproductSheetFlowTest
-- domain-operations.test.ts
+- MaterialStock.tsx
 - erp/app: classutils
 - erp/app: MockMvc
 - domain/catalog.ts
 - .github/workflows: mutation.yml
 - ProductionOrderTest.kt
 - decimal.ts
-- .copy
-- PlantAccess
+- counted
+- StageTimeControllers.kt
 - BundleOrderFlowTest
 - CostControllers.kt
 - engineering/src/api.ts
 - PartnerStatementTest.kt
 - PhotoContent
 - Conceitos: deserializationfeature
-- KeycloakDirectory.kt
+- AssemblySeparation.tsx
 - BoundariesTest
 - KeycloakDirectory
 - AppShell.tsx
 - Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno
-- DataTable
+- ProductSheet.tsx
 - Início e fim da tarefa no Kanban: plano de implementação
 - Security.kt
 - Tarefa 1: o Estoque passa a ser dono do estoque de peças
-- JdbcAccess.kt
-- StockInventoryService.kt
+- access/application/Ports.kt
+- MaterialWindows
 - KernelInputsTest
 - BoundariesTest.kt
 - .github/workflows: name
 - SubproductSheetPage.tsx
-- AccountRepository
+- ConversionFlowTest.kt
 - AdminPerson
 - schedule.ts
 - Etapas do roteiro: exclusão, setor, parâmetros e roteiro do produto
@@ -124,11 +124,11 @@
 - TableOwnershipTest
 - docs/comportamento: Acesso
 - StockDomainTest
-- JdbcPlantSectors.kt
+- .of
 - AuditAction
 - QueryLog.kt
 - docs/plano-arquitetura-alvo.md: ADR 0008: dinheiro com duas ca
-- DashboardControllers.kt
+- StageCommand
 - PeopleProductivityFlowTest
 - frontend/packages/app: app/package.json
 - WorkbookCommercialTest.kt
@@ -136,26 +136,26 @@
 - TenantLogin
 - Conceitos: collection
 - SectorFields.tsx
-- Catálogo de versões
-- TeamScheduleTest.kt
+- MaterialUse
+- SectorSchedule
 - MachineryTest
 - .github/workflows: steps
 - DirectoryIdentityTest.kt
 - PartEvent
-- Padrão 10/10
+- JdbcPurchases
 - Conceitos: doreturn
 - RaceRoutes
 - frontend/stryker.config.json: stryker.config.json
 - OutsourcingService
 - PlanningController
 - steps
-- AccessSchemaTest.kt
+- CostRulesTest.kt
 - CompositionInput
 - MagicNumber
 - KitSeparationFlowTest
-- PurchasesPage.tsx
+- money.ts
 - PartStockTest.kt
-- BehaviorMapTest
+- PlantEvent
 - WorkedTimeTest
 - access/package.json
 - SchemaModule
@@ -166,10 +166,10 @@
 - erp/app: ModuleGraphTest.kt
 - stock.test.tsx
 - StockTest
-- JdbcTenants
+- currency
 - ADR 0012: um módulo do Gradle e um pacote do npm por contexto
 - LegacyCut
-- ERP Industrial README
+- Plano mestre do ERP Industrial
 - PartnerStatementFlowTest
 - EntryIntegrityTest.kt
 - erp/app: app/src/test/kotlin/erp/Cutove
@@ -191,7 +191,7 @@
 - ai_review.py
 - SheetLineFields.tsx
 - Label
-- ItemUse
+- Window
 - materialFile.ts
 - True
 - production.test.tsx
@@ -203,16 +203,16 @@
 - AuthorizationService
 - Front
 - PurchaseRepository
-- JdbcMaintenance.kt
+- costs/src/api.ts
 - TenantIsolationTest
 - SalesChannelSettingsTest.kt
 - HarnessSelfTest.kt
-- TeamDirectory.tsx
+- OrderService
 - NestedPool.kt
 - frontend/packages/stock: @erp/engineering@*
 - frontend/packages/planning: @erp/production@*
 - .github/workflows: name
-- StageReports
+- ReportMaterial
 - OutsourcingService.kt
 - Excluir versão da ficha na Engenharia
 - ExcessCostTest
@@ -220,14 +220,14 @@
 - sheet.ts
 - TeamScheduleTest
 - DomainJsonContractTest
-- DashboardChangesTest.kt
+- PlantStageRates.tsx
 - AdminProfile
 - Plano de modularização do ERP por contexto
 - compose.yaml: compose.yaml
 - .of
 - ValueJson.kt
-- ItemCostService
-- uuid
+- Separation
+- Actor
 - docs/fluxo-entrada-grupo-unidade.png: Tela de trabalho mostra Grupo 
 - OutsourcingController
 - .of
@@ -252,10 +252,10 @@
 - compose.yaml: environment
 - compose.yaml: ERP_DEMO_ADMIN_PASSWORD
 - JdbcStageOutput
-- administration.ts
+- stageName
 - SalesRulesTest
 - OutsourcingRulesTest.kt
-- test_code_rules.py
+- ProductionVisibility.kt
 - frontend/packages/engineering: engineering/package.json
 - frontend/packages/purchasing: purchasing/package.json
 - MagicFixture
@@ -264,7 +264,7 @@
 - LayersFixture
 - history.ts
 - JourneyTest
-- useAdministration.ts
+- SimulationForm.tsx
 - access/application/Ports.kt
 - .github/workflows: BASE
 - .github/workflows: merged-release
@@ -280,7 +280,7 @@
 - frontend/.prettierrc.json: .prettierrc.json
 - frontend/tsconfig.test.json: tsconfig.test.json
 - sonar
-- TeamEditor.tsx
+- ResponseContractTest.kt
 - Separation
 - compose.yaml: command
 - compose.yaml: web
@@ -291,7 +291,7 @@
 - build-logic/build.gradle.kts: build-logic/build.gradle.kts
 - Authority
 - FactDiscipline.kt
-- PersonIdentity
+- channel-pricing.test.tsx
 - .github/workflows: name
 - PlantDirectory
 - AccessWeb.kt
@@ -303,90 +303,91 @@
 - subprocess
 - ServerCollationTest.kt
 - AccessDecisionsTest.kt
-- .decode
+- MaterialUseTest
 - RouteStep
 - fortnight.spec.ts
 - PartnerStep
 - shared-ui.test.tsx
-- TenantRepository
+- Negotiation.tsx
 - currentActor
 - Capacity.kt
-- PartnerStepsTest
-- AccessPublishedPorts.kt
+- OutdatedProductsFlowTest.kt
+- AuditedOperation
 - PlanningRulesTest
 - QueryChecks
 - Produtividade por setor e manutenção das máquinas
 - StageTime.kt
-- StockApi.kt
-- JdbcStageReports
+- JdbcMaterialAccounts
+- PartCostTest.kt
 - Regras de negócio
 - PartSheetController.kt
 - PlatformCharacterizationTest.kt
-- MaterialPriceService.kt
+- PartStockService.kt
 - ContractUnit
-- PagedReadsTest.kt
-- Purchase
-- RouteFixture.kt
-- JdbcCatalogRepository.kt
+- ProductionVisibility
+- CostingService
+- pathvariable
+- PartStockController.kt
 - advisories.py
 - PersonasTest.kt
-- SalesChannels
+- BoardAmount
 - PurchaseController
-- StepMaterialFlowTest
-- TeamAdministrationService
+- ChannelSettings.tsx
+- Produtividade e manutenção: plano de implementação
 - Application.kt
-- SheetService
+- GroupId
 - Custos (costs)
 - estranhezas.md
 - QueryLimitsTest.kt
 - .of
 - DatabaseProbeTest
 - productivity/tsconfig.json
-- is_merged_release
+- unittest
 - productivity/package.json
 - DashboardQueries.kt
 - AssembledPartsTest.kt
 - SaleStatus
-- Authorizer
+- StockController.kt
 - historyFields.ts
 - Fase 0: levantamento no banco do cliente
-- user-administration.test.tsx
-- TenantController.kt
-- UserAdministrationController
-- ItemPhotoTest.kt
-- cascade
-- compare_install.py
-- MaterialPrice
-- PersonEditor.tsx
+- JdbcTeamSchedules.kt
+- AuthorityTest
+- UserAdministrationController.kt
+- StockCategoriesTest.kt
+- DatabaseProbe
+- coverage.py
+- ProductionView
+- StageProjection
 - shared/package.json
 - ChannelChange
-- JdbcSheetRemovals
+- JdbcPolicyRepository
 - Plano: composição em camadas e custo calculado (matéria-prima → subproduto → peça → produto)
-- OrderMaterialsController.kt
+- BundleAccounts
 - Web.kt
 - ReportDebitTest
 - Command
 - SheetRemovalService
 - Início e fim da tarefa no Kanban: desenho
-- CatalogRepository
-- OrderConsumptionController.kt
-- .lost
-- Excluir versão da ficha: plano de construção
-- SheetRemovalController.kt
-- SectorParameters.tsx
-- CQRS informal: leitura SQL direto, escrita pelo agregado
-- Terceiros
-- WorkedCorrections
-- SalesChannelDirectory
+- ReportGate
+- UnitRoutes
+- PartPlanning.kt
+- RouteStepJsonTest
+- StageRates
+- engineering-route.test.tsx
+- ContractTest
+- coverShortages
+- Corte das migrações: réplica, inventário e ensaios (04/12/2026)
+- BundleCostTest
+- JdbcStockPartOrders.kt
 - BoardPreviewController.kt
-- 0020: a versão publicada pode ser excluída, e a OS guarda a dela
+- MigrationsTest.kt
 - Review Focus
 - SettableClock
-- PurchaseState
+- Consequências
 - 0017: o estoque de peças guarda a etapa e reserva sozinho para a OS
 - LotSummary
-- .lines
-- Restrições globais
+- PlantDirectoryService
+- Reversal
 
 ## God Nodes (most connected - your core abstractions)
 1. `PlantId` - 1382 edges
@@ -407,10 +408,10 @@
   docs/plano-estoque-de-pecas.md → erp/app/src/test/kotlin/erp/TableOwnershipTest.kt
 - `Task 2: Leituras pela visão` --references--> `QueryChecks`  [INFERRED]
   docs/superpowers/plans/2026-12-15-excluir-versao-da-ficha.md → erp/app/src/test/kotlin/erp/harness/QueryChecks.kt
-- `Alternativas` --references--> `SalesHistory`  [INFERRED]
-  docs/adr/0029-tendencia-da-quinzena.md → erp/planning-api/src/main/kotlin/erp/planning/api/PlanningApi.kt
 - `Situação atual (código)` --references--> `OrderClosed`  [INFERRED]
   docs/superpowers/specs/2026-12-08-consumo-real-e-economia-design.md → erp/production/src/main/kotlin/erp/production/application/ProductionFacts.kt
+- `Task 10: Jornadas, comportamento, glossário e verificação final` --references--> `StockWentNegative`  [INFERRED]
+  docs/superpowers/plans/2026-12-08-consumo-real-e-economia.md → erp/stock-api/src/main/kotlin/erp/stock/api/StockApi.kt
 
 ## Import Cycles
 - None detected.
@@ -436,91 +437,91 @@
 - **Fatos publicados acordam o painel após o commit** — docs_comportamento_engenharia_catalogchanged, docs_comportamento_estoque_materialposted, docs_comportamento_estoque_openingcostchanged, docs_comportamento_plataforma_plantevent, docs_comportamento_painel_plantchangerelay, docs_comportamento_painel_factorychanges [INFERRED 0.95]
 - **Potencial de montagem em todos os dashboards** — docs_ui_01_central_de_producao_potencial_de_montagem, docs_ui_02_estacao_de_turno_potencial_de_montagem, docs_ui_03_caderno_de_gestao_potencial_de_montagem [INFERRED 0.95]
 
-## Communities (406 total, 129 thin omitted)
+## Communities (406 total, 115 thin omitted)
 
 ### Community 0 - "Excluir versão da ficha: plano de construção"
-Cohesion: 0.31
-Nodes (3): Task 1: Banco e regras, Regras, RepublicationTest
+Cohesion: 0.13
+Nodes (11): Excluir versão da ficha: plano de construção, Global Constraints, Review Focus, Task 1: Banco e regras, Task 2: Leituras pela visão, Task 3: Excluir a versão, Task 5: Excluir cadastro publicado, Task 6: Tela (+3 more)
 
 ### Community 1 - "renderWithPlant"
-Cohesion: 0.02
-Nodes (114): EngineeringPage(), saved(), sheetOfKind(), toJson(), category, editPinus(), editUnit(), newMaterial() (+106 more)
+Cohesion: 0.03
+Nodes (77): toJson(), bandana, carton, ninja, openBundle(), packing, shuriken, ADR-0028 (+69 more)
 
 ### Community 2 - "PlantId"
 Cohesion: 0.01
-Nodes (24): Fase 2: defeitos (primeiro, porque o usuário vê), LoopFixture, JdbcKitReceipts, JdbcOrders, KitReceiptRepository, OrderRepository, FinishedStock, JdbcBundleAccounts (+16 more)
+Nodes (25): Fase 2: defeitos (primeiro, porque o usuário vê), LoopFixture, JdbcInternalCosts, ProductionOrders, JdbcKitReceipts, KitReceiptRepository, JdbcMaintenance, MaintenanceRepository (+17 more)
 
 ### Community 3 - "VersionRemovalFlowTest"
 Cohesion: 0.06
 Nodes (3): MaterialPriceTest, ProductivityFlowTest, VersionRemovalFlowTest
 
 ### Community 4 - "PartSheetFlowTest"
-Cohesion: 0.15
-Nodes (5): cutPart(), cutStep(), yieldInput(), PartSheetFlowTest, RevisionRequest
+Cohesion: 0.16
+Nodes (3): yieldInput(), PartSheetFlowTest, RevisionRequest
 
-### Community 5 - "PlantSession.tsx"
-Cohesion: 0.04
-Nodes (103): AssemblyList(), CapacityTable(), Collapsed(), CurrentSituation(), Lot, Props, Service, Services() (+95 more)
+### Community 5 - "usePlantSession"
+Cohesion: 0.16
+Nodes (18): useSectorsRefresh(), EventLink(), PeriodEvents(), Access, dashboardAccess(), showKind(), METRICS, periodNotice() (+10 more)
 
 ### Community 6 - "pages.tsx"
 Cohesion: 0.06
-Nodes (22): CostsPage(), EngineeringPage, KanbanBoard, NewOrder, NotLoaded(), OrderDetail, OrderList, OutsourcingPage (+14 more)
+Nodes (19): CostsPage(), EngineeringPage, KanbanBoard, NewOrder, NotLoaded(), OrderDetail, OrderList, PriceSimulation (+11 more)
 
 ### Community 8 - "domain/fortnight.ts"
 Cohesion: 0.08
-Nodes (54): Area(), AreaProps, FortnightAreas(), OpenPlanning(), Props, Column, columns(), contents() (+46 more)
+Nodes (55): Area(), AreaProps, FortnightAreas(), OpenPlanning(), Props, Column, columns(), contents() (+47 more)
 
 ### Community 9 - "ProductionRulesTest"
-Cohesion: 0.06
-Nodes (12): Decisão, orderMaterials(), ReleasePreview, ClosureCost, MaterialAvailability, MaterialNeed, yieldedUnits(), OrderFilter (+4 more)
+Cohesion: 0.09
+Nodes (6): Task 5: Encerramento com conferência dos materiais, ClosureCost, Economy, Line, IntermediateCheck, ProductionRulesTest
 
-### Community 10 - "EntryForm.tsx"
-Cohesion: 0.04
-Nodes (121): ItemPhotoField(), choose(), report(), photoError(), photoTypes, Props, Props, RemoveButton() (+113 more)
+### Community 10 - "DataTable"
+Cohesion: 0.03
+Nodes (125): correctInternalEstimate(), estimateInternalCost(), internalOrder(), Closing(), CostBody(), Costed(), EstimateCorrection(), IntermediateCost() (+117 more)
 
 ### Community 11 - "deploy_release.py"
 Cohesion: 0.05
-Nodes (30): atomic_write(), check_configured_directory(), copy_asset(), current_lib(), deployment_paths(), fetch(), promote(), restart_api() (+22 more)
+Nodes (35): atomic_write(), check_configured_directory(), copy_asset(), current_lib(), deployment_paths(), fetch(), promote(), restart_api() (+27 more)
 
-### Community 12 - "money.ts"
-Cohesion: 0.03
-Nodes (208): Fase 6: código limpo (item 8), O que a primeira análise achou e como foi corrigido, CostedProduct, costPaths, Quote, saleOutcome, saveBasePrice(), saveChannel() (+200 more)
+### Community 12 - "pricing.ts"
+Cohesion: 0.13
+Nodes (32): ChannelEditor(), save(), EditorProps, EditorSlots, labels, notes, SlotOptions, actualRate() (+24 more)
 
 ### Community 13 - "PermissionCatalog"
-Cohesion: 0.11
-Nodes (14): Capability, PEOPLE_DELEGATE, PEOPLE_DELETE, PEOPLE_PREVIEW, PEOPLE_WRITE, PROFILES_DELETE, PROFILES_WRITE, SECTORS_WRITE (+6 more)
+Cohesion: 0.09
+Nodes (15): PermissionKeysTest, Capability, PEOPLE_DELEGATE, PEOPLE_DELETE, PEOPLE_PREVIEW, PEOPLE_WRITE, PROFILES_DELETE, PROFILES_WRITE (+7 more)
 
 ### Community 14 - "Script do diretório (Keycloak)"
-Cohesion: 0.06
-Nodes (35): Decisão, check_directory(), DirectoryCheckError, NoRedirect, _service_url(), add_account_attribute(), admin_otp(), apply_profile() (+27 more)
+Cohesion: 0.05
+Nodes (43): Decisão, check_directory(), DirectoryCheckError, NoRedirect, _service_url(), add_account_attribute(), admin_otp(), apply_profile() (+35 more)
 
-### Community 15 - "ReceiptQuery"
-Cohesion: 0.21
-Nodes (4): free(), ReceiptQuery, ReceiptTotals, returned()
+### Community 15 - "ReceiptQuery.kt"
+Cohesion: 0.07
+Nodes (10): IntermediateEntry, free(), ReceiptQuery, ReceiptTotals, returned(), KitEntries, ReceiptService, KitCheck (+2 more)
 
 ### Community 16 - "Separation"
-Cohesion: 0.10
-Nodes (8): Decisão, AssemblyEffect, AssemblyStockService, allocateAssembly(), BundleComponent, Bundles, BundleShift, BundleStockTest
+Cohesion: 0.06
+Nodes (9): AssemblyEffect, JdbcSeparations, AssemblyStockService, Separations, allocateAssembly(), BundleComponent, Bundles, BundleShift (+1 more)
 
-### Community 17 - "react"
-Cohesion: 0.02
-Nodes (224): accessPaths, administrationPaths, AuditPage, HistoryFilter, TeamMember, AccessHistory(), anyone, columns (+216 more)
+### Community 17 - "useApi"
+Cohesion: 0.03
+Nodes (198): administrationPaths, AuditPage, HistoryFilter, AccessHistory(), anyone, columns, Entry, HistoryPages() (+190 more)
 
 ### Community 18 - "vitest"
 Cohesion: 0.03
-Nodes (79): SalesPage, ApiClient, DEFAULT_TIME_ZONE, Action, PlantSession, PlantSessionContext, plant, offer (+71 more)
+Nodes (77): OutsourcingPage, PlanningPage, SalesPage, PriceSimulation(), openRates(), OutsourcingPage(), SalesPage(), DEFAULT_TIME_ZONE (+69 more)
 
 ### Community 19 - "Documentação do ERP Industrial"
 Cohesion: 0.04
-Nodes (65): Aderência à lista do cliente — ERP Fábrica, Entradas C/E/I (compras, externa, interna), Planejamento laser (simulador de cortes), Gestão: visão management_posting, Ordens de produção (OS), Recontagem / correção da conferência, Conferência comercial com a planilha, ERP_Fabrica_Master_Menus_Completos.xlsx (+57 more)
+Nodes (53): Aderência à lista do cliente — ERP Fábrica, Entradas C/E/I (compras, externa, interna), Planejamento laser (simulador de cortes), 0030: cada mudança consulta a documentação oficial, Consequências, Contexto, Decisão, Justificativa na documentação (+45 more)
 
 ### Community 20 - "ensureNoConflict"
-Cohesion: 0.08
-Nodes (5): BundleCapacityTest, KitBalance, FinishedStockService, FinishedDebit, FinishedOpening
+Cohesion: 0.09
+Nodes (4): KitBalance, FinishedStockService, FinishedDebit, FinishedOpening
 
 ### Community 21 - "quantity.ts"
-Cohesion: 0.03
-Nodes (176): Adjustment, closeOrder(), createOrder(), FinishedBalance, InternalBalance, order(), productionPaths, ReceiptLine (+168 more)
+Cohesion: 0.02
+Nodes (238): Overview(), closeOrder(), correctWorked(), createOrder(), FinishedBalance, order(), productionPaths, receiveKits() (+230 more)
 
 ### Community 22 - "Permissões (access-api)"
 Cohesion: 0.03
@@ -528,75 +529,83 @@ Nodes (56): Permission, ADMIN_OPEN, BOARD_COSTS, BOARD_MARGIN, BOARD_OPEN, BOARD
 
 ### Community 23 - "quantity.ts"
 Cohesion: 0.06
-Nodes (85): decisionText(), ReplenishmentQuery, confirmation(), productsBack(), correctionColumns, KitRecount(), openDivergence(), Recounted (+77 more)
+Nodes (77): Adjustment, recount(), resolveCorrection(), correctionColumns, KitRecount(), openDivergence(), Recounted, recountPreview() (+69 more)
+
+### Community 24 - "SheetVersion"
+Cohesion: 0.03
+Nodes (21): Tarefa 3: contexto e conta da produtividade, SheetVersion, JdbcItemSheetRepository, JdbcPartSheetRepository, JdbcSubproductSheetRepository, JdbcSheetRepository, SheetTables, ItemSheetRepository (+13 more)
 
 ### Community 25 - "Corte das migrações"
 Cohesion: 0.07
 Nodes (24): Corte: baselines V1 tabelas, V2 visões, V3 gatilhos, L3: baselines reproduzem o esquema de produção (0 diferença), connect(), copy(), main(), require_fresh_target(), stored_columns(), base_tables() (+16 more)
 
 ### Community 26 - "coverage.py"
-Cohesion: 0.07
-Nodes (23): files(), reconcile(), check(), check(), passed(), changes(), evaluate(), executable() (+15 more)
+Cohesion: 0.08
+Nodes (22): files(), reconcile(), check(), check(), passed(), build_files(), junit_reports(), lockfiles() (+14 more)
 
 ### Community 27 - "http.ts"
-Cohesion: 0.05
-Nodes (49): ADR-0033, Decisão, asksPage(), rememberRoute(), resumeRoute(), element, root, show() (+41 more)
+Cohesion: 0.03
+Nodes (65): failureDelay(), useDashboardChanges(), connect(), poll(), stop(), ApiClient, ApiError, apiUrl() (+57 more)
 
 ### Community 28 - "Estoque de peças e excedente (item 2b)"
 Cohesion: 0.12
 Nodes (16): Abordagem escolhida, Anti-objetivos, Custo da entrada, Decidido pelo cliente, Desenho, Escolhas minhas (corrigíveis), Estoque de peças e excedente (item 2b), Excedente no roteiro (+8 more)
 
-### Community 29 - "money"
-Cohesion: 0.05
-Nodes (84): dispatchLot(), lot(), readOrder(), registerReturn(), registerSupplement(), History(), LotDetail(), weekText() (+76 more)
+### Community 29 - "ProductionOrder"
+Cohesion: 0.04
+Nodes (9): JdbcOrders, balance(), ReleasePreview, ExcessCost, ExcessRules, OrderFilter, ProductionOrder, StepBalance (+1 more)
 
 ### Community 30 - "Recounts.kt"
-Cohesion: 0.04
-Nodes (39): JdbcRecounts, RecountRepository, StoredRecount, closed(), Correction, RecountQuery, RecountRequest, RecountService (+31 more)
+Cohesion: 0.06
+Nodes (16): JdbcRecounts, RecountRepository, StoredRecount, closed(), Correction, RecountQuery, RecountRequest, RecountService (+8 more)
 
 ### Community 31 - "onboard_tenant.py"
-Cohesion: 0.06
-Nodes (34): Integrações e configuração, connection(), dump(), export(), main(), OffboardError, query(), set_active() (+26 more)
+Cohesion: 0.08
+Nodes (21): connection(), dump(), export(), main(), OffboardError, query(), set_active(), database() (+13 more)
 
 ### Community 32 - "frontend/package.json"
 Cohesion: 0.04
 Nodes (63): ADR-0013, ADR-0008, dependencies, keycloak-js@26.2.0, react@19.2.4, react-dom@19.2.4, devDependencies, eslint@10.15.0 (+55 more)
 
 ### Community 33 - "PersonRule"
-Cohesion: 0.09
-Nodes (12): PersonInput, ProfileInput, requirePasswordApartFrom(), TeamInput, PersonRule, ruleChanges(), unmetIn(), validatePermissionKey() (+4 more)
+Cohesion: 0.08
+Nodes (18): PersonInput, ProfileInput, requirePasswordApartFrom(), TeamInput, PersonRule, changes(), fieldText(), ids() (+10 more)
 
 ### Community 34 - "machines.ts"
-Cohesion: 0.04
-Nodes (108): gaps, ItemCost, list, MissingCost, machine(), maintenance(), preventive(), productivityPaths (+100 more)
+Cohesion: 0.08
+Nodes (58): machine(), maintenance(), preventive(), recordMaintenance(), removeMachine(), removePreventive(), reverseMaintenance(), saveMachine() (+50 more)
 
-### Community 35 - "in_chunk"
+### Community 35 - "JdbcSalesChannels.kt"
+Cohesion: 0.15
+Nodes (5): amount(), channel(), JdbcSalesChannels, ChannelTerms, ChannelRates
+
+### Community 36 - "ItemInput"
 Cohesion: 0.05
-Nodes (8): JdbcLoopFixture, amount(), channel(), JdbcSalesChannels, ChannelTerms, JdbcStockPartOrders, StockPartOrders, JdbcAccounts
+Nodes (7): Task 3: Publicação, contrato publicado e setores para o editor, DashboardChangesTest, EngineeringTest, ItemPhotoTest, EditRequest, ItemInput, pintura()
 
-### Community 36 - "EngineeringTest.kt"
-Cohesion: 0.16
-Nodes (3): Task 3: Publicação, contrato publicado e setores para o editor, EngineeringTest, EditRequest
-
-### Community 38 - ".of"
-Cohesion: 0.07
-Nodes (7): Task 4: Estorno do apontamento, Task 4: Excedente no roteiro e no material (domínio da Produção), Task 5: Saldo, apontamento e kanban com o roteiro do produto, StageTotal, ExcessRulesTest, MaterialUseTest, RoutingRulesTest
+### Community 38 - "RoutingRulesTest"
+Cohesion: 0.12
+Nodes (5): Task 4: Estorno do apontamento, Task 5: Saldo, apontamento e kanban com o roteiro do produto, visibleColumn(), StageTotal, RoutingRulesTest
 
 ### Community 39 - "documentation.py"
 Cohesion: 0.09
-Nodes (20): added_lines(), changed_topics(), covers(), ignored(), imports(), kotlin_names(), listed(), local_modules() (+12 more)
+Nodes (21): added_lines(), changed_topics(), covers(), ignored(), imports(), kotlin_names(), listed(), local_modules() (+13 more)
 
 ### Community 40 - "ItemComposition"
-Cohesion: 0.18
-Nodes (9): BundleCostTest, BundledComposition, CompositionInput, ItemComposition, composition(), input(), kit(), KitCompositions (+1 more)
+Cohesion: 0.04
+Nodes (44): Decisão, Fase 3: ficha da peça, Consumo real e economia da produção — plano de construção, Review Focus, Task 10: Jornadas, comportamento, glossário e verificação final, Task 11: Duas casas em todo campo digitado (executada logo depois da Tarefa 2), Task 2: Custo médio do material para a Produção, Task 3: Apontamento com lista de materiais, previsto e custo gravado (+36 more)
 
 ### Community 41 - "InternalCost"
-Cohesion: 0.05
-Nodes (14): InternalCostEstimated, StageRatesChanged, JdbcInternalCosts, JdbcStageRates, InternalCostLedger, InternalCostRepository, InternalCostService, StageRateRepository (+6 more)
+Cohesion: 0.07
+Nodes (16): InternalCostEstimated, StageRatesChanged, JdbcStageRates, AverageMaterialCosts, InternalCostLedger, InternalCostRepository, InternalCostService, StageRateRepository (+8 more)
 
-### Community 42 - "KitSeparationFlowTest"
-Cohesion: 0.06
-Nodes (8): BundleSheetFlowTest, ProductOfPartsFlowTest, PublishedBundleLine, DaySale, SalesHistory, FortnightInput, FortnightPlanTest, JdbcSalesHistory
+### Community 43 - "SeparatedKits"
+Cohesion: 0.18
+Nodes (3): AssemblyQueue, SeparatedKits, uncovered()
+
+### Community 44 - "MaterialLedgerService"
+Cohesion: 0.10
+Nodes (6): RecentUpgradeTest, account(), MaterialLedgerService, materials(), MaterialWindowQuery, OpenedMaterialAccounts
 
 ### Community 45 - "argparse"
 Cohesion: 0.13
@@ -607,64 +616,64 @@ Cohesion: 0.07
 Nodes (34): Central de Produção (UI board), Registrar apontamento, Dashboard industrial, Detalhe da ordem OS-0248, Estoque físico / reservado / disponível, Etapas do roteiro (Pendente, Corte, Pintura, Serv. externo, Montagem, Concluído), Ficha técnica versionada (v3), Kanban de produção (+26 more)
 
 ### Community 47 - "checkNotNull"
-Cohesion: 0.03
-Nodes (59): checkModuleHeader(), verticalGap(), FILE, Portrait, PROFILES, readScreen(), Screen, stableScreen() (+51 more)
+Cohesion: 0.04
+Nodes (40): checkModuleHeader(), verticalGap(), FILE, Portrait, PROFILES, readScreen(), Screen, stableScreen() (+32 more)
 
-### Community 48 - "ProductionOrder"
-Cohesion: 0.02
-Nodes (102): Task 3: Apontamento com lista de materiais, previsto e custo gravado, Task 5: Encerramento com conferência dos materiais, O que o 2a deixou (nesta branch, `568e884a..199f6ae1`, Economia 1..11), Task 4: OS guarda o roteiro do produto e lê os dois formatos, inProduction(), Consumption, ExcessDestination, NEXT (+94 more)
+### Community 48 - "Quantity"
+Cohesion: 0.03
+Nodes (71): Restrições globais, Etapas do roteiro — plano de construção, Global Constraints, Consumption, ExcessDestination, NEXT, STOCK, Execution (+63 more)
 
 ### Community 49 - "docs/comportamento: custos.md"
-Cohesion: 0.05
-Nodes (55): FactDiscipline, AdministrationChanged (fato), PurchaseRecorded / PurchaseReversed, BoardFinances, Canais de venda e taxas, Custeio da OS de intermediário, ChannelChanged / ListingChanged / BasePriceChanged / StageRatesChanged / InternalCostEstimated, InternalCostGate (+47 more)
+Cohesion: 0.04
+Nodes (67): FactDiscipline, AdministrationChanged (fato), PurchaseRecorded / PurchaseReversed, BoardFinances, Canais de venda e taxas, Custeio da OS de intermediário, ChannelChanged / ListingChanged / BasePriceChanged / StageRatesChanged / InternalCostEstimated, InternalCostGate (+59 more)
 
 ### Community 51 - "plano-modularizacao.md"
-Cohesion: 0.06
-Nodes (41): Template de PR, Checklist do PR, Grafo do projeto (graphify-out), HarnessSelfTest, PortContractTest, RepoFiles, Regras do menu (app/menu.ts), Arquivos (+33 more)
+Cohesion: 0.04
+Nodes (47): Template de PR, Checklist do PR, AGENTS.md: Trabalho no ERP Industrial, BoundariesTest, DomainJsonContractTest, Grafo do projeto (graphify-out), HarnessSelfTest, ModuleGraphTest (+39 more)
 
 ### Community 52 - "ReservationLine"
-Cohesion: 0.10
-Nodes (19): MaterialPosted, OrderDebit, ReservationLine, Draw, ReservationService, afterUse(), allocateLots(), InternalLot (+11 more)
+Cohesion: 0.12
+Nodes (19): OrderDebit, ReservationLine, Draw, ReservationService, afterUse(), allocateLots(), InternalLot, requireLedgerQuantity() (+11 more)
 
 ### Community 53 - "frontend/e2e: assembly.spec.ts"
 Cohesion: 0.07
-Nodes (50): ADR-0021, ninjaKit(), ADR-0028, addCatalogItem(), countingUnit(), finishRouting(), loginToFactory(), negativeMaterial() (+42 more)
+Nodes (49): ADR-0021, ninjaKit(), ADR-0028, addCatalogItem(), countingUnit(), finishRouting(), loginToFactory(), negativeMaterial() (+41 more)
 
-### Community 55 - "ItemInput"
-Cohesion: 0.02
-Nodes (30): Consequências, ConversionFlowTest, NestedPoolTest, OutdatedProductsFlowTest, PartCostTest, ProductRouteCostTest, PublicationTest, ResponseContractTest (+22 more)
+### Community 55 - "assertequals"
+Cohesion: 0.03
+Nodes (29): Task 7: Alerta de estoque negativo no Painel e no Estoque, NestedPoolTest, PagedReadsTest, ProductRouteCostTest, PublicationTest, StepMaterialFlowTest, UnitFieldProjectionTest, CostSimulation (+21 more)
 
 ### Community 56 - "SheetPage.tsx"
 Cohesion: 0.10
-Nodes (40): title(), UnitCost(), DiscardDraft(), DraftNotice(), Body, ItemPublished(), ItemSheetBody(), ItemSheetPage() (+32 more)
+Nodes (42): UnitCost(), DiscardDraft(), DraftNotice(), Body, ItemPublished(), ItemSheetBody(), ItemSheetPage(), Props (+34 more)
 
-### Community 57 - "RequiresAction"
-Cohesion: 0.10
-Nodes (5): CatalogController, ItemRequest, publishedVersion(), RouteStepController, SubproductDraft
+### Community 57 - "PlantAccess"
+Cohesion: 0.06
+Nodes (20): CatalogController, ItemRequest, PhotoRequest, publishedVersion(), RouteStepController, SheetController, SubproductSheetController, SubproductDraft (+12 more)
 
 ### Community 58 - "frontend/packages/shared: shared/package.json"
 Cohesion: 0.04
 Nodes (45): exports, ./api/http, ./api/schema, ./api/signals, ./commands/intent, ./commands/useIdempotentCommand, ./domain/decimal, ./domain/itemAt (+37 more)
 
 ### Community 59 - "PartBalance"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (7): Task 2: Saldo por peça·etapa e custo médio no domínio do Estoque, PartBalance, PartLedger, PartCost, PartStages, PartStageTotal, PartStageRulesTest
 
 ### Community 60 - "execution.ts"
 Cohesion: 0.03
-Nodes (177): 0019: a validação nativa do navegador é só apoio; a frase é da tela, Consequências, Contexto, Decisão, Justificativa na documentação, Task 8: Kanban — materiais previstos no apontamento e estorno, Task 9: Excedente e peças do estoque no kanban e na OS, Tarefa 8: tela da etapa e cartão do Kanban (+169 more)
+Nodes (172): Task 9: Excedente e peças do estoque no kanban e na OS, Tarefa 8: tela da etapa e cartão do Kanban, CurrentSituation(), Lot, Props, Service, Services(), StageQuantity() (+164 more)
 
-### Community 61 - "RecordScope"
-Cohesion: 0.06
-Nodes (15): Task 6: Setor gravado na etapa decide visibilidade e apontamento, permits(), ProtectedField, COSTS, MARGIN, PEOPLE, PRICES, StageSectors (+7 more)
+### Community 61 - "StageProjectionTest"
+Cohesion: 0.15
+Nodes (4): Task 6: Setor gravado na etapa decide visibilidade e apontamento, permits(), StageSectors, StageProjectionTest
 
-### Community 62 - "Actor"
-Cohesion: 0.03
-Nodes (16): Fase 5: tipos do kernel (item 6), LedgerEntry, Step, StockLedgerRegressionTest, PanelWaitsTest, SheetRemovalRepository, StageStartView, IntermediateEntry (+8 more)
+### Community 62 - "StockLedgerRegressionTest.kt"
+Cohesion: 0.09
+Nodes (7): LedgerEntry, Step, StockLedgerRegressionTest, WorkbookProductionTest, OrderCreation, MaterialBalances, PlantLock
 
-### Community 64 - "domain-operations.test.ts"
-Cohesion: 0.06
-Nodes (56): Tarefa 3: aba Peças no Estoque, Task 8: Aba Peças do Estoque por etapa, Tarefa 5: tela Produtividade, cancelSeparation(), separate(), SimulationResult(), Comparison(), ComponentTable() (+48 more)
+### Community 64 - "MaterialStock.tsx"
+Cohesion: 0.04
+Nodes (128): Tarefa 3: aba Peças no Estoque, Task 8: Aba Peças do Estoque por etapa, isCalculated(), displayQuantity(), PageNav(), withCursor(), commandPaths, correctOpening() (+120 more)
 
 ### Community 65 - "erp/app: classutils"
 Cohesion: 0.11
@@ -672,107 +681,123 @@ Nodes (3): Route, routes(), SystemPortraitTest
 
 ### Community 67 - "domain/catalog.ts"
 Cohesion: 0.08
-Nodes (49): itemPhotoPath(), ActiveCheckbox(), activeOptions(), ReferenceSelects(), CatalogList(), ListProps, Situation(), CatalogPanel() (+41 more)
+Nodes (51): itemPhotoPath(), ActiveCheckbox(), activeOptions(), ReferenceSelects(), CatalogList(), ListProps, Situation(), CatalogPanel() (+43 more)
 
 ### Community 68 - ".github/workflows: mutation.yml"
 Cohesion: 0.08
 Nodes (29): name, runs-on, steps, name, runs-on, steps, jobs, backend (+21 more)
 
 ### Community 69 - "ProductionOrderTest.kt"
-Cohesion: 0.06
-Nodes (51): 0025: o fato que nenhum outro contexto consome fica na `application`, Consequências, Contexto, Decisão, Justificativa na documentação, Decisão, Dados, Fatos publicados (+43 more)
+Cohesion: 0.11
+Nodes (18): command(), dashboardAggregatesOnlyTheStagesVisibleInBothModules(), factory(), get(), item(), managedUnitDashboardAndPublishedAuthorRespondToChangesInTheSameSession(), movePart(), open() (+10 more)
 
 ### Community 70 - "decimal.ts"
 Cohesion: 0.07
-Nodes (57): Decisão, amountText(), model, Props, PublishedSubproduct(), stepMinutesCell(), SubproductSheetPage(), text() (+49 more)
+Nodes (49): Decisão, Decisão, RateInput(), toPartSheet(), toSheet(), hasUntypedNumber(), requireTypedRoute(), SHEET_QUANTITIES (+41 more)
 
-### Community 72 - "PlantAccess"
-Cohesion: 0.09
-Nodes (13): JdbcWorkedFixes, WorkedFixes, AdjustmentInput, CancellationInput, DispatchInput, InspectionInput, InspectionReversalInput, kits() (+5 more)
+### Community 71 - "counted"
+Cohesion: 0.05
+Nodes (63): Tarefa 5: tela Produtividade, AssemblyList(), CapacityTable(), Collapsed(), AssemblyCapacity, capacityGroups, isFinalAssembly(), limitingText() (+55 more)
+
+### Community 72 - "StageTimeControllers.kt"
+Cohesion: 0.10
+Nodes (6): JdbcWorkedFixes, StageStartInput, StageTimeController, WorkedCorrectionInput, WorkedFixes, WorkedCorrections
 
 ### Community 74 - "CostControllers.kt"
 Cohesion: 0.10
-Nodes (14): BasePrice, ChannelController, ChannelView, CostingController, CostProduct, EstimateCorrection, InternalCostController, ItemCostView (+6 more)
+Nodes (8): BasePrice, ChannelController, ChannelView, CostingController, CostProduct, EstimateCorrection, InternalCostController, ItemCostView
 
 ### Community 75 - "engineering/src/api.ts"
-Cohesion: 0.08
-Nodes (54): draftPreviewPath(), DraftRef, itemCostPath(), itemSheetApi(), itemVersionsPath(), loadCatalog(), loadSectorSteps(), materialCatalogs() (+46 more)
+Cohesion: 0.07
+Nodes (66): conversionPath(), convertProduct(), draftPreviewPath(), DraftRef, itemSheetApi(), itemVersionsPath(), loadCatalog(), loadSectorSteps() (+58 more)
 
 ### Community 76 - "PartnerStatementTest.kt"
 Cohesion: 0.09
 Nodes (16): Task 2: Consulta e rotas, JdbcPartners, PartnerRepository, PartnerStatementService, LotPeriod, PartnerMovement, PartnerRow, Partners (+8 more)
 
 ### Community 77 - "PhotoContent"
-Cohesion: 0.23
-Nodes (4): JdbcItemPhotoRepository, ItemPhotoRepository, StoredPhoto, PhotoContent
+Cohesion: 0.16
+Nodes (5): JdbcItemPhotoRepository, ItemPhotoRepository, StoredPhoto, PhotoContent, PhotoContentTest
 
 ### Community 78 - "Conceitos: deserializationfeature"
-Cohesion: 0.07
+Cohesion: 0.08
 Nodes (12): assertMatchesContract(), sha256(), HttpPortraitTest, auth(), Persona, ADMIN, ANONYMOUS, GERENTE_BIRIGUI (+4 more)
+
+### Community 79 - "AssemblySeparation.tsx"
+Cohesion: 0.06
+Nodes (59): 0019: a validação nativa do navegador é só apoio; a frase é da tela, Consequências, Contexto, Decisão, Justificativa na documentação, cancelSeparation(), planningPaths, ReplenishmentResult (+51 more)
 
 ### Community 80 - "BoundariesTest"
 Cohesion: 0.10
 Nodes (3): Decisão, BoundariesTest, KotlinText
 
 ### Community 81 - "KeycloakDirectory"
-Cohesion: 0.25
-Nodes (3): KeycloakDirectory, refusal(), unavailable()
+Cohesion: 0.10
+Nodes (5): correlates(), KeycloakDirectory, refusal(), unavailable(), DirectoryIdentity
 
 ### Community 82 - "AppShell.tsx"
-Cohesion: 0.06
-Nodes (57): 0033: o login volta sempre para a raiz, Consequências, Contexto, Justificativa na documentação, accessRevision(), AppShell(), Controls(), ShellProps (+49 more)
+Cohesion: 0.04
+Nodes (85): ADR-0033, 0033: o login volta sempre para a raiz, Consequências, Contexto, Decisão, Justificativa na documentação, accessRevision(), AppShell() (+77 more)
 
 ### Community 83 - "Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno"
 Cohesion: 0.08
-Nodes (25): Decisão, Decisão, Decisões deste plano (lacunas do spec e opções que o pre-flight deixou abertas), Estoque de peças e excedente (item 2b) — plano de construção, Global Constraints, Review Focus, Task 10: Jornadas, documentação, retratos e verificação final do PR do 2b, Task 1: ADR 0017 e espaço nos contratos (+17 more)
+Nodes (29): 0014: o estoque de peças mora no Estoque, Consequências, Contexto, Decisão, Justificativa na documentação, Decisão, Decisões deste plano (lacunas do spec e opções que o pre-flight deixou abertas), Estoque de peças e excedente (item 2b) — plano de construção (+21 more)
 
-### Community 84 - "DataTable"
-Cohesion: 0.06
-Nodes (47): correctInternalEstimate(), estimateInternalCost(), internalOrder(), Valuation, Closing(), CostBody(), Costed(), EstimateCorrection() (+39 more)
+### Community 84 - "ProductSheet.tsx"
+Cohesion: 0.14
+Nodes (21): CostedProduct, saveChannel(), ChannelPricing(), PricingProps, keyOf(), PriceSimulationProps, ChannelsLoaded(), ProductSheet() (+13 more)
 
 ### Community 85 - "Início e fim da tarefa no Kanban: plano de implementação"
-Cohesion: 0.11
-Nodes (16): 0026: o apontamento fecha o tempo que a pessoa levou na etapa, só no horário da equipe, Alternativas, Consequências, Contexto, Justificativa na documentação, Foco da revisão, Início e fim da tarefa no Kanban: plano de implementação, Tarefa 10: colunas novas na Produtividade (+8 more)
+Cohesion: 0.15
+Nodes (11): Foco da revisão, Início e fim da tarefa no Kanban: plano de implementação, Tarefa 10: colunas novas na Produtividade, Tarefa 11: documentação e retratos, Tarefa 12: validação como usuário, CI local e PR, Tarefa 2: regra do tempo trabalhado (domínio da Produção), Tarefa 4: iniciar e cancelar a etapa, e o início no Kanban, Tarefa 5: o apontamento grava o tempo (+3 more)
 
 ### Community 86 - "Security.kt"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (3): Security, TenantAuthentication, TrustedIssuers
 
 ### Community 87 - "Tarefa 1: o Estoque passa a ser dono do estoque de peças"
-Cohesion: 0.06
-Nodes (24): Como fica a tela, Decisões, Foco de revisão, Ordem e tamanho, Plano: estoque de peças no Estoque, Restrições globais, Tarefa 1: o Estoque passa a ser dono do estoque de peças, Tarefa 4: jornada, ADR e fechamento (+16 more)
+Cohesion: 0.11
+Nodes (13): Tarefa 1: o Estoque passa a ser dono do estoque de peças, OrderParts, PartBalances, PartDetail, PartMoveTotal, partRows(), PartSheets, PartStockRow (+5 more)
 
-### Community 88 - "JdbcAccess.kt"
+### Community 88 - "access/application/Ports.kt"
+Cohesion: 0.05
+Nodes (23): JdbcAuditLog, JdbcPlantLockRepository, marks(), AccessHistoryQuery, AdministrationQuery, AccountRepository, AuditLog, PlantLockRepository (+15 more)
+
+### Community 89 - "MaterialWindows"
+Cohesion: 0.11
+Nodes (3): JdbcMaterialWindows, LedgerTotals, MaterialWindows
+
+### Community 90 - "KernelInputsTest"
 Cohesion: 0.12
-Nodes (6): JdbcAuditLog, JdbcPlantLockRepository, marks(), AuditLog, PlantLockRepository, AuditFilter
-
-### Community 89 - "StockInventoryService.kt"
-Cohesion: 0.06
-Nodes (21): SheetKind, BUNDLE, PART, PRODUCT, SUBPRODUCT, StockItemReference, PurchaseOrigins, JdbcMaterialWindows (+13 more)
+Nodes (4): Restrições globais, Restrições globais, PurchasePeriod, KernelInputsTest
 
 ### Community 91 - "BoundariesTest.kt"
-Cohesion: 0.06
-Nodes (4): ArchCondition, ContractTest, RepoFiles, RepoFilesTest
+Cohesion: 0.07
+Nodes (4): ArchCondition, RepoFiles, RepoFilesTest, MigrationLayoutTest
 
 ### Community 92 - ".github/workflows: name"
 Cohesion: 0.08
 Nodes (23): name, runs-on, name, runs-on, name, needs, runs-on, name (+15 more)
 
 ### Community 93 - "SubproductSheetPage.tsx"
-Cohesion: 0.13
-Nodes (27): conversionPath(), convertProduct(), ConversionPanel(), Material, MaterialChoice(), Props, RouteChoices(), chooseRoute() (+19 more)
+Cohesion: 0.14
+Nodes (24): ConversionPanel(), Material, MaterialChoice(), Props, RouteChoices(), chooseRoute(), Conversion, ConversionProposal (+16 more)
+
+### Community 94 - "ConversionFlowTest.kt"
+Cohesion: 0.09
+Nodes (8): ConversionFlowTest, CutFields, legacyCut(), LineFields, PartFields, PartSheetText, PieceLineText, LegacyCut
 
 ### Community 95 - "AdminPerson"
-Cohesion: 0.17
-Nodes (8): PersonAdministrationService, AdminPerson, changes(), fieldText(), ids(), inheritedRight(), personChanges(), teamChanges()
+Cohesion: 0.14
+Nodes (7): PersonAdministrationService, DirectoryChange, PersonIdentity, AdminPerson, IdentityChange, requireFreeLogin(), inheritedRight()
 
 ### Community 96 - "schedule.ts"
 Cohesion: 0.12
-Nodes (36): ScheduleFields(), ScheduleReach(), State, useSchedule(), RowProps, ShiftFields(), blocked(), BREAK_MAX (+28 more)
+Nodes (35): ScheduleFields(), ScheduleReach(), State, useSchedule(), RowProps, ShiftFields(), blocked(), BREAK_MAX (+27 more)
 
 ### Community 97 - "Etapas do roteiro: exclusão, setor, parâmetros e roteiro do produto"
-Cohesion: 0.08
-Nodes (20): Abordagens consideradas, Anti-objetivos (falha mesmo que funcione), Compatibilidade de dados, Custos, Decidido pelo cliente, Desenho, Escolhas minhas (corrigíveis), Etapas do roteiro: exclusão, setor, parâmetros e roteiro do produto (+12 more)
+Cohesion: 0.11
+Nodes (17): Abordagens consideradas, Anti-objetivos (falha mesmo que funcione), Compatibilidade de dados, Custos, Decidido pelo cliente, Desenho, Escolhas minhas (corrigíveis), Etapas do roteiro: exclusão, setor, parâmetros e roteiro do produto (+9 more)
 
 ### Community 98 - "SubproductOrderFlowTest"
 Cohesion: 0.14
@@ -783,8 +808,8 @@ Cohesion: 0.08
 Nodes (25): active, allowedComplexity, complexity, CognitiveComplexMethod, LargeClass, LongParameterList, TooManyFunctions, allowedLines (+17 more)
 
 ### Community 100 - "Shown"
-Cohesion: 0.16
-Nodes (12): canonicalText(), Decision, ALLOW, DENY, revision(), Account, ContractUnit, Finished (+4 more)
+Cohesion: 0.17
+Nodes (6): Task 3: Tela, canonicalText(), Decision, ALLOW, DENY, revision()
 
 ### Community 103 - "acesso.md"
 Cohesion: 0.06
@@ -795,16 +820,12 @@ Cohesion: 0.15
 Nodes (5): Tarefa 4: máquinas e manutenção no servidor, MachineMaintenanceFlowTest, MachineChanged, MaintenanceRecorded, MaintenanceReversed
 
 ### Community 105 - "TableOwnershipTest"
-Cohesion: 0.10
-Nodes (18): 0014: o estoque de peças mora no Estoque, Consequências, Contexto, Justificativa na documentação, Como isso evita voltar aqui depois de cada entrega, Documentação do harness, Fase 1: o harness passa a conferir o comportamento, Fase 3: leituras (item 7), da mais urgente para a menos urgente (+10 more)
+Cohesion: 0.12
+Nodes (14): Como isso evita voltar aqui depois de cada entrega, Documentação do harness, Fase 1: o harness passa a conferir o comportamento, Fase 3: leituras (item 7), da mais urgente para a menos urgente, Fase 7: testes e documentação (itens 9 e 10), Fase 8: acoplamento e custo de manutenção, Fase 9: prova e PR, Item 2: regra de negócio no domínio (+6 more)
 
 ### Community 106 - "docs/comportamento: Acesso"
 Cohesion: 0.07
 Nodes (29): Acesso, Administração de usuários (`AdministrationGate`, serviços de pessoas, equipes e perfis), Autoridade e verificação (`AuthorizationService`, `Authority`, `AccessWebConfiguration`, `UnitProjectionGuard`), Catálogo de permissões (`api/Permission.kt`, `domain/Permissions.kt`), Clientes e login (`TenantLogins`, `JdbcTenants`, `TenantAuthentication`), Concessões operacionais (`OperationalGrants`, `OperationalGrantDecision`), Dados, Diretório de identidades (`KeycloakDirectory`, `DirectorySettings`) (+21 more)
-
-### Community 107 - "StockDomainTest"
-Cohesion: 0.09
-Nodes (8): Task 1: Estoque baixa além da reserva, fica negativo e devolve consumo, Incoming, LedgerEntry, MaterialLedger, Posting, Reversal, ConsumptionDraw, StockDomainTest
 
 ### Community 109 - "AuditAction"
 Cohesion: 0.06
@@ -818,13 +839,13 @@ Nodes (3): Queries, Query, QueryLog
 Cohesion: 0.10
 Nodes (26): ADR 0008: dinheiro com duas casas, BoundariesTest.moneyTextLivesInTheKernel, Caps.UNIT_PRICE / UNIT_PRICE_CENTS, Canais de venda em centavos e pontos-base, Conta intermediária com precisão cheia, arredonda só o resultado, isMoneyText/moneyText no kernel, Money (duas casas, HALF_UP), Passo 1: regra e tipos em domain com teste unitário (+18 more)
 
-### Community 112 - "DashboardControllers.kt"
-Cohesion: 0.11
-Nodes (12): CurrentDashboardController, DashboardController, FactoryChanges, FactoryRevision, CurrentRows, CurrentSituation, CurrentStages, ManagementPeriod (+4 more)
+### Community 112 - "StageCommand"
+Cohesion: 0.12
+Nodes (4): StageTimes, StageCommand, PlantHours, ReportMaterialsTest
 
 ### Community 113 - "PeopleProductivityFlowTest"
 Cohesion: 0.05
-Nodes (30): 0021: a produtividade compara os minutos da ficha com as horas das equipes, Alternativas, Consequências, Contexto, Decisão, Justificativa na documentação, 0024: a produtividade de cada pessoa sai dos apontamentos da conta dela, Alternativas (+22 more)
+Nodes (28): 0021: a produtividade compara os minutos da ficha com as horas das equipes, Alternativas, Consequências, Contexto, Decisão, Justificativa na documentação, 0024: a produtividade de cada pessoa sai dos apontamentos da conta dela, Alternativas (+20 more)
 
 ### Community 114 - "frontend/packages/app: app/package.json"
 Cohesion: 0.09
@@ -839,60 +860,64 @@ Cohesion: 0.22
 Nodes (10): dependencies, @erp/costs@*, @erp/shared@*, exports, @erp/costs, @erp/shared, name, private (+2 more)
 
 ### Community 117 - "TenantLogin"
-Cohesion: 0.21
-Nodes (5): TenantLoginQuery, TenantAddress, TenantLogin, TenantLogins, TenantLoginsTest
+Cohesion: 0.15
+Nodes (6): TenantController, TenantLoginQuery, TenantAddress, TenantLogin, TenantLogins, TenantLoginsTest
 
 ### Community 119 - "SectorFields.tsx"
 Cohesion: 0.06
-Nodes (68): cells(), columns, CycleLoad(), CyclePlanner(), format, Load(), described(), OutsideParameters() (+60 more)
+Nodes (66): described(), OutsideParameters(), Props, StepTimes(), arrowSteps, insertStep(), NewStep(), Props (+58 more)
 
-### Community 120 - "Catálogo de versões"
-Cohesion: 0.15
-Nodes (13): Mutação do domínio (Pitest/Stryker), Catálogo de versões, ArchUnit 1.4.1, eslint-plugin-sonarjs 4.2.3, failOnNoDiscoveredTests (Gradle 9.1), Gradle 9.1.0, Kotlin 2.3.20, Lock de dependências por projeto (+5 more)
+### Community 120 - "MaterialUse"
+Cohesion: 0.13
+Nodes (5): Decisão, yieldedUnits(), MaterialUse, Pieces, StepMaterialUseTest
 
-### Community 121 - "TeamScheduleTest.kt"
-Cohesion: 0.10
-Nodes (13): SectorShifts, WorkWindow, JdbcTeamSchedules, TeamScheduleRepository, TeamSchedules, inForceOn(), scheduleToSave(), sectorMinutes() (+5 more)
+### Community 121 - "SectorSchedule"
+Cohesion: 0.17
+Nodes (7): SectorShifts, TeamScheduleRepository, TeamSchedules, inForceOn(), sectorMinutes(), SectorSchedule, sectorWindows()
 
 ### Community 122 - "MachineryTest"
-Cohesion: 0.13
-Nodes (10): board(), MachineBoard, SectorOption, Machine, Machinery, MachineView, Preventive, Request (+2 more)
+Cohesion: 0.10
+Nodes (11): board(), MachineBoard, SectorOption, Machine, Machinery, MachineView, Preventive, Request (+3 more)
 
 ### Community 123 - ".github/workflows: steps"
 Cohesion: 0.29
 Nodes (19): steps, steps, steps, steps, steps, steps, steps, steps (+11 more)
 
 ### Community 124 - "DirectoryIdentityTest.kt"
-Cohesion: 0.15
-Nodes (4): DirectorySettings, OwnInstallation, TenantRealm, DirectoryIdentityTest
+Cohesion: 0.09
+Nodes (7): DirectorySettings, OwnInstallation, JdbcTenants, TenantRepository, TenantRealm, DirectoryIdentityTest, TenantRepository
 
 ### Community 125 - "PartEvent"
-Cohesion: 0.05
-Nodes (20): JdbcPieceMovements, PieceMovements, PartEntry, takesGivenParts(), counted(), PartEvent, PartMoveKind, ALLOCATE (+12 more)
+Cohesion: 0.06
+Nodes (18): JdbcPieceMovements, PartEntry, takesGivenParts(), counted(), PartEvent, PartMoveKind, ALLOCATE, ASSEMBLE_RESERVED (+10 more)
 
-### Community 126 - "Padrão 10/10"
-Cohesion: 0.12
-Nodes (6): BoundariesTest, ModuleGraphTest, AdministrationGate, Administração de usuários (AdministrationGate), Contrato -api, Mapa dos módulos
+### Community 126 - "JdbcPurchases"
+Cohesion: 0.08
+Nodes (3): JdbcPurchases, values(), JdbcAccounts
 
 ### Community 128 - "RaceRoutes"
-Cohesion: 0.09
-Nodes (11): Consequências, Notas, O que a segunda análise achou e como foi corrigido, Verificação, Volta ao 10/10: análise final, 07/12/2026, Customizer, RaceRoutes, Recorder (+3 more)
+Cohesion: 0.08
+Nodes (13): Consequências, Achados da verificação, Notas, O que a segunda análise achou e como foi corrigido, Verificação, Volta ao 10/10: análise final, 07/12/2026, Customizer, RaceRoutes (+5 more)
 
 ### Community 129 - "frontend/stryker.config.json: stryker.config.json"
 Cohesion: 0.11
 Nodes (17): coverageAnalysis, disableTypeChecks, htmlReporter, fileName, inPlace, jsonReporter, fileName, mutate (+9 more)
 
 ### Community 130 - "OutsourcingService"
-Cohesion: 0.15
+Cohesion: 0.17
 Nodes (5): ExternalLotRepository, LotLabel, LotQuery, OutsourcingService, Shipment
 
 ### Community 131 - "PlanningController"
-Cohesion: 0.09
-Nodes (11): Fase 4: regra no domínio (item 2), RouteSector, RouteSteps, PlanningController, SeparateKits, Replenishment, Restock, RestockBasis (+3 more)
+Cohesion: 0.13
+Nodes (10): Fase 4: regra no domínio (item 2), PlanningController, SeparateKits, FortnightQuery, Replenishment, Restock, RestockBasis, AVAILABLE (+2 more)
 
 ### Community 132 - "steps"
 Cohesion: 0.08
 Nodes (25): ANTHROPIC_API_KEY, BASE, GH_TOKEN, PR, jobs, review, name, permissions (+17 more)
+
+### Community 133 - "CostRulesTest.kt"
+Cohesion: 0.17
+Nodes (18): CostFields, InternalEstimate, CostLine, Quote, RoutedMaterial, StageCost, approvedExcessLowersTheFinalUnitCost(), channelPercentagesTakeUpToTwoDecimals() (+10 more)
 
 ### Community 134 - "CompositionInput"
 Cohesion: 0.31
@@ -902,89 +927,101 @@ Nodes (5): InputCost, ItemCost, MissingCost, StageLabor, CostRollupTest
 Cohesion: 0.09
 Nodes (22): active, allowedConditions, complexity, ComplexCondition, CyclomaticComplexMethod, active, allowedComplexity, active (+14 more)
 
-### Community 137 - "PurchasesPage.tsx"
-Cohesion: 0.15
-Nodes (19): Purchase, PurchaseFilter, PurchaseMaterial, purchasePaths, PurchaseState, PurchaseSummary, registerPurchase(), Filters() (+11 more)
+### Community 137 - "money.ts"
+Cohesion: 0.07
+Nodes (43): Field(), FieldProps, isField(), Marks, Props, Refusals, ReplenishmentForm(), send() (+35 more)
+
+### Community 138 - "PartStockTest.kt"
+Cohesion: 0.11
+Nodes (9): Como fica a tela, Decisões, Foco de revisão, Ordem e tamanho, Plano: estoque de peças no Estoque, Restrições globais, Tarefa 2: a lista de peças mostra o saldo e onde cada peça é usada, Tarefa 4: jornada, ADR e fechamento (+1 more)
+
+### Community 139 - "PlantEvent"
+Cohesion: 0.17
+Nodes (16): Consequências, Decisão, KitsReceived, OrderClosed, OrderCreated, OrderReleased, ReceiptRecounted, RecountResolved (+8 more)
 
 ### Community 140 - "WorkedTimeTest"
 Cohesion: 0.13
-Nodes (3): Worked, WorkedTime, WorkedTimeTest
+Nodes (4): Worked, WorkedTime, WorkedTimeTest, WorkWindow
 
 ### Community 141 - "access/package.json"
 Cohesion: 0.25
 Nodes (8): dependencies, @erp/shared@*, exports, @erp/shared, name, private, type, version
 
 ### Community 142 - "SchemaModule"
-Cohesion: 0.16
-Nodes (4): ErpSchema, ErpSchemaTest, SchemaModule, MigrationsTest
+Cohesion: 0.24
+Nodes (3): ErpSchema, ErpSchemaTest, SchemaModule
 
 ### Community 143 - "estoque.md"
-Cohesion: 0.06
-Nodes (32): ADR 0010: toda ação é atômica, AdministrationGate.lockedGroup, FactDiscipline (repetição idempotente), PlantLock.lock, Isolamento READ COMMITTED nas escritas, SheetRepository.lockCatalog (catalog_lock), update ... where saldo >= ? (saldo até zero), Fato CatalogChanged(group) (+24 more)
+Cohesion: 0.05
+Nodes (36): ADR 0010: toda ação é atômica, AdministrationGate.lockedGroup, FactDiscipline (repetição idempotente), PlantLock.lock, Isolamento READ COMMITTED nas escritas, SheetRepository.lockCatalog (catalog_lock), update ... where saldo >= ? (saldo até zero), Catálogo do grupo (famílias, unidades, materiais, produtos, peças) (+28 more)
 
 ### Community 144 - "PartSheetPage.tsx"
-Cohesion: 0.11
-Nodes (24): amountText(), model, PartSheetPage(), Props, PublishedPartSheet(), StepTimes(), text(), yieldText() (+16 more)
+Cohesion: 0.07
+Nodes (58): amountText(), model, PartSheetPage(), Props, PublishedPartSheet(), text(), SubproductEditor(), amountText() (+50 more)
 
 ### Community 145 - "planejamento.md"
-Cohesion: 0.06
-Nodes (36): ADR 0003: modelo de autorização, Perfil de acesso (access_profile, ProfileScope), access.domain.Authority, Porta publicada access.api.Authorizer, Conta legada (sem user_policy), Chaves tipadas (Permission, AuditAction, Capability, ProtectedField), access.api.RecordScope, @ScopedProjection (+28 more)
+Cohesion: 0.13
+Nodes (17): Capacidade de montagem (peça mais escassa), Separação de peças para OS de montagem, Dados, Fatos publicados, Integrações e configuração, Lacunas, Planejamento, Fatos PartMoved, KitsSeparated, SeparationCancelled (+9 more)
 
 ### Community 146 - "JdbcExternalLots.kt"
-Cohesion: 0.12
-Nodes (8): head(), JdbcExternalLots, Closure, Delivery, ExternalLot, ReturnTarget, Supplement, lotsTravelWithTheirReturnsSupplementsAndBalances()
+Cohesion: 0.11
+Nodes (12): head(), JdbcExternalLots, Closure, Delivery, ExternalLot, ReturnTarget, Supplement, aLotWithLossAndNothingWithThePartnerClosesPayingTheReturned() (+4 more)
 
 ### Community 148 - "stock.test.tsx"
 Cohesion: 0.06
-Nodes (36): balance, carrinho, casinha, cellsOf(), chale, chaleDetail, chaleEntry, chaleLoss (+28 more)
+Nodes (35): balance, carrinho, casinha, chale, chaleDetail, chaleEntry, chaleLoss, chalet (+27 more)
+
+### Community 150 - "currency"
+Cohesion: 0.17
+Nodes (19): Fase 6: código limpo (item 8), FeeBreakdown(), feeText(), isLoss(), PriceSummary(), Props, Result, resultNote() (+11 more)
 
 ### Community 151 - "ADR 0012: um módulo do Gradle e um pacote do npm por contexto"
-Cohesion: 0.06
-Nodes (26): ADR 0007: piso de 90% de mutação no domínio, DomainJsonContractTest (retrato JSON do domínio), Sobreviventes equivalentes conhecidos, Workflow noturno mutation.yml, PlatformNullCheckFilter (tools/mutation-filter), Testes @Tag("unit") sem Spring, ADR 0012: um módulo do Gradle e um pacote do npm por contexto, BoundariesTest (+18 more)
+Cohesion: 0.08
+Nodes (25): ADR 0007: piso de 90% de mutação no domínio, DomainJsonContractTest (retrato JSON do domínio), Sobreviventes equivalentes conhecidos, Workflow noturno mutation.yml, PlatformNullCheckFilter (tools/mutation-filter), Testes @Tag("unit") sem Spring, ADR 0012: um módulo do Gradle e um pacote do npm por contexto, BoundariesTest (+17 more)
 
 ### Community 152 - "LegacyCut"
 Cohesion: 0.06
-Nodes (15): 0023: o corte a laser deixa de ser regra do sistema, Consequências, Contexto, Decisão, Justificativa na documentação, CutFields, legacyCut(), LineFields (+7 more)
+Nodes (9): 0023: o corte a laser deixa de ser regra do sistema, Consequências, Contexto, Decisão, Justificativa na documentação, AccessSchemaTest, SheetJson, LegacyCutTest (+1 more)
 
-### Community 153 - "ERP Industrial README"
-Cohesion: 0.07
-Nodes (31): Transferir instalação para MariaDB, scripts/migrate_database.py, Transferência PostgreSQL → MariaDB (26/11/2026), Plano das quatro entregas, Inventário de aceite scripts/acceptance.py, Entrega 1: atualizar base com histórico, Entrega 2: trocar operador no mesmo posto, Entrega 3: conferir materiais antes de importar (CSV) (+23 more)
+### Community 153 - "Plano mestre do ERP Industrial"
+Cohesion: 0.04
+Nodes (62): Transferir instalação para MariaDB, scripts/migrate_database.py, Transferência PostgreSQL → MariaDB (26/11/2026), Plano de fundação, acesso por setor e engenharia de produto, Administração de pessoas e equipes (aprovada 01/12/2026), Cadastros: categoria, unidade, matéria-prima, produto, peça, Consulta de equipe por setor (GET /api/sectors/{sectorId}/team), Ficha de composição e roteiro por peça versionados (V1/V2 imutáveis) (+54 more)
 
 ### Community 157 - "WaitingOrders"
-Cohesion: 0.12
-Nodes (7): WaitingOrders, ShortageCoverage, coverShortages(), ShortageCover, ReleaseLocksTest, Reservations, ShortageCoverTest
+Cohesion: 0.09
+Nodes (5): InternalStockService, ShortageCoverage, ReleaseLocksTest, MaterialAccounts, Reservations
 
 ### Community 158 - "SalesService.kt"
 Cohesion: 0.05
-Nodes (24): condition(), JdbcSales, values(), ProductBalance, ProductChannelTerms, SaleChannelRates, SaleChannelTerms, SaleRepository (+16 more)
+Nodes (28): KitStockCorrected, KitStockOpened, SaleCancelled, SaleConfirmed, SaleDispatched, SaleInspectionReversed, SaleReturned, condition() (+20 more)
 
 ### Community 159 - "sales/package.json"
 Cohesion: 0.22
 Nodes (10): dependencies, @erp/costs@*, @erp/shared@*, exports, @erp/costs, @erp/shared, name, private (+2 more)
 
 ### Community 160 - "EngineeringControllers.kt"
-Cohesion: 0.05
-Nodes (24): Fase 2: ficha do subproduto e cálculo do custo, Fase 6: OS de subproduto, Etapas do roteiro — plano de construção, Global Constraints, SeparationItemsTest, ProductionCatalog, ProductionSheet, PublishedCut (+16 more)
+Cohesion: 0.03
+Nodes (37): Decisão, Fase 2: ficha do subproduto e cálculo do custo, Fase 6: OS de subproduto, SeparationItemsTest, ProductionCatalog, ProductionSheet, PublishedBundleLine, PublishedCut (+29 more)
 
 ### Community 161 - "scripts/cutover.ps1: common"
-Cohesion: 0.10
-Nodes (14): QA F2 · Verificação do CI (26/11/2026), Roteiro de verificação do CI (cobertura 90% por módulo), Homologação das quatro entregas 26/11, R1-EST stockReadsRequestedVersion, R1-IMP Prévia de materiais, Build-Erp(), Frontend(), Start-Erp() (+6 more)
+Cohesion: 0.12
+Nodes (11): QA F2 · Verificação do CI (26/11/2026), Roteiro de verificação do CI (cobertura 90% por módulo), Build-Erp(), Frontend(), Start-Erp(), Wait-Endpoint(), Get-Secret(), Set-Replica-Env() (+3 more)
 
 ### Community 162 - "inventory.py"
-Cohesion: 0.09
-Nodes (12): report_files(), check(), command_routes(), main(), raced_routes(), results(), save(), tags() (+4 more)
+Cohesion: 0.10
+Nodes (11): check(), command_routes(), main(), raced_routes(), results(), save(), tags(), unraced() (+3 more)
 
 ### Community 163 - "re"
-Cohesion: 0.13
-Nodes (16): append_row(), case_outcome(), check(), coverage_gaps(), junit_cases(), main(), mapped(), outcome() (+8 more)
+Cohesion: 0.08
+Nodes (18): append_row(), case_outcome(), check(), coverage_gaps(), junit_cases(), main(), mapped(), outcome() (+10 more)
 
 ### Community 164 - "costs/package.json"
 Cohesion: 0.25
 Nodes (8): dependencies, @erp/shared@*, exports, @erp/shared, name, private, type, version
 
 ### Community 165 - "AuthorityTest.kt"
-Cohesion: 0.11
-Nodes (12): Item 6: tipos do kernel, AccountsController, TeamQuery, WorkContextQuery, PlantUnit, WorkContext, WorkUnit, groupWideOnly() (+4 more)
+Cohesion: 0.14
+Nodes (12): Item 6: tipos do kernel, AccountsController, TeamQuery, WorkContextQuery, PlantUnit, TeamMember, WorkContext, WorkUnit (+4 more)
 
 ### Community 166 - "docs/ui: Registrar apontamento (kits pr"
 Cohesion: 0.20
@@ -995,28 +1032,32 @@ Cohesion: 0.20
 Nodes (14): Anotação vermelha: desalinhamento das colunas Reservadas/Livres, Base de madeira (12 físicas, 1 por kit), Breadcrumb Produção / Montagem, Card capacidade restante (Se separar 1 kit agora: 4 kits), Casinha branca (14 físicas, 2 por kit), Coluna Livres (antes → depois), Coluna Reservadas (antes → depois), Selo Dados de exemplo (+6 more)
 
 ### Community 168 - "ReadinessFlowTest.kt"
-Cohesion: 0.11
-Nodes (4): ReadinessFlowTest, DatabaseProbe, DirectoryStatus, Readiness
+Cohesion: 0.18
+Nodes (3): ReadinessFlowTest, DirectoryStatus, Readiness
 
 ### Community 170 - ".github/workflows: with"
 Cohesion: 0.14
 Nodes (14): with, args, cache, cache-dependency-path, compression-level, distribution, fetch-depth, if-no-files-found (+6 more)
+
+### Community 171 - "PartStageStockTest"
+Cohesion: 0.13
+Nodes (3): Task 3: Movimentos por etapa no banco, na rota e na leitura do saldo, PartStageStockTest, PieceMovements
 
 ### Community 172 - "ai_review.py"
 Cohesion: 0.15
 Nodes (5): comment(), main(), request(), standard(), AiReviewTest
 
 ### Community 173 - "SheetLineFields.tsx"
-Cohesion: 0.07
-Nodes (61): AmountChoice(), InputAmount(), Props, QuantityField(), QuantityProps, YieldFields(), MaterialAmount(), Props (+53 more)
+Cohesion: 0.06
+Nodes (76): AmountChoice(), InputAmount(), Props, QuantityField(), QuantityProps, YieldFields(), MaterialAmount(), Props (+68 more)
 
 ### Community 174 - "Label"
 Cohesion: 0.12
 Nodes (12): Call, Invocation, LoopCalls, ClassVisitor, Scan, Commission, Count, EstimatedCost (+4 more)
 
-### Community 175 - "ItemUse"
-Cohesion: 0.12
-Nodes (14): Decisão, Direction, DOWN, STEADY, UP, dailyByDate(), dailyByInstant(), Dated (+6 more)
+### Community 175 - "Window"
+Cohesion: 0.08
+Nodes (18): 0029: a quinzena sugere compra, produção e montagem pela tendência da venda descida pelas fichas, Alternativas, Consequências, Contexto, Decisão, Justificativa na documentação, SalesHistory, cascade() (+10 more)
 
 ### Community 176 - "materialFile.ts"
 Cohesion: 0.16
@@ -1028,43 +1069,43 @@ Nodes (6): types, branches, True, pull_request, push, workflow_dispatch
 
 ### Community 178 - "production.test.tsx"
 Cohesion: 0.07
-Nodes (38): UsedMaterial, glue, show(), click(), costed, costedOrder(), covered, cutReport (+30 more)
+Nodes (41): UsedMaterial, portal(), glue, show(), click(), costed, costedOrder(), covered (+33 more)
 
 ### Community 179 - "AdministrationRulesTest.kt"
-Cohesion: 0.08
-Nodes (25): PlantSector, SectorAdministrationController, AccessHistoryQuery, AdministrationQuery, AdminSector, requireSectorUnused(), SectorUsage, AdminTeam (+17 more)
+Cohesion: 0.10
+Nodes (16): RouteSteps, PlantSector, PlantSectors, JdbcPlantSectors, AdminSector, requireSectorUnused(), SectorUsage, changed() (+8 more)
 
 ### Community 181 - "frontend/tsconfig.json: frontend/tsconfig.json"
 Cohesion: 0.08
 Nodes (15): MockitoAgent, compilerOptions, isolatedModules, jsx, lib, module, moduleResolution, noEmit (+7 more)
 
 ### Community 183 - "ChannelSettings"
-Cohesion: 0.11
-Nodes (9): BasePriceChanged, ChannelChanged, ListingChanged, BoardFinanceQuery, SalesChannelRepository, SalesChannelService, ChannelSettings, missingChannel() (+1 more)
+Cohesion: 0.08
+Nodes (14): ActiveSalesChannel, BasePriceChanged, ChannelChanged, ListingChanged, SalesChannelDirectory, SaleTerms, BoardFinanceQuery, SalesChannelRepository (+6 more)
 
 ### Community 184 - "AuthorizationService"
-Cohesion: 0.20
-Nodes (7): PersonScopes, AuthorizationService, DenialAudit, deny(), denyContext(), requireWhole(), RouteAccess
+Cohesion: 0.10
+Nodes (11): ReceiptLine, ReportVisibility, Authorizer, RecordScope, PersonScopes, AuthorizationService, DenialAudit, deny() (+3 more)
 
 ### Community 185 - "Front"
 Cohesion: 0.15
 Nodes (13): Acessibilidade (WAI-ARIA APG, WCAG 2.2), Banco, identidade, borda e entrega, Documentação oficial por tópico, eslint-plugin-react-hooks 7.1.1, ESLint 10.15, typescript-eslint 8.72.2, sonarjs 4.2.3, Prettier 3.10.1, Front, keycloak-js 26.2.0, Kotlin, JDK, Gradle e scripts, Outros (+5 more)
 
 ### Community 186 - "PurchaseRepository"
-Cohesion: 0.09
-Nodes (7): JdbcPurchases, markReversed(), PurchasePriceQuery, PurchaseQuery, PurchaseRepository, PurchaseService, StockPurchaseOrigins
+Cohesion: 0.13
+Nodes (5): markReversed(), PurchasePriceQuery, PurchaseQuery, PurchaseRepository, PurchaseService
 
-### Community 187 - "JdbcMaintenance.kt"
-Cohesion: 0.09
-Nodes (6): JdbcMaintenance, MaintenanceRepository, Maintenance, RecordedMaintenance, Request, authors()
+### Community 187 - "costs/src/api.ts"
+Cohesion: 0.13
+Nodes (20): O que a primeira análise achou e como foi corrigido, Quote, Valuation, version(), amount(), directCost(), Missing(), QuoteLines() (+12 more)
 
 ### Community 190 - "HarnessSelfTest.kt"
-Cohesion: 0.08
-Nodes (9): AdministrationFixture, PublisherFixture, UngatedAdministrationService, CycleBackFixture, MigrationLayoutTest, PermissionKeysTest, CycleFixture, JdbcFixture (+1 more)
+Cohesion: 0.09
+Nodes (8): AdministrationFixture, PublisherFixture, UngatedAdministrationService, CycleBackFixture, JdbcLoopFixture, CycleFixture, JdbcFixture, TransactionalFixture
 
-### Community 191 - "TeamDirectory.tsx"
-Cohesion: 0.13
-Nodes (23): CreateButton(), DeleteConfirmation(), Kind, lost(), nouns, NewSector(), create(), ProfileDirectory() (+15 more)
+### Community 191 - "OrderService"
+Cohesion: 0.12
+Nodes (4): SeparableOrder, SeparationRoute, OrderService, SeparatedKitRoute
 
 ### Community 192 - "NestedPool.kt"
 Cohesion: 0.11
@@ -1082,13 +1123,13 @@ Nodes (10): dependencies, @erp/production@*, @erp/shared@*, exports, @erp/produc
 Cohesion: 0.18
 Nodes (11): name, needs, runs-on, strategy, check, evidence, stage, e2e (+3 more)
 
-### Community 196 - "StageReports"
-Cohesion: 0.03
-Nodes (23): 0032: o detekt roda conhecendo os tipos, Consequências, Contexto, Decisão, Justificativa na documentação, Tarefa 3: migração, tabelas e repositórios, JdbcStageStarts, ExecutionService (+15 more)
+### Community 196 - "ReportMaterial"
+Cohesion: 0.02
+Nodes (24): 0032: o detekt roda conhecendo os tipos, Consequências, Contexto, Decisão, Justificativa na documentação, O que o 2a deixou (nesta branch, `568e884a..199f6ae1`, Economia 1..11), Tarefa 3: migração, tabelas e repositórios, JdbcStageReports (+16 more)
 
 ### Community 197 - "OutsourcingService.kt"
-Cohesion: 0.12
-Nodes (13): LotClosed, LotDispatched, LotReturned, LotSupplemented, PendingLot, PendingServices, ServiceGroup, DispatchOrder (+5 more)
+Cohesion: 0.08
+Nodes (16): LotClosed, LotDispatched, LotReturned, LotSupplemented, PendingLot, ServiceGroup, DispatchOrder, DispatchPiece (+8 more)
 
 ### Community 198 - "Excluir versão da ficha na Engenharia"
 Cohesion: 0.13
@@ -1099,16 +1140,20 @@ Cohesion: 0.12
 Nodes (16): Anti-objetivos, Apontamento no kanban, Consumo real e economia da produção (item 2a), Decidido pelo cliente, Desenho, Economia e excesso, Encerramento, Escolhas minhas (corrigíveis) (+8 more)
 
 ### Community 201 - "sheet.ts"
-Cohesion: 0.06
-Nodes (46): pieceColumns, PublishedSheet(), quantity, route(), ADR-0028, currentPart(), currentProduct(), currentRoute() (+38 more)
+Cohesion: 0.07
+Nodes (46): cells(), columns, CycleLoad(), CyclePlanner(), format, Load(), pieceColumns, PublishedSheet() (+38 more)
 
-### Community 204 - "DashboardChangesTest.kt"
-Cohesion: 0.12
-Nodes (9): Consumo real e economia da produção — plano de construção, Review Focus, Task 10: Jornadas, comportamento, glossário e verificação final, Task 11: Duas casas em todo campo digitado (executada logo depois da Tarefa 2), Task 2: Custo médio do material para a Produção, Task 7: Alerta de estoque negativo no Painel e no Estoque, Task 9: OS — indicador, aba Consumo e conferência do encerramento, DashboardChangesTest (+1 more)
+### Community 202 - "TeamScheduleTest"
+Cohesion: 0.22
+Nodes (3): Tarefa 1: início do intervalo no turno e a porta `SectorShifts`, TeamSchedule, TeamScheduleTest
+
+### Community 204 - "PlantStageRates.tsx"
+Cohesion: 0.18
+Nodes (20): costPaths, saveBasePrice(), saveStageRates(), BasePrice(), save(), Status, CostField(), Props (+12 more)
 
 ### Community 205 - "AdminProfile"
-Cohesion: 0.11
-Nodes (7): JdbcProfiles, profiles(), ProfileRepository, ProfileAdministrationService, AdminProfile, profileRules(), requireRevision()
+Cohesion: 0.08
+Nodes (12): JdbcProfiles, profiles(), ProfileRepository, ProfileAdministrationService, AdminProfile, profileRules(), ProfileScope, SECTORS (+4 more)
 
 ### Community 206 - "Plano de modularização do ERP por contexto"
 Cohesion: 0.07
@@ -1118,29 +1163,33 @@ Nodes (27): Estado em 04/12/2026 (leia antes de começar), Fase 0 — Mapa e ret
 Cohesion: 0.22
 Nodes (8): command, image, volumes, services, identity, volumes, mariadb-data, scoped-realm-data
 
+### Community 208 - ".of"
+Cohesion: 0.10
+Nodes (5): JdbcMaterialPrices, MaterialPriceRepository, MaterialPrice, PurchaseMath, PurchasingRulesTest
+
 ### Community 209 - "ValueJson.kt"
 Cohesion: 0.05
-Nodes (8): Achados da verificação, QuantityText, ReadLimits, RouteStepText, ShownText, EarlyReader, ReadLimitsTest, ValueJsonTest
+Nodes (7): QuantityText, ReadLimits, RouteStepText, ShownText, EarlyReader, ReadLimitsTest, ValueJsonTest
 
-### Community 210 - "ItemCostService"
+### Community 210 - "Separation"
 Cohesion: 0.12
-Nodes (10): 0027: o subproduto leva outro subproduto, sem limite de níveis, Alternativas, Consequências, Contexto, Decisão, Justificativa na documentação, Basis, ItemCostService (+2 more)
+Nodes (4): Global Constraints, BundleOrderTest, AssemblyStock, Separation
 
-### Community 211 - "uuid"
+### Community 211 - "Actor"
 Cohesion: 0.02
-Nodes (119): Decisão, Justificativa na documentação, Restrições globais, Global Constraints, ParametersFixture, IndustrialCostingTest, SaleTerms, AverageMaterialCosts (+111 more)
+Nodes (95): Justificativa na documentação, Fase 5: tipos do kernel (item 6), Global Constraints, ParametersFixture, reais(), PanelWaitsTest, StageRef, StageOutputRow (+87 more)
 
 ### Community 212 - "docs/fluxo-entrada-grupo-unidade.png: Tela de trabalho mostra Grupo "
 Cohesion: 0.31
 Nodes (9): Tela de trabalho mostra Grupo e Unidade no topo, Decisão: a quantas fábricas a pessoa tem acesso?, Diagrama: Como a pessoa entra no ERP (grupo e unidade), Login com usuário e senha, Mundo Eduk (grupo) / Fábrica do Mundo Eduk (unidade), Sem fábrica liberada: orientação para pedir acesso ao administrador, Ação Trocar unidade (só para quem tem várias fábricas), Uma fábrica: entra direto na unidade (+1 more)
 
 ### Community 213 - "OutsourcingController"
-Cohesion: 0.17
+Cohesion: 0.14
 Nodes (5): LotDates, OutsourcingController, ReturnInput, ShipmentInput, SupplementInput
 
 ### Community 214 - ".of"
-Cohesion: 0.17
-Nodes (5): CheckedKits, FinishedTotals, ReasonInput, ReceiptController, Recount
+Cohesion: 0.18
+Nodes (6): CheckedKits, FinishedTotals, ReasonInput, ReceiptController, Recount, Reason
 
 ### Community 215 - "docs/ui: Entregas recebidas (entregas p"
 Cohesion: 0.31
@@ -1207,8 +1256,8 @@ Cohesion: 0.22
 Nodes (9): group, queue, concurrency, environment, if, name, needs, runs-on (+1 more)
 
 ### Community 231 - "SaleOutcomeTest.kt"
-Cohesion: 0.19
-Nodes (5): ChannelFees, ChannelRates, SaleOutcome, share(), SaleOutcomeTest
+Cohesion: 0.24
+Nodes (4): ChannelFees, SaleOutcome, share(), SaleOutcomeTest
 
 ### Community 233 - "compose.yaml: environment"
 Cohesion: 0.25
@@ -1220,19 +1269,19 @@ Nodes (8): ERP_DEMO_ADMIN_PASSWORD, ERP_DIRECTORY_ENABLED, ERP_DIRECTORY_SECRET,
 
 ### Community 235 - "JdbcStageOutput"
 Cohesion: 0.09
-Nodes (7): JdbcStageOutput, OrderStage, PeriodOutput, StageOutputRepository, StageOutputRow, FilteredQuery, FilteredQueryTest
+Nodes (6): JdbcStageOutput, OrderStage, PeriodOutput, StageOutputRepository, FilteredQuery, FilteredQueryTest
 
-### Community 236 - "administration.ts"
-Cohesion: 0.12
-Nodes (28): AccessIcon(), EffectiveAccess(), ListProps, PeopleDirectory(), PersonDetails(), PersonRead, Props, Rules() (+20 more)
+### Community 236 - "stageName"
+Cohesion: 0.04
+Nodes (123): accessPaths, saveDirectoryEntry(), TeamMember, CreateButton(), Credentials(), DeleteConfirmation(), Kind, lost() (+115 more)
 
 ### Community 238 - "OutsourcingRulesTest.kt"
-Cohesion: 0.21
-Nodes (26): kitsRoom(), PieceService, accepts(), aLotWithLossAndNothingWithThePartnerClosesPayingTheReturned(), aRepeatedDispatchMustCarryTheSameData(), balancesFollowReturnsLossesAndSupplements(), closingWithLossRefusesWhatStillNeedsTheLot(), completionUsesTheLatestOfAllEarlierReturns() (+18 more)
+Cohesion: 0.26
+Nodes (21): PieceService, accepts(), aRepeatedDispatchMustCarryTheSameData(), balancesFollowReturnsLossesAndSupplements(), closingWithLossRefusesWhatStillNeedsTheLot(), completionUsesTheLatestOfAllEarlierReturns(), conflict(), deliveriesAndSupplementsNeedANoteAndAQuantity() (+13 more)
 
-### Community 239 - "test_code_rules.py"
-Cohesion: 0.13
-Nodes (10): analyzed_files(), concept(), constants(), duplicated_constants(), generator_builders(), hand_caps(), number(), pinned_versions() (+2 more)
+### Community 239 - "ProductionVisibility.kt"
+Cohesion: 0.14
+Nodes (12): PreviewField, BoardCommand, BoardPreview, lanes(), PreviewCard, PreviewLane, finishing(), responsible() (+4 more)
 
 ### Community 240 - "frontend/packages/engineering: engineering/package.json"
 Cohesion: 0.22
@@ -1251,16 +1300,16 @@ Cohesion: 0.29
 Nodes (7): environment, MARIADB_AUTO_UPGRADE, MARIADB_DATABASE, MARIADB_PASSWORD, MARIADB_RANDOM_ROOT_PASSWORD, MARIADB_ROOT_HOST, MARIADB_USER
 
 ### Community 246 - "history.ts"
-Cohesion: 0.16
-Nodes (19): actionLabel(), actionLabels, catalogKinds, catalogLabel(), fraction(), historyLabel(), historyLabels, HistoryNames (+11 more)
+Cohesion: 0.14
+Nodes (23): Detail(), HistoryTable(), actionLabel(), actionLabels, AccessModule, catalogKinds, catalogLabel(), fraction() (+15 more)
 
-### Community 248 - "useAdministration.ts"
-Cohesion: 0.13
-Nodes (17): saveDirectoryEntry(), citedFields, commandEntry(), correctable(), DirectoryCommand, Entry, refusedFields(), useAdministration() (+9 more)
+### Community 248 - "SimulationForm.tsx"
+Cohesion: 0.19
+Nodes (18): NO_RATES, Props, RateProps, everySpelling(), Options, typedIn(), useSimulation(), changed() (+10 more)
 
 ### Community 249 - "access/application/Ports.kt"
-Cohesion: 0.15
-Nodes (4): Sector, TeamMember, EffectiveModule, PermissionRulesTest
+Cohesion: 0.16
+Nodes (3): Sector, EffectiveModule, PermissionRulesTest
 
 ### Community 250 - ".github/workflows: BASE"
 Cohesion: 0.25
@@ -1271,28 +1320,24 @@ Cohesion: 0.29
 Nodes (7): merged-release, if, name, needs, outputs, runs-on, merged
 
 ### Community 252 - "SeparationServices.kt"
-Cohesion: 0.07
-Nodes (13): AssemblyOption, KitsSeparated, PlanningQueries, SeparationCancelled, PartPlanning, AssemblyOrder, SeparationChoices, SeparationItems (+5 more)
+Cohesion: 0.17
+Nodes (7): KitsSeparated, SeparationCancelled, AssemblyOrder, SeparationChoices, SeparationItems, SeparationService, AssemblyRules
 
 ### Community 254 - "compose.yaml: healthcheck"
 Cohesion: 0.33
 Nodes (6): healthcheck, interval, retries, start_period, test, timeout
 
 ### Community 255 - "0011-migracoes-por-modulo.md"
-Cohesion: 0.07
-Nodes (26): 0011: migrações por módulo, só para frente, com prova de equivalência, Consequências, Contexto, Decisão, erp.shared.adapters.persistence.Migrations (Flyway por módulo, flyway_history_<key>), SchemaModule(key, location, order, baseline), TableOwnershipTest, Passo 3: repositório JDBC e migração Flyway (+18 more)
-
-### Community 258 - "ConversionService"
-Cohesion: 0.12
-Nodes (6): CompositionController, ConversionRequest, ConversionService, ConvertedDrafts, PartSheetRepository, RepublicationService
+Cohesion: 0.04
+Nodes (51): BoundariesTest.sqlStaysInPersistenceAdapters, ADR 0001 Leitura por SQL direto, ExecutionService, JdbcDashboard, JdbcEngineering, JdbcStageReports, StageReportEntry, TableOwnershipTest.onlyTheOwnerQueriesItsTables (+43 more)
 
 ### Community 259 - ".key"
-Cohesion: 0.07
-Nodes (19): Global Constraints, Resumo dos terceiros: plano de construção, Review Focus, Task 1: Regras do resumo (domínio), Task 3: Tela, Task 4: Documentos, retratos, validação e PR, Abordagens consideradas, Anti-objetivos (falha mesmo que funcione) (+11 more)
+Cohesion: 0.08
+Nodes (18): Global Constraints, Resumo dos terceiros: plano de construção, Review Focus, Task 1: Regras do resumo (domínio), Task 4: Documentos, retratos, validação e PR, Abordagens consideradas, Anti-objetivos (falha mesmo que funcione), Com quem constrói (+10 more)
 
 ### Community 260 - "Índice de ADRs"
 Cohesion: 0.03
-Nodes (76): AGENTS.md: Trabalho no ERP Industrial, DomainJsonContractTest, TableOwnershipTest, CLAUDE.md (ERP Industrial), AGENTS.md (instruções compartilhadas), ADR 0001 Leitura por SQL direto, Authorizer, production.api.BoardFinances (+68 more)
+Nodes (75): Authorizer, production.api.BoardFinances, BoundariesTest.contextsHaveNoCycles, ADR 0002 SPI na api do consumidor, production.api.ExternalKitBacklog, production.api.InternalCostGate, ProductionCatalog, API do provedor (+67 more)
 
 ### Community 261 - "frontend/.prettierrc.json: .prettierrc.json"
 Cohesion: 0.33
@@ -1306,13 +1351,13 @@ Nodes (7): compilerOptions, noUncheckedIndexedAccess, types, extends, include, .
 Cohesion: 0.14
 Nodes (15): permissions, name, permissions, runs-on, harness, sonar, permissions, permissions (+7 more)
 
-### Community 264 - "TeamEditor.tsx"
-Cohesion: 0.26
-Nodes (18): EditorActions(), EditorProps, NameField(), nameProblem(), RightsPicker(), Naming, ProfileEditor(), submit() (+10 more)
+### Community 264 - "ResponseContractTest.kt"
+Cohesion: 0.19
+Nodes (3): ResponseContractTest, direction(), Trend
 
 ### Community 265 - "Separation"
 Cohesion: 0.09
-Nodes (6): SeparableOrder, CompletedOrderParts, Lots, orderParts(), StepTotal, StockPartsRulesTest
+Nodes (6): Task 6: Peças do estoque na OS: corta menos, reserva menos e devolve no encerramento, CompletedOrderParts, Lots, orderParts(), StepTotal, StockPartsRulesTest
 
 ### Community 266 - "compose.yaml: command"
 Cohesion: 0.40
@@ -1327,16 +1372,16 @@ Cohesion: 0.40
 Nodes (5): Cabeçote (ferramenta de corte), Ilustração isométrica de mesa de corte CNC (corte.png), Mesa de corte CNC (pórtico), Peças recortadas na chapa (contornos/nesting), Tema de login 'estacao' (Keycloak)
 
 ### Community 273 - "Authority"
-Cohesion: 0.07
-Nodes (12): authorities(), byPlant(), groups(), inheritedRights(), marks(), memberships(), Reads, sectorsOf() (+4 more)
+Cohesion: 0.17
+Nodes (9): authorities(), byPlant(), groups(), inheritedRights(), marks(), memberships(), Reads, sectorsOf() (+1 more)
 
 ### Community 274 - "FactDiscipline.kt"
 Cohesion: 0.09
-Nodes (7): Counting, FactDiscipline, FactDisciplineTest, FactRehearsal, OwnFactRehearsal, UseCase, WriteCounter
+Nodes (8): Counting, FactDiscipline, FactDisciplineTest, FactRehearsal, OwnFactRehearsal, UseCase, write(), WriteCounter
 
-### Community 275 - "PersonIdentity"
-Cohesion: 0.19
-Nodes (9): DirectoryChange, PersonIdentity, emailInUse(), IdentityChange, identityInUse(), identityRefused(), identityTaken(), loginInUse() (+1 more)
+### Community 275 - "channel-pricing.test.tsx"
+Cohesion: 0.15
+Nodes (17): percentageOf(), button(), change(), channel, chooseChannel(), click(), factoryRates(), fixture() (+9 more)
 
 ### Community 276 - ".github/workflows: name"
 Cohesion: 0.50
@@ -1344,11 +1389,11 @@ Nodes (4): name, needs, runs-on, integration
 
 ### Community 278 - "PlantDirectory"
 Cohesion: 0.07
-Nodes (11): Integrações e configuração, PersonReport, StageOutput, MaintenanceController, history(), ProductivityQuery, ProductivityReport, WorkRange (+3 more)
+Nodes (16): Dados, Integrações e configuração, Lacunas, Produtividade, Regras de negócio, Rotas, Telas e ações, StageOutput (+8 more)
 
 ### Community 279 - "AccessWeb.kt"
-Cohesion: 0.05
-Nodes (9): AccessWebConfiguration, HandlerMethodArgumentResolver, HandlerInterceptor, UnitProjectionGuard, Administration, Handlers, Orders, Stock (+1 more)
+Cohesion: 0.09
+Nodes (4): AccessWebConfiguration, HandlerMethodArgumentResolver, HandlerInterceptor, UnitProjectionGuard
 
 ### Community 285 - "Protótipo: ficha do produto e canais de venda (HTML)"
 Cohesion: 0.48
@@ -1356,79 +1401,91 @@ Nodes (7): Protótipo: ficha do produto e canais de venda (HTML), calculate() (r
 
 ### Community 319 - "RouteStep"
 Cohesion: 0.02
-Nodes (51): Decisão, Fase 3: ficha da peça, Fase 4: produto feito de peças e itens diretos, Task 2: Ficha com etapas, parâmetros, roteiro do produto e materiais somados, Formato da etapa (Engenharia), publish(), RouteStepJsonTest, TypeReference (+43 more)
+Nodes (67): Decisão, Fase 4: produto feito de peças e itens diretos, O que o código já tem e o que muda, Task 2: Ficha com etapas, parâmetros, roteiro do produto e materiais somados, Formato da etapa (Engenharia), cutPart(), cutStep(), publish() (+59 more)
 
 ### Community 320 - "fortnight.spec.ts"
 Cohesion: 0.28
 Nodes (5): days(), item(), NARROWING, trend(), view
 
+### Community 321 - "PartnerStep"
+Cohesion: 0.10
+Nodes (6): PartnerStep, PartnerWork, ReceiptPolicy, toCheck(), unfinished(), PartnerStepsTest
+
 ### Community 323 - "shared-ui.test.tsx"
-Cohesion: 0.07
-Nodes (28): ADR-0007, chosen, failed, packages, useKeptFocus(), css, difference(), fixture() (+20 more)
+Cohesion: 0.09
+Nodes (24): ADR-0007, chosen, failed, packages, css, difference(), fixture(), frontend (+16 more)
+
+### Community 324 - "Negotiation.tsx"
+Cohesion: 0.17
+Nodes (17): saleOutcome, simulate(), useEditorSlots(), Deal, Difference(), FieldsProps, inputLabels, Negotiation() (+9 more)
 
 ### Community 325 - "currentActor"
-Cohesion: 0.11
-Nodes (11): CloseOrder, ClosureCostView, CreateOrder, ExecutionController, ProductionOrderController, ReleaseOrder, ReportReversal, MachineController (+3 more)
+Cohesion: 0.08
+Nodes (13): PlannedMaterialsController, PlannedQuery, CloseOrder, ClosureCostView, CreateOrder, ExecutionController, ProductionOrderController, ReleaseOrder (+5 more)
 
 ### Community 326 - "Capacity.kt"
-Cohesion: 0.19
-Nodes (9): Task 4: OS e Planejamento, Capacity, kitLines(), KitPart, kitParts(), kitProducts(), PartCapacity, PlannedProduct (+1 more)
+Cohesion: 0.21
+Nodes (7): Capacity, finishedBalances(), kitLines(), KitPart, kitParts(), PartCapacity, BundleCapacityTest
 
-### Community 328 - "AccessPublishedPorts.kt"
-Cohesion: 0.16
-Nodes (8): Correction, INTERNAL_ESTIMATE, KIT_OPENING, CorrectionAudit, PlantLock, CorrectionAuditLog, OperationAuditLog, PlantLocks
+### Community 327 - "OutdatedProductsFlowTest.kt"
+Cohesion: 0.18
+Nodes (5): 0015: a composição sobe em camadas e o custo é calculado, Consequências, Contexto, Justificativa na documentação, OutdatedProductsFlowTest
+
+### Community 328 - "AuditedOperation"
+Cohesion: 0.06
+Nodes (29): AuditedOperation, BASE_PRICE_CHANGE, CATALOG_REMOVE, CHANNEL_CHANGE, KIT_RECOUNT, KIT_RECOUNT_REPLACE, KIT_RECOUNT_RESOLVE, LISTING_CHANGE (+21 more)
 
 ### Community 330 - "QueryChecks"
 Cohesion: 0.10
 Nodes (7): AuditTrailTest, Customizer, Plan, QueryChecks, Wrapper, rewritingLedger(), schemaOwner()
 
 ### Community 331 - "Produtividade por setor e manutenção das máquinas"
-Cohesion: 0.12
-Nodes (15): Dados, Abordagens consideradas, Anti-objetivos (falha mesmo que funcione), Com quem constrói, Desenho, Fora do escopo, Horário da equipe (prévias `1-equipes.png` e `2-editar-equipe.png` em `output/previas-tres-pedidos/`), Máquinas e manutenção (mesma tela) (+7 more)
+Cohesion: 0.13
+Nodes (14): Abordagens consideradas, Anti-objetivos (falha mesmo que funcione), Com quem constrói, Desenho, Fora do escopo, Horário da equipe (prévias `1-equipes.png` e `2-editar-equipe.png` em `output/previas-tres-pedidos/`), Máquinas e manutenção (mesma tela), Objetivos (+6 more)
 
-### Community 333 - "StockApi.kt"
-Cohesion: 0.02
-Nodes (40): MaterialReference, JdbcMaterialReferenceRepository, MaterialReferenceRepository, PurchasableMaterials, Balance, InternalProductionStock, InternalReceipt, InternalReceiving (+32 more)
+### Community 333 - "JdbcMaterialAccounts"
+Cohesion: 0.05
+Nodes (4): JdbcMaterialAccounts, MaterialAccounts, NewMovement, StockAccount
 
 ### Community 335 - "Regras de negócio"
-Cohesion: 0.13
-Nodes (15): Banco e transações, Collation, Dados, Entradas e valores do kernel (`shared/kernel`), Erros do domínio → HTTP (`ErrorHandler`), Fatos publicados, JSON (`ValueJson.kt`, `Shown.kt`), Lacunas (+7 more)
+Cohesion: 0.12
+Nodes (16): Banco e transações, Collation, Dados, Entradas e valores do kernel (`shared/kernel`), Erros do domínio → HTTP (`ErrorHandler`), Fatos publicados, Integrações e configuração, JSON (`ValueJson.kt`, `Shown.kt`) (+8 more)
 
 ### Community 336 - "PartSheetController.kt"
 Cohesion: 0.21
 Nodes (3): PartEditRequest, PartSheetController, PartDraft
 
-### Community 338 - "MaterialPriceService.kt"
-Cohesion: 0.21
-Nodes (5): MaterialPriceChanged, MaterialPriceQuery, MaterialPriceService, PriceInUse, PricesInUse
-
 ### Community 339 - "ContractUnit"
-Cohesion: 0.13
-Nodes (13): ContractUnit, KIT, PIECE, Dispatch, lotConflict(), lotName(), LotState, CLOSED (+5 more)
+Cohesion: 0.14
+Nodes (12): ContractUnit, KIT, PIECE, Dispatch, kitsRoom(), lotConflict(), lotName(), orderLimit() (+4 more)
 
-### Community 341 - "Purchase"
-Cohesion: 0.30
-Nodes (4): Fase 1: preço da matéria-prima (Compras), Purchase, PurchaseMath, engineering()
+### Community 341 - "CostingService"
+Cohesion: 0.29
+Nodes (3): Fase 1: preço da matéria-prima (Compras), CostingService, engineering()
 
-### Community 342 - "RouteFixture.kt"
-Cohesion: 0.27
-Nodes (3): RouteFixture, UnkeyedFixture, PART
+### Community 342 - "pathvariable"
+Cohesion: 0.14
+Nodes (4): RouteFixture, UnkeyedFixture, PART, OrderMaterialsController
 
 ### Community 344 - "advisories.py"
-Cohesion: 0.26
+Cohesion: 0.22
 Nodes (6): fetch(), inspect(), main(), severity(), vulnerabilities(), AdvisoriesTest
 
-### Community 346 - "SalesChannels"
-Cohesion: 0.19
-Nodes (4): applyTo(), SalesChannels, theBoardShowsTheEstimateAndTheStoredChannelTerms(), BoardAmount
+### Community 347 - "PurchaseController"
+Cohesion: 0.14
+Nodes (4): MaterialPriceInput, PurchaseController, PurchaseFilter, PurchaseInput
 
-### Community 349 - "TeamAdministrationService"
-Cohesion: 0.15
-Nodes (8): Foco da revisão, Perguntas ao cliente que não travam o começo, Produtividade e manutenção: plano de implementação, Tarefa 1: horário da equipe no servidor, Tarefa 2: horário na tela da equipe, Tarefa 6: documentos e verificação, TeamAdministrationService, JoiningMember
+### Community 348 - "ChannelSettings.tsx"
+Cohesion: 0.20
+Nodes (14): ChannelRow(), ChannelSettings(), add(), close(), toggle(), Props, RowProps, NewChannel() (+6 more)
 
-### Community 351 - "SheetService"
+### Community 349 - "Produtividade e manutenção: plano de implementação"
+Cohesion: 0.29
+Nodes (6): Foco da revisão, Perguntas ao cliente que não travam o começo, Produtividade e manutenção: plano de implementação, Tarefa 1: horário da equipe no servidor, Tarefa 2: horário na tela da equipe, Tarefa 6: documentos e verificação
+
+### Community 351 - "GroupId"
 Cohesion: 0.02
-Nodes (47): publishIn(), CompositionCatalog, ItemPhoto, SheetVersion, StockCatalog, StockMaterialUse, JdbcCompositionReads, JdbcItemSheetRepository (+39 more)
+Nodes (51): publishIn(), CatalogEntry, CatalogLookup, ItemPhoto, MaterialReference, SheetKind, BUNDLE, PART (+43 more)
 
 ### Community 352 - "Custos (costs)"
 Cohesion: 0.25
@@ -1436,23 +1493,23 @@ Nodes (9): Custos (costs), Dados, Fatos publicados, Integrações e configuraç�
 
 ### Community 353 - "estranhezas.md"
 Cohesion: 0.05
-Nodes (44): ADR 0009: login por cliente, um emissor por grupo, OwnInstallation (cliente original, realm industrial), Tenant (cliente = grupo, tabela tenant V69), TenantIsolationTest, TenantLogins.resolve, TrustedIssuers / JdbcTenants, Fato MaterialPosted, Dados (+36 more)
-
-### Community 356 - "DatabaseProbeTest"
-Cohesion: 0.20
-Nodes (3): createGroup(), DatabaseProbeTest, AbstractDataSource
+Nodes (39): platform/kernel, persistence, web, access, Fato CatalogChanged(group), Dados, FactoryChanges (revisão por fábrica, espera longa 25 s), Fatos publicados, Integrações e configuração, Lacunas, Painel (dashboard) (+31 more)
 
 ### Community 357 - "productivity/tsconfig.json"
 Cohesion: 0.20
 Nodes (9): compilerOptions, composite, emitDeclarationOnly, noEmit, outDir, extends, include, ../../tsconfig.json (+1 more)
+
+### Community 358 - "unittest"
+Cohesion: 0.16
+Nodes (6): is_merged_release(), count(), ncloc(), setUpModule(), MergedReleaseTest, NclocTest
 
 ### Community 359 - "productivity/package.json"
 Cohesion: 0.25
 Nodes (8): dependencies, @erp/shared@*, exports, @erp/shared, name, private, type, version
 
 ### Community 360 - "DashboardQueries.kt"
-Cohesion: 0.05
-Nodes (21): Decisões, JdbcDashboard, ManagementEntry, ManagementLedger, ShiftEvent, ShiftEventLog, ShiftEventRow, ShiftQuery (+13 more)
+Cohesion: 0.04
+Nodes (45): 0025: o fato que nenhum outro contexto consome fica na `application`, Contexto, Decisão, Justificativa na documentação, Fatos publicados, Decisões, JdbcDashboard, CurrentDashboardController (+37 more)
 
 ### Community 361 - "AssembledPartsTest.kt"
 Cohesion: 0.29
@@ -1462,85 +1519,85 @@ Nodes (6): AssembledParts, PartAssemblies, assembled(), AssemblyHistoryQuery, Re
 Cohesion: 0.33
 Nodes (5): SaleStatus, CANCELLED, CONFIRMED, LEGACY, SHIPPED
 
-### Community 363 - "Authorizer"
-Cohesion: 0.05
-Nodes (33): PhotoRequest, SheetController, SubproductSheetController, PlannedMaterialsController, PlannedQuery, StageStartInput, StageTimeController, WorkedCorrectionInput (+25 more)
+### Community 363 - "StockController.kt"
+Cohesion: 0.23
+Nodes (4): IncomingStock, ProductStockController, ReverseStock, StockController
 
 ### Community 364 - "historyFields.ts"
 Cohesion: 0.17
 Nodes (14): accessTypes, alphabetical, centFields, change(), emptyCents, FIELDS, fieldValue(), flags (+6 more)
 
-### Community 366 - "user-administration.test.tsx"
-Cohesion: 0.16
-Nodes (13): crowded(), confirmationText(), confirmDeletion(), directory, inDialog(), keep(), Listed, routed() (+5 more)
+### Community 370 - "UserAdministrationController.kt"
+Cohesion: 0.07
+Nodes (7): SectorAdministrationController, UserAdministrationController, TeamAdministrationService, AdminTeam, JoiningMember, MembershipChange, SectorInput
 
-### Community 372 - "cascade"
-Cohesion: 0.45
-Nodes (4): cascade(), Need, Node, CascadeRulesTest
-
-### Community 373 - "compare_install.py"
+### Community 373 - "coverage.py"
 Cohesion: 0.09
-Nodes (17): QA da modularização (05/12/2026), Doze passos de equivalência (E1..E12), Exceções declaradas (Tarefa 2.3, kotlin_module, StageProjection.inSector), Mutação por módulo (Pitest e Stryker), Retratos do sistema, HTTP e telas, Sonar ncloc e quality gate do PR #40, Linha de base da modularização, Mutação por módulo futuro (Pitest, piso 90%) (+9 more)
+Nodes (14): check(), main(), ours(), read_lines(), changes(), evaluate(), executable(), module_files() (+6 more)
 
-### Community 374 - "MaterialPrice"
-Cohesion: 0.23
-Nodes (3): JdbcMaterialPrices, MaterialPriceRepository, MaterialPrice
-
-### Community 375 - "PersonEditor.tsx"
-Cohesion: 0.27
-Nodes (11): Credentials(), FieldRefusal, PersonField(), AccessType(), PersonEditor(), submit(), profileOf(), ProfileSelect() (+3 more)
+### Community 374 - "ProductionView"
+Cohesion: 0.16
+Nodes (9): showsServicePrices(), ProtectedField, COSTS, MARGIN, PEOPLE, PRICES, ProductionView, BOARD (+1 more)
 
 ### Community 376 - "shared/package.json"
 Cohesion: 0.40
 Nodes (4): name, private, type, version
 
 ### Community 377 - "ChannelChange"
-Cohesion: 0.29
-Nodes (7): auditedFields(), ChannelChange, ListingChange, RatesChange, Replacement, swap(), channelAndPriceChangesAreAuditedAsFields()
+Cohesion: 0.28
+Nodes (8): applyTo(), auditedFields(), ChannelChange, ListingChange, RatesChange, Replacement, swap(), channelAndPriceChangesAreAuditedAsFields()
 
 ### Community 379 - "Plano: composição em camadas e custo calculado (matéria-prima → subproduto → peça → produto)"
 Cohesion: 0.18
-Nodes (11): Decisões da segunda rodada (07/12/2026), Decisões tomadas, Exemplo (preços ilustrativos, só materiais), Fase 0: levantamento no banco do cliente (só leitura, com permissão do usuário), Fase 5: aviso de falta na OS (independente; pode vir antes ou em paralelo), Fase 7: baixa automática no apontamento, O que o cliente aprovou (07/12/2026), O que o código já tem e o que muda (+3 more)
+Nodes (10): Decisões da segunda rodada (07/12/2026), Decisões tomadas, Exemplo (preços ilustrativos, só materiais), Fase 0: levantamento no banco do cliente (só leitura, com permissão do usuário), Fase 5: aviso de falta na OS (independente; pode vir antes ou em paralelo), Fase 7: baixa automática no apontamento, O que o cliente aprovou (07/12/2026), Ordem sugerida e tamanho (+2 more)
 
 ### Community 381 - "Web.kt"
-Cohesion: 0.07
-Nodes (19): FoundationRulesTest, command(), consumed(), material(), pieces(), ReportInput, ClientAddress, decimalText() (+11 more)
+Cohesion: 0.06
+Nodes (25): FoundationRulesTest, amount(), command(), consumed(), material(), pieces(), ReportInput, DecimalText (+17 more)
 
 ### Community 384 - "SheetRemovalService"
-Cohesion: 0.15
-Nodes (3): SheetRemovalService, Removal, RemovalTest
+Cohesion: 0.07
+Nodes (5): JdbcSheetRemovals, SheetRemovalRepository, SheetRemovalService, Removal, RemovalTest
 
 ### Community 385 - "Início e fim da tarefa no Kanban: desenho"
 Cohesion: 0.33
 Nodes (5): Decisões do cliente e do usuário, Fora do escopo, Início e fim da tarefa no Kanban: desenho, O pedido, O que falta no sistema e a decisão técnica
 
-### Community 390 - "Excluir versão da ficha: plano de construção"
-Cohesion: 0.22
-Nodes (8): Excluir versão da ficha: plano de construção, Global Constraints, Review Focus, Task 2: Leituras pela visão, Task 3: Excluir a versão, Task 5: Excluir cadastro publicado, Task 6: Tela, Task 7: Documentos e verificação
+### Community 387 - "UnitRoutes"
+Cohesion: 0.05
+Nodes (21): SheetRemovalController, OrderConsumptionController, OrderConsumption, UnitModule, ADMINISTRATION, COSTS, DASHBOARD, ENGINEERING (+13 more)
 
-### Community 392 - "SectorParameters.tsx"
-Cohesion: 0.31
-Nodes (8): nameKey(), Row, rowProblems(), SectorParameters(), save(), DirectorySector, ParameterKind, rows()
-
-### Community 393 - "CQRS informal: leitura SQL direto, escrita pelo agregado"
-Cohesion: 0.25
-Nodes (7): BoundariesTest.sqlStaysInPersistenceAdapters, ExecutionService, JdbcDashboard, JdbcEngineering, JdbcStageReports, StageReportEntry, TableOwnershipTest.onlyTheOwnerQueriesItsTables
-
-### Community 394 - "Terceiros"
-Cohesion: 0.25
-Nodes (8): Dados, Fatos publicados, Integrações e configuração, Lacunas, Regras de negócio, Rotas, Telas e ações, Terceiros
-
-### Community 398 - "0020: a versão publicada pode ser excluída, e a OS guarda a dela"
+### Community 388 - "PartPlanning.kt"
 Cohesion: 0.33
-Nodes (6): 0020: a versão publicada pode ser excluída, e a OS guarda a dela, Alternativas, Consequências, Contexto, Decisão, Justificativa na documentação
+Nodes (4): Task 4: OS e Planejamento, PartPlanning, PlannedProduct, plannedProducts()
+
+### Community 389 - "RouteStepJsonTest"
+Cohesion: 0.26
+Nodes (4): RouteStepJsonTest, TypeReference, TypeReference, TypeReference
+
+### Community 390 - "StageRates"
+Cohesion: 0.26
+Nodes (3): LeakFixture, StageRates, StageRatesTest
+
+### Community 391 - "engineering-route.test.tsx"
+Cohesion: 0.17
+Nodes (10): antiga, casa, ninja, nova, open(), reads, selected(), sheet (+2 more)
+
+### Community 393 - "coverShortages"
+Cohesion: 0.42
+Nodes (3): coverShortages(), ShortageCover, ShortageCoverTest
+
+### Community 394 - "Corte das migrações: réplica, inventário e ensaios (04/12/2026)"
+Cohesion: 0.20
+Nodes (10): Auditoria lado a lado: produção × site local migrado (04/12, 19:24–19:35), Corte das migrações: réplica, inventário e ensaios (04/12/2026), L11–L12: a ferramenta da janela, de ponta a ponta, L1: fidelidade da réplica, L2: inventário, L3: as baselines reproduzem o esquema de produção, L4–L5: o corte na réplica, três vezes, L6: cada versão recusa o banco da outra, sem deixar rastro (+2 more)
 
 ### Community 399 - "Review Focus"
-Cohesion: 0.40
-Nodes (6): Review Focus, Task 1: Tipo da etapa e leitura dos dois formatos, Task 7: Editor do roteiro na Engenharia, Task 8: Kanban, apontamento e impressão da OS, Task 9: Jornada, documentação e verificação final, sectorId()
+Cohesion: 0.22
+Nodes (8): Review Focus, Task 1: Tipo da etapa e leitura dos dois formatos, Task 4: OS guarda o roteiro do produto e lê os dois formatos, Task 7: Editor do roteiro na Engenharia, Task 8: Kanban, apontamento e impressão da OS, Task 9: Jornada, documentação e verificação final, StageLocator, sectorId()
 
-### Community 401 - "PurchaseState"
+### Community 401 - "Consequências"
 Cohesion: 0.40
-Nodes (3): PurchaseState, REVERSED, VALID
+Nodes (5): 0026: o apontamento fecha o tempo que a pessoa levou na etapa, só no horário da equipe, Alternativas, Consequências, Contexto, Justificativa na documentação
 
 ### Community 402 - "0017: o estoque de peças guarda a etapa e reserva sozinho para a OS"
 Cohesion: 0.50
@@ -1552,22 +1609,22 @@ Nodes (4): 0017: o estoque de peças guarda a etapa e reserva sozinho para a OS,
 
 ## Knowledge Gaps
 - **487 isolated node(s):** `ANONYMOUS`, `NO_GRANT`, `OPERADOR`, `LIDER`, `REGIONAL` (+482 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2945 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **129 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2947 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **115 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `PlantId` connect `PlantId` to `VersionRemovalFlowTest`, `PartSheetFlowTest`, `ExcessStockFlowTest`, `ProductionRulesTest`, `ReceiptQuery`, `Separation`, `ensureNoConflict`, `Recounts.kt`, `PersonRule`, `in_chunk`, `CommandRacesTest`, `.of`, `InternalCost`, `KitSeparationFlowTest`, `RecentUpgradeTest.kt`, `ProductionOrder`, `ItemCostTest.kt`, `ReservationLine`, `ItemInput`, `RecordScope`, `Actor`, `SubproductSheetFlowTest`, `erp/app: MockMvc`, `ProductionOrderTest.kt`, `PlantAccess`, `BundleOrderFlowTest`, `CostControllers.kt`, `PartnerStatementTest.kt`, `BoundariesTest`, `Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno`, `Tarefa 1: o Estoque passa a ser dono do estoque de peças`, `JdbcAccess.kt`, `StockInventoryService.kt`, `AccountRepository`, `AdminPerson`, `SubproductOrderFlowTest`, `Shown`, `OrderShortageFlowTest`, `MaterialUseFlowTest`, `MachineMaintenanceFlowTest`, `StockDomainTest`, `JdbcPlantSectors.kt`, `AuditAction`, `DashboardControllers.kt`, `PeopleProductivityFlowTest`, `WorkbookCommercialTest.kt`, `TeamScheduleTest.kt`, `MachineryTest`, `PartEvent`, `RaceRoutes`, `OutsourcingService`, `PlanningController`, `PartStockTest.kt`, `JdbcExternalLots.kt`, `StockTest`, `EntryIntegrityTest.kt`, `WaitingOrders`, `SalesService.kt`, `AuthorityTest.kt`, `TeamScheduleFlowTest`, `PartStageStockTest`, `ItemUse`, `AdministrationRulesTest.kt`, `PortContractTest`, `ChannelSettings`, `AuthorizationService`, `PurchaseRepository`, `JdbcMaintenance.kt`, `SalesChannelSettingsTest.kt`, `StageReports`, `OutsourcingService.kt`, `DashboardChangesTest.kt`, `AdminProfile`, `ItemCostService`, `uuid`, `OutsourcingController`, `.of`, `JdbcStageOutput`, `access/application/Ports.kt`, `SeparationServices.kt`, `KernelValuesTest`, `Separation`, `StageRateSettingsTest.kt`, `JdbcMachines.kt`, `JdbcReservations`, `Authority`, `PersonIdentity`, `PlantDirectory`, `AccessWeb.kt`, `AccessDecisionsTest.kt`, `RouteStep`, `PartnerStep`, `currentActor`, `Capacity.kt`, `AccessPublishedPorts.kt`, `StockApi.kt`, `JdbcStageReports`, `MaterialPriceService.kt`, `RouteFixture.kt`, `SalesChannels`, `TeamAdministrationService`, `SheetService`, `DashboardQueries.kt`, `AssembledPartsTest.kt`, `Authorizer`, `UserAdministrationController`, `MaterialPrice`, `ChannelChange`, `SheetRemovalService`, `OrderConsumptionController.kt`, `SalesChannelDirectory`, `BoardPreviewController.kt`, `LotSummary`, `.lines`, `Restrições globais`?**
-  _High betweenness centrality (0.189) - this node is a cross-community bridge._
+- **Why does `PlantId` connect `PlantId` to `VersionRemovalFlowTest`, `PartSheetFlowTest`, `ExcessStockFlowTest`, `ReceiptQuery.kt`, `Separation`, `ensureNoConflict`, `ProductionOrder`, `Recounts.kt`, `PersonRule`, `JdbcSalesChannels.kt`, `ItemInput`, `CommandRacesTest`, `RoutingRulesTest`, `ItemComposition`, `InternalCost`, `KitSeparationFlowTest`, `SeparatedKits`, `MaterialLedgerService`, `Quantity`, `ItemCostTest.kt`, `ReservationLine`, `assertequals`, `PlantAccess`, `StockLedgerRegressionTest.kt`, `SubproductSheetFlowTest`, `erp/app: MockMvc`, `ProductionOrderTest.kt`, `StageTimeControllers.kt`, `BundleOrderFlowTest`, `CostControllers.kt`, `PartnerStatementTest.kt`, `BoundariesTest`, `Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno`, `Tarefa 1: o Estoque passa a ser dono do estoque de peças`, `access/application/Ports.kt`, `MaterialWindows`, `KernelInputsTest`, `ConversionFlowTest.kt`, `AdminPerson`, `SubproductOrderFlowTest`, `Shown`, `OrderShortageFlowTest`, `MaterialUseFlowTest`, `MachineMaintenanceFlowTest`, `AuditAction`, `StageCommand`, `PeopleProductivityFlowTest`, `WorkbookCommercialTest.kt`, `SectorSchedule`, `MachineryTest`, `PartEvent`, `JdbcPurchases`, `OutsourcingService`, `PlanningController`, `PartStockTest.kt`, `PlantEvent`, `JdbcExternalLots.kt`, `StockTest`, `EntryIntegrityTest.kt`, `WaitingOrders`, `SalesService.kt`, `EngineeringControllers.kt`, `AuthorityTest.kt`, `TeamScheduleFlowTest`, `PartStageStockTest`, `Window`, `AdministrationRulesTest.kt`, `PortContractTest`, `ChannelSettings`, `AuthorizationService`, `PurchaseRepository`, `SalesChannelSettingsTest.kt`, `OrderService`, `ReportMaterial`, `OutsourcingService.kt`, `AdminProfile`, `.of`, `Separation`, `Actor`, `OutsourcingController`, `.of`, `JdbcStageOutput`, `ProductionVisibility.kt`, `access/application/Ports.kt`, `SeparationServices.kt`, `KernelValuesTest`, `Separation`, `StageRateSettingsTest.kt`, `JdbcMachines.kt`, `JdbcReservations`, `Authority`, `PlantDirectory`, `AccessWeb.kt`, `AccessDecisionsTest.kt`, `RouteStep`, `PartnerStep`, `currentActor`, `Capacity.kt`, `OutdatedProductsFlowTest.kt`, `AuditedOperation`, `JdbcMaterialAccounts`, `PartCostTest.kt`, `PartStockService.kt`, `ContractUnit`, `ProductionVisibility`, `CostingService`, `pathvariable`, `BoardAmount`, `PurchaseController`, `GroupId`, `DashboardQueries.kt`, `AssembledPartsTest.kt`, `JdbcTeamSchedules.kt`, `UserAdministrationController.kt`, `ChannelChange`, `JdbcPolicyRepository`, `BundleAccounts`, `SheetRemovalService`, `UnitRoutes`, `PartPlanning.kt`, `JdbcStockPartOrders.kt`, `BoardPreviewController.kt`, `Review Focus`, `LotSummary`, `PlantDirectoryService`?**
+  _High betweenness centrality (0.187) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `PlantId` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`PlantId` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ANONYMOUS`, `NO_GRANT`, `OPERADOR` to the rest of the system?**
   _487 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `renderWithPlant` be split into smaller, more focused modules?**
-  _Cohesion score 0.021143592572164 - nodes in this community are weakly interconnected._
-- **Why does `checkNotNull()` connect `checkNotNull` to `RaceRoutes`, `EngineeringControllers.kt`, `renderWithPlant`, `shared-ui.test.tsx`, `money.ts`, `user-administration.test.tsx`, `vitest`, `Task 5: Excedente gravado, custo da entrada, entrada no estoque e estorno`, `uuid`, `frontend/e2e: assembly.spec.ts`, `production.test.tsx`, `AppShell.tsx`, `stock.test.tsx`, `http.ts`?**
-  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+- **Should `Excluir versão da ficha: plano de construção` be split into smaller, more focused modules?**
+  _Cohesion score 0.13450292397660818 - nodes in this community are weakly interconnected._
+- **Why does `checkNotNull()` connect `checkNotNull` to `RaceRoutes`, `renderWithPlant`, `counted`, `DataTable`, `Quantity`, `Separation`, `Actor`, `channel-pricing.test.tsx`, `frontend/e2e: assembly.spec.ts`, `vitest`, `production.test.tsx`, `AppShell.tsx`, `quantity.ts`, `stock.test.tsx`, `http.ts`?**
+  _High betweenness centrality (0.083) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `Actor` (e.g. with `Decisão` and `Fase 5: tipos do kernel (item 6)`) actually correct?**
   _`Actor` has 5 INFERRED edges - model-reasoned connections that need verification._
 
