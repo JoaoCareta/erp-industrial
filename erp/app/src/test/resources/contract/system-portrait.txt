@@ -1,6 +1,8 @@
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#errorHtml|auth=-|unit=-
 route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#error|auth=-|unit=-
 route|DELETE /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#remove|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}|erp.engineering.adapters.web.IntermediateProductSheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|DELETE /api/units/{plant}/intermediate-products/{intermediateProduct}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#intermediateProduct|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/parts/{part}/drafts/{id}|erp.engineering.adapters.web.PartSheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|DELETE /api/units/{plant}/parts/{part}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#part|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/production-orders/{id}/stage-starts/{requestId}|erp.production.adapters.web.StageTimeController#cancel|auth=Authorizer|unit=orders
@@ -8,8 +10,6 @@ route|DELETE /api/units/{plant}/productivity/machines/{id}/preventives/{preventi
 route|DELETE /api/units/{plant}/productivity/machines/{id}|erp.productivity.adapters.web.MachineController#remove|auth=Authorizer|unit=productivity
 route|DELETE /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|DELETE /api/units/{plant}/products/{product}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#product|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
-route|DELETE /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}|erp.engineering.adapters.web.IntermediateProductSheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
-route|DELETE /api/units/{plant}/intermediate-products/{intermediateProduct}/versions/{version}|erp.engineering.adapters.web.SheetRemovalController#intermediateProduct|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
 route|DELETE /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#deletePerson|auth=Authorizer|unit=administration
 route|DELETE /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#deleteProfile|auth=Authorizer|unit=administration
 route|DELETE /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#deleteSector|auth=Authorizer|unit=administration
@@ -37,6 +37,9 @@ route|GET /api/units/{plant}/dashboard/current/stages|erp.dashboard.adapters.web
 route|GET /api/units/{plant}/dashboard/current/stock-alerts|erp.dashboard.adapters.web.CurrentDashboardController#stockAlerts|auth=RequiresAction:dashboard.open+stock.open|unit=dashboard
 route|GET /api/units/{plant}/dashboard/management/{metric}|erp.dashboard.adapters.web.DashboardController#management|auth=RequiresAction:dashboard.open+dashboard.data.management|unit=dashboard
 route|GET /api/units/{plant}/dashboard|erp.dashboard.adapters.web.DashboardController#events|auth=Authorizer|unit=dashboard
+route|GET /api/units/{plant}/intermediate-products/{intermediateProduct}/draft|erp.engineering.adapters.web.IntermediateProductSheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|GET /api/units/{plant}/intermediate-products/{intermediateProduct}/versions/{version}|erp.engineering.adapters.web.IntermediateProductSheetController#version|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/intermediate-products/{intermediateProduct}/versions|erp.engineering.adapters.web.IntermediateProductSheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/outsourcing/orders|erp.outsourcing.adapters.web.OutsourcingController#choices|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/partners|erp.outsourcing.adapters.web.OutsourcingController#partners|auth=RequiresAction:outsourcing.open|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/statement|erp.outsourcing.adapters.web.OutsourcingController#statement|auth=RequiresAction:outsourcing.open|unit=outsourcing
@@ -95,9 +98,6 @@ route|GET /api/units/{plant}/stock/parts/{partId}|erp.stock.adapters.web.PartSto
 route|GET /api/units/{plant}/stock/parts|erp.stock.adapters.web.PartStockController#list|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products/{productId}|erp.stock.adapters.web.ProductStockController#balance|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products|erp.stock.adapters.web.ProductStockController#products|auth=RequiresAction:stock.open|unit=stock
-route|GET /api/units/{plant}/intermediate-products/{intermediateProduct}/draft|erp.engineering.adapters.web.IntermediateProductSheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
-route|GET /api/units/{plant}/intermediate-products/{intermediateProduct}/versions/{version}|erp.engineering.adapters.web.IntermediateProductSheetController#version|auth=RequiresAction:engineering.open|unit=engineering
-route|GET /api/units/{plant}/intermediate-products/{intermediateProduct}/versions|erp.engineering.adapters.web.IntermediateProductSheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/user-administration/history|erp.access.adapters.web.UserAdministrationController#history|auth=Authorizer|unit=administration
 route|GET /api/units/{plant}/user-administration/people/{id}/preview|erp.production.adapters.web.BoardPreviewController#preview|auth=Authorizer|unit=administration
 route|GET /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#person|auth=Authorizer|unit=administration
@@ -107,14 +107,14 @@ route|PATCH /api/units/{plant}/costs/channels/{channelId}|erp.costs.adapters.web
 route|PATCH /api/units/{plant}/costs/products/{productId}/channels/{channelId}|erp.costs.adapters.web.ChannelController#listing|auth=RequiresAction:costs.open+costs.write|unit=costs
 route|POST /api/units/{plant}/catalog/{kind}|erp.engineering.adapters.web.CatalogController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/costs/products/{product}/versions/{version}/simulation|erp.costs.adapters.web.CostingController#simulate|auth=RequiresAction:costs.open+costs.simulate|unit=costs
+route|POST /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}/publication|erp.engineering.adapters.web.IntermediateProductSheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
+route|POST /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts|erp.engineering.adapters.web.IntermediateProductSheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/parts/{part}/drafts/{id}/publication|erp.engineering.adapters.web.PartSheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
 route|POST /api/units/{plant}/parts/{part}/drafts|erp.engineering.adapters.web.PartSheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/products/{product}/conversion|erp.engineering.adapters.web.CompositionController#convert|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/products/{product}/drafts/{id}/publication|erp.engineering.adapters.web.SheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
 route|POST /api/units/{plant}/products/{product}/drafts|erp.engineering.adapters.web.SheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/products/{product}/versions/{version}/republication|erp.engineering.adapters.web.CompositionController#republish|auth=RequiresAction:engineering.publish/group|unit=engineering
-route|POST /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}/publication|erp.engineering.adapters.web.IntermediateProductSheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
-route|POST /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts|erp.engineering.adapters.web.IntermediateProductSheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/user-administration/people|erp.access.adapters.web.UserAdministrationController#createPerson|auth=Authorizer|unit=administration
 route|POST /api/units/{plant}/user-administration/profiles|erp.access.adapters.web.UserAdministrationController#createProfile|auth=Authorizer|unit=administration
 route|POST /api/units/{plant}/user-administration/sectors|erp.access.adapters.web.SectorAdministrationController#createSector|auth=Authorizer|unit=administration
@@ -124,6 +124,7 @@ route|PUT /api/units/{plant}/costs/internal-orders/{id}/estimate/correction|erp.
 route|PUT /api/units/{plant}/costs/internal-orders/{id}/estimate|erp.costs.adapters.web.InternalCostController#estimate|auth=Authorizer|unit=costs
 route|PUT /api/units/{plant}/costs/products/{productId}/base-price|erp.costs.adapters.web.ChannelController#changeBasePrice|auth=RequiresAction:costs.open+costs.write|unit=costs
 route|PUT /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingController#saveRates|auth=RequiresAction:costs.open+costs.write|unit=costs
+route|PUT /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}|erp.engineering.adapters.web.IntermediateProductSheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/outsourcing/{key}/closure/{event}|erp.outsourcing.adapters.web.OutsourcingController#close|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
 route|PUT /api/units/{plant}/outsourcing/{key}/returns/{event}|erp.outsourcing.adapters.web.OutsourcingController#receive|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
 route|PUT /api/units/{plant}/outsourcing/{key}/supplements/{event}|erp.outsourcing.adapters.web.OutsourcingController#supplement|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
@@ -161,7 +162,6 @@ route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|er
 route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adapters.web.PartStockController#move|auth=RequiresAction:stock.open+stock.write|unit=stock
-route|PUT /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}|erp.engineering.adapters.web.IntermediateProductSheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#updateSector|auth=Authorizer|unit=administration
@@ -211,6 +211,8 @@ bean|flyway|org.flywaydb.core.Flyway
 bean|fortnightBalances|erp.planning.application.FortnightBalances
 bean|fortnightCatalog|erp.planning.application.FortnightCatalog
 bean|fortnightQuery|erp.planning.application.FortnightQuery
+bean|intermediateProductSheetController|erp.engineering.adapters.web.IntermediateProductSheetController
+bean|intermediateProductSheetService|erp.engineering.application.IntermediateProductSheetService
 bean|intermediateReceipts|erp.production.application.IntermediateReceipts
 bean|internalCostController|erp.costs.adapters.web.InternalCostController
 bean|internalCostLedger|erp.costs.application.InternalCostLedger
@@ -227,6 +229,7 @@ bean|jdbcCompositionReads|erp.engineering.adapters.persistence.JdbcCompositionRe
 bean|jdbcDashboard|erp.dashboard.adapters.persistence.JdbcDashboard
 bean|jdbcExternalLots|erp.outsourcing.adapters.persistence.JdbcExternalLots
 bean|jdbcFinishedAccounts|erp.stock.adapters.persistence.JdbcFinishedAccounts
+bean|jdbcIntermediateProductSheetRepository|erp.engineering.adapters.persistence.JdbcIntermediateProductSheetRepository
 bean|jdbcInternalCosts|erp.costs.adapters.persistence.JdbcInternalCosts
 bean|jdbcInternalLots|erp.stock.adapters.persistence.JdbcInternalLots
 bean|jdbcItemPhotoRepository|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
@@ -260,7 +263,6 @@ bean|jdbcStageRates|erp.costs.adapters.persistence.JdbcStageRates
 bean|jdbcStageReports|erp.production.adapters.persistence.JdbcStageReports
 bean|jdbcStageStarts|erp.production.adapters.persistence.JdbcStageStarts
 bean|jdbcStockPartOrders|erp.production.adapters.persistence.JdbcStockPartOrders
-bean|jdbcIntermediateProductSheetRepository|erp.engineering.adapters.persistence.JdbcIntermediateProductSheetRepository
 bean|jdbcTeamSchedules|erp.access.adapters.persistence.JdbcTeamSchedules
 bean|jdbcTeams|erp.access.adapters.persistence.JdbcTeams
 bean|jdbcTenants|erp.access.adapters.persistence.JdbcTenants
@@ -380,8 +382,6 @@ bean|stockOrderNumbers|erp.production.application.StockOrderNumbers
 bean|stockPartBoxes|erp.production.application.StockPartBoxes
 bean|stockPartDemand|erp.production.application.StockPartDemand
 bean|stockPurchaseOrigins|erp.purchasing.application.StockPurchaseOrigins
-bean|intermediateProductSheetController|erp.engineering.adapters.web.IntermediateProductSheetController
-bean|intermediateProductSheetService|erp.engineering.application.IntermediateProductSheetService
 bean|teamAdministrationService|erp.access.application.TeamAdministrationService
 bean|teamQuery|erp.access.application.TeamQuery
 bean|teamSchedules|erp.access.application.TeamSchedules
@@ -552,6 +552,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|40|V40__p
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|41|V41__stock_reversal_material.sql|-1331629345
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|42|V42__purchasing_purchase_reversal.sql|-494968639
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|43|V43__erp_record_authors.sql|-2008911225
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|44|V44__engineering_rename_subproduct_to_intermediate_product.sql|222938290
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -843,6 +844,8 @@ class|erp.dashboard.domain.ShiftEventKind
 class|erp.dashboard.domain.ShiftPeriod
 class|erp.dashboard.domain.ShiftPeriod$Companion
 class|erp.engineering.adapters.CutFields
+class|erp.engineering.adapters.IntermediateProductFields
+class|erp.engineering.adapters.IntermediateProductText
 class|erp.engineering.adapters.LineFields
 class|erp.engineering.adapters.PartFields
 class|erp.engineering.adapters.PartSheetText
@@ -851,6 +854,7 @@ class|erp.engineering.adapters.SheetJson
 class|erp.engineering.adapters.SheetJsonKt
 class|erp.engineering.adapters.persistence.JdbcCatalogRepository
 class|erp.engineering.adapters.persistence.JdbcCompositionReads
+class|erp.engineering.adapters.persistence.JdbcIntermediateProductSheetRepository
 class|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
 class|erp.engineering.adapters.persistence.JdbcItemSheetRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
@@ -863,13 +867,14 @@ class|erp.engineering.adapters.persistence.JdbcSheetRepository$draftRow$lambda$0
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$publication_PC8cKqI$lambda$0$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$stored$lambda$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepositoryKt
-class|erp.engineering.adapters.persistence.JdbcIntermediateProductSheetRepository
 class|erp.engineering.adapters.persistence.SheetTables
 class|erp.engineering.adapters.web.CatalogController
 class|erp.engineering.adapters.web.CompositionController
 class|erp.engineering.adapters.web.ConversionRequest
 class|erp.engineering.adapters.web.EditRequest
 class|erp.engineering.adapters.web.EngineeringControllersKt
+class|erp.engineering.adapters.web.IntermediateProductEditRequest
+class|erp.engineering.adapters.web.IntermediateProductSheetController
 class|erp.engineering.adapters.web.ItemRequest
 class|erp.engineering.adapters.web.PartEditRequest
 class|erp.engineering.adapters.web.PartSheetController
@@ -878,8 +883,6 @@ class|erp.engineering.adapters.web.RevisionRequest
 class|erp.engineering.adapters.web.RouteStepController
 class|erp.engineering.adapters.web.SheetController
 class|erp.engineering.adapters.web.SheetRemovalController
-class|erp.engineering.adapters.web.IntermediateProductEditRequest
-class|erp.engineering.adapters.web.IntermediateProductSheetController
 class|erp.engineering.api.BundledComposition
 class|erp.engineering.api.CatalogEntry
 class|erp.engineering.api.CatalogLookup
@@ -912,6 +915,8 @@ class|erp.engineering.application.CompositionReads
 class|erp.engineering.application.ConversionService
 class|erp.engineering.application.ConvertedDrafts
 class|erp.engineering.application.EngineeringServicesKt
+class|erp.engineering.application.IntermediateProductSheetRepository
+class|erp.engineering.application.IntermediateProductSheetService
 class|erp.engineering.application.ItemPhotoRepository
 class|erp.engineering.application.ItemSheetRepository
 class|erp.engineering.application.ItemSheetService
@@ -941,8 +946,6 @@ class|erp.engineering.application.SheetService
 class|erp.engineering.application.SheetServiceKt
 class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication
-class|erp.engineering.application.IntermediateProductSheetRepository
-class|erp.engineering.application.IntermediateProductSheetService
 class|erp.engineering.domain.BundleLine
 class|erp.engineering.domain.CatalogKt
 class|erp.engineering.domain.CatalogRules
@@ -952,6 +955,11 @@ class|erp.engineering.domain.ConversionProposal
 class|erp.engineering.domain.DirectMaterial
 class|erp.engineering.domain.Draft
 class|erp.engineering.domain.FrozenPart
+class|erp.engineering.domain.IntermediateProductMaterial
+class|erp.engineering.domain.IntermediateProductSheet
+class|erp.engineering.domain.IntermediateProductSheetKt
+class|erp.engineering.domain.IntermediateProductSnapshot
+class|erp.engineering.domain.IntermediateProductSnapshot$Companion
 class|erp.engineering.domain.Item
 class|erp.engineering.domain.ItemDraft
 class|erp.engineering.domain.ItemInput
@@ -992,11 +1000,6 @@ class|erp.engineering.domain.Sheet
 class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits
 class|erp.engineering.domain.StockOutput
-class|erp.engineering.domain.IntermediateProductMaterial
-class|erp.engineering.domain.IntermediateProductSheet
-class|erp.engineering.domain.IntermediateProductSheetKt
-class|erp.engineering.domain.IntermediateProductSnapshot
-class|erp.engineering.domain.IntermediateProductSnapshot$Companion
 class|erp.engineering.domain.Yield
 class|erp.outsourcing.adapters.persistence.JdbcExternalLots
 class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt
@@ -1799,6 +1802,7 @@ resource|db/erp/V40__production_finished_kit_loss.sql|59e8318a1a36f85086c490e7dc
 resource|db/erp/V41__stock_reversal_material.sql|a51123ebe5ec4ae578f3a2912239ad7b6ffc60c909e381be9b585b3648bd68e4
 resource|db/erp/V42__purchasing_purchase_reversal.sql|545f7191ee30670f94eecad387dd12677f4ea63829e7aa01689152cabdac8bc9
 resource|db/erp/V43__erp_record_authors.sql|3e3d2780afe1de3277785b45afa3da1941f1f418c9a4d8ec93f69af1cb5fad19
+resource|db/erp/V44__engineering_rename_subproduct_to_intermediate_product.sql|c40a6c9da126bbb9f1866c03fc83e9b9578950c318c2783a92a61455d4ead878
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
 resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88b4b0c1364d2ab6a336b334b5be6b05bdc3d50f
