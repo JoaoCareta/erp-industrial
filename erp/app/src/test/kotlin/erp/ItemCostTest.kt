@@ -156,7 +156,7 @@ class ItemCostTest @Autowired constructor(
      * custa R$ 60,10; a listrada, feita da verde, R$ 65,10. A ficha nova da branca muda o custo das de cima sem republicá-las. Sem
      * ficha publicada, a branca vale o preço em uso de Compras, e sem preço o custo fica indeterminado.
      */
-    @Test fun aIntermediateProductMadeOfAnotherCostsEveryLevelBelow() {
+    @Test fun anIntermediateProductMadeOfAnotherCostsEveryLevelBelow() {
         val greenPaint = item(Kind.MATERIAL, "Tinta verde", liter)
         val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, intermediateProduct = true) }
         fun painting(vararg inputs: IntermediateProductMaterial) = sheet().copy(materials = inputs.toList())
@@ -213,7 +213,7 @@ class ItemCostTest @Autowired constructor(
      * Composição, decisão 6: publicada a ficha, o custo do produto intermediário é calculado e o preço digitado em Compras é recusado.
      * O produto intermediário ainda sem ficha publicada continua aceitando o preço digitado, como o que a V7 copiou do inventário.
      */
-    @Test fun aIntermediateProductWithAPublishedSheetTakesNoTypedPrice() {
+    @Test fun anIntermediateProductWithAPublishedSheetTakesNoTypedPrice() {
         send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
         publish()
         val refused = send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "45"), 409)

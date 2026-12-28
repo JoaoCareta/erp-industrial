@@ -188,7 +188,7 @@ class PurchasingRulesTest {
     }
 
     /** Composição, decisão 6: o produto intermediário com ficha publicada tem o custo calculado e não aceita preço digitado. */
-    @Test fun aIntermediateProductWithAPublishedSheetTakesNoTypedPrice() {
+    @Test fun anIntermediateProductWithAPublishedSheetTakesNoTypedPrice() {
         MaterialPrice.requireTypable(calculated = false)
         val refused = assertThrows<DomainError.Conflict> { MaterialPrice.requireTypable(calculated = true) }
         assertEquals("O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado", refused.message)
@@ -198,7 +198,7 @@ class PurchasingRulesTest {
      * Correção 1 da Fase 2: o produto intermediário com ficha publicada tem o custo calculado em Custos; nenhum preço de Compras (o
      * digitado antes da ficha ou o de uma compra) fica em uso para ele, e nem é lido.
      */
-    @Test fun aIntermediateProductWithAPublishedSheetHasACalculatedPriceInUse() {
+    @Test fun anIntermediateProductWithAPublishedSheetHasACalculatedPriceInUse() {
         val typed = PriceInUse(Money.of("44".toBigDecimal()), PriceSource.TYPED, LocalDate.parse("2026-12-07"))
         assertEquals(PriceInUse(null, PriceSource.CALCULATED, null), MaterialPrice.inUse(calculated = true) { error("não lê") })
         assertEquals(typed, MaterialPrice.inUse(calculated = false) { typed })

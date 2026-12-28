@@ -117,7 +117,7 @@ class CostRollupTest {
      * Correção 1 da Fase 2: na simulação do kit, o produto intermediário com ficha publicada vale o custo calculado dela, nunca o preço
      * de Compras (o digitado antes da ficha); o custo indeterminado deixa a linha sem preço e o que falta vai junto.
      */
-    @Test fun theKitPricesAIntermediateProductByItsCalculatedCost() {
+    @Test fun theKitPricesAnIntermediateProductByItsCalculatedCost() {
         val composition = plate("10")
         val painted = RoutedMaterial(composition.itemId, "Placa branca pintada", "PL", quantity("0.5"))
         val box = RoutedMaterial(UUID.randomUUID(), "Caixa", "CX", quantity("1"))
@@ -245,7 +245,7 @@ class CostRollupTest {
      * ADR 0027: o produto intermediário feito de outro produto intermediário soma todos os níveis. A placa branca custa R$ 49,10; a verde, 49,10 + 6,00
      * de tinta + 5,00 de pintura, R$ 60,10; e a peça de 33 por placa, R$ 1,82. As fichas chegam em qualquer ordem.
      */
-    @Test fun aIntermediateProductMadeOfAnotherCostsEveryLevelBelow() {
+    @Test fun anIntermediateProductMadeOfAnotherCostsEveryLevelBelow() {
         val white = plate("10")
         val painted = greenPlate(white)
         val priced = prices + (green.materialId to cost("60.00"))

@@ -231,7 +231,7 @@ class VersionRemovalFlowTest @Autowired constructor(
      * ADR 0027: a V1 da placa pintada é feita da placa crua, que virou produto intermediário feito da pintada enquanto a V2 valia; excluir a V2
      * traria a V1 de volta e fecharia o ciclo. O produto intermediário que voltou a matéria-prima guarda a ficha, e nenhuma versão dela sai.
      */
-    @Test fun aIntermediateProductVersionThatWouldCloseACycleDoesNotReturn() {
+    @Test fun anIntermediateProductVersionThatWouldCloseACycleDoesNotReturn() {
         publishPainted("1")
         val board = item(Kind.MATERIAL, "Chapa branca", plate)
         publishIntermediateProduct(painted, board)

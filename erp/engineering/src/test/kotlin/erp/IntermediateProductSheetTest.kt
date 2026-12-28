@@ -142,7 +142,7 @@ class IntermediateProductSheetTest {
         assertEquals(listOf(BigDecimal.ZERO, "10".toBigDecimal()), twoSteps.minutesPerUnit().values.toList())
     }
 
-    @Test fun aIntermediateProductNeedsARawMaterialAndAStep() {
+    @Test fun anIntermediateProductNeedsARawMaterialAndAStep() {
         assertEquals("Inclua um insumo", problem(sheet.copy(materials = emptyList())))
         val steps = "Inclua de 1 a ${SheetLimits.STEPS} etapas"
         assertEquals(steps, problem(sheet.copy(steps = emptyList(), stageMinutes = emptyMap())))
@@ -203,7 +203,7 @@ class IntermediateProductSheetTest {
      * ADR 0027: o produto intermediário leva matéria-prima e outro produto intermediário, com quantidade ou rendimento, na etapa marcada. A peça não
      * entra, e ele não leva a si mesmo; o ciclo por outra ficha é da publicação ([Composition.requireAcyclic]).
      */
-    @Test fun aIntermediateProductIsMadeOfRawMaterialsAndOtherIntermediateProducts() {
+    @Test fun anIntermediateProductIsMadeOfRawMaterialsAndOtherIntermediateProducts() {
         val green = material("PVP", "Placa verde pintada", plate, intermediateProduct = true)
         val layered = sheet.copy(materials = listOf(line(painted, "1"), line(paint, "0.1")))
         val copy = IntermediateProductSnapshot.of(green, layered, found + (green.id to green))
@@ -229,7 +229,7 @@ class IntermediateProductSheetTest {
         assertEquals("Cadastro inativo: PBP", error.message)
     }
 
-    @Test fun onlyAClassifiedIntermediateProductHasAIntermediateProductSheet() {
+    @Test fun onlyAClassifiedIntermediateProductHasAnIntermediateProductSheet() {
         assertSame(painted, painted.asIntermediateProduct())
         for (other in listOf(raw, part, null)) {
             assertEquals(

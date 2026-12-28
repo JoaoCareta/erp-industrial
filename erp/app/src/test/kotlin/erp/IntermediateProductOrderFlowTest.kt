@@ -264,7 +264,7 @@ class IntermediateProductOrderFlowTest @Autowired constructor(
      * OS das brancas, aberta pela falta, é produzida e conferida, e a das verdes reserva sozinha as 4. Ela baixa as brancas, põe
      * as verdes no estoque e sugere R$ 60,10, a soma dos dois níveis.
      */
-    @Test fun aIntermediateProductMadeOfAnotherIsProducedFromTheStockOfTheFirst() {
+    @Test fun anIntermediateProductMadeOfAnotherIsProducedFromTheStockOfTheFirst() {
         val green = item(Kind.MATERIAL, "Placa verde", plate, intermediateProduct = true)
         val greenPaint = item(Kind.MATERIAL, "Tinta verde", liter)
         publishIntermediateProduct()
@@ -296,7 +296,7 @@ class IntermediateProductOrderFlowTest @Autowired constructor(
      * ainda entregam (o rascunho, o lote; a liberada, o que resta a conferir: 6 − 1 perdida na Pintura − 3 conferidas = 2); a
      * liberada com tudo conferido, a OS de kits e a de outro produto, não.
      */
-    @Test fun theOpenOrdersOfAIntermediateProductAreListedForTheShortageNotice() {
+    @Test fun theOpenOrdersOfAnIntermediateProductAreListedForTheShortageNotice() {
         publishIntermediateProduct()
         publishVillage()
         prices()
