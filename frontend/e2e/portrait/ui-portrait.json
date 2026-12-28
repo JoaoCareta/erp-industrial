@@ -27,9 +27,9 @@
           "Peça",
           "Produção por etapa",
           "Produto",
+          "Produto intermediário",
           "Serviços de terceiros",
           "Situação atual",
-          "Produto intermediário",
           "Tendência e sugestão da quinzena",
           "Valor das vendas expedidas",
           "Valor liberado a terceiros"
@@ -105,8 +105,8 @@
           "Peça",
           "Planejamento",
           "Produto",
-          "Reposição de matéria-prima",
           "Produto intermediário",
+          "Reposição de matéria-prima",
           "Tendência e sugestão da quinzena"
         ],
         "buttons": [
