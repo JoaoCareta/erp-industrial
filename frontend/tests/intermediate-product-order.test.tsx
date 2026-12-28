@@ -137,7 +137,9 @@ test("a OS liberada com falta segue somando o estoque negativo no atalho, como n
   expect(
     await within(shortage).findByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
-  expect(await within(shortage).findByRole("button", { name: "Criar outra OS de produto intermediário (4 PL)" })).toBeTruthy();
+  expect(
+    await within(shortage).findByRole("button", { name: "Criar outra OS de produto intermediário (4 PL)" }),
+  ).toBeTruthy();
   await settled();
 });
 

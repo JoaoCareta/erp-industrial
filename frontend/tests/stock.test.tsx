@@ -127,7 +127,9 @@ test("atalho para produto intermediário abre a aba correta, sua foto, um saldo 
   expect(within(list).queryByText(/branca UF/)).toBeNull();
   await see("Placa MDF");
   const outputs = await screen.findByRole("region", { name: "Usado em" });
-  expect(within(outputs).getByRole("listitem").textContent).toBe("Produto intermediário · " + painted.code + " · " + painted.name);
+  expect(within(outputs).getByRole("listitem").textContent).toBe(
+    "Produto intermediário · " + painted.code + " · " + painted.name,
+  );
   await settled();
 });
 

@@ -117,4 +117,6 @@ fun PartSheet.typed(): PartSheet = apply {
 }
 
 /** Como [Sheet.typed], para a ficha do produto intermediário. */
-fun IntermediateProductSheet.typed(): IntermediateProductSheet = apply { requireTyped(steps, stageMinutes.values.toList(), materials.map { it.perUnit }) }
+fun IntermediateProductSheet.typed(): IntermediateProductSheet = apply {
+    requireTyped(steps, stageMinutes.values.toList(), materials.map { it.perUnit })
+}

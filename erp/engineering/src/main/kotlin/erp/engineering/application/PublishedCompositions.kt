@@ -62,7 +62,8 @@ class PublishedCompositions(
 
     override fun stages(group: GroupId): List<String> {
         val kits = sheets.kitSheets(group).distinctBy { it.product.productId }.flatMap { it.steps() }
-        val items = intermediateProducts.latest(group).flatMap { it.snapshot.sheet.steps } + parts.latest(group).flatMap { it.snapshot.sheet.steps }
+        val items =
+            intermediateProducts.latest(group).flatMap { it.snapshot.sheet.steps } + parts.latest(group).flatMap { it.snapshot.sheet.steps }
         return (kits + items.map { it.name }).distinct()
     }
 }
