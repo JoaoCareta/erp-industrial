@@ -2,6 +2,7 @@ package erp
 
 import erp.engineering.adapters.SheetJson
 import erp.engineering.adapters.web.publishedVersion
+import erp.engineering.domain.IntermediateProductSnapshot
 import erp.engineering.domain.PartVersion
 import erp.engineering.domain.PublicationSnapshot
 import erp.shared.kernel.Shown
@@ -40,7 +41,7 @@ class PublishedBodyTest {
     }
 
     /**
-     * Composição, Fase 2: a ficha do subproduto mora na mesma tabela, com `kind = "subproduct"` no corpo. O corpo sem `kind`
+     * Composição, Fase 2: a ficha do produto intermediário mora na mesma tabela, com `kind = "intermediateProduct"` no corpo. O corpo sem `kind`
      * é ficha de produto, como todos os gravados antes da composição: a leitura não acrescenta `kind` nem reescreve o corpo.
      */
     @Test fun aBodyWithoutKindIsAProductSheetAndStaysAsRecorded() {
@@ -49,10 +50,30 @@ class PublishedBodyTest {
         val product = json.writeValueAsString(json.publishedVersion(oldRelease, 1, at, null))
         assertEquals(oldRelease.dropLast(1) + added, product)
         assertFalse("\"kind\"" in product)
-        val subproduct =
-            """{"subproduct":{"code":"PBP"},"sheet":{"materials":[],"steps":["pintura"],"stageMinutes":{"pintura":10}},""" +
-                """"materials":[],"kind":"subproduct"}"""
-        assertEquals(subproduct.dropLast(1) + added, json.writeValueAsString(json.publishedVersion(subproduct, 1, at, null)))
+        val intermediateProduct =
+            """{"intermediateProduct":{"code":"PBP"},"sheet":{"materials":[],"steps":["pintura"],"stageMinutes":{"pintura":10}},""" +
+                """"materials":[],"kind":"intermediateProduct"}"""
+        assertEquals(
+            intermediateProduct.dropLast(1) + added,
+            json.writeValueAsString(json.publishedVersion(intermediateProduct, 1, at, null)),
+        )
+    }
+
+    /** O nome anterior do produto intermediário, nas versões publicadas até 28/12/2026: sai com o de hoje, e o resto fica igual. */
+    @Test fun theFormerNameOfTheIntermediateProductReadsAsTheCurrentOne() {
+        val material = """{"id":"${id(1)}","kind":"material","value":{"code":"PBP","name":"Placa branca pintada","isSubproduct":true}}"""
+        val former = """{"subproduct":$material,"sheet":{"materials":[{"materialId":"${id(2)}","unitId":"${id(3)}","perUnit":1}],""" +
+            """"steps":["Pintura"],"stageMinutes":{"Pintura":10}},"materials":[],"kind":"subproduct"}"""
+        val current = former.replace(
+            "{\"subproduct\":",
+            "{\"intermediateProduct\":",
+        ).replace("\"kind\":\"subproduct\"", "\"kind\":\"intermediateProduct\"")
+        val at = LocalDateTime.of(2026, 12, 20, 9, 30)
+        val added = ""","version":1,"publishedAt":"2026-12-20T09:30:00+00:00"}"""
+        assertEquals(current.dropLast(1) + added, json.writeValueAsString(json.publishedVersion(former, 1, at, null)))
+        val read = domain.readValue<IntermediateProductSnapshot>(former)
+        assertEquals("Placa branca pintada", read.intermediateProduct.value.name)
+        assertEquals(domain.readValue<IntermediateProductSnapshot>(current), read)
     }
 
     private val domain = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())

@@ -15,7 +15,7 @@ function planning(text: Read): Route {
     : { page: "planning" };
 }
 
-const sheets: readonly EngineeringSheet[] = ["product", "bundle", "subproduct", "part"];
+const sheets: readonly EngineeringSheet[] = ["product", "bundle", "intermediateProduct", "part"];
 
 function engineering(text: Read): Route {
   const sheet = sheets.find((known) => known === text("sheet"));

@@ -122,6 +122,11 @@ e2e|engineering.spec.ts#publica V1 e V2 pelas fichas das peças e preserva a com
 e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
 e2e|fortnight.spec.ts#a quinzena alinha pílulas, tendências e números por coluna no Planejamento e no Painel
 e2e|history.spec.ts#histórico após reiniciar a API
+e2e|intermediate-product-cost.spec.ts#a ficha do produto intermediário calcula o custo por unidade no rascunho salvo e na versão publicada
+e2e|intermediate-product-levels.spec.ts#a placa verde feita da branca custa os dois níveis, falta na OS e abre a OS da branca
+e2e|intermediate-product-order.spec.ts#a falta de 4 PL de placa pintada cria pela OS de kits a OS de produto intermediário de 4 PL
+e2e|intermediate-product-order.spec.ts#as 4 PL que a OS de produto intermediário põe no estoque tiram o aviso de falta da OS de kits
+e2e|intermediate-product-yield.spec.ts#a tinta por rendimento custa e reserva a fração exata, e o rascunho reaberto se identifica
 e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
 e2e|material-use.spec.ts#98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a menos
 e2e|order-shortage.spec.ts#a OS de 200 Vilas com 150 caixas avisa a falta antes de criar e na OS em rascunho
@@ -129,7 +134,7 @@ e2e|order-shortage.spec.ts#liberar mesmo assim a OS de 200 Vilas reserva as 150 
 e2e|outdated-products.spec.ts#a ficha republicada da peça lista o produto desatualizado e publica a nova versão dele
 e2e|outsourcing.spec.ts#lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez
 e2e|page-spacing.spec.ts#separa os formulários dos históricos de compras e vendas
-e2e|part-cost.spec.ts#a ficha da peça com subproduto e matéria-prima mostra o custo por peça no rascunho e na versão publicada
+e2e|part-cost.spec.ts#a ficha da peça com produto intermediário e matéria-prima mostra o custo por peça no rascunho e na versão publicada
 e2e|portrait.spec.ts#retrato das telas por perfil
 e2e|pricing-layout.spec.ts#abre o editor imediatamente após a taxa acionada e devolve o foco ao fechar
 e2e|pricing-layout.spec.ts#alinha o cálculo industrial aos campos e permite a quebra de linha no celular
@@ -143,17 +148,12 @@ e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois da
 e2e|productivity.spec.ts#o horário e o apontamento dão a porcentagem, e a manutenção desconta as horas da máquina parada
 e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no mesmo dia ou depois
 e2e|remove-version.spec.ts#a versão errada sai da Engenharia e da Nova OS, e a OS criada com ela continua
-e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
+e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o produto intermediário no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
 e2e|stock.spec.ts#o material que a produção deixou negativo volta ao saldo pela devolução de apontamento
 e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
 e2e|stock.spec.ts#o responsável do estoque, sem administração, lança peças por etapa e o administrador lança com custo
 e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
-e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
-e2e|subproduct-levels.spec.ts#a placa verde feita da branca custa os dois níveis, falta na OS e abre a OS da branca
-e2e|subproduct-order.spec.ts#a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto de 4 PL
-e2e|subproduct-order.spec.ts#as 4 PL que a OS de subproduto põe no estoque tiram o aviso de falta da OS de kits
-e2e|subproduct-yield.spec.ts#a tinta por rendimento custa e reserva a fração exata, e o rascunho reaberto se identifica
 e2e|user-administration.spec.ts#a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#um administrador cadastra outro administrador, que entra, e revoga seu perfil
@@ -205,6 +205,7 @@ integration|erp.CommandRacesTest#anOrderIsCreatedOnceAndItsKitsAreReceivedAndRec
 integration|erp.CommandRacesTest#closingAndAReportOnTheSameOrderGiveBackOnce
 integration|erp.CommandRacesTest#draftsRaceWithoutLosingAnEditOrPublishingTwice
 integration|erp.CommandRacesTest#equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree
+integration|erp.CommandRacesTest#intermediateProductDraftsRaceWithoutLosingAnEditOrARawMaterial
 integration|erp.CommandRacesTest#kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely
 integration|erp.CommandRacesTest#partDraftsRaceWithoutLosingAnEditOrAnInput
 integration|erp.CommandRacesTest#partialChannelChangesThatRaceKeepBothValues
@@ -216,7 +217,6 @@ integration|erp.CommandRacesTest#rivalPartMovementsHaveOneWinnerAndASeparationIs
 integration|erp.CommandRacesTest#rivalShipmentsAndSupplementsOfOneLotHaveOneWinner
 integration|erp.CommandRacesTest#sectorsRaceToOneNameOneMarkAndOneRemoval
 integration|erp.CommandRacesTest#stockEntriesAndAReleaseAllocateEachPartOnce
-integration|erp.CommandRacesTest#subproductDraftsRaceWithoutLosingAnEditOrARawMaterial
 integration|erp.CommandRacesTest#twoBundleSeparationsCannotTakeTheLastProductTwice
 integration|erp.CommandRacesTest#twoCorrectionsOfTheSameReportKeepTheLast
 integration|erp.CommandRacesTest#twoCreationsOfOneCodeHaveOneWinner
@@ -299,10 +299,36 @@ integration|erp.IndustrialCostingTest#averageCostForProductionMatchesTheSimulati
 integration|erp.IndustrialCostingTest#costCountsStepTimesProductStepsAndStepMaterials
 integration|erp.IndustrialCostingTest#lastCostIsTheNewestStandingPurchaseOfEachMaterial
 integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
+integration|erp.IntermediateProductOrderFlowTest#aIntermediateProductMadeOfAnotherIsProducedFromTheStockOfTheFirst
+integration|erp.IntermediateProductOrderFlowTest#closingTheIntermediateProductOrderRecordsTheCalculatedCost
+integration|erp.IntermediateProductOrderFlowTest#eachStepOfTheIntermediateProductOrderAsksOnlyForItsOwnMaterial
+integration|erp.IntermediateProductOrderFlowTest#readyIntermediateProductExcessEntersThroughTheCheck
+integration|erp.IntermediateProductOrderFlowTest#theCheckWarnsOfTheMissingEstimateAndTheRouteLossIsNotLeftToCheck
+integration|erp.IntermediateProductOrderFlowTest#theIntermediateProductOrderCountsInProductivity
+integration|erp.IntermediateProductOrderFlowTest#theIntermediateProductOrderEstimateComesFilledWithTheCalculatedCost
+integration|erp.IntermediateProductOrderFlowTest#theIntermediateProductOrderOpenedFromTheShortageCoversIt
+integration|erp.IntermediateProductOrderFlowTest#theIntermediateProductSheetOpensAnOrderThatProducesTheIntermediateProduct
+integration|erp.IntermediateProductOrderFlowTest#theOpenOrdersOfAIntermediateProductAreListedForTheShortageNotice
+integration|erp.IntermediateProductOrderFlowTest#theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction
+integration|erp.IntermediateProductSheetFlowTest#aIntermediateProductReclassifiedAsRawKeepsItsSheetStoredButUnused
+integration|erp.IntermediateProductSheetFlowTest#aIntermediateProductSheetIsDraftedEditedAndPublishedOnce
+integration|erp.IntermediateProductSheetFlowTest#aIntermediateProductSheetPublishesOnlyWithTheSectorOfEachStep
+integration|erp.IntermediateProductSheetFlowTest#aIntermediateProductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit
+integration|erp.IntermediateProductSheetFlowTest#aRawMaterialIsRecordedByItsYield
+integration|erp.IntermediateProductSheetFlowTest#aRawMaterialOfAIntermediateProductSheetStaysInTheCatalog
+integration|erp.IntermediateProductSheetFlowTest#aRawMaterialOfAPublishedIntermediateProductBecomesAIntermediateProductWithItsOwnSheet
+integration|erp.IntermediateProductSheetFlowTest#anOldProductSheetProducesAnInputOfAIntermediateProductButClosesNoCycle
+integration|erp.IntermediateProductSheetFlowTest#onlyASheetThatClosesACycleIsRefused
+integration|erp.IntermediateProductSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoTheIntermediateProduct
+integration|erp.IntermediateProductSheetFlowTest#purchasesTakeOnlyRawMaterials
+integration|erp.IntermediateProductSheetFlowTest#theCompositionIsTheLastPublishedIntermediateProductSheet
+integration|erp.IntermediateProductSheetFlowTest#theProductSheetRoutesDoNotShowAIntermediateProductSheet
+integration|erp.IntermediateProductSheetFlowTest#theProductionCatalogReadsTheIntermediateProductSheetAsItsOwnOutput
+integration|erp.IntermediateProductSheetFlowTest#theStockReadingsSeeTheIntermediateProductSheetAsItsOwnOutput
+integration|erp.ItemCostTest#aIntermediateProductMadeOfAnotherCostsEveryLevelBelow
+integration|erp.ItemCostTest#aIntermediateProductWithAPublishedSheetTakesNoTypedPrice
 integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
-integration|erp.ItemCostTest#aSubproductMadeOfAnotherCostsEveryLevelBelow
-integration|erp.ItemCostTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
-integration|erp.ItemCostTest#averageCostForProductionPricesTheSubproductByItsCalculatedCost
+integration|erp.ItemCostTest#averageCostForProductionPricesTheIntermediateProductByItsCalculatedCost
 integration|erp.ItemCostTest#theKitPricesThePaintedPlateByItsCalculatedCost
 integration|erp.ItemCostTest#thePaintedPlateCostsItsRawMaterialsAndItsPainting
 integration|erp.ItemCostTest#theSavedDraftShowsItsCostBeforePublishing
@@ -657,32 +683,6 @@ integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
 integration|erp.StockTest#serializesCompetingFirstMovements
 integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
 integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
-integration|erp.SubproductOrderFlowTest#aSubproductMadeOfAnotherIsProducedFromTheStockOfTheFirst
-integration|erp.SubproductOrderFlowTest#closingTheSubproductOrderRecordsTheCalculatedCost
-integration|erp.SubproductOrderFlowTest#eachStepOfTheSubproductOrderAsksOnlyForItsOwnMaterial
-integration|erp.SubproductOrderFlowTest#readySubproductExcessEntersThroughTheCheck
-integration|erp.SubproductOrderFlowTest#theCheckWarnsOfTheMissingEstimateAndTheRouteLossIsNotLeftToCheck
-integration|erp.SubproductOrderFlowTest#theOpenOrdersOfASubproductAreListedForTheShortageNotice
-integration|erp.SubproductOrderFlowTest#theSubproductOrderCountsInProductivity
-integration|erp.SubproductOrderFlowTest#theSubproductOrderEstimateComesFilledWithTheCalculatedCost
-integration|erp.SubproductOrderFlowTest#theSubproductOrderOpenedFromTheShortageCoversIt
-integration|erp.SubproductOrderFlowTest#theSubproductSheetOpensAnOrderThatProducesTheSubproduct
-integration|erp.SubproductOrderFlowTest#theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction
-integration|erp.SubproductSheetFlowTest#aRawMaterialIsRecordedByItsYield
-integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductBecomesASubproductWithItsOwnSheet
-integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
-integration|erp.SubproductSheetFlowTest#aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused
-integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
-integration|erp.SubproductSheetFlowTest#aSubproductSheetPublishesOnlyWithTheSectorOfEachStep
-integration|erp.SubproductSheetFlowTest#aSubproductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit
-integration|erp.SubproductSheetFlowTest#anOldProductSheetProducesAnInputOfASubproductButClosesNoCycle
-integration|erp.SubproductSheetFlowTest#onlyASheetThatClosesACycleIsRefused
-integration|erp.SubproductSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoTheSubproduct
-integration|erp.SubproductSheetFlowTest#purchasesTakeOnlyRawMaterials
-integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
-integration|erp.SubproductSheetFlowTest#theProductSheetRoutesDoNotShowASubproductSheet
-integration|erp.SubproductSheetFlowTest#theProductionCatalogReadsTheSubproductSheetAsItsOwnOutput
-integration|erp.SubproductSheetFlowTest#theStockReadingsSeeTheSubproductSheetAsItsOwnOutput
 integration|erp.TeamScheduleFlowTest#aCorrectedPastDateKeepsEachDayInItsSector
 integration|erp.TeamScheduleFlowTest#aPastDateReplacesTheScheduleFromThereOn
 integration|erp.TeamScheduleFlowTest#aRemovedSectorLeavesTheHours
@@ -709,7 +709,7 @@ integration|erp.UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMo
 integration|erp.UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions
 integration|erp.UnitFieldProjectionTest#receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden
 integration|erp.UsedInFlowTest#aCycleThroughThePartSheetOfAnotherProductIsRefused
-integration|erp.UsedInFlowTest#eachMaterialListsTheSubproductsPartsAndProductsThatUseIt
+integration|erp.UsedInFlowTest#eachMaterialListsTheIntermediateProductsPartsAndProductsThatUseIt
 integration|erp.UserAdministrationTest#aLoginAlreadyUsedByAnotherAccountIsAConflict
 integration|erp.UserAdministrationTest#aProfileWithOnlyEngineeringOpenReadsTheRouteSteps
 integration|erp.UserAdministrationTest#aTeamNameRepeatedInTheSectorIsAConflict
@@ -739,8 +739,8 @@ integration|erp.UserAdministrationTest#teamInheritanceIndividualDenialPromotionR
 integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
+integration|erp.VersionRemovalFlowTest#aIntermediateProductVersionThatWouldCloseACycleDoesNotReturn
 integration|erp.VersionRemovalFlowTest#aPublishedItemNobodyUsesIsRemovedWhole
-integration|erp.VersionRemovalFlowTest#aSubproductVersionThatWouldCloseACycleDoesNotReturn
 integration|erp.VersionRemovalFlowTest#aVersionThatWouldCloseACycleDoesNotReturn
 integration|erp.VersionRemovalFlowTest#aVersionWithoutOrdersLeavesTheDatabaseAndItsNumberDoesNotReturn
 integration|erp.VersionRemovalFlowTest#anOrderKeepsItsRemovedVersionFromReleaseToClosure
@@ -779,7 +779,7 @@ ui|tests/catalog-feedback.test.tsx#Cancelar cadastro fecha o painel e devolve o 
 ui|tests/catalog-feedback.test.tsx#a aba Matéria-prima abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Peças abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Produtos abre o cadastro da Engenharia com o tipo certo
-ui|tests/catalog-feedback.test.tsx#a aba Subprodutos abre o cadastro da Engenharia com o tipo certo
+ui|tests/catalog-feedback.test.tsx#a aba Produtos intermediários abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a falha ao ler o catálogo diz o que faltou e oferece Tentar novamente
 ui|tests/catalog-feedback.test.tsx#a lista de cadastros é uma tabela com unidade e situação, e diz quando a busca não acha nada
 ui|tests/catalog-feedback.test.tsx#a mensagem do item salvo some ao abrir outro item: o painel fala sempre do que está na tela
@@ -800,8 +800,8 @@ ui|tests/catalog-feedback.test.tsx#excluído pelo cadastro do estoque, o materia
 ui|tests/catalog-feedback.test.tsx#mostra o erro do servidor no painel e mantém o que foi digitado
 ui|tests/catalog-feedback.test.tsx#na aba Kit, Novo kit cadastra o tipo dela e abre a ficha do item criado
 ui|tests/catalog-feedback.test.tsx#na aba Peça, Nova peça cadastra o tipo dela e abre a ficha do item criado
+ui|tests/catalog-feedback.test.tsx#na aba Produto intermediário, Novo produto intermediário cadastra o tipo dela e abre a ficha do item criado
 ui|tests/catalog-feedback.test.tsx#na aba Produto, Novo produto cadastra o tipo dela e abre a ficha do item criado
-ui|tests/catalog-feedback.test.tsx#na aba Subproduto, Novo subproduto cadastra o tipo dela e abre a ficha do item criado
 ui|tests/catalog-feedback.test.tsx#o + ao lado da unidade cadastra a unidade nova e já a escolhe no material
 ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
@@ -811,7 +811,7 @@ ui|tests/catalog-feedback.test.tsx#o item inativo aparece marcado como inativo e
 ui|tests/catalog-feedback.test.tsx#o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto
 ui|tests/catalog-feedback.test.tsx#o preço em uso de uma compra também abre no campo; sem preço em uso, o campo fica vazio
 ui|tests/catalog-feedback.test.tsx#o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima
-ui|tests/catalog-feedback.test.tsx#o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha
+ui|tests/catalog-feedback.test.tsx#o produto intermediário com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha
 ui|tests/catalog-feedback.test.tsx#quem não altera preços nem lê o preço em uso no cadastro
 ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
 ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
@@ -1013,8 +1013,17 @@ ui|tests/domain-fortnight.test.ts#por que > fora da matéria-prima a OS produz i
 ui|tests/domain-fortnight.test.ts#por que > o item em dia diz por quê, e o kit fala em montagem
 ui|tests/domain-fortnight.test.ts#por que > o produto conta a venda, a tendência, os kits, o que tem e o que pede
 ui|tests/domain-fortnight.test.ts#textos das áreas > a contagem diz quantos pedem ação, ou tudo em dia
-ui|tests/domain-fortnight.test.ts#textos das áreas > a sugestão fala o verbo da área, com unidade só na matéria-prima e no subproduto
+ui|tests/domain-fortnight.test.ts#textos das áreas > a sugestão fala o verbo da área, com unidade só na matéria-prima e no produto intermediário
 ui|tests/domain-fortnight.test.ts#textos das áreas > a tendência diz a seta, a palavra e a variação
+ui|tests/domain-intermediate-product.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a conta ao lado não zera nem dobra com o rendimento grande
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a ficha do produto intermediário abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a unidade do produto intermediário sai em palavras no rendimento; a de plural incerto, pelo código
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > começa com um insumo em branco e sem etapas
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > envia a quantidade como número JSON exato e o tempo nos parâmetros da etapa
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > o rendimento grava as unidades que 1 unidade rende, sem quantidade, e recusa o vazio
+ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > recusa quantidade fora do formato antes de enviar
 ui|tests/domain-material-file.test.ts#conferência do arquivo > cabeçalho e colunas obrigatórios
 ui|tests/domain-material-file.test.ts#conferência do arquivo > códigos repetidos apontam as linhas
 ui|tests/domain-material-file.test.ts#conferência do arquivo > o código compara como o servidor, sem caixa nem acento: o já cadastrado com outra grafia não é material novo
@@ -1068,8 +1077,8 @@ ui|tests/domain-people.test.ts#sem filtro, a linha é o total da pessoa com todo
 ui|tests/domain-planning-summary.test.ts#a conta da reposição diz o consumo, os dois saldos e o limite
 ui|tests/domain-planning-summary.test.ts#a quinzena numa frase: o que pede ação, por área, e o resto em dia
 ui|tests/domain-planning-summary.test.ts#a reposição responde primeiro quanto falta, no saldo e no limite pedidos
-ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
-ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
+ui|tests/domain-production.test.ts#OS de produto intermediário pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
+ui|tests/domain-production.test.ts#OS de produto intermediário pela falta (composição, 6.3) > só a falta de um produto intermediário com ficha vira OS, pela quantidade inteira para cima
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a conferência começa sem perda e a sobra pelo reservado restante
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a diferença é o real menos o previsto, sem ponto flutuante
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra mostrada desconta a perda digitada, sem ficar negativa
@@ -1203,15 +1212,6 @@ ui|tests/domain-schedule.test.ts#o intervalo cabe justo no começo e no fim do t
 ui|tests/domain-schedule.test.ts#os dias saem em sequência ou um a um
 ui|tests/domain-schedule.test.ts#postos em branco e data futura ou vazia impedem salvar
 ui|tests/domain-schedule.test.ts#um dia só pode estar em um horário, e a frase fica na linha que o repete
-ui|tests/domain-subproduct.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a conta ao lado não zera nem dobra com o rendimento grande
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a ficha do subproduto abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > a unidade do subproduto sai em palavras no rendimento; a de plural incerto, pelo código
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > abre a versão publicada com quantidades em texto e os minutos antigos como Tempo da etapa, com o setor pelo nome
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com um insumo em branco e sem etapas
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia a quantidade como número JSON exato e o tempo nos parâmetros da etapa
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > o rendimento grava as unidades que 1 unidade rende, sem quantidade, e recusa o vazio
-ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > recusa quantidade fora do formato antes de enviar
 ui|tests/engineering-bundle.test.tsx#a ficha do kit leva produtos acabados por unidade, itens diretos e o roteiro do kit
 ui|tests/engineering-bundle.test.tsx#a versão publicada do kit mostra os produtos e o custo deles, com a ficha que falta
 ui|tests/engineering-conversion.test.tsx#a conversão mostra os roteiros lado a lado, leva os itens diretos à escolha e cria só os rascunhos
@@ -1246,7 +1246,7 @@ ui|tests/engineering-editor.test.tsx#cadastrar a peça que falta fecha o painel 
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
-ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
+ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como produto intermediário
 ui|tests/engineering-editor.test.tsx#com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha
 ui|tests/engineering-editor.test.tsx#mudar a quantidade por kit da linha antiga refaz o ciclo com as mesmas peças, sem acumular o que se digita
 ui|tests/engineering-editor.test.tsx#o alto da ficha publicada traz o nome, a versão e o custo total (12.50)
@@ -1261,9 +1261,24 @@ ui|tests/engineering-editor.test.tsx#o setor gravado fora da lista aparece no ca
 ui|tests/engineering-editor.test.tsx#os cartões do roteiro, empilhados, sobem e descem pelas setas ↑ e ↓, e a dica diz quais setas
 ui|tests/engineering-editor.test.tsx#quem só consulta escolhe a ficha e não vê o botão de cadastrar outro
 ui|tests/engineering-editor.test.tsx#salvar o rascunho e publicar a ficha confirmam na tela, e a confirmação some ao voltar a editar
+ui|tests/engineering-intermediate-product.test.tsx#a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido
+ui|tests/engineering-intermediate-product.test.tsx#a ficha do produto intermediário leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação
+ui|tests/engineering-intermediate-product.test.tsx#a ficha em branco não fala de rascunho
+ui|tests/engineering-intermediate-product.test.tsx#a versão publicada diz o ciclo digitado ao lado dos minutos por unidade
+ui|tests/engineering-intermediate-product.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
+ui|tests/engineering-intermediate-product.test.tsx#a versão publicada mostra o rendimento como foi digitado
+ui|tests/engineering-intermediate-product.test.tsx#o insumo do produto intermediário escolhe a etapa em que é consumido
+ui|tests/engineering-intermediate-product.test.tsx#o insumo por Rendimento diz quantas placas 1 unidade rende
+ui|tests/engineering-intermediate-product.test.tsx#o insumo que falta é cadastrado no meio da ficha, que continua como estava
+ui|tests/engineering-intermediate-product.test.tsx#o rascunho do produto intermediário pode ser excluído depois de confirmar
+ui|tests/engineering-intermediate-product.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
+ui|tests/engineering-intermediate-product.test.tsx#o rascunho só com itens que saíram do cadastro avisa sem a lista
+ui|tests/engineering-intermediate-product.test.tsx#o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha
+ui|tests/engineering-intermediate-product.test.tsx#quem não abre Custos não consulta o custo calculado
+ui|tests/engineering-intermediate-product.test.tsx#um produto intermediário entra como insumo de outro, menos nele mesmo
 ui|tests/engineering-part.test.tsx#a cada com vírgula ou zero mostra a frase do campo inteiro e o rascunho não sai
 ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
-ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e o rendimento da placa, e grava a publicação
+ui|tests/engineering-part.test.tsx#a ficha da peça leva produto intermediário e matéria-prima, com Consumido em e o rendimento da placa, e grava a publicação
 ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um
 ui|tests/engineering-part.test.tsx#a versão publicada com o bloco do laser abre e grava pelos campos do cliente
 ui|tests/engineering-part.test.tsx#a versão publicada mostra o rendimento do insumo e o tempo por ciclo da etapa
@@ -1276,27 +1291,12 @@ ui|tests/engineering-part.test.tsx#o rendimento é inteiro de 1 ao teto do servi
 ui|tests/engineering-part.test.tsx#quem não publica fichas vê os produtos desatualizados sem o botão
 ui|tests/engineering-route.test.tsx#a ficha do endereço abre uma vez só: trocar de aba e voltar deixa a busca vazia
 ui|tests/engineering-route.test.tsx#o endereço com a ficha bundle ninja abre na aba dela, com o foco no título
+ui|tests/engineering-route.test.tsx#o endereço com a ficha intermediateProduct tinta abre na aba dela, com o foco no título
 ui|tests/engineering-route.test.tsx#o endereço com a ficha part casa abre na aba dela, com o foco no título
 ui|tests/engineering-route.test.tsx#o endereço com a ficha part nova abre na aba dela, com o foco no título
 ui|tests/engineering-route.test.tsx#o endereço com a ficha product vila abre na aba dela, com o foco no título
-ui|tests/engineering-route.test.tsx#o endereço com a ficha subproduct tinta abre na aba dela, com o foco no título
 ui|tests/engineering-route.test.tsx#o endereço com o item que não está ativo abre só a aba, sem erro
 ui|tests/engineering-route.test.tsx#o endereço com o item que não existe abre só a aba, sem erro
-ui|tests/engineering-subproduct.test.tsx#a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido
-ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação
-ui|tests/engineering-subproduct.test.tsx#a ficha em branco não fala de rascunho
-ui|tests/engineering-subproduct.test.tsx#a versão publicada diz o ciclo digitado ao lado dos minutos por unidade
-ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
-ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra o rendimento como foi digitado
-ui|tests/engineering-subproduct.test.tsx#o insumo do subproduto escolhe a etapa em que é consumido
-ui|tests/engineering-subproduct.test.tsx#o insumo por Rendimento diz quantas placas 1 unidade rende
-ui|tests/engineering-subproduct.test.tsx#o insumo que falta é cadastrado no meio da ficha, que continua como estava
-ui|tests/engineering-subproduct.test.tsx#o rascunho do subproduto pode ser excluído depois de confirmar
-ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
-ui|tests/engineering-subproduct.test.tsx#o rascunho só com itens que saíram do cadastro avisa sem a lista
-ui|tests/engineering-subproduct.test.tsx#o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha
-ui|tests/engineering-subproduct.test.tsx#quem não abre Custos não consulta o custo calculado
-ui|tests/engineering-subproduct.test.tsx#um subproduto entra como insumo de outro, menos nele mesmo
 ui|tests/entry-form.test.tsx#a nova tentativa apaga a mensagem da anterior enquanto grava: só fica a da última ação
 ui|tests/entry-form.test.tsx#a recusa do limite do campo diz o que falta ou o que cabe; sem violação, não há recusa
 ui|tests/entry-form.test.tsx#a área guarda a confirmação quando a última ação tira o formulário da tela
@@ -1338,7 +1338,7 @@ ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam materia
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
 ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
 ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
-ui|tests/industrial.test.tsx#o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta
+ui|tests/industrial.test.tsx#o produto intermediário com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta
 ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
 ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a quinzena antes da ficha e da reposição
 ui|tests/industrial.test.tsx#planejamento mostra o gargalo e simula reposição
@@ -1346,11 +1346,18 @@ ui|tests/industrial.test.tsx#reposição recupera a consulta e mostra saldo acim
 ui|tests/industrial.test.tsx#terceiros exibem remessa parcial e lançam o retorno
 ui|tests/industrial.test.tsx#terceiros somam as perdas do lote e mostram datas no formato brasileiro
 ui|tests/industrial.test.tsx#vendas filtra o histórico; o inventário inicial de acabados fica em Estoque
-ui|tests/intermediate-cost.test.tsx#a OS de subproduto traz a estimativa preenchida com o custo calculado da ficha
+ui|tests/intermediate-cost.test.tsx#a OS de produto intermediário traz a estimativa preenchida com o custo calculado da ficha
 ui|tests/intermediate-cost.test.tsx#a estimativa registrada confirma mesmo depois que o formulário sai da tela
 ui|tests/intermediate-cost.test.tsx#o administrador corrige a estimativa da OS aberta, com motivo
 ui|tests/intermediate-cost.test.tsx#o consumo vinculado mostra a OS pelo número, nunca pelo identificador interno
 ui|tests/intermediate-cost.test.tsx#sem administração, ou com a OS encerrada, a correção da estimativa não aparece
+ui|tests/intermediate-product-order.test.tsx#a OS de kit lista os produtos do kit e o roteiro do kit
+ui|tests/intermediate-product-order.test.tsx#a OS de produto intermediário mostra o por unidade na unidade do produto intermediário, e não por kit
+ui|tests/intermediate-product-order.test.tsx#a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de produto intermediário
+ui|tests/intermediate-product-order.test.tsx#a OS em rascunho oferece a OS de produto intermediário pela falta; sem criar OS, o atalho não aparece
+ui|tests/intermediate-product-order.test.tsx#a OS liberada com falta da placa pintada cria a OS de produto intermediário com a falta arredondada para cima
+ui|tests/intermediate-product-order.test.tsx#a OS liberada com falta segue somando o estoque negativo no atalho, como no rascunho
+ui|tests/intermediate-product-order.test.tsx#a faixa de falta avisa das OS abertas do produto intermediário, com link, antes de oferecer outra
 ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta
 ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
 ui|tests/item-photo.test.tsx#mostra a foto, preserva ao salvar dados e remove somente por ação explícita
@@ -1469,7 +1476,7 @@ ui|tests/motion.test.tsx#o número sai de onde foi clicado e chega ao lugar dele
 ui|tests/motion.test.tsx#o valor que muda guarda o anterior só para o desenho; o primeiro não anima
 ui|tests/motion.test.tsx#só o registro que entrou numa tabela que continua a mesma conta como linha nova
 ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
-ui|tests/new-unit-dialog.test.tsx#a dica da família vale para a matéria-prima e para o subproduto
+ui|tests/new-unit-dialog.test.tsx#a dica da família vale para a matéria-prima e para o produto intermediário
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
 ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
 ui|tests/outsourcing.test.tsx#Nova remessa abre e fecha o formulário no alto sem perder o digitado, e o aviso leva à ficha
@@ -1477,7 +1484,7 @@ ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha do kit
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha do produto
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha na aba certa, quando a OS não pode ser lida
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha na aba certa, quando a OS não pode ser lida inteira
-ui|tests/outsourcing.test.tsx#a OS de subproduto não pede vínculo com o cadastro na Nova remessa
+ui|tests/outsourcing.test.tsx#a OS de produto intermediário não pede vínculo com o cadastro na Nova remessa
 ui|tests/outsourcing.test.tsx#a busca recusada mostra o motivo do servidor junto do campo, e Terceiros fica de pé
 ui|tests/outsourcing.test.tsx#a busca sem resultado diz que nenhum lote foi encontrado, mesmo com um lote aberto
 ui|tests/outsourcing.test.tsx#a data do retorno começa vazia e é obrigatória, porque define o mês do pagamento; envio e complemento começam em hoje
@@ -1659,10 +1666,10 @@ ui|tests/purchases-summary.test.tsx#mudar um desses campos tira o que o sistema 
 ui|tests/purchases-summary.test.tsx#mudar um filtro não tira o resumo nem o preço da tela enquanto o resumo novo é lido
 ui|tests/purchases-summary.test.tsx#no preço digitado, a data é a da alteração e o fornecedor fica vazio
 ui|tests/purchases-summary.test.tsx#o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela
+ui|tests/purchases-summary.test.tsx#o produto intermediário com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
 ui|tests/purchases-summary.test.tsx#o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum
-ui|tests/purchases-summary.test.tsx#o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar
 ui|tests/purchases-summary.test.tsx#se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar
 ui|tests/purchases-summary.test.tsx#sem preço em uso nenhum campo é preenchido e o preço em uso não aparece
 ui|tests/purchases.test.tsx#a compra aberta por um link que não existe avisa, e o resto de Compras fica de pé
@@ -1691,6 +1698,8 @@ ui|tests/reload-tab.test.tsx#o cadastro recusado pelo servidor volta a contar co
 ui|tests/reload-tab.test.tsx#o formulário que grava dentro do envio e o que a tela recusa continuam por salvar
 ui|tests/reload-tab.test.tsx#o formulário que só calcula não conta como alteração pendente
 ui|tests/remove-version.test.tsx#com a ficha em edição, a versão não pode ser excluída
+ui|tests/remove-version.test.tsx#intermediateProducts: a versão em consulta sai depois de confirmar, e a ficha volta à atual
+ui|tests/remove-version.test.tsx#intermediateProducts: excluída a única versão, a ficha volta a ficar em branco para criar
 ui|tests/remove-version.test.tsx#o administrador que não edita fichas não vê o botão de excluir versão
 ui|tests/remove-version.test.tsx#parts: a recusa do servidor fica ao lado da versão, que continua
 ui|tests/remove-version.test.tsx#parts: a versão em consulta sai depois de confirmar, e a ficha volta à atual
@@ -1701,8 +1710,6 @@ ui|tests/remove-version.test.tsx#products: a versão em consulta sai depois de c
 ui|tests/remove-version.test.tsx#products: excluída a única versão, a ficha volta a ficar em branco para criar
 ui|tests/remove-version.test.tsx#products: o cadastro excluído com a ficha aberta leva a ficha junto
 ui|tests/remove-version.test.tsx#quem não é administrador não vê o botão de excluir versão
-ui|tests/remove-version.test.tsx#subproducts: a versão em consulta sai depois de confirmar, e a ficha volta à atual
-ui|tests/remove-version.test.tsx#subproducts: excluída a única versão, a ficha volta a ficar em branco para criar
 ui|tests/sale-terms.test.ts#resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo
 ui|tests/sales.test.tsx#a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé
 ui|tests/sales.test.tsx#a data de Registrar venda começa em hoje; vazia ou futura, a tela diz o porquê e marca o campo, sem a bolha
@@ -1781,7 +1788,7 @@ ui|tests/shared.test.tsx#os minutos do Tempo valem pelo a cada: vazio, por uma u
 ui|tests/shared.test.tsx#os sinais juntos param no primeiro que parar e soltam os ouvintes no fim
 ui|tests/shared.test.tsx#preço em uso > ao salvar, diz quando a compra continua valendo no lugar do preço digitado
 ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
-ui|tests/shared.test.tsx#preço em uso > o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha
+ui|tests/shared.test.tsx#preço em uso > o produto intermediário com ficha publicada não tem preço em Compras: o custo é calculado pela ficha
 ui|tests/shared.test.tsx#preço em uso > sem compra nem preço digitado, diz que não há preço
 ui|tests/shared.test.tsx#quiet cala a bolha do navegador só quando a tela já mostra a frase do campo
 ui|tests/shared.test.tsx#refresh mantém o valor na tela até a nova leitura; reload volta a consultar
@@ -1813,7 +1820,7 @@ ui|tests/stock.test.tsx#aba Peças pede de novo a lista e o detalhe que falharam
 ui|tests/stock.test.tsx#administrador e responsável do estoque lançam peças; quem só consulta não lança
 ui|tests/stock.test.tsx#as livres concluídas no lote de uma OS aberta dizem que entram na oferta quando ela for encerrada
 ui|tests/stock.test.tsx#as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível
-ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele é usado
+ui|tests/stock.test.tsx#atalho para produto intermediário abre a aba correta, sua foto, um saldo e onde ele é usado
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
 ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada
 ui|tests/stock.test.tsx#consumo no corte mostra a baixa e protege o vínculo com a OS
@@ -1838,8 +1845,8 @@ ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
 ui|tests/stock.test.tsx#o lançamento de peças que o servidor diz não se estornar fica sem Estornar
 ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
 ui|tests/stock.test.tsx#o produto do kit mostra os separados para kit e os usados em kits
+ui|tests/stock.test.tsx#o produto intermediário com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo muda na tela
-ui|tests/stock.test.tsx#o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
 ui|tests/stock.test.tsx#quem não vê custos não vê a coluna Custo médio nem o campo de custo
 ui|tests/stock.test.tsx#quem só consulta o estoque não lança nem corrige o inventário inicial do produto
@@ -1849,13 +1856,6 @@ ui|tests/stock.test.tsx#responsável do estoque sem administração lança e est
 ui|tests/stock.test.tsx#sem acesso a Compras, a entrada da compra diz a compra, sem Estornar e sem abrir Compras
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
-ui|tests/subproduct-order.test.tsx#a OS de kit lista os produtos do kit e o roteiro do kit
-ui|tests/subproduct-order.test.tsx#a OS de subproduto mostra o por unidade na unidade do subproduto, e não por kit
-ui|tests/subproduct-order.test.tsx#a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de subproduto
-ui|tests/subproduct-order.test.tsx#a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece
-ui|tests/subproduct-order.test.tsx#a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima
-ui|tests/subproduct-order.test.tsx#a OS liberada com falta segue somando o estoque negativo no atalho, como no rascunho
-ui|tests/subproduct-order.test.tsx#a faixa de falta avisa das OS abertas do subproduto, com link, antes de oferecer outra
 ui|tests/team-roster.test.tsx#a Equipe junta os setores numa tabela, busca sem acento e resume os setores sem pessoas
 ui|tests/team-roster.test.tsx#a equipe que falha é citada pelo nome, sem esconder as outras, e a nova tentativa a traz
 ui|tests/team-roster.test.tsx#quem administra os acessos vai da Equipe a Permissões
@@ -2036,18 +2036,18 @@ unit|erp.ConversionTest#eachPartSheetIsCheckedAndTheRefusalNamesThePart
 unit|erp.ConversionTest#onlyARoutedProductIsConvertedAndEveryRoutedPartGetsASheet
 unit|erp.ConversionTest#theConvertedSheetPointsEachRoutedLineToThePartSheetAndKeepsTheChosenDirectItems
 unit|erp.ConversionTest#theProposalShowsTheRoutedPartsTheOtherRoutesAndTheDirectItems
+unit|erp.CostRollupTest#aIntermediateProductMadeOfAnotherCostsEveryLevelBelow
 unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
-unit|erp.CostRollupTest#aPartCostsItsShareOfTheSubproductAtTheCalculatedCost
+unit|erp.CostRollupTest#aPartCostsItsShareOfTheIntermediateProductAtTheCalculatedCost
 unit|erp.CostRollupTest#aRawMaterialOfThePartEntersAtItsPrice
-unit|erp.CostRollupTest#aSubproductMadeOfAnotherCostsEveryLevelBelow
-unit|erp.CostRollupTest#anIndeterminateSubproductLeavesThePartIndeterminate
+unit|erp.CostRollupTest#anIndeterminateIntermediateProductLeavesThePartIndeterminate
 unit|erp.CostRollupTest#laborIsTheMinutesAtTheStageRate
 unit|erp.CostRollupTest#theCostKeepsFullPrecisionUntilTheOutput
-unit|erp.CostRollupTest#theKitPricesASubproductByItsCalculatedCost
+unit|erp.CostRollupTest#theIntermediateProductGoesUpWithFullPrecision
+unit|erp.CostRollupTest#theKitPricesAIntermediateProductByItsCalculatedCost
 unit|erp.CostRollupTest#thePaintedPlateCostsFortyFourReaisAndTenCents
 unit|erp.CostRollupTest#thePriceMethodIsTheSimulationOne
-unit|erp.CostRollupTest#theSubproductGoesUpWithFullPrecision
 unit|erp.CostRollupTest#whatIsMissingBelowGoesUpEveryLevelOnce
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
@@ -2102,7 +2102,7 @@ unit|erp.EngineeringRulesTest#aStockedMaterialKeepsItsUnit
 unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
 unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
 unit|erp.EngineeringRulesTest#draftTravelsWithEveryPieceAndItsRoute
-unit|erp.EngineeringRulesTest#onlyAMaterialCarriesTheSubproductFlag
+unit|erp.EngineeringRulesTest#onlyAMaterialCarriesTheIntermediateProductFlag
 unit|erp.EngineeringRulesTest#onlyProductsAreBundles
 unit|erp.EngineeringRulesTest#onlyTheCurrentUnpublishedDraftIsRemoved
 unit|erp.EngineeringRulesTest#onlyUnusedItemsAreRemoved
@@ -2161,9 +2161,25 @@ unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
 unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
 unit|erp.FoundationRulesTest#signedDecimalsKeepTheSignAndRejectZero
 unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
+unit|erp.IntermediateProductSheetTest#aIntermediateProductIsMadeOfRawMaterialsAndOtherIntermediateProducts
+unit|erp.IntermediateProductSheetTest#aIntermediateProductNeedsARawMaterialAndAStep
+unit|erp.IntermediateProductSheetTest#aRawMaterialHasAQuantityOrAYield
+unit|erp.IntermediateProductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
+unit|erp.IntermediateProductSheetTest#eachRawMaterialIsConsumedInTheStepMarkedForIt
+unit|erp.IntermediateProductSheetTest#eachStageHasTheMinutesOfOneUnit
+unit|erp.IntermediateProductSheetTest#onlyAClassifiedIntermediateProductHasAIntermediateProductSheet
+unit|erp.IntermediateProductSheetTest#theIntermediateProductDraftKeepsTheRevisionRules
+unit|erp.IntermediateProductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
+unit|erp.IntermediateProductSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
+unit|erp.IntermediateProductSheetTest#thePublishedIntermediateProductReadsAsAProductionSheet
+unit|erp.IntermediateProductSheetTest#theQuantityPerUnitTakesFourPlaces
+unit|erp.IntermediateProductSheetTest#theStepsFollowTheRouteRules
+unit|erp.IntermediateProductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
+unit|erp.IntermediateProductSheetTest#theYieldReachesTheOrderWithoutTheWholeUnit
+unit|erp.IntermediateProductSheetTest#whatIsTypedInTheIntermediateProductSheetTakesAtMostTwoPlaces
 unit|erp.ItemSheetStepsTest#aTimePerCycleGoesFromOneToTheLimit
+unit|erp.ItemSheetStepsTest#theIntermediateProductStepTakesNoMaterialEither
 unit|erp.ItemSheetStepsTest#thePartStepTakesTimeAndInfoButNoMaterial
-unit|erp.ItemSheetStepsTest#theSubproductStepTakesNoMaterialEither
 unit|erp.ItemSheetStepsTest#theTimesOfAStepOfThePartAddUp
 unit|erp.KernelInputsTest#aCeilingIsAlsoWrittenAsTheScreenWritesAmounts
 unit|erp.KernelInputsTest#aCeilingIsWrittenInBillions
@@ -2441,8 +2457,8 @@ unit|erp.SheetTest#aBundleIsMadeOfProductsAndRawMaterials
 unit|erp.SheetTest#aBundleLineTakesAPositiveQuantityOnce
 unit|erp.SheetTest#aBundleNeedsAProductAndAStep
 unit|erp.SheetTest#aBundleTakesNoPieceAndAProductTakesNoBundleLine
+unit|erp.SheetTest#aIntermediateProductIsNotMadeOfWhatItGoesInto
 unit|erp.SheetTest#aPieceWithoutRouteFollowsItsPartSheet
-unit|erp.SheetTest#aSubproductIsNotMadeOfWhatItGoesInto
 unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
 unit|erp.SheetTest#anIncompleteMaterialParameterIsRefusedByValidateAndNeverBreaksReferences
 unit|erp.SheetTest#legacyStageMinutesStillCount
@@ -2512,22 +2528,6 @@ unit|erp.StockPartsRulesTest#reportsNeverPayTheBoxOfReadyStockKits
 unit|erp.StockPartsRulesTest#separatedKitsTheRouteTookUseTheirParts
 unit|erp.StockPartsRulesTest#stockPartsCutLessAndJoinTheNextStep
 unit|erp.StockPartsRulesTest#targetFollowsTheDestinationRoute
-unit|erp.SubproductSheetTest#aRawMaterialHasAQuantityOrAYield
-unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
-unit|erp.SubproductSheetTest#aSubproductIsMadeOfRawMaterialsAndOtherSubproducts
-unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
-unit|erp.SubproductSheetTest#eachRawMaterialIsConsumedInTheStepMarkedForIt
-unit|erp.SubproductSheetTest#eachStageHasTheMinutesOfOneUnit
-unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
-unit|erp.SubproductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
-unit|erp.SubproductSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
-unit|erp.SubproductSheetTest#thePublishedSubproductReadsAsAProductionSheet
-unit|erp.SubproductSheetTest#theQuantityPerUnitTakesFourPlaces
-unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
-unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
-unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
-unit|erp.SubproductSheetTest#theYieldReachesTheOrderWithoutTheWholeUnit
-unit|erp.SubproductSheetTest#whatIsTypedInTheSubproductSheetTakesAtMostTwoPlaces
 unit|erp.TeamScheduleTest#aCorrectedPastDateKeepsEachDayInItsSector
 unit|erp.TeamScheduleTest#aDayOffInASectorWithScheduleHasAnEmptyListAndDaysBeforeTheFirstScheduleAreOut
 unit|erp.TeamScheduleTest#aRepeatedCreationNeedsTheSameSchedule
@@ -2614,11 +2614,11 @@ unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWho
 unit|erp.planning.domain.BundleCapacityTest#aBundleCapacityComesFromTheAvailableOfEachProduct
 unit|erp.planning.domain.CascadeRulesTest#aCycleIsRefused
 unit|erp.planning.domain.CascadeRulesTest#cascadeFromBundleToMaterial
+unit|erp.planning.domain.CascadeRulesTest#intermediateProductOfIntermediateProductGoesInOrder
 unit|erp.planning.domain.CascadeRulesTest#materialRoundsUpToCents
 unit|erp.planning.domain.CascadeRulesTest#negativeStockIsBoughtBack
 unit|erp.planning.domain.CascadeRulesTest#sharedInputWaitsForEveryConsumer
 unit|erp.planning.domain.CascadeRulesTest#stockAboveDemandIsUpToDate
-unit|erp.planning.domain.CascadeRulesTest#subproductOfSubproductGoesInOrder
 unit|erp.planning.domain.FortnightPlanTest#anItemWithoutOutflowOrDemandStaysOut
 unit|erp.planning.domain.FortnightPlanTest#eachAreaCarriesWhatItsTableShows
 unit|erp.planning.domain.FortnightPlanTest#ordersStillDeliverWhatTheyHaveNotReceived
@@ -2644,11 +2644,11 @@ unit|erp.planning.domain.PlanningRulesTest#planningListsOnlyKitSheets
 unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissing
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
 unit|erp.planning.domain.PlanningRulesTest#theSeparationTakesFirstWhatTheOrderHolds
+unit|erp.purchasing.domain.PurchasingRulesTest#aIntermediateProductWithAPublishedSheetHasACalculatedPriceInUse
+unit|erp.purchasing.domain.PurchasingRulesTest#aIntermediateProductWithAPublishedSheetTakesNoTypedPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseWorthNothingIsRefusedAndOneCentIsAccepted
-unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetHasACalculatedPriceInUse
-unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
 unit|erp.purchasing.domain.PurchasingRulesTest#eachPurchaseKnowsItsUnitPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#onATieThePurchaseWins

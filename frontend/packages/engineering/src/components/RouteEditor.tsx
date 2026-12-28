@@ -14,9 +14,9 @@ type Props = {
   update: (steps: RouteStep[]) => void;
   all: Catalog;
   onCatalog: (kind: Kind) => void;
-  /** Unidade do tempo e do material dos parâmetros: por kit no produto, por peça ou por unidade do subproduto. */
+  /** Unidade do tempo e do material dos parâmetros: por kit no produto, por peça ou por unidade do produto intermediário. */
   per?: Per;
-  /** A ficha da peça e a do subproduto não têm material na etapa: o insumo da peça marca onde é consumido. */
+  /** A ficha da peça e a do produto intermediário não têm material na etapa: o insumo da peça marca onde é consumido. */
   materials?: boolean;
 };
 

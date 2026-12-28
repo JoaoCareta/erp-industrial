@@ -172,10 +172,10 @@ class StockDomainTest {
     @Test fun stockListKeepsTheBalanceUnitButShowsTheCurrentName() {
         val material = id()
         val (plate, box) = id() to id()
-        val renamed = StockAccount(material, "12345", "Subproduto", box, "CX")
+        val renamed = StockAccount(material, "12345", "Produto intermediário", box, "CX")
         val stored = StockAccount(material, "MP-001", "MDF Cru", plate, "PL")
         val listed = listedAccounts(mapOf(material to renamed), mapOf(material to stored)).single()
-        assertEquals(StockAccount(material, "12345", "Subproduto", plate, "PL"), listed)
+        assertEquals(StockAccount(material, "12345", "Produto intermediário", plate, "PL"), listed)
         val removed = listedAccounts(emptyMap(), mapOf(material to stored)).single()
         assertEquals(stored, removed)
     }

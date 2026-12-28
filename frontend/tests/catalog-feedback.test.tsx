@@ -121,7 +121,7 @@ test("avisa na página o produto novo depois de fechar o painel", async () => {
 
 test.each([
   ["Matéria-prima", "Cadastrar material", "material"],
-  ["Subprodutos", "Cadastrar subproduto", "subproduct"],
+  ["Produtos intermediários", "Cadastrar produto intermediário", "intermediateProduct"],
   ["Produtos", "Cadastrar produto", "product"],
   ["Peças", "Cadastrar peça", "part"],
 ])("a aba %s abre o cadastro da Engenharia com o tipo certo", async (tab, button, kind) => {
@@ -137,7 +137,7 @@ test.each([
 });
 
 test("o estoque relê a lista e abre o material cadastrado", async () => {
-  const saved = { id: "pinus", kind: "material", value: { code: "PIN", name: "Pinus", isSubproduct: false } };
+  const saved = { id: "pinus", kind: "material", value: { code: "PIN", name: "Pinus", isIntermediateProduct: false } };
   const materials = [stockMaterial];
   const api = catalogApi(() => {
     materials.push({ ...stockMaterial, id: "pinus", code: "PIN", name: "Pinus" });
@@ -160,7 +160,7 @@ test("o estoque relê a lista e abre o material cadastrado", async () => {
 test.each([
   [{ kind: "unit", value: {} }, "Matéria-prima"],
   [{ kind: "product", value: {} }, "Produtos"],
-  [{ kind: "material", value: { isSubproduct: true } }, "Subprodutos"],
+  [{ kind: "material", value: { isIntermediateProduct: true } }, "Produtos intermediários"],
 ])("depois do cadastro o estoque abre a aba do item gravado (%o)", async (saved, tab) => {
   const api = catalogApi(() => ({ id: "novo", code: "PIN", name: "Pinus", ...saved }));
   renderWithPlant(<StockPage />, { api, actions: ["stock.read", "engineering.edit"] });
@@ -223,7 +223,7 @@ test("Cancelar cadastro fecha o painel e devolve o foco ao botão que o abriu", 
 test.each([
   ["Produto", "Novo produto", "Produto cadastrado: ", "product"],
   ["Kit", "Novo kit", "Kit cadastrado: ", "product"],
-  ["Subproduto", "Novo subproduto", "Subproduto cadastrado: ", "material"],
+  ["Produto intermediário", "Novo produto intermediário", "Produto intermediário cadastrado: ", "material"],
   ["Peça", "Nova peça", "Peça cadastrada: ", "part"],
 ])("na aba %s, %s cadastra o tipo dela e abre a ficha do item criado", async (tab, button, confirmation, stored) => {
   const created: unknown[] = [];
@@ -487,7 +487,7 @@ test("o preço por unidade vai para Compras na fábrica em uso, depois de salvar
   expect(writes[1][1]).toEqual({ unitPrice: "12.5" });
   expect(screen.getByText("Cadastro salvo: PIN · Pinus. Preço salvo.")).toBeTruthy();
   expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
-  type("Tipo", "subproduct");
+  type("Tipo", "intermediateProduct");
   expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
 });
 
@@ -536,33 +536,35 @@ test("se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem el
   expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
 });
 
-test("o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha", async () => {
-  const value = { code: "PBP", name: "Placa branca pintada", active: true, unitId: "un", isSubproduct: true };
+test("o produto intermediário com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha", async () => {
+  const value = { code: "PBP", name: "Placa branca pintada", active: true, unitId: "un", isIntermediateProduct: true };
   const painted = { id: "pintada", kind: "material", value };
   const loose = { id: "solta", kind: "material", value: { ...value, code: "PBS", name: "Placa sem ficha" } };
   const api = vi.fn(async (path: string) => {
     if (path === "catalog/unit") return [unit];
     if (path === "catalog/material") return [painted, loose];
-    if (path === "subproducts/pintada/versions") return [1];
+    if (path === "intermediate-products/pintada/versions") return [1];
     return [];
   });
   renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit", "purchases.write"] });
   await act(async () => {});
   fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
-  type("Tipo", "subproduct");
+  type("Tipo", "intermediateProduct");
   fireEvent.click(screen.getByRole("button", { name: "PBP · Placa branca pintada" }));
-  const notice = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado.";
+  const notice = "O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado.";
   expect(await screen.findByText(notice)).toBeTruthy();
   // Reclassificado como matéria-prima sem salvar, ele continua com a ficha publicada: o campo de preço não aparece.
   type("Tipo", "material");
   expect(screen.getByText(notice)).toBeTruthy();
   expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
-  type("Tipo", "subproduct");
+  type("Tipo", "intermediateProduct");
   fireEvent.click(screen.getByRole("button", { name: "PBS · Placa sem ficha" }));
   await act(async () => {});
   expect(screen.queryByText(notice)).toBeNull();
-  const reads = api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("subproducts/"));
-  expect(new Set(reads)).toEqual(new Set(["subproducts/pintada/versions", "subproducts/solta/versions"]));
+  const reads = api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("intermediate-products/"));
+  expect(new Set(reads)).toEqual(
+    new Set(["intermediate-products/pintada/versions", "intermediate-products/solta/versions"]),
+  );
 });
 
 test("o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto", async () => {

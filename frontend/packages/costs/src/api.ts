@@ -6,7 +6,7 @@ import type { MissingCost } from "./domain/unitCost";
 
 /** `visibleFields` ausente: a unidade não restringe campos financeiros. */
 export type CostedProduct = { productId: string; name: string; version: number; visibleFields?: CostFields };
-/** O subproduto com ficha publicada ([calculated]) entra pelo custo calculado; [missing] diz o que falta a esse custo. */
+/** O produto intermediário com ficha publicada ([calculated]) entra pelo custo calculado; [missing] diz o que falta a esse custo. */
 export type Quote = {
   materials: {
     name: string;
@@ -36,7 +36,7 @@ export type Valuation = {
   remainingValue: string;
   adjustment: string;
   lossValue: string;
-  /** Sem estimativa: o custo calculado da ficha do subproduto produzido (composição, 6.2). */
+  /** Sem estimativa: o custo calculado da ficha do produto intermediário produzido (composição, 6.2). */
   suggestion?: { unitCost: string; source: string } | null;
   consumptions: {
     orderId: string;
@@ -55,7 +55,7 @@ const internalOrder = (orderId: string) => urlPath("costs", "internal-orders", o
 export const costPaths = {
   products: "costs/products",
   stageRates: "costs/stage-rates",
-  /** As etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora de cada uma. */
+  /** As etapas de todas as fichas vigentes (kit, peça e produto intermediário), para o R$/hora de cada uma. */
   allStages: "costs/stages",
   basePrice: (productId: string) => urlPath("costs", "products", productId, "base-price"),
   stages: (productId: string, v: string) => version(productId, v) + "/stages",

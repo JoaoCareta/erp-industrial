@@ -34,7 +34,7 @@ data class Estimate(
     val fixedFee: String = "0",
 )
 
-/** Linha de material da simulação; [calculated] marca o subproduto com ficha publicada, preçado pelo custo calculado dela. */
+/** Linha de material da simulação; [calculated] marca o produto intermediário com ficha publicada, preçado pelo custo calculado dela. */
 data class CostLine(
     val name: String,
     val quantity: String,
@@ -57,7 +57,7 @@ data class Quote(
     val labor: Money?,
     val direct: Money?,
     val price: Money?,
-    /** O que falta ao custo calculado dos subprodutos com ficha publicada: preço de matéria-prima ou R$/hora de etapa. */
+    /** O que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa. */
     val missing: List<MissingCost> = emptyList(),
 )
 
@@ -102,7 +102,7 @@ object CostSimulation {
      * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
      * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; uma compra ausente deixa o preço indeterminado.
      * Quem não vê custos recebe a simulação sem valores (as compras chegam vazias), e o preço só aparece com custos, preços e margem
-     * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero. O subproduto com ficha publicada
+     * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero. O produto intermediário com ficha publicada
      * ([calculated]) vale o custo calculado dela, nunca o preço de Compras ([CostRollup.priced]).
      */
     fun quote(
@@ -132,12 +132,12 @@ object CostSimulation {
         }
         val external = input.external.reais()
         val priced = CostRollup.priced(prices, calculated)
-        val subproducts = calculated.map { it.itemId }.toSet()
+        val intermediateProducts = calculated.map { it.itemId }.toSet()
         val raw = materials.map { priced[it.materialId]?.multiply(it.perKit.value) }
         val lines = materials.mapIndexed { index, line ->
             val unitCost = priced[line.materialId]?.let(Money::of)
             val quantity = line.perKit.value.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP).plain()
-            CostLine(line.name, quantity, line.unitCode, unitCost, raw[index]?.let(Money::of), line.materialId in subproducts)
+            CostLine(line.name, quantity, line.unitCode, unitCost, raw[index]?.let(Money::of), line.materialId in intermediateProducts)
         }
         val weighted = input.stages.map { stageMinutes.getValue(it.name).value * it.rate.reais() }
         val stages = input.stages.mapIndexed { index, stage ->

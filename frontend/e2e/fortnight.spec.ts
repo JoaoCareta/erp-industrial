@@ -33,7 +33,7 @@ const view = {
     item("Tinta preta fosca para acabamento de brinquedo", "L", "1234.75", "-0.35", "down"),
     item("Fita", "m", "0", "0.01", "steady"),
   ],
-  subproducts: [item("Placa pintada preta", "pl", "3.5"), item("Placa pintada branca", "pl", "0")],
+  intermediateProducts: [item("Placa pintada preta", "pl", "3.5"), item("Placa pintada branca", "pl", "0")],
   parts: [item("Lâmina da kunai", null, "49"), item("Cabo", null, "0", "-1", "down")],
   products: [item("Kunai", null, "69"), item("Bandana", null, "0"), item("Shuriken de quatro pontas", null, "1250")],
   bundles: [item("Kit Ninja", null, "15"), item("Kit Samurai com espada e bandana", null, "0")],
@@ -111,7 +111,7 @@ test("a quinzena alinha pílulas, tendências e números por coluna no Planejame
   for (const path of ["**/planning/fortnight", "**/dashboard/current/fortnight"])
     await page.route(path, (route) => route.fulfill({ json: view }));
   await loginToFactory(page);
-  const areas = ["Matéria-prima", "Subproduto", "Peça", "Produto", "Kit"];
+  const areas = ["Matéria-prima", "Produto intermediário", "Peça", "Produto", "Kit"];
 
   await page.getByRole("button", { name: "Planejamento", exact: true }).click();
   const section = page.getByRole("region", { name: "Tendência e sugestão da quinzena" });

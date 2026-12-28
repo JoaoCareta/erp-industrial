@@ -91,7 +91,7 @@ data class Balance(
 )
 
 /**
- * De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. O subproduto com ficha
+ * De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. O produto intermediário com ficha
  * publicada tem o custo calculado em Custos (composição, decisão 6), e nenhum preço de Compras vale para ele.
  */
 enum class PriceSource(override val key: String) : Keyed {

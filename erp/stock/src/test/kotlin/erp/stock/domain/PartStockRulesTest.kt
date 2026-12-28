@@ -201,7 +201,7 @@ class PartStockRulesTest {
 
     /**
      * Foco de revisão 4: a peça usada em duas fichas aparece nos dois produtos, só pela versão vigente de cada um. O produto
-     * cuja última versão virou subproduto sai, mesmo com a v1 de kit, e o produto desativado também; só os corpos das versões
+     * cuja última versão virou produto intermediário sai, mesmo com a v1 de kit, e o produto desativado também; só os corpos das versões
      * escolhidas são lidos.
      */
     @Test fun partUsesKeepTheLatestVersionOfEachProduct() {
@@ -212,7 +212,7 @@ class PartStockRulesTest {
         val sheets = listOf(
             sheet(vila1, "Vila Natalina 1", 2, chalet to 1, casinha to 2, null to 3),
             sheet(vila2, "Vila Natalina 2", 1, chalet to 1),
-            sheet(byproduct, "Subproduto", 1, chalet to 9, output = material),
+            sheet(byproduct, "Produto intermediário", 1, chalet to 9, output = material),
             sheet(vila1, "Vila Natalina 1", 1, chalet to 2),
             sheet(turned, "Vila Antiga", 1, chalet to 4, casinha to 4),
             sheet(turned, "Vila Antiga", 2, chalet to 4, output = material),

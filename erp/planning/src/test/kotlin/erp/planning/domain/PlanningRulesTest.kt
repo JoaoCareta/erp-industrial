@@ -144,14 +144,14 @@ class PlanningRulesTest {
                 PublishedPiece("Roda", 4, listOf(RouteStep("Corte")), wheel),
             )
         assertEquals(listOf(KitPart(part, "Casinha", 2), KitPart(wheel, "Roda", 4)), kitParts(pieces))
-        val subproduct =
+        val intermediateProduct =
             assertThrows<DomainError.NotFound> { kitParts(listOf(PublishedPiece("Placa branca pintada", 1, listOf(RouteStep("Pintura"))))) }
-        assertEquals("Ficha de produto ausente", subproduct.message)
+        assertEquals("Ficha de produto ausente", intermediateProduct.message)
     }
 
     /**
-     * Composição, 6.1: a ficha do subproduto entra nas fichas publicadas da OS, com uma peça sem peça cadastrada e o próprio
-     * subproduto como saída. O Planejamento monta kits: lista só as fichas sem saída, e a do subproduto não tem capacidade.
+     * Composição, 6.1: a ficha do produto intermediário entra nas fichas publicadas da OS, com uma peça sem peça cadastrada e o próprio
+     * produto intermediário como saída. O Planejamento monta kits: lista só as fichas sem saída, e a do produto intermediário não tem capacidade.
      */
     @Test fun planningListsOnlyKitSheets() {
         val kit = PublishedProduct(id(), "VN2", "Vila Natalina 2", 1)

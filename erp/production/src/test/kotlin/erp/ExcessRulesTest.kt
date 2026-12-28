@@ -163,8 +163,8 @@ class ExcessRulesTest {
         assertFalse(RoutingProgress.excessStock(order, command(2, 100)))
     }
 
-    /** A OS de subproduto produz o próprio subproduto, cuja peça (uma por unidade) não é cadastrada. */
-    private val subproduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
+    /** A OS de produto intermediário produz o próprio produto intermediário, cuja peça (uma por unidade) não é cadastrada. */
+    private val intermediateProduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
 
     /**
      * Produto com saída: a OS é de intermediário, mas a peça é cadastrada, e o excedente segue a rota da peça, como no kit
@@ -179,20 +179,20 @@ class ExcessRulesTest {
         assertEquals(0L, RoutingProgress.readyExcess(withOutput, ready))
         val stepless = withOutput.copy(pieces = listOf(panel, panel.copy(steps = emptyList())))
         assertEquals(0L, RoutingProgress.readyExcess(stepless, ready))
-        assertEquals(0L, RoutingProgress.readyExcess(subproduct.copy(pieces = stepless.pieces), ready))
+        assertEquals(0L, RoutingProgress.readyExcess(intermediateProduct.copy(pieces = stepless.pieces), ready))
     }
 
     /**
-     * Subproduto: não há estoque de subproduto pela metade, então no meio do roteiro o excedente só segue. Pronto, na última
-     * etapa, ele entra pela conferência no estoque do próprio subproduto, nunca no de peças.
+     * Produto intermediário: não há estoque de produto intermediário pela metade, então no meio do roteiro o excedente só segue. Pronto, na última
+     * etapa, ele entra pela conferência no estoque do próprio produto intermediário, nunca no de peças.
      */
     @Test fun intermediateExcessGoesToStockOnlyReady() {
-        val intermediate = subproduct
-        // A tela só oferece "segue" no meio do roteiro da OS de subproduto: a execução diz que ela é de subproduto.
-        assertTrue(RoutingProgress.of(intermediate, emptyList()).subproduct)
-        assertFalse(RoutingProgress.of(order, emptyList()).subproduct)
+        val intermediate = intermediateProduct
+        // A tela só oferece "segue" no meio do roteiro da OS de produto intermediário: a execução diz que ela é de produto intermediário.
+        assertTrue(RoutingProgress.of(intermediate, emptyList()).intermediateProduct)
+        assertFalse(RoutingProgress.of(order, emptyList()).intermediateProduct)
         val middle = refusal(command(0, 100, excess = 5, to = STOCK), on = intermediate)
-        assertEquals("O excedente do subproduto só vai ao estoque pronto", middle)
+        assertEquals("O excedente do produto intermediário só vai ao estoque pronto", middle)
         assertTrue(accepts(command(0, 100, excess = 5, to = NEXT), on = intermediate))
         assertTrue(accepts(command(2, 100, excess = 3), bentWithExcess, intermediate))
         assertTrue(accepts(command(2, 100, excess = 3, to = STOCK), bentWithExcess, intermediate))

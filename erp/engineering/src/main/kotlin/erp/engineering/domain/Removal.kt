@@ -10,7 +10,7 @@ import erp.shared.kernel.ensureNoConflict
  */
 object Removal {
     /**
-     * A única versão da ficha citada em outra ficha ([cited]) fica: sem ela, o custo do subproduto sumiria das OS e o produto
+     * A única versão da ficha citada em outra ficha ([cited]) fica: sem ela, o custo do produto intermediário sumiria das OS e o produto
      * não poderia ser publicado. A ficha que cita pode ser uma versão já excluída, guardada para as OS dela. [current] são as
      * versões em uso, com a que se quer excluir.
      */
@@ -23,13 +23,13 @@ object Removal {
     fun returning(version: Int, current: List<Int>): Int? = current.filter { it != version }.maxOrNull()?.takeIf { it < version }
 
     /**
-     * O cadastro de que se exclui uma versão. O subproduto que voltou a matéria-prima guarda a ficha sem uso, e nenhuma versão dela
+     * O cadastro de que se exclui uma versão. O produto intermediário que voltou a matéria-prima guarda a ficha sem uso, e nenhuma versão dela
      * sai: a que voltaria a valer não passaria pela conferência de ciclo (ADR 0027).
      */
-    fun owner(item: Item): Item = if (item.kind == Kind.MATERIAL) item.asSubproduct() else item
+    fun owner(item: Item): Item = if (item.kind == Kind.MATERIAL) item.asIntermediateProduct() else item
 
     /**
-     * A ficha de produto ou de subproduto que volta a valer (a [returning]) passa pela mesma conferência de quem publica
+     * A ficha de produto ou de produto intermediário que volta a valer (a [returning]) passa pela mesma conferência de quem publica
      * ([check]): as outras fichas podem ter mudado enquanto a versão que sai valia. A recusa diz o que ela tem.
      */
     fun requirePublishable(version: Int, returning: Int, check: () -> Unit) = try {

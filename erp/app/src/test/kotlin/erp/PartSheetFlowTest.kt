@@ -67,15 +67,23 @@ class PartSheetFlowTest @Autowired constructor(
     private val leader = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000001").issuer(System.getenv("OIDC_ISSUER")) }
     private val code = UUID.randomUUID().toString().take(8)
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
-        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        val input =
+            ItemInput(
+                "$name-$code",
+                name,
+                "contagem",
+                categoryId = family?.id,
+                unitId = unit?.id,
+                isIntermediateProduct = intermediateProduct,
+            )
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
     private val plate by lazy { item(Kind.UNIT, "PL") }
     private val gram by lazy { item(Kind.UNIT, "G") }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, intermediateProduct = true) }
     private val glue by lazy { item(Kind.MATERIAL, "Cola", gram) }
     private val chalet by lazy { item(Kind.PART, "Chalé") }
     private val path by lazy { "/api/units/eduk/parts/${chalet.id}" }
@@ -170,7 +178,7 @@ class PartSheetFlowTest @Autowired constructor(
         assertEquals("1", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(2))))
     }
 
-    /** Insumo é matéria-prima ou subproduto do cadastro, na unidade dele; a ficha é só do cadastro de peça. */
+    /** Insumo é matéria-prima ou produto intermediário do cadastro, na unidade dele; a ficha é só do cadastro de peça. */
     @Test fun onlyMaterialsOfTheRegistrationGoIntoThePart() {
         for (other in listOf(item(Kind.PART, "Telhado"), item(Kind.PRODUCT, "Vila"))) {
             val wrong = sheet.copy(inputs = listOf(PartInput(other.id, gram.id, BigDecimal.ONE)))
@@ -292,7 +300,7 @@ class PartSheetFlowTest @Autowired constructor(
 
     /**
      * As rotas da ficha do produto não mostram a ficha da peça. O estoque lê os insumos dela como da peça, sem saída
-     * (composição, 4.9), e não a trata como acabado nem como subproduto.
+     * (composição, 4.9), e não a trata como acabado nem como produto intermediário.
      */
     @Test fun theProductReadingsDoNotShowAPartSheet() {
         publishBoth()
@@ -302,7 +310,7 @@ class PartSheetFlowTest @Autowired constructor(
         assertEquals(setOf(painted.id, glue.id), uses.map { it.input.id }.toSet())
         assertTrue(uses.all { it.sheet == SheetKind.PART && it.output == null })
         assertTrue(stock.finishedProducts(group, emptySet()).none { it.id == chalet.id })
-        assertFalse(chalet.id in stock.subproducts(group))
+        assertFalse(chalet.id in stock.intermediateProducts(group))
     }
 
     /** O insumo da ficha da peça, em rascunho ou publicado, não sai do cadastro (`mentions`). */
@@ -323,7 +331,7 @@ class PartSheetFlowTest @Autowired constructor(
     }
 
     /**
-     * Composição, 3.3: a porta entrega a última ficha publicada da peça como a do subproduto, por peça: a placa que rende
+     * Composição, 3.3: a porta entrega a última ficha publicada da peça como a do produto intermediário, por peça: a placa que rende
      * 33 peças é a fração 1/33, sem arredondar, e o corte leva os 57 minutos ÷ as 66 peças do ciclo.
      */
     @Test fun theCompositionOfAPartIsItsLastPublishedSheetPerPiece() {

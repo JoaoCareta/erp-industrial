@@ -31,7 +31,7 @@ enum class CostGap(override val key: String) : Keyed {
 data class MissingCost(val gap: CostGap, val name: String)
 
 /**
- * Insumo, matéria-prima ou subproduto, no custo por unidade; [unitCost] e [amount] são nulos quando ele não tem preço. No
+ * Insumo, matéria-prima ou produto intermediário, no custo por unidade; [unitCost] e [amount] são nulos quando ele não tem preço. No
  * kit, a peça também é uma linha, sem unidade ([unitCode] nulo), pelos materiais da ficha dela; os minutos dela vão para as
  * etapas do kit. No kit de produtos, cada produto é uma linha sem unidade, antes das demais, pelo custo calculado dele.
  */
@@ -66,7 +66,7 @@ data class ItemCost(
 )
 
 /**
- * Custo calculado de um subproduto para a conta do nível de cima (o subproduto ou a peça que o leva, ou o kit): o [total]
+ * Custo calculado de um produto intermediário para a conta do nível de cima (o produto intermediário ou a peça que o leva, ou o kit): o [total]
  * com a precisão cheia, nulo quando indeterminado, e o que falta para calculá-lo ([missing]). Só a saída arredonda (ADR 0008).
  */
 data class CalculatedCost(val itemId: UUID, val total: BigDecimal?, val missing: List<MissingCost>, val version: Int? = null)
@@ -80,7 +80,7 @@ object CostRollup {
     fun method(text: String?): PriceMethod = ensureNotNull(keyed<PriceMethod>(text)) { "Confira o método de preço" }
 
     /**
-     * O custo de [composition]. A peça sobe um nível (composição, 3.3): o subproduto com ficha publicada entre os insumos
+     * O custo de [composition]. A peça sobe um nível (composição, 3.3): o produto intermediário com ficha publicada entre os insumos
      * ([calculated]) entra pelo custo calculado dela, com a precisão cheia, e, indeterminado, deixa na peça o que falta nele. O
      * kit sobe o último (4.4): cada peça, pela ficha congelada na versão ([ItemComposition.parts]), entra nos materiais pelos
      * materiais dela, e os minutos dela, vezes a quantidade por kit, nas etapas do kit, porque a peça é cortada na OS do kit
@@ -124,7 +124,7 @@ object CostRollup {
     }
 
     /**
-     * O custo calculado de cada produto do kit [composition] (ADR 0028), pela última ficha publicada dele, sobre os subprodutos
+     * O custo calculado de cada produto do kit [composition] (ADR 0028), pela última ficha publicada dele, sobre os produtos intermediários
      * ([calculated]), com a precisão cheia; o produto sem ficha fica indeterminado, com a lacuna da ficha.
      */
     fun products(
@@ -138,25 +138,25 @@ object CostRollup {
     }
 
     /**
-     * O custo calculado de cada uma das [subproducts], as fichas de subproduto que a conta alcança, de baixo para cima: o que leva
+     * O custo calculado de cada uma das [intermediateProducts], as fichas de produto intermediário que a conta alcança, de baixo para cima: o que leva
      * outro soma o custo calculado dele (ADR 0027). O que não está entre elas, sem ficha publicada, vale o preço em uso. A
      * publicação garante que uma ficha não leva, em nível nenhum, o que ela produz (`Composition.requireAcyclic`).
      */
     fun calculated(
-        subproducts: Collection<ItemComposition>,
+        intermediateProducts: Collection<ItemComposition>,
         prices: Map<UUID, UnitCost>,
         rates: Map<String, BigDecimal>,
     ): List<CalculatedCost> {
-        val sheets = subproducts.associateBy { it.itemId }
+        val sheets = intermediateProducts.associateBy { it.itemId }
         val done = LinkedHashMap<UUID, CalculatedCost>()
         fun cost(sheet: ItemComposition): CalculatedCost = done.getOrPut(sheet.itemId) {
             calculated(sheet, prices, rates, sheet.inputs.mapNotNull { sheets[it.materialId] }.map(::cost))
         }
-        return subproducts.map(::cost)
+        return intermediateProducts.map(::cost)
     }
 
     /**
-     * O custo calculado de [composition] (um subproduto, ou a peça sobre os subprodutos dela, em [nested]) para o nível de cima,
+     * O custo calculado de [composition] (um produto intermediário, ou a peça sobre os produtos intermediários dela, em [nested]) para o nível de cima,
      * sem arredondar.
      */
     fun calculated(
@@ -170,16 +170,16 @@ object CostRollup {
     }
 
     /**
-     * Preço por unidade de cada material da simulação do kit: o subproduto com ficha publicada ([calculated]) vale o custo
+     * Preço por unidade de cada material da simulação do kit: o produto intermediário com ficha publicada ([calculated]) vale o custo
      * calculado dela, com a precisão cheia, nunca o preço de Compras ([purchased], que traz o digitado antes da ficha); o custo
-     * calculado indeterminado deixa o subproduto sem preço, nunca zero.
+     * calculado indeterminado deixa o produto intermediário sem preço, nunca zero.
      */
     fun priced(purchased: Map<UUID, BigDecimal>, calculated: List<CalculatedCost>): Map<UUID, BigDecimal> =
         purchased - calculated.map { it.itemId }.toSet() + calculated.mapNotNull { cost -> cost.total?.let { cost.itemId to it } }
 
     /**
      * As contas de [composition] com a precisão cheia: cada linha, cada etapa, os subtotais, o total e o que falta. No kit, cada
-     * peça ([parts]) é somada pela ficha dela, sobre os mesmos subprodutos, e vale na linha só pelos materiais.
+     * peça ([parts]) é somada pela ficha dela, sobre os mesmos produtos intermediários, e vale na linha só pelos materiais.
      */
     private class Sums(
         composition: ItemComposition,

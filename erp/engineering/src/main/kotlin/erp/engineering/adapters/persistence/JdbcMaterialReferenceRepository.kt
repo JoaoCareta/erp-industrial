@@ -39,8 +39,8 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
     override fun lockActive(group: GroupId, id: UUID): MaterialReference? =
         db.query("$activeMaterials and m.id=? lock in share mode", reference, group.value, id).singleOrNull()
 
-    override fun subproducts(group: GroupId): Set<UUID> = db.query(
-        """select cast(i.id as char) from item i where i.group_id=? and i.kind='material' and i.is_subproduct
+    override fun intermediateProducts(group: GroupId): Set<UUID> = db.query(
+        """select cast(i.id as char) from item i where i.group_id=? and i.kind='material' and i.is_intermediate_product
            union
            select json_value(p.body,'$.output.materialId') from publication p join item i on i.id=p.product_id
            where i.group_id=? and json_value(p.body,'$.output.materialId') is not null""",
@@ -52,7 +52,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
     private val latestPublication = "p.version=(select max(v.version) from current_publication v where v.product_id=i.id)"
 
     /**
-     * Os materiais que a ficha `p` de `i` consome, em `m`. A ficha do produto e a do subproduto listam `sheet.materials`; a da
+     * Os materiais que a ficha `p` de `i` consome, em `m`. A ficha do produto e a do produto intermediário listam `sheet.materials`; a da
      * peça, `sheet.inputs`; a versão do produto pelas fichas das peças leva os insumos delas congelados em `partSheets`, e as
      * etapas das peças e do roteiro do produto, os parâmetros de material.
      */
@@ -64,7 +64,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
                nested path '$.sheet.productSteps[*].parameters[*]' columns(product_step char($UUID_TEXT) path '$.materialId'))) used
            join item m on m.id=coalesce(used.listed,used.input,used.frozen,used.piece_step,used.product_step) and m.group_id=i.group_id and m.kind='material'"""
 
-    /** A saída do subproduto é ele mesmo; a peça não tem saída, e a do produto só existe no formato antigo com destino. */
+    /** A saída do produto intermediário é ele mesmo; a peça não tem saída, e a do produto só existe no formato antigo com destino. */
     private val output = "if(i.kind='material',i.id,json_value(p.body,'$.output.materialId'))"
 
     override fun feeds(group: GroupId, except: UUID): Map<UUID, Set<UUID>> = db.query(
@@ -81,12 +81,12 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
      */
     override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
-                  if(i.kind='material','subproduct',if(i.is_bundle,'bundle',i.kind)) as sheet_kind,
+                  if(i.kind='material','intermediateProduct',if(i.is_bundle,'bundle',i.kind)) as sheet_kind,
                   output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
            from item i join current_publication p on p.product_id=i.id and $latestPublication $consumed
            left join item output_item on output_item.group_id=i.group_id and output_item.kind='material'
                and output_item.id=$output
-           where i.group_id=? and (i.kind in ('product','part') or (i.kind='material' and i.is_subproduct))
+           where i.group_id=? and (i.kind in ('product','part') or (i.kind='material' and i.is_intermediate_product))
                and ((? is null and i.active) or i.id=?)
            order by field(i.kind,'material','part','product'),i.code,i.id,m.code,m.id""",
         { row, _ ->

@@ -1,8 +1,8 @@
 package erp.engineering.application
 
 import erp.engineering.domain.Composition
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.PublicationSnapshot
-import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.GroupId
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -20,7 +20,12 @@ class SheetComposition(private val materials: MaterialReferenceRepository) {
         snapshot.kitMaterials().map { it.names.material.id }.toSet(),
     )
 
-    /** A ficha [sheet] do [subproduct], que pode levar outros subprodutos (ADR 0027). */
-    fun require(group: GroupId, subproduct: UUID, sheet: SubproductSheet) =
-        Composition.requireAcyclic(subproduct, sheet.materials.map { it.materialId }.toSet(), materials.feeds(group, subproduct))
+    /** A ficha [sheet] do [intermediateProduct], que pode levar outros produtos intermediários (ADR 0027). */
+    fun require(group: GroupId, intermediateProduct: UUID, sheet: IntermediateProductSheet) = Composition.requireAcyclic(
+        intermediateProduct,
+        sheet.materials.map {
+            it.materialId
+        }.toSet(),
+        materials.feeds(group, intermediateProduct),
+    )
 }

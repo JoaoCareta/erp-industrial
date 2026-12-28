@@ -27,13 +27,13 @@ data class Capacity(val kits: Long, val parts: List<PartCapacity>, val bundle: B
 data class KitPart(val partId: UUID, val name: String, val perKit: Int)
 
 /**
- * As linhas do roteiro de uma ficha de kit: toda linha aponta a peça cadastrada. A ficha do subproduto (composição, 6.1) tem uma
+ * As linhas do roteiro de uma ficha de kit: toda linha aponta a peça cadastrada. A ficha do produto intermediário (composição, 6.1) tem uma
  * peça sem peça cadastrada e não monta kits.
  */
 fun kitParts(pieces: List<PublishedPiece>): List<KitPart> =
     pieces.map { KitPart(it.partId ?: notFound("Ficha de produto ausente"), it.name, it.perKit) }
 
-/** As fichas que montam kits: sem saída para o estoque de material (nem a do subproduto, nem a do produto antigo com destino). */
+/** As fichas que montam kits: sem saída para o estoque de material (nem a do produto intermediário, nem a do produto antigo com destino). */
 fun kitProducts(products: List<PublishedProduct>): List<PublishedProduct> = products.filter { it.outputUnitCode == null }
 
 /** Versão que o Planejamento oferece: a [removed] já foi excluída na Engenharia e fica enquanto uma OS liberada a usa (ADR 0020). */

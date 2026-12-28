@@ -19,7 +19,7 @@ const view = fortnightView({
     }),
     fortnightItem({ id: "fita", name: "Fita", unit: "m", total: "4", free: "9" }),
   ],
-  subproducts: [fortnightItem({ id: "preta", name: "Placa preta", unit: "pl", inProduction: "1" })],
+  intermediateProducts: [fortnightItem({ id: "preta", name: "Placa preta", unit: "pl", inProduction: "1" })],
   parts: [fortnightItem({ id: "lamina", name: "Lâmina", demand: "69", suggestion: "49" })],
   products: [
     fortnightItem({ id: "kunai", name: "Kunai", total: "84", forecast: "107", inProduction: "30", suggestion: "69" }),
@@ -42,7 +42,7 @@ const view = fortnightView({
 const regions = () =>
   screen
     .getAllByRole("region")
-    .filter((r) => ["Matéria-prima", "Subproduto", "Peça", "Produto", "Kit"].includes(r.ariaLabel ?? ""));
+    .filter((r) => ["Matéria-prima", "Produto intermediário", "Peça", "Produto", "Kit"].includes(r.ariaLabel ?? ""));
 
 test("as cinco áreas vêm do que se compra ao que se monta, com o resumo numa frase e a contagem", async () => {
   const api = vi.fn(async () => view);
@@ -52,7 +52,13 @@ test("as cinco áreas vêm do que se compra ao que se monta, com o resumo numa f
   });
   await screen.findByText("07/12 a 21/12");
   expect(screen.getByText("22/12 a 05/01")).toBeTruthy();
-  expect(regions().map((r) => r.ariaLabel)).toEqual(["Matéria-prima", "Subproduto", "Peça", "Produto", "Kit"]);
+  expect(regions().map((r) => r.ariaLabel)).toEqual([
+    "Matéria-prima",
+    "Produto intermediário",
+    "Peça",
+    "Produto",
+    "Kit",
+  ]);
   const materials = within(regions()[0]);
   expect(materials.getByText("1 a comprar")).toBeTruthy();
   expect(materials.getByText("Comprar 2,50 pl")).toBeTruthy();
@@ -86,11 +92,11 @@ test("a área toda em dia fica recolhida e abre com um clique", async () => {
     actions: ["planning.read", "stock.read"],
   });
   await screen.findByText("07/12 a 21/12");
-  const subproduct = regions()[1];
-  const summary = within(subproduct).getByText("Ver 1 em dia");
+  const intermediateProduct = regions()[1];
+  const summary = within(intermediateProduct).getByText("Ver 1 em dia");
   expect(summary.closest("details")?.open).toBe(false);
   fireEvent.click(summary);
-  expect(within(subproduct).getByRole("button", { name: "Placa preta" })).toBeTruthy();
+  expect(within(intermediateProduct).getByRole("button", { name: "Placa preta" })).toBeTruthy();
 });
 
 test("o saldo negativo da quinzena tem a cor de falta e a queda, não", async () => {

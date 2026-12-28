@@ -1094,7 +1094,7 @@
           {"name":"productId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         ],
         "responses": {
-          "200": {"description":"Saldos de acabados na unidade selecionada e subprodutos da ficha vigente","content":{"application/json":{"schema":{"$ref":"#/components/schemas/InventoryProductBalance"}}}},
+          "200": {"description":"Saldos de acabados na unidade selecionada e produtos intermediários da ficha vigente","content":{"application/json":{"schema":{"$ref":"#/components/schemas/InventoryProductBalance"}}}},
           "400": {"description":"Identificador inválido"},
           "401": {"description":"Credencial inválida"},
           "403": {"description":"Sem permissão de Estoque nesta unidade"},
@@ -1423,7 +1423,7 @@
     "/api/units/{plant}/stock/parts": {
       "get": {
         "summary": "Listar as peças com saldo e onde cada uma é usada",
-        "description": "As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora. O saldo e averageCost são da peça pronta; stages traz as etapas em que a peça parou (ADR 0017). O custo médio sai nulo sem stock.data.costs.",
+        "description": "As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (produto intermediário) fica de fora. O saldo e averageCost são da peça pronta; stages traz as etapas em que a peça parou (ADR 0017). O custo médio sai nulo sem stock.data.costs.",
         "parameters": [
           {
             "name": "plant",
@@ -2681,9 +2681,9 @@
         }
       }
     },
-    "/api/units/{plant}/subproducts/{subproduct}/draft": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/draft": {
       "get": {
-        "summary": "Ler o rascunho em aberto mais recente da ficha do subproduto",
+        "summary": "Ler o rascunho em aberto mais recente da ficha do produto intermediário",
         "parameters": [
           {
             "name": "plant",
@@ -2694,7 +2694,7 @@
             }
           },
           {
-            "name": "subproduct",
+            "name": "intermediateProduct",
             "in": "path",
             "required": true,
             "schema": {
@@ -2718,7 +2718,7 @@
                     "draft": {
                       "allOf": [
                         {
-                          "$ref": "#/components/schemas/SubproductDraft"
+                          "$ref": "#/components/schemas/IntermediateProductDraft"
                         }
                       ],
                       "nullable": true
@@ -2744,7 +2744,7 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Subproduto, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente"
           },
           "409": {
             "description": "Conflito de revisão"
@@ -2752,9 +2752,9 @@
         }
       }
     },
-    "/api/units/{plant}/subproducts/{subproduct}/drafts": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/drafts": {
       "post": {
-        "summary": "Criar rascunho da ficha do subproduto",
+        "summary": "Criar rascunho da ficha do produto intermediário",
         "parameters": [
           {
             "name": "plant",
@@ -2765,7 +2765,7 @@
             }
           },
           {
-            "name": "subproduct",
+            "name": "intermediateProduct",
             "in": "path",
             "required": true,
             "schema": {
@@ -2780,7 +2780,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubproductDraft"
+                  "$ref": "#/components/schemas/IntermediateProductDraft"
                 }
               }
             }
@@ -2795,7 +2795,7 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Subproduto, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente"
           },
           "409": {
             "description": "Conflito de revisão"
@@ -2806,16 +2806,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubproductSheet"
+                "$ref": "#/components/schemas/IntermediateProductSheet"
               }
             }
           }
         }
       }
     },
-    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}": {
       "put": {
-        "summary": "Atualizar revisão do rascunho da ficha do subproduto",
+        "summary": "Atualizar revisão do rascunho da ficha do produto intermediário",
         "parameters": [
           {
             "name": "plant",
@@ -2826,7 +2826,7 @@
             }
           },
           {
-            "name": "subproduct",
+            "name": "intermediateProduct",
             "in": "path",
             "required": true,
             "schema": {
@@ -2850,7 +2850,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubproductDraft"
+                  "$ref": "#/components/schemas/IntermediateProductDraft"
                 }
               }
             }
@@ -2865,7 +2865,7 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Subproduto, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente"
           },
           "409": {
             "description": "Conflito de revisão"
@@ -2882,7 +2882,7 @@
                     "type": "integer"
                   },
                   "sheet": {
-                    "$ref": "#/components/schemas/SubproductSheet"
+                    "$ref": "#/components/schemas/IntermediateProductSheet"
                   }
                 },
                 "required": [
@@ -2898,7 +2898,7 @@
         "summary": "Excluir o rascunho ainda não publicado, na revisão informada",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "subproduct", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "intermediateProduct", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {"name": "revision", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Revisão que a pessoa viu."}
         ],
@@ -2907,14 +2907,14 @@
           "400": {"description": "Revisão ausente ou inválida"},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
-          "404": {"description": "Subproduto ou rascunho ausente"},
+          "404": {"description": "Produto intermediário ou rascunho ausente"},
           "409": {"description": "O rascunho foi alterado ou já publicado"}
         }
       }
     },
-    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}/publication": {
       "post": {
-        "summary": "Publicar revisão da ficha do subproduto de forma idempotente",
+        "summary": "Publicar revisão da ficha do produto intermediário de forma idempotente",
         "parameters": [
           {
             "name": "plant",
@@ -2925,7 +2925,7 @@
             }
           },
           {
-            "name": "subproduct",
+            "name": "intermediateProduct",
             "in": "path",
             "required": true,
             "schema": {
@@ -2964,7 +2964,7 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Subproduto, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente"
           },
           "409": {
             "description": "Conflito de revisão"
@@ -2990,9 +2990,9 @@
         }
       }
     },
-    "/api/units/{plant}/subproducts/{subproduct}/versions": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/versions": {
       "get": {
-        "summary": "Listar versões da ficha do subproduto",
+        "summary": "Listar versões da ficha do produto intermediário",
         "parameters": [
           {
             "name": "plant",
@@ -3003,7 +3003,7 @@
             }
           },
           {
-            "name": "subproduct",
+            "name": "intermediateProduct",
             "in": "path",
             "required": true,
             "schema": {
@@ -3036,7 +3036,7 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Subproduto, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente"
           },
           "409": {
             "description": "Conflito de revisão"
@@ -3044,9 +3044,9 @@
         }
       }
     },
-    "/api/units/{plant}/subproducts/{subproduct}/versions/{version}": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/versions/{version}": {
       "delete": {
-        "summary": "Excluir uma versão publicada da ficha do subproduto; só o administrador do grupo",
+        "summary": "Excluir uma versão publicada da ficha do produto intermediário; só o administrador do grupo",
         "description": "A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.",
         "parameters": [
           {
@@ -3058,7 +3058,7 @@
             }
           },
           {
-            "name": "subproduct",
+            "name": "intermediateProduct",
             "in": "path",
             "required": true,
             "schema": {
@@ -3089,15 +3089,15 @@
             "description": "Exige engineering.edit e administrador em todas as unidades do grupo"
           },
           "404": {
-            "description": "Subproduto ou versão ausente"
+            "description": "Produto intermediário ou versão ausente"
           },
           "409": {
-            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima"
+            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima"
           }
         }
       },
       "get": {
-        "summary": "Consultar a ficha histórica do subproduto",
+        "summary": "Consultar a ficha histórica do produto intermediário",
         "parameters": [
           {
             "name": "plant",
@@ -3108,7 +3108,7 @@
             }
           },
           {
-            "name": "subproduct",
+            "name": "intermediateProduct",
             "in": "path",
             "required": true,
             "schema": {
@@ -3131,7 +3131,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubproductPublication"
+                  "$ref": "#/components/schemas/IntermediateProductPublication"
                 }
               }
             }
@@ -3146,7 +3146,7 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Subproduto, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente"
           },
           "409": {
             "description": "A versão foi excluída"
@@ -3610,7 +3610,7 @@
             "description": "Peça ou versão ausente"
           },
           "409": {
-            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima"
+            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima"
           }
         }
       },
@@ -4719,7 +4719,7 @@
     },
     "/api/units/{plant}/production-orders/open": {
       "get": {
-        "summary": "As OS abertas (em rascunho ou liberadas) de um subproduto que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas e desconta o que entregam antes de oferecer outra OS de subproduto; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira.",
+        "summary": "As OS abertas (em rascunho ou liberadas) de um produto intermediário que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa \"Faltam materiais\" avisa delas e desconta o que entregam antes de oferecer outra OS de produto intermediário; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -5097,7 +5097,7 @@
     },
     "/api/units/{plant}/purchases/materials": {
       "get": {
-        "summary": "Materiais para compras. Compras registra só matéria-prima: o subproduto vem com canReceive falso, e a compra dele é recusada (400).",
+        "summary": "Materiais para compras. Compras registra só matéria-prima: o produto intermediário vem com canReceive falso, e a compra dele é recusada (400).",
         "parameters": [
           {
             "name": "plant",
@@ -5220,7 +5220,7 @@
     "/api/units/{plant}/purchases/prices/{materialId}": {
       "put": {
         "summary": "Alterar o preço por unidade da matéria-prima",
-        "description": "Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O subproduto com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o subproduto ainda sem ficha publicada aceita.",
+        "description": "Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita.",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
           {"name": "materialId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
@@ -5255,7 +5255,7 @@
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de registrar compras ou sem acesso aos preços de Compras"},
           "404": {"description": "Material ausente"},
-          "409": {"description": "Subproduto com ficha publicada: o custo é calculado e não aceita preço digitado"}
+          "409": {"description": "Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado"}
         }
       }
     },
@@ -6169,7 +6169,7 @@
     },
     "/api/units/{plant}/costs/stages": {
       "get": {
-        "summary": "Etapas de todas as fichas vigentes (produto, peça e subproduto), para o R$/hora de cada uma",
+        "summary": "Etapas de todas as fichas vigentes (produto, peça e produto intermediário), para o R$/hora de cada uma",
         "parameters": [
           {
             "name": "plant",
@@ -6781,7 +6781,7 @@
     },
     "/api/units/{plant}/costs/items/{id}": {
       "get": {
-        "summary": "Custo por unidade calculado da ficha do item (subproduto), da última ficha publicada ou do rascunho salvo",
+        "summary": "Custo por unidade calculado da ficha do item (produto intermediário), da última ficha publicada ou do rascunho salvo",
         "description": "Pede costs.open; os valores só vêm com o campo costs.data.costs, e sem ele a resposta é {\"cost\": null}, sem leitura de preço. As matérias-primas valem o preço em uso de Compras no método da simulação (última compra ou média) e as etapas, os minutos por unidade ao R$/hora gravado. Soma com precisão cheia e arredonda só na saída; preço ou R$/hora ausente deixa o custo indeterminado (nulo) e entra em missing, nunca vale zero. A etapa sem minutos custa zero e não pede R$/hora.",
         "parameters": [
           {
@@ -6858,7 +6858,7 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Item sem ficha publicada, subproduto ou rascunho ausente"
+            "description": "Item sem ficha publicada, produto intermediário ou rascunho ausente"
           }
         }
       }
@@ -10115,10 +10115,10 @@
             "default": false,
             "description": "Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais."
           },
-          "subproduct": {
+          "intermediateProduct": {
             "type": "boolean",
             "default": false,
-            "description": "OS de subproduto: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio subproduto. Omitido nas outras OS."
+            "description": "OS de produto intermediário: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio produto intermediário. Omitido nas outras OS."
           }
         }
       },
@@ -10354,12 +10354,12 @@
           "quantity": {
             "type": "integer",
             "format": "int32",
-            "description": "O lote da OS, na unidade do subproduto."
+            "description": "O lote da OS, na unidade do produto intermediário."
           },
           "remaining": {
             "type": "integer",
             "format": "int32",
-            "description": "O que a OS ainda entrega, na unidade do subproduto: em rascunho, o lote; liberada, o que resta a conferir."
+            "description": "O que a OS ainda entrega, na unidade do produto intermediário: em rascunho, o lote; liberada, o que resta a conferir."
           },
           "status": {
             "type": "string",
@@ -10578,7 +10578,7 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0,
-            "description": "Unidades do lote já conferidas (o andamento é checked de quantity); no subproduto, as aprovadas e as perdidas, que com excedente passam do lote. Só na lista das OS e só para quem vê a OS inteira; ausente nas outras respostas."
+            "description": "Unidades do lote já conferidas (o andamento é checked de quantity); no produto intermediário, as aprovadas e as perdidas, que com excedente passam do lote. Só na lista das OS e só para quem vê a OS inteira; ausente nas outras respostas."
           },
           "closedAt": {
             "type": "string",
@@ -10704,8 +10704,8 @@
             "reserved":{"$ref":"#/components/schemas/StockQuantity"},
             "available":{"$ref":"#/components/schemas/StockQuantity"},
             "opened":{"type":"boolean","description":"Falso: o material nunca teve lançamento nesta fábrica (sem inventário inicial nem entrada), e o zero não é saldo contado."},
-            "category":{"type":"string","enum":["raw","subproduct"]},
-            "usedIn":{"type":"array","description":"Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem.","items":{"$ref":"#/components/schemas/UsedIn"}}
+            "category":{"type":"string","enum":["raw","intermediateProduct"]},
+            "usedIn":{"type":"array","description":"Fichas vigentes que usam o material: a do produto intermediário, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem.","items":{"$ref":"#/components/schemas/UsedIn"}}
           }}
         ]
       },
@@ -10967,7 +10967,7 @@
         "allOf":[
           {"$ref":"#/components/schemas/StockItemReference"},
           {"type":"object","required":["kind"],"properties":{
-            "kind":{"type":"string","enum":["subproduct","part","product","bundle"],"description":"A ficha que usa o material; bundle é a do kit de produtos."}
+            "kind":{"type":"string","enum":["intermediateProduct","part","product","bundle"],"description":"A ficha que usa o material; bundle é a do kit de produtos."}
           }}
         ]
       },
@@ -10986,8 +10986,8 @@
       "InventoryProductBalance": {
         "allOf":[
           {"$ref":"#/components/schemas/KitBalance"},
-          {"type":"object","required":["physical","reserved","subproducts"],"properties":{
-            "subproducts":{"type":"array","description":"Subprodutos utilizados na versão publicada mais recente do produto.","items":{"$ref":"#/components/schemas/StockItemReference"}}
+          {"type":"object","required":["physical","reserved","intermediateProducts"],"properties":{
+            "intermediateProducts":{"type":"array","description":"Produtos intermediários utilizados na versão publicada mais recente do produto.","items":{"$ref":"#/components/schemas/StockItemReference"}}
           }}
         ]
       },
@@ -11195,10 +11195,10 @@
       "ItemInput": {
         "type": "object",
         "properties": {
-          "isSubproduct": {
+          "isIntermediateProduct": {
             "type": "boolean",
             "nullable": true,
-            "description": "Classificação explícita de um material como subproduto. Omitir o campo preserva a classificação ao editar."
+            "description": "Classificação explícita de um material como produto intermediário. Omitir o campo preserva a classificação ao editar."
           },
           "isBundle": {
             "type": "boolean",
@@ -11673,7 +11673,7 @@
           "materials"
         ]
       },
-      "SubproductMaterial": {
+      "IntermediateProductMaterial": {
         "type": "object",
         "properties": {
           "materialId": {
@@ -11692,14 +11692,14 @@
             "maximum": 1000000000000,
             "exclusiveMaximum": true,
             "nullable": true,
-            "description": "Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela; vazia na matéria-prima com rendimento (unitsYielded)"
+            "description": "Quantidade da matéria-prima por unidade do produto intermediário, na unidade do cadastro dela; vazia na matéria-prima com rendimento (unitsYielded)"
           },
           "unitsYielded": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100000,
             "nullable": true,
-            "description": "Rendimento: quantas unidades do subproduto 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira"
+            "description": "Rendimento: quantas unidades do produto intermediário 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira"
           },
           "step": {
             "type": "string",
@@ -11711,16 +11711,16 @@
           "unitId"
         ]
       },
-      "SubproductSheet": {
+      "IntermediateProductSheet": {
         "type": "object",
         "properties": {
           "materials": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SubproductMaterial"
+              "$ref": "#/components/schemas/IntermediateProductMaterial"
             },
             "minItems": 1,
-            "description": "Só matérias-primas, sem repetição; nenhum subproduto entra"
+            "description": "Só matérias-primas, sem repetição; nenhum produto intermediário entra"
           },
           "steps": {
             "type": "array",
@@ -11729,7 +11729,7 @@
             },
             "minItems": 1,
             "maxItems": 50,
-            "description": "Etapas que a fábrica faz para produzir o subproduto, em ordem, com setor e parâmetros de tempo e informativos (sem material)"
+            "description": "Etapas que a fábrica faz para produzir o produto intermediário, em ordem, com setor e parâmetros de tempo e informativos (sem material)"
           },
           "stageMinutes": {
             "type": "object",
@@ -11737,7 +11737,7 @@
               "type": "number",
               "minimum": 0
             },
-            "description": "Minutos por unidade do subproduto em cada etapa; a etapa sem tempo conta zero"
+            "description": "Minutos por unidade do produto intermediário em cada etapa; a etapa sem tempo conta zero"
           }
         },
         "required": [
@@ -11745,7 +11745,7 @@
           "steps"
         ]
       },
-      "SubproductDraft": {
+      "IntermediateProductDraft": {
         "type": "object",
         "properties": {
           "id": {
@@ -11756,7 +11756,7 @@
             "type": "integer"
           },
           "sheet": {
-            "$ref": "#/components/schemas/SubproductSheet"
+            "$ref": "#/components/schemas/IntermediateProductSheet"
           }
         },
         "required": [
@@ -11765,13 +11765,13 @@
           "sheet"
         ]
       },
-      "SubproductPublication": {
+      "IntermediateProductPublication": {
         "type": "object",
         "properties": {
           "kind": {
             "type": "string",
             "enum": [
-              "subproduct"
+              "intermediateProduct"
             ]
           },
           "version": {
@@ -11784,11 +11784,11 @@
             "type": "string",
             "format": "date-time"
           },
-          "subproduct": {
+          "intermediateProduct": {
             "$ref": "#/components/schemas/Item"
           },
           "sheet": {
-            "$ref": "#/components/schemas/SubproductSheet"
+            "$ref": "#/components/schemas/IntermediateProductSheet"
           },
           "materials": {
             "type": "array",
@@ -11817,7 +11817,7 @@
           "kind",
           "version",
           "publishedAt",
-          "subproduct",
+          "intermediateProduct",
           "sheet",
           "materials"
         ]
@@ -11828,7 +11828,7 @@
           "materialId": {
             "type": "string",
             "format": "uuid",
-            "description": "Matéria-prima ou subproduto; peça e produto não são insumo"
+            "description": "Matéria-prima ou produto intermediário; peça e produto não são insumo"
           },
           "unitId": {
             "type": "string",
@@ -12671,7 +12671,7 @@
       },
       "PriceInUse": {
         "type": "object",
-        "description": "Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra. O subproduto com ficha publicada tem o custo calculado em Custos (calculated, sem valor nem dia em Compras)",
+        "description": "Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra. O produto intermediário com ficha publicada tem o custo calculado em Custos (calculated, sem valor nem dia em Compras)",
         "required": ["unitPrice", "source", "date"],
         "properties": {
           "unitPrice": {"type": "string", "pattern": "^\\d{1,13}\\.\\d{2}$", "nullable": true, "description": "Reais por unidade de referência do material; nulo no custo calculado"},
@@ -13306,7 +13306,7 @@
           },
           "calculated": {
             "type": "boolean",
-            "description": "Subproduto com ficha publicada, ou produto do kit de produtos (em un), preçado pelo custo calculado da ficha dele, nunca pelo preço de Compras"
+            "description": "Produto intermediário com ficha publicada, ou produto do kit de produtos (em un), preçado pelo custo calculado da ficha dele, nunca pelo preço de Compras"
           }
         },
         "required": [
@@ -13384,7 +13384,7 @@
           },
           "missing": {
             "type": "array",
-            "description": "O que falta ao custo calculado dos subprodutos com ficha publicada: preço de matéria-prima ou R$/hora de etapa",
+            "description": "O que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa",
             "items": {
               "$ref": "#/components/schemas/MissingCost"
             }
@@ -13683,7 +13683,7 @@
           },
           "kits": {
             "type": "boolean",
-            "description": "A OS monta produto; a de subproduto não, e só manda peças a terceiros."
+            "description": "A OS monta produto; a de produto intermediário não, e só manda peças a terceiros."
           },
           "productSteps": {
             "type": "array",
@@ -13876,7 +13876,7 @@
             "type": "string"
           },
           "suggestion": {
-            "description": "Sem estimativa e com a OS aberta: o custo calculado da ficha do subproduto produzido (composição, 6.2); nulo sem ficha ou sem preço.",
+            "description": "Sem estimativa e com a OS aberta: o custo calculado da ficha do produto intermediário produzido (composição, 6.2); nulo sem ficha ou sem preço.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EstimateSuggestion"
@@ -13899,7 +13899,7 @@
           },
           "source": {
             "type": "string",
-            "description": "\"Ficha do subproduto V<n>\"."
+            "description": "\"Ficha do produto intermediário V<n>\"."
           }
         }
       },
@@ -14088,7 +14088,7 @@
           "unit": {
             "type": "string",
             "nullable": true,
-            "description": "Código da unidade da matéria-prima e do subproduto; nulo em peça, produto e kit, que se contam inteiros."
+            "description": "Código da unidade da matéria-prima e do produto intermediário; nulo em peça, produto e kit, que se contam inteiros."
           },
           "daily": {
             "type": "array",
@@ -14149,7 +14149,7 @@
           "until",
           "next",
           "materials",
-          "subproducts",
+          "intermediateProducts",
           "parts",
           "products",
           "bundles"
@@ -14183,7 +14183,7 @@
               "$ref": "#/components/schemas/FortnightItem"
             }
           },
-          "subproducts": {
+          "intermediateProducts": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FortnightItem"

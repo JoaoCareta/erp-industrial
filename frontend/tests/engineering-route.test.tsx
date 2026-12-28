@@ -10,7 +10,7 @@ const item = (id: string, name: string, more: object = {}) => ({
 });
 const vila = item("vila", "Vila");
 const ninja = item("ninja", "Kit ninja", { isBundle: true });
-const tinta = item("tinta", "Tinta pronta", { isSubproduct: true, unitId: "un" });
+const tinta = item("tinta", "Tinta pronta", { isIntermediateProduct: true, unitId: "un" });
 const casa = item("casa", "Casinha");
 const antiga = item("antiga", "Peça antiga", { active: false });
 const nova = item("nova", "Peça sem ficha");
@@ -24,8 +24,8 @@ const reads: Record<string, unknown> = {
   "products/vila/versions/2": { version: 2, product: vila, sheet, parts: [], materials: [] },
   "products/ninja/versions": [1],
   "products/ninja/versions/1": { version: 1, product: ninja, sheet, parts: [], materials: [] },
-  "subproducts/tinta/versions": [1],
-  "subproducts/tinta/versions/1": { version: 1, subproduct: tinta, sheet, materials: [] },
+  "intermediate-products/tinta/versions": [1],
+  "intermediate-products/tinta/versions/1": { version: 1, intermediateProduct: tinta, sheet, materials: [] },
   "parts/casa/versions": [3],
   "parts/casa/versions/3": { version: 3, part: casa, sheet, materials: [] },
 };
@@ -45,7 +45,7 @@ const selected = () => screen.getByRole("tab", { selected: true }).textContent;
 test.each([
   ["product", "vila", "Produto", "Vila · V2"],
   ["bundle", "ninja", "Kit", "Kit ninja · V1"],
-  ["subproduct", "tinta", "Subproduto", "Tinta pronta · V1"],
+  ["intermediateProduct", "tinta", "Produto intermediário", "Tinta pronta · V1"],
   ["part", "casa", "Peça", "Casinha · V3"],
   ["part", "nova", "Peça", "Composição da peça"],
 ] as const)(

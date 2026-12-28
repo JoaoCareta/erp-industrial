@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepCard, stepSectors, stepTime } from "./catalog";
 
 /**
- * Composição, Fase 3: o Chalé leva 1/33 da placa branca pintada (subproduto de R$ 49,10, como no subproduct-cost.spec) e
+ * Composição, Fase 3: o Chalé leva 1/33 da placa branca pintada (produto intermediário de R$ 49,10, como no intermediate-product-cost.spec) e
  * 0,01 KG de cola (R$ 25,00 o KG; duas casas, ADR 0016): R$ 1,74 de materiais. O corte de 57 minutos rende 66 peças (0,863636 min a R$ 60,00 a
  * hora) e a montagem leva 2 minutos a R$ 30,00 a hora: R$ 1,86 de mão de obra e R$ 3,60 por peça.
  */
-test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça no rascunho e na versão publicada", async ({
+test("a ficha da peça com produto intermediário e matéria-prima mostra o custo por peça no rascunho e na versão publicada", async ({
   page,
 }) => {
   const authorization = await loginToFactory(page);
@@ -21,13 +21,13 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   const plate = await countingUnit(page.request, authorization, "PL", "Placa");
   const liter = await countingUnit(page.request, authorization, "L", "Litro");
   const kilo = await countingUnit(page.request, authorization, "KG", "Quilo");
-  const material = (code: string, name: string, unitId: string, isSubproduct = false) =>
+  const material = (code: string, name: string, unitId: string, isIntermediateProduct = false) =>
     addCatalogItem(page.request, authorization, "material", {
       code: code + "-" + suffix,
       name: name + " " + suffix,
       categoryId,
       unitId,
-      isSubproduct,
+      isIntermediateProduct,
     });
   const raw = await material("MDF", "Placa crua", plate);
   const paint = await material("TB", "Tinta branca", liter);
@@ -50,7 +50,7 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
   const rates = { [painting]: "30", [cutting]: "60", [assembly]: "30" };
   const rate = await page.request.put(unit + "/costs/stage-rates", { headers, data: rates });
   expect(rate.ok(), await rate.text()).toBe(true);
-  const subproduct = await page.request.post(unit + "/subproducts/" + painted + "/drafts", {
+  const intermediateProduct = await page.request.post(unit + "/intermediate-products/" + painted + "/drafts", {
     headers,
     data: {
       materials: [
@@ -61,12 +61,15 @@ test("a ficha da peça com subproduto e matéria-prima mostra o custo por peça 
       stageMinutes: { [painting]: 10 },
     },
   });
-  expect(subproduct.ok(), await subproduct.text()).toBe(true);
-  const draft = (await subproduct.json()) as { id: string; revision: number };
-  const published = await page.request.post(unit + "/subproducts/" + painted + "/drafts/" + draft.id + "/publication", {
-    headers,
-    data: { revision: draft.revision },
-  });
+  expect(intermediateProduct.ok(), await intermediateProduct.text()).toBe(true);
+  const draft = (await intermediateProduct.json()) as { id: string; revision: number };
+  const published = await page.request.post(
+    unit + "/intermediate-products/" + painted + "/drafts/" + draft.id + "/publication",
+    {
+      headers,
+      data: { revision: draft.revision },
+    },
+  );
   expect(published.ok(), await published.text()).toBe(true);
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();

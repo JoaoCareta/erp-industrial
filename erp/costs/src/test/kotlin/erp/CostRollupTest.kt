@@ -26,7 +26,7 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID
 
-/** Composição, Fase 2: o custo por unidade do subproduto sai da ficha publicada, dos preços em uso e do R$/hora das etapas. */
+/** Composição, Fase 2: o custo por unidade do produto intermediário sai da ficha publicada, dos preços em uso e do R$/hora das etapas. */
 @Tag("unit")
 class CostRollupTest {
     private val raw = CompositionInput(UUID.randomUUID(), "MDF", "Placa MDF crua 2,5 mm", UUID.randomUUID(), "PL", quantity("1"))
@@ -114,10 +114,10 @@ class CostRollupTest {
     }
 
     /**
-     * Correção 1 da Fase 2: na simulação do kit, o subproduto com ficha publicada vale o custo calculado dela, nunca o preço
+     * Correção 1 da Fase 2: na simulação do kit, o produto intermediário com ficha publicada vale o custo calculado dela, nunca o preço
      * de Compras (o digitado antes da ficha); o custo indeterminado deixa a linha sem preço e o que falta vai junto.
      */
-    @Test fun theKitPricesASubproductByItsCalculatedCost() {
+    @Test fun theKitPricesAIntermediateProductByItsCalculatedCost() {
         val composition = plate("10")
         val painted = RoutedMaterial(composition.itemId, "Placa branca pintada", "PL", quantity("0.5"))
         val box = RoutedMaterial(UUID.randomUUID(), "Caixa", "CX", quantity("1"))
@@ -150,10 +150,10 @@ class CostRollupTest {
     }
 
     /**
-     * Composição, 3.3: a peça sobe um nível. O subproduto entra pelo custo calculado da ficha dele e a matéria-prima pelo preço
+     * Composição, 3.3: a peça sobe um nível. O produto intermediário entra pelo custo calculado da ficha dele e a matéria-prima pelo preço
      * em uso: com os preços do plano, o Chalé (33 por placa) custa R$ 1,34 e a Casinha (49 por placa), R$ 0,90.
      */
-    @Test fun aPartCostsItsShareOfTheSubproductAtTheCalculatedCost() {
+    @Test fun aPartCostsItsShareOfTheIntermediateProductAtTheCalculatedCost() {
         val painted = plate()
         fun total(perPlate: Int, paintPrice: String): Money? {
             val priced = prices + (paint.materialId to cost(paintPrice))
@@ -170,7 +170,7 @@ class CostRollupTest {
         assertEquals(listOf(StageLabor("Corte Laser", quantity("0"), null, Money.ZERO)), chalet.stages)
     }
 
-    /** A matéria-prima solta na peça entra pelo preço em uso, ao lado do subproduto, e os minutos aparecem com seis casas. */
+    /** A matéria-prima solta na peça entra pelo preço em uso, ao lado do produto intermediário, e os minutos aparecem com seis casas. */
     @Test fun aRawMaterialOfThePartEntersAtItsPrice() {
         val painted = plate()
         val glue = CompositionInput(UUID.randomUUID(), "COLA", "Cola", UUID.randomUUID(), "G", quantity("0.5"))
@@ -187,10 +187,10 @@ class CostRollupTest {
     }
 
     /**
-     * O subproduto com custo indeterminado deixa a peça sem preço para ele, nunca zero, e o que falta é o que falta no
-     * subproduto (a tinta sem preço), sem repetir o que a peça também pede.
+     * O produto intermediário com custo indeterminado deixa a peça sem preço para ele, nunca zero, e o que falta é o que falta no
+     * produto intermediário (a tinta sem preço), sem repetir o que a peça também pede.
      */
-    @Test fun anIndeterminateSubproductLeavesThePartIndeterminate() {
+    @Test fun anIndeterminateIntermediateProductLeavesThePartIndeterminate() {
         val painted = plate("10")
         val unpriced = prices - paint.materialId
         val calculated = listOf(nested(painted, unpriced))
@@ -199,20 +199,20 @@ class CostRollupTest {
         assertNull(cost.materials)
         assertNull(cost.total)
         assertEquals(listOf(MissingCost(CostGap.PRICE, "Tinta branca"), MissingCost(CostGap.RATE, "Pintura")), cost.missing)
-        // Sem ficha publicada (fora de calculated), o subproduto vale o preço de Compras, como a matéria-prima.
+        // Sem ficha publicada (fora de calculated), o produto intermediário vale o preço de Compras, como a matéria-prima.
         val typed = CostRollup.of(part(painted, 33), PriceMethod.LAST, prices + (painted.itemId to cost("33.00")), emptyMap())
         assertEquals(money("1.00"), typed.total)
     }
 
-    /** O custo calculado de [composition] para a conta do nível de cima: a peça ou o kit que leva o subproduto. */
+    /** O custo calculado de [composition] para a conta do nível de cima: a peça ou o kit que leva o produto intermediário. */
     private fun nested(composition: ItemComposition, priced: Map<UUID, UnitCost>, rates: Map<String, BigDecimal> = emptyMap()) =
         CostRollup.calculated(composition, priced, rates)
 
     /**
-     * ADR 0008, correção 1 da Fase 3: o subproduto sobe para a peça e para o kit com a precisão cheia; só a saída arredonda. Com
+     * ADR 0008, correção 1 da Fase 3: o produto intermediário sobe para a peça e para o kit com a precisão cheia; só a saída arredonda. Com
      * a tinta a R$ 30,0349, a placa pintada custa 44,105235 (mostra R$ 44,11): dez placas dão R$ 441,05, e não 10 × 44,11.
      */
-    @Test fun theSubproductGoesUpWithFullPrecision() {
+    @Test fun theIntermediateProductGoesUpWithFullPrecision() {
         val painted = plate()
         val priced = prices + (paint.materialId to cost("30.0349"))
         val calculated = listOf(nested(painted, priced))
@@ -242,10 +242,10 @@ class CostRollupTest {
     private val green = CompositionInput(UUID.randomUUID(), "TV", "Tinta verde", paint.unitId, "L", quantity("0.10"))
 
     /**
-     * ADR 0027: o subproduto feito de outro subproduto soma todos os níveis. A placa branca custa R$ 49,10; a verde, 49,10 + 6,00
+     * ADR 0027: o produto intermediário feito de outro produto intermediário soma todos os níveis. A placa branca custa R$ 49,10; a verde, 49,10 + 6,00
      * de tinta + 5,00 de pintura, R$ 60,10; e a peça de 33 por placa, R$ 1,82. As fichas chegam em qualquer ordem.
      */
-    @Test fun aSubproductMadeOfAnotherCostsEveryLevelBelow() {
+    @Test fun aIntermediateProductMadeOfAnotherCostsEveryLevelBelow() {
         val white = plate("10")
         val painted = greenPlate(white)
         val priced = prices + (green.materialId to cost("60.00"))

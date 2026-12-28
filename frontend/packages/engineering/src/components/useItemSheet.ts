@@ -24,7 +24,7 @@ export type SheetModel<E, S> = {
 type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean; savedAt?: string | null };
 
 /**
- * Estado da ficha de um subproduto ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
+ * Estado da ficha de um produto intermediário ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
  * e rascunho em edição. O rascunho gravado no servidor volta ao escolher o cadastro e só é retomado sobre a versão que o
  * originou, ou excluído. [initial]: o cadastro recém-criado, que abre com a primeira ficha em branco.
  */

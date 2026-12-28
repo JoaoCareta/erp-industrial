@@ -168,7 +168,7 @@ data class Dispatch(
     fun requireFits(order: OrderView, capacity: () -> Long) {
         ensureNoConflict(order.status == OrderStatus.RELEASED) { "A OS não está liberada: só OS liberada envia a terceiros" }
         ensureNoConflict(unit != ContractUnit.KIT || order.output == null) {
-            "A OS de subproduto não monta produto: envie as peças dela por peça"
+            "A OS de produto intermediário não monta produto: envie as peças dela por peça"
         }
         val limit = capacity()
         ensureNoConflict(quantity <= limit) {

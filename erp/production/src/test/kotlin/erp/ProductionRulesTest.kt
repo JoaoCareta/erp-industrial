@@ -245,7 +245,7 @@ class ProductionRulesTest {
     }
 
     /**
-     * ADR 0022: na matéria-prima do subproduto o rendimento não tem ciclo. 1 GL rende 270 placas: 10 placas reservam 0,037037 GL,
+     * ADR 0022: na matéria-prima do produto intermediário o rendimento não tem ciclo. 1 GL rende 270 placas: 10 placas reservam 0,037037 GL,
      * e não o galão inteiro; 270, exatamente 1 GL, e não 270 × 0,003704.
      */
     @Test fun theYieldWithoutACycleReservesTheExactFraction() {
@@ -488,7 +488,7 @@ class ProductionRulesTest {
         conflict { ReceiptPolicy.acceptsIntermediate(intermediate.copy(closedAt = now), UUID.randomUUID(), 1, 0, emptyList()) }
     }
 
-    /** O excedente pronto do subproduto entra pela conferência: o limite passa a ser o lote mais ele, e o terminado o conta. */
+    /** O excedente pronto do produto intermediário entra pela conferência: o limite passa a ser o lote mais ele, e o terminado o conta. */
     @Test fun readyIntermediateExcessIsCheckedBeyondTheBatch() {
         val batch = listOf(IntermediateCheck(UUID.randomUUID(), intermediate.quantity, 0))
         val finished = intermediate.quantity + 3L

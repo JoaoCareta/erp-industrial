@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * O preço em uso que Compras e o Estoque mostram. O subproduto com ficha publicada tem o custo calculado em Custos: não aceita
+ * O preço em uso que Compras e o Estoque mostram. O produto intermediário com ficha publicada tem o custo calculado em Custos: não aceita
  * preço digitado nem mostra um preço de Compras em uso.
  */
 @Service

@@ -48,7 +48,7 @@ class CascadeRulesTest {
         assertEquals(8, needs.size)
     }
 
-    @Test fun subproductOfSubproductGoesInOrder() {
+    @Test fun intermediateProductOfIntermediateProductGoesInOrder() {
         val (a, b, c, product) = listOf(UUID(1, 1), UUID(1, 2), UUID(1, 3), UUID(1, 4))
         val needs = cascade(
             listOf(

@@ -151,21 +151,21 @@ fun PublicationAuthor.display(account: AccountName?): Shown {
     return Shown.Account(listOfNotNull(snapshot, removed?.name, subject).first(), removed != null)
 }
 
-/** As fichas publicadas para a OS: as dos produtos e, sem produto de mentira, as dos subprodutos (composição, 6.1). */
+/** As fichas publicadas para a OS: as dos produtos e, sem produto de mentira, as dos produtos intermediários (composição, 6.1). */
 @Service
 class PublishedSheets(
     private val sheets: SheetRepository,
-    private val subproducts: SubproductSheetRepository,
+    private val intermediateProducts: IntermediateProductSheetRepository,
     private val catalog: CatalogService,
     private val removals: SheetRemovalRepository,
 ) : ProductionCatalog {
     override fun products(group: GroupId): List<PublishedProduct> =
-        (sheets.publishedProducts(group) + subproducts.publishedSubproducts(group)).map {
+        (sheets.publishedProducts(group) + intermediateProducts.publishedIntermediateProducts(group)).map {
             PublishedProduct(it.productId, it.code, it.name, it.version, it.outputUnit)
         }
 
     override fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet =
-        sheets.publication(group, product, version)?.snapshot?.published(product, version) ?: subproduct(group, product, version)
+        sheets.publication(group, product, version)?.snapshot?.published(product, version) ?: intermediateProduct(group, product, version)
 
     override fun lockSheet(group: GroupId, product: UUID, version: Int): ProductionSheet {
         removals.share(product, version)
@@ -173,10 +173,10 @@ class PublishedSheets(
         return sheet(group, product, version)
     }
 
-    /** A unidade do subproduto é a de agora: a de um material com estoque não muda (auditoria 2.15). */
-    private fun subproduct(group: GroupId, product: UUID, version: Int): ProductionSheet {
-        val snapshot = subproducts.publication(group, product, version)?.snapshot ?: notFound("Ficha publicada ausente")
-        val unit = checkNotNull(snapshot.subproduct.value.unitId) { "Subproduto sem unidade" }
+    /** A unidade do produto intermediário é a de agora: a de um material com estoque não muda (auditoria 2.15). */
+    private fun intermediateProduct(group: GroupId, product: UUID, version: Int): ProductionSheet {
+        val snapshot = intermediateProducts.publication(group, product, version)?.snapshot ?: notFound("Ficha publicada ausente")
+        val unit = checkNotNull(snapshot.intermediateProduct.value.unitId) { "Produto intermediário sem unidade" }
         return snapshot.production(version, catalog.get(group, unit, Kind.UNIT).value.code)
     }
 
@@ -230,8 +230,8 @@ class MaterialReferences(private val materials: MaterialReferenceRepository, pri
 
     override fun lockForReceipt(group: GroupId, id: UUID): MaterialReference? = materials.lockActive(group, id)
 
-    /** Uma saída publicada continua sendo subproduto mesmo se a ficha produtora mudar de destino. */
-    override fun subproducts(group: GroupId): Set<UUID> = materials.subproducts(group)
+    /** Uma saída publicada continua sendo produto intermediário mesmo se a ficha produtora mudar de destino. */
+    override fun intermediateProducts(group: GroupId): Set<UUID> = materials.intermediateProducts(group)
 
     override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = materials.materialUses(group, product)
 

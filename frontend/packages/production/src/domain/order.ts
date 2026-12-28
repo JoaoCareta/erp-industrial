@@ -77,7 +77,7 @@ export const missing = (rows: MaterialAvailability[]): DraftShortage[] =>
 
 /**
  * A falta gravada na liberação com o disponível de agora ([rows]): o estoque negativo segue no aviso e somado ao atalho da OS de
- * subproduto, como no rascunho (terceiro dia, T2-10).
+ * produto intermediário, como no rascunho (terceiro dia, T2-10).
  */
 export const releasedShortages = (
   shortages: MaterialShortage[],
@@ -126,8 +126,8 @@ export function initialChoice(published: PublishedProduct[], start?: OrderStart)
     : { productId: "", version: "", quantity: "" };
 }
 
-/** Composição, 6.3: a falta de um subproduto com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
-export function subproductOrders(items: DraftShortage[], published: PublishedProduct[]) {
+/** Composição, 6.3: a falta de um produto intermediário com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
+export function intermediateProductOrders(items: DraftShortage[], published: PublishedProduct[]) {
   const producible = new Set(published.filter((p) => p.outputUnitCode).map((p) => p.productId));
   return items
     .filter((m) => producible.has(m.materialId))
@@ -137,7 +137,7 @@ export function subproductOrders(items: DraftShortage[], published: PublishedPro
 export type OpenOrder = components["schemas"]["OpenOrder"];
 
 /**
- * A OS aberta do subproduto na faixa de falta, com o que ainda entrega (dia na fábrica, R2-05): "Já há OS-0003 em andamento,
+ * A OS aberta do produto intermediário na faixa de falta, com o que ainda entrega (dia na fábrica, R2-05): "Já há OS-0003 em andamento,
  * que ainda entrega 2 PL" ou "Já há OS-0004 de 2 PL em rascunho".
  */
 export const openOrderText = (open: OpenOrder, unitCode: string) =>
@@ -147,7 +147,7 @@ export const openOrderText = (open: OpenOrder, unitCode: string) =>
     ? " em andamento, que ainda entrega " + integerFormat.format(open.remaining) + " " + unitCode
     : " de " + integerFormat.format(open.quantity) + " " + unitCode + " em rascunho");
 
-/** O que falta de fato do subproduto: o [lot] da falta menos o que as OS abertas dele ainda entregam (R2-05). */
+/** O que falta de fato do produto intermediário: o [lot] da falta menos o que as OS abertas dele ainda entregam (R2-05). */
 export const stillMissing = (lot: number, open: OpenOrder[]) => open.reduce((rest, o) => rest - o.remaining, lot);
 
 /** O material está com o estoque negativo, que a entrada cobre antes de chegar à OS (só a OS em rascunho traz o disponível). */

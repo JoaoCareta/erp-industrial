@@ -56,19 +56,19 @@ test("sem administração, ou com a OS encerrada, a correção da estimativa nã
   expect(screen.queryByText(/Corrigir estimativa/)).toBeNull();
 });
 
-test("a OS de subproduto traz a estimativa preenchida com o custo calculado da ficha", async () => {
+test("a OS de produto intermediário traz a estimativa preenchida com o custo calculado da ficha", async () => {
   const waiting = { ...valuation, estimateSource: null, estimatedUnitCost: null };
   const api = show(["orders.close"], {
     ...waiting,
-    suggestion: { unitCost: "49.10", source: "Ficha do subproduto V1" },
+    suggestion: { unitCost: "49.10", source: "Ficha do produto intermediário V1" },
   });
   expect(await screen.findByLabelText("Custo provisório por unidade (R$)")).toHaveProperty("value", "49,10");
-  expect(screen.getByLabelText("Origem da estimativa")).toHaveProperty("value", "Ficha do subproduto V1");
+  expect(screen.getByLabelText("Origem da estimativa")).toHaveProperty("value", "Ficha do produto intermediário V1");
   fireEvent.click(screen.getByRole("button", { name: "Registrar estimativa" }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith("costs/internal-orders/os/estimate", "PUT", {
       unitCost: "49.10",
-      source: "Ficha do subproduto V1",
+      source: "Ficha do produto intermediário V1",
     }),
   );
   cleanup();

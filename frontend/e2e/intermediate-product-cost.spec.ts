@@ -6,7 +6,9 @@ import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepSectors, s
  * Composição, Fase 2: a placa branca pintada do plano. 1 PL de placa crua (R$ 39,60) e 0,15 L de tinta (R$ 30,00 o L)
  * dão R$ 44,10 de materiais; 10 minutos de pintura a R$ 30,00 a hora dão R$ 5,00 de mão de obra.
  */
-test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada", async ({ page }) => {
+test("a ficha do produto intermediário calcula o custo por unidade no rascunho salvo e na versão publicada", async ({
+  page,
+}) => {
   const authorization = await loginToFactory(page);
   const headers = { authorization };
   const suffix = randomUUID().slice(0, 8);
@@ -16,13 +18,13 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   });
   const plate = await countingUnit(page.request, authorization, "PL", "Placa");
   const liter = await countingUnit(page.request, authorization, "L", "Litro");
-  const material = (code: string, name: string, unitId: string, isSubproduct = false) =>
+  const material = (code: string, name: string, unitId: string, isIntermediateProduct = false) =>
     addCatalogItem(page.request, authorization, "material", {
       code: code + "-" + suffix,
       name: name + " " + suffix,
       categoryId,
       unitId,
-      isSubproduct,
+      isIntermediateProduct,
     });
   const raw = await material("MDF", "Placa crua", plate);
   const paint = await material("TB", "Tinta branca", liter);
@@ -40,10 +42,10 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   expect(rate.ok(), await rate.text()).toBe(true);
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
-  await openSheet(page, "Subproduto", "PBP-" + suffix, "Placa branca pintada " + suffix);
+  await openSheet(page, "Produto intermediário", "PBP-" + suffix, "Placa branca pintada " + suffix);
   const choose = async (index: number, code: string, name: string) => {
     await page
-      .getByLabel("Insumo do subproduto", { exact: true })
+      .getByLabel("Insumo do produto intermediário", { exact: true })
       .nth(index)
       .fill(code + "-" + suffix);
     await page.getByRole("button", { name: code + "-" + suffix + " · " + name + " " + suffix, exact: true }).click();
@@ -68,7 +70,7 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   await cost.getByRole("combobox", { name: "Custo dos materiais", exact: true }).selectOption("last");
   await expect(cost.getByRole("definition").last()).toHaveText("R$ 49,10");
 
-  // Publicada a ficha, o custo do subproduto é calculado: Compras recusa o preço digitado.
+  // Publicada a ficha, o custo do produto intermediário é calculado: Compras recusa o preço digitado.
   const typed = await page.request.put("/api/units/eduk/purchases/prices/" + painted, {
     headers,
     data: { unitPrice: "50" },

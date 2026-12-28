@@ -13,7 +13,7 @@ const item = (id: string, code: string, name: string, more: object = {}) => ({
 });
 const plate = item("pl", "PL", "Placa");
 const kilo = item("kg", "KG", "Quilo");
-const painted = item("pintada", "PBP", "Placa branca pintada", { unitId: "pl", isSubproduct: true });
+const painted = item("pintada", "PBP", "Placa branca pintada", { unitId: "pl", isIntermediateProduct: true });
 const glue = item("cola", "COLA", "Cola", { unitId: "kg" });
 const chalet = item("chale", "CHA", "Chalé");
 const house = item("casinha", "CAS", "Casinha");
@@ -121,7 +121,7 @@ async function openPart(versions: number[], actions: Action[], costs: Record<str
   return { write, api };
 }
 
-test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e o rendimento da placa, e grava a publicação", async () => {
+test("a ficha da peça leva produto intermediário e matéria-prima, com Consumido em e o rendimento da placa, e grava a publicação", async () => {
   const { write } = await openPart([], ["engineering.edit", "engineering.publish"]);
   fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
   fireEvent.click(button("PBP · Placa branca pintada"));

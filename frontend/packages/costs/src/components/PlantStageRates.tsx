@@ -60,7 +60,7 @@ type Props = {
 };
 
 /**
- * O único lugar que grava o R$/hora: cada etapa das fichas vigentes (kit, peça e subproduto), também a que nenhum kit usa,
+ * O único lugar que grava o R$/hora: cada etapa das fichas vigentes (kit, peça e produto intermediário), também a que nenhum kit usa,
  * num campo por nome. Salva só as etapas preenchidas que mudaram; só para quem configura Custos. [onSaved] avisa o custo do produto aberto.
  */
 export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {

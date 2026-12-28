@@ -62,7 +62,7 @@ function showPanel(panel: HTMLElement | null, field: "select" | "input") {
   panel?.querySelector(field)?.focus({ preventScroll: true });
 }
 
-/** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
+/** Cadastros de categorias, unidades, matérias-primas, produtos intermediários, produtos e peças. */
 export function CatalogPanel({ all, initialKind, save, remove, saved, close }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
   const [kind, setKind] = useState<FormKind>(initialKind);
@@ -120,7 +120,7 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
           kind={kind}
           choose={(next) => {
             setKind(next);
-            // Entre matéria-prima e subproduto o cadastro em edição é o mesmo: trocar o tipo só reclassifica.
+            // Entre matéria-prima e produto intermediário o cadastro em edição é o mesmo: trocar o tipo só reclassifica.
             if (!(editing && storedKind(next) === "material" && stored === "material")) reset();
           }}
         />

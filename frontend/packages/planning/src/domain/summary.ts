@@ -4,7 +4,7 @@ import { AREAS, AREA_ORDER, pendingOf, type FortnightArea, type FortnightView } 
 /** O nome da área no singular e no plural, para contar: "2 matérias-primas". */
 const COUNTED: Record<FortnightArea, [string, string]> = {
   materials: ["matéria-prima", "matérias-primas"],
-  subproducts: ["subproduto", "subprodutos"],
+  intermediateProducts: ["produto intermediário", "produtos intermediários"],
   parts: ["peça", "peças"],
   products: ["produto", "produtos"],
   bundles: ["kit", "kits"],

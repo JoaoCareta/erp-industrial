@@ -290,7 +290,7 @@ class PortContractTest @Autowired constructor(
 
     /**
      * Custos trata o item sem ficha publicada como sem composição: ele fica fora do mapa, e o custo fica indeterminado. Vale
-     * para o subproduto e para a peça (composição, 3.3).
+     * para o produto intermediário e para a peça (composição, 3.3).
      */
     @Test fun compositionsOmitItemsWithoutAPublishedSheet() {
         val group = GroupId("mundo-eduk")
@@ -298,9 +298,9 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, emptySet()))
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID(), part)))
         assertEquals(emptyList<Any>(), compositions.nested(group, emptySet()) + compositions.nested(group, setOf(UUID.randomUUID(), part)))
-        // O custo do rascunho salvo: sem o rascunho, ausente; o item que não é subproduto, peça nem produto não tem ficha.
+        // O custo do rascunho salvo: sem o rascunho, ausente; o item que não é produto intermediário, peça nem produto não tem ficha.
         val missing = assertThrows<DomainError.NotFound> { compositions.composition(group, UUID.randomUUID(), UUID.randomUUID()) }
-        assertEquals("Cadastro ausente: subproduto", missing.message)
+        assertEquals("Cadastro ausente: produto intermediário", missing.message)
         val draft = assertThrows<DomainError.NotFound> { compositions.composition(group, part, UUID.randomUUID()) }
         assertEquals("Rascunho ausente", draft.message)
         // Sem ficha publicada, nem a última versão: o custo fica indeterminado, e a versão pedida ao kit, ausente.

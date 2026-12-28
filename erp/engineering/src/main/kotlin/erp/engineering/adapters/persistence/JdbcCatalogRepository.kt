@@ -28,7 +28,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
                 row.getBoolean("active"),
                 row.getObject("category_id", UUID::class.java),
                 row.getObject("unit_id", UUID::class.java),
-                kind.subproduct(row.getBoolean("is_subproduct")),
+                kind.intermediateProduct(row.getBoolean("is_intermediate_product")),
                 kind.bundle(row.getBoolean("is_bundle")),
             ),
         )
@@ -56,19 +56,19 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
 
     override fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
-            """insert into item(group_id,id,kind,code,name,dimension,active,category_id,unit_id,is_subproduct,is_bundle)
+            """insert into item(group_id,id,kind,code,name,dimension,active,category_id,unit_id,is_intermediate_product,is_bundle)
             values(?,?,?,?,?,?,?,?,?,?,?)""",
             group.value, id, kind.key, input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId,
-            input.isSubproduct ?: false, input.isBundle ?: false,
+            input.isIntermediateProduct ?: false, input.isBundle ?: false,
         )
     }
 
     override fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
-            """update item set code=?,name=?,dimension=?,active=?,category_id=?,unit_id=?,is_subproduct=coalesce(?,is_subproduct),
-            is_bundle=coalesce(?,is_bundle) where group_id=? and id=? and kind=?""",
-            input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId, input.isSubproduct, input.isBundle,
-            group.value, id, kind.key,
+            """update item set code=?,name=?,dimension=?,active=?,category_id=?,unit_id=?,
+            is_intermediate_product=coalesce(?,is_intermediate_product),is_bundle=coalesce(?,is_bundle) where group_id=? and id=? and kind=?""",
+            input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId,
+            input.isIntermediateProduct, input.isBundle, group.value, id, kind.key,
         )
     }
 

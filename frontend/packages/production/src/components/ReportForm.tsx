@@ -21,8 +21,8 @@ type Props = {
   orderId: string;
   piece: PieceProgress;
   step: StepProgress;
-  /** OS de subproduto: o excedente não vai ao estoque no meio do roteiro. */
-  subproduct: boolean;
+  /** OS de produto intermediário: o excedente não vai ao estoque no meio do roteiro. */
+  intermediateProduct: boolean;
   /** Os materiais da OS; vazio na visão do setor. */
   materials: MaterialUse[];
   /** A própria conta iniciou a etapa: o tempo é medido, e a tela não pergunta quanto levou. */
@@ -124,7 +124,7 @@ const countOf = (text: string) => Number(text || 0);
  * do lote é excedente (estoque de peças), e fora da última etapa a pessoa escolhe se ele segue ou vai para o estoque.
  */
 export function ReportForm(props: Readonly<Props>) {
-  const { piece, step, subproduct, started, save } = props;
+  const { piece, step, intermediateProduct, started, save } = props;
   const [typedCounts, setTypedCounts] = useState({ pieces: "", losses: "" });
   const typed = useTypedTime(started);
   const { tried, setTried, form } = useRefusals(started);
@@ -146,7 +146,7 @@ export function ReportForm(props: Readonly<Props>) {
   // Terceiro dia, T2-06: o excedente que nasce na primeira etapa pede confirmação, com o destino que ele vai ter.
   const warning = excessWarning(counts, { lot, ...route, choice });
   const passes = counts !== null && counts.excess > 0 && !route.last;
-  const unsettled = passes && !subproduct && !choice;
+  const unsettled = passes && !intermediateProduct && !choice;
   function submit(e: React.SubmitEvent) {
     e.preventDefault();
     typed.ask();
@@ -178,7 +178,7 @@ export function ReportForm(props: Readonly<Props>) {
         <ExcessChoice
           excess={counts?.excess ?? 0}
           {...route}
-          subproduct={subproduct}
+          intermediateProduct={intermediateProduct}
           choice={choice}
           refused={tried && unsettled}
           choose={setChoice}

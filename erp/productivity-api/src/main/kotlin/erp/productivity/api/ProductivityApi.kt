@@ -11,7 +11,7 @@ import java.util.UUID
 
 /* Linguagem publicada da Produtividade: o que ela pede à Produção e à Engenharia (ADR 0021). */
 
-/** Versão da ficha do produto ou do subproduto que uma OS seguiu. */
+/** Versão da ficha do produto ou do produto intermediário que uma OS seguiu. */
 data class OrderSheet(val product: UUID, val version: Int)
 
 /**

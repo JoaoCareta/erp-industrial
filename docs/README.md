@@ -16,7 +16,7 @@
 - [Validação do ERP contra as células da planilha da fábrica](validacao-planilha-fabrica.md)
 - [Plano anterior e resultado das quatro entregas de 26/11](plano-quatro-entregas.md)
 - [Estoque de peças no Estoque: aba Peças para consulta e lançamento só de administradores](plano-estoque-de-pecas.md)
-- [Composição em camadas e custo calculado: matéria-prima → subproduto → peça → produto, com aviso de falta e baixa automática](plano-composicao-por-peca.md)
+- [Composição em camadas e custo calculado: matéria-prima → produto intermediário → peça → produto, com aviso de falta e baixa automática](plano-composicao-por-peca.md)
 - [Transferir e conferir os dados de uma instalação PostgreSQL no MariaDB](migracao-mariadb.md)
 - [Publicação na hospedagem da Mundo Eduk e deploy após merge](deploy.md)
 - [Versões e referências oficiais](versoes.md) e a [documentação oficial por tópico](documentacao.md), consultada em cada mudança ([ADR 0030](adr/0030-documentacao-oficial-em-cada-mudanca.md))

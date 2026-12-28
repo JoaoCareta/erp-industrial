@@ -106,9 +106,9 @@ describe("preço em uso", () => {
       "R$\u00a01.234,50 por KG · digitado em 07/12/2026",
     );
   });
-  test("o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha", () => {
+  test("o produto intermediário com ficha publicada não tem preço em Compras: o custo é calculado pela ficha", () => {
     const calculated = { unitPrice: null, source: "calculated", date: null } as const;
-    expect(priceInUseText(calculated, "PL")).toBe("custo calculado pela ficha publicada do subproduto");
+    expect(priceInUseText(calculated, "PL")).toBe("custo calculado pela ficha publicada do produto intermediário");
     expect(isCalculated(calculated)).toBe(true);
     expect(isCalculated({ unitPrice: "1.00", source: "typed", date: "2026-12-07" })).toBe(false);
     expect(isCalculated(null)).toBe(false);

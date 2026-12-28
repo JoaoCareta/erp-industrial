@@ -104,8 +104,8 @@ export type Execution = {
   version: number;
   /** Visão parcial do setor: sem os materiais da ordem. */
   partial?: boolean;
-  /** OS de subproduto: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
-  subproduct?: boolean;
+  /** OS de produto intermediário: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
+  intermediateProduct?: boolean;
   pieces: PieceProgress[];
   materials: MaterialUse[];
   reports: StageReport[];

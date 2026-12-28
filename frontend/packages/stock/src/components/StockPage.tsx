@@ -18,15 +18,20 @@ import { StockList, type StockReads } from "./StockList";
 const PANEL = "stock-category-panel";
 
 /** Tipo inicial do cadastro da Engenharia aberto em cada aba. */
-const registrationKinds = { raw: "material", subproduct: "subproduct", product: "product", part: "part" } as const;
+const registrationKinds = {
+  raw: "material",
+  intermediateProduct: "intermediateProduct",
+  product: "product",
+  part: "part",
+} as const;
 
-type Registered = { id: string; kind: string; value: { isSubproduct?: boolean } };
+type Registered = { id: string; kind: string; value: { isIntermediateProduct?: boolean } };
 
 /** Aba do item recém-cadastrado; outros tipos de cadastro não aparecem no Estoque. */
 export function registeredTab(item: Registered): StockCategory | null {
   if (item.kind === "product" || item.kind === "part") return item.kind;
   if (item.kind !== "material") return null;
-  return item.value.isSubproduct ? "subproduct" : "raw";
+  return item.value.isIntermediateProduct ? "intermediateProduct" : "raw";
 }
 
 const pick = <T extends { id: string }>(list: T[] | "error" | null, id: string) =>
@@ -65,7 +70,7 @@ function useStockReads(materialId: string) {
     },
     reads: { materials: materials.value, products: products.value, parts: parts.value },
     refresh: () => all.forEach((read) => read.refresh()),
-    retry: { raw: materials, subproduct: materials, product: products, part: parts }[tab].reload,
+    retry: { raw: materials, intermediateProduct: materials, product: products, part: parts }[tab].reload,
   };
 }
 

@@ -325,15 +325,15 @@ class StockPartsRulesTest {
         assertEquals("Corte", StockParts.stage(received, first))
     }
 
-    /** A OS de subproduto nunca recebe peças do estoque; a mesma peça recebida de novo não entra duas vezes. */
+    /** A OS de produto intermediário nunca recebe peças do estoque; a mesma peça recebida de novo não entra duas vezes. */
     @Test fun onlyNewPartsOfAProductOrderAreReceived() {
         val first = stock(1, 5)
         val received = order.copy(stockParts = listOf(first))
         val other = stock(1, 2)
         assertEquals(listOf(other), StockParts.receivable(received, listOf(first, other)))
-        val subproduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
-        val refusal = assertThrows<IllegalStateException> { StockParts.receivable(subproduct, listOf(other)) }
-        assertEquals("A OS de subproduto não recebe peças do estoque", refusal.message)
+        val intermediateProduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
+        val refusal = assertThrows<IllegalStateException> { StockParts.receivable(intermediateProduct, listOf(other)) }
+        assertEquals("A OS de produto intermediário não recebe peças do estoque", refusal.message)
     }
 
     /**
@@ -352,13 +352,13 @@ class StockPartsRulesTest {
         assertEquals(listOf(1), PartNeeds.of(second, emptyList(), PartNeeds::everyStage).map { it.pieceIndex })
     }
 
-    /** Sem lote por iniciar, sem peça cadastrada (OS antiga) ou na OS de subproduto, não há necessidade. */
+    /** Sem lote por iniciar, sem peça cadastrada (OS antiga) ou na OS de produto intermediário, não há necessidade. */
     @Test fun noNeedWithoutLotPartOrProduct() {
         assertEquals(emptyList<StockNeed>(), PartNeeds.of(order, listOf(report(0, 100)), PartNeeds::everyStage))
         val legacy = order.copy(pieces = listOf(panel.copy(partId = null)))
         assertEquals(emptyList<StockNeed>(), PartNeeds.of(legacy, emptyList(), PartNeeds::everyStage))
-        val subproduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
-        assertEquals(emptyList<StockNeed>(), PartNeeds.of(subproduct, emptyList(), PartNeeds::everyStage))
+        val intermediateProduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
+        assertEquals(emptyList<StockNeed>(), PartNeeds.of(intermediateProduct, emptyList(), PartNeeds::everyStage))
     }
 
     /** A liberação reserva só o que o estoque não cobre: 5 peças que não cortam deixam 0,5 L de tinta; a caixa não muda. */

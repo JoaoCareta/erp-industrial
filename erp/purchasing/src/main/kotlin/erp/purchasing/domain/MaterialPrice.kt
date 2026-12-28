@@ -27,16 +27,16 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
 
         /** Acima do teto, a recusa diz o teto, como a tela. */
         val ABOVE_CAP = "Informe o preço por unidade de até ${Caps.amount(Caps.UNIT_PRICE)}"
-        const val NOT_TYPABLE = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
+        const val NOT_TYPABLE = "O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado"
 
         /**
-         * Composição, decisão 6: o subproduto com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
-         * preço digitado. O subproduto ainda sem ficha publicada aceita, como o preço que a V7 copiou do inventário.
+         * Composição, decisão 6: o produto intermediário com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
+         * preço digitado. O produto intermediário ainda sem ficha publicada aceita, como o preço que a V7 copiou do inventário.
          */
         fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { NOT_TYPABLE }
 
         /**
-         * O preço em uso que Compras e o Estoque mostram. O subproduto com ficha publicada ([calculated]) tem o custo
+         * O preço em uso que Compras e o Estoque mostram. O produto intermediário com ficha publicada ([calculated]) tem o custo
          * calculado em Custos: o preço digitado antes da ficha, ou o de uma compra, não vale mais e nem é lido ([stored]).
          */
         fun inUse(calculated: Boolean, stored: () -> PriceInUse?): PriceInUse? = if (calculated) PriceInUse.CALCULATED else stored()

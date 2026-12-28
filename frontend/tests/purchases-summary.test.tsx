@@ -222,11 +222,13 @@ test("Alterar preço grava o preço digitado em reais e relê o preço em uso", 
   await settled();
 });
 
-test("o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar", async () => {
+test("o produto intermediário com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar", async () => {
   const calculated = { unitPrice: null, source: "calculated", date: null };
   renderWithPlant(<PurchasesPage />, { api: api(() => calculated), actions: ["purchases.write"] });
   await field("Material", "mdf");
-  expect(await screen.findByText("Preço em uso: custo calculado pela ficha publicada do subproduto")).toBeTruthy();
+  expect(
+    await screen.findByText("Preço em uso: custo calculado pela ficha publicada do produto intermediário"),
+  ).toBeTruthy();
   expect(screen.queryByText("Alterar preço")).toBeNull();
   await settled();
 });

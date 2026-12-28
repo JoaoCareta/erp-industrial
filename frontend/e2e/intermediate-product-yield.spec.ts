@@ -24,7 +24,11 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
   const gallon = await countingUnit(page.request, authorization, "GL", "Galão");
   const raw = await item("material", "CRU", "Placa crua", { categoryId, unitId: plate });
   const latex = await item("material", "LATEX", "Tinta látex", { categoryId, unitId: gallon });
-  const painted = await item("material", "AZUL", "Placa azul", { categoryId, unitId: plate, isSubproduct: true });
+  const painted = await item("material", "AZUL", "Placa azul", {
+    categoryId,
+    unitId: plate,
+    isIntermediateProduct: true,
+  });
   const step = "Pintura " + suffix;
   await stepSectors(page.request, authorization, [step]);
   const put = async (path: string, data?: object) => {
@@ -41,18 +45,18 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const openPainted = async () => {
     await button("Engenharia").click();
-    await openSheet(page, "Subproduto", "AZUL-" + suffix, "Placa azul " + suffix);
+    await openSheet(page, "Produto intermediário", "AZUL-" + suffix, "Placa azul " + suffix);
   };
   const choose = async (index: number, code: string, name: string) => {
     await page
-      .getByLabel("Insumo do subproduto", { exact: true })
+      .getByLabel("Insumo do produto intermediário", { exact: true })
       .nth(index)
       .fill(code + "-" + suffix);
     await button(code + "-" + suffix + " · " + name + " " + suffix).click();
   };
   const notice = page.getByRole("note", { name: "Rascunho salvo", exact: true });
   await openPainted();
-  await expect(page.getByRole("heading", { name: "Composição do subproduto" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Composição do produto intermediário" })).toBeVisible();
   await expect(notice).toHaveCount(0);
   await choose(0, "CRU", "Placa crua");
   await button("Adicionar insumo").click();

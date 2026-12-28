@@ -205,10 +205,10 @@ class SheetTest {
     }
 
     /**
-     * ADR 0027: a ficha do subproduto passa pela mesma trava, porque ele pode levar outro subproduto. Com a ficha de C feita de B
-     * e a de B feita de A, a de A não leva nem B nem C; a matéria-prima, e o subproduto que não leva A, entram.
+     * ADR 0027: a ficha do produto intermediário passa pela mesma trava, porque ele pode levar outro produto intermediário. Com a ficha de C feita de B
+     * e a de B feita de A, a de A não leva nem B nem C; a matéria-prima, e o produto intermediário que não leva A, entram.
      */
-    @Test fun aSubproductIsNotMadeOfWhatItGoesInto() {
+    @Test fun aIntermediateProductIsNotMadeOfWhatItGoesInto() {
         val (a, b, c, raw) = List(4) { UUID.randomUUID() }
         val feeds = mapOf(a to setOf(b), b to setOf(c), raw to setOf(a, b))
         Composition.requireAcyclic(a, setOf(raw), feeds)

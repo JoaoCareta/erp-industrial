@@ -1,16 +1,16 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.IntermediateProductSheetService
 import erp.engineering.application.PartSheetService
-import erp.engineering.application.SubproductSheetService
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.LegacyCut
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.ParameterKind
@@ -43,7 +43,7 @@ class PartCostTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
     val catalog: CatalogService,
-    val subproducts: SubproductSheetService,
+    val intermediateProducts: IntermediateProductSheetService,
     val parts: PartSheetService,
 ) {
     private val group = GroupId("mundo-eduk")
@@ -52,9 +52,17 @@ class PartCostTest @Autowired constructor(
     private val code = UUID.randomUUID().toString().take(8)
     private val author = Actor("teste", "Engenharia")
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
-        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        val input =
+            ItemInput(
+                "$name-$code",
+                name,
+                "contagem",
+                categoryId = family?.id,
+                unitId = unit?.id,
+                isIntermediateProduct = intermediateProduct,
+            )
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
@@ -62,10 +70,10 @@ class PartCostTest @Autowired constructor(
     private val liter by lazy { item(Kind.UNIT, "L") }
     private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
     private val paint by lazy { item(Kind.MATERIAL, "Tinta branca", liter) }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, intermediateProduct = true) }
 
     private fun line(material: Item, perUnit: String) =
-        SubproductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
+        IntermediateProductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
 
     private fun price(material: Item, unitPrice: String) {
         val response = mvc.put("$units/purchases/prices/${material.id}") {
@@ -99,9 +107,9 @@ class PartCostTest @Autowired constructor(
      * R$ 40,00 os leva a R$ 1,38 e R$ 0,93, sem republicar nenhuma ficha.
      */
     @Test fun thePartsOfThePlanCostTheirShareOfThePaintedPlate() {
-        val materialsOnly = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")))
-        val draft = subproducts.create(group, painted.id, materialsOnly)
-        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
+        val materialsOnly = IntermediateProductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")))
+        val draft = intermediateProducts.create(group, painted.id, materialsOnly)
+        intermediateProducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
         price(raw, "39.60")
         price(paint, "30")
         val plan = listOf(publishPart("Chalé A Branca", 33), publishPart("Casinha Branca", 49))

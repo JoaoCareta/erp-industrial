@@ -56,7 +56,7 @@ class FortnightQuery(
         val end = window.expiresAt(zone)
         val sheets = catalog.sheets(group)
         val parts = sheets.flatMap { sheet -> sheet.pieces.mapNotNull { it.partId } }.toSet()
-        val subproducts = catalog.subproducts(group)
+        val intermediateProducts = catalog.intermediateProducts(group)
         val stocked = catalog.materials(group, plant)
         val finished = sheets.flatMap { sheet -> sheet.bundleLines.map { it.productId } + sheet.product.productId }.toSet()
         val uses = materials.uses(plant, start, end) +
@@ -67,9 +67,9 @@ class FortnightQuery(
             sales.sold(plant, window.first, window.today),
             uses,
             sheets,
-            catalog.compositions(group, parts + subproducts),
+            catalog.compositions(group, parts + intermediateProducts),
             stocked,
-            subproducts,
+            intermediateProducts,
             balances.free(group, plant, stocked.map { it.id }, parts, finished),
             balances.inProduction(plant),
         )
@@ -77,7 +77,7 @@ class FortnightQuery(
     }
 }
 
-/** As fichas da análise: a última versão publicada de cada produto e kit (sem a de subproduto) e a de cada peça e subproduto. */
+/** As fichas da análise: a última versão publicada de cada produto e kit (sem a de produto intermediário) e a de cada peça e produto intermediário. */
 @Component
 class FortnightCatalog(
     private val sheets: ProductionCatalog,
@@ -93,7 +93,7 @@ class FortnightCatalog(
 
     fun compositions(group: GroupId, items: Set<UUID>) = compositions.compositions(group, items)
 
-    fun subproducts(group: GroupId): Set<UUID> = stock.subproducts(group)
+    fun intermediateProducts(group: GroupId): Set<UUID> = stock.intermediateProducts(group)
 
     fun materials(group: GroupId, plant: PlantId): List<StockMaterial> = materials.list(group, plant)
 }

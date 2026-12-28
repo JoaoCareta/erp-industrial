@@ -316,7 +316,10 @@ test("depois de registrar a estimativa, a conferência do intermediário deixa d
     output: { materialId: "mdf", materialCode: "PL-MDF", materialName: "Placa", unitId: "pl", unitCode: "PL" },
   };
   const valuation = () => ({
-    ...{ estimateSource: estimated ? "Ficha do subproduto V1" : null, estimatedUnitCost: estimated ? "42.88" : null },
+    ...{
+      estimateSource: estimated ? "Ficha do produto intermediário V1" : null,
+      estimatedUnitCost: estimated ? "42.88" : null,
+    },
     ...{ provisionalValue: "0.00", received: 0, lost: 0, finalTotal: null, finalUnitCost: null, adjustment: "0.00" },
     ...{ remainingQuantity: "0", remainingValue: "0.00", lossValue: "0.00", consumptions: [] },
   });
@@ -340,9 +343,9 @@ test("depois de registrar a estimativa, a conferência do intermediário deixa d
   await click(/Carrinho de madeira/);
   expect(await screen.findByText(warning)).toBeTruthy();
   await enter("Custo provisório por unidade (R$)", "42,88");
-  await enter("Origem da estimativa", "Ficha do subproduto V1");
+  await enter("Origem da estimativa", "Ficha do produto intermediário V1");
   await click("Registrar estimativa");
-  await screen.findByText("Ficha do subproduto V1");
+  await screen.findByText("Ficha do produto intermediário V1");
   await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
   await settled();
 });

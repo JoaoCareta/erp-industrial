@@ -26,8 +26,8 @@ class ItemCostService(
 ) {
     /**
      * O custo da última ficha publicada de [item] ou, com [draft], o do rascunho salvo, conferido com os cadastros de agora.
-     * O subproduto com ficha publicada entre os insumos, do subproduto ou da peça, entra pelo custo calculado dele, que soma os
-     * níveis de baixo (ADR 0027); no kit, cada peça entra pela ficha congelada na versão, sobre os subprodutos dela
+     * O produto intermediário com ficha publicada entre os insumos, do produto intermediário ou da peça, entra pelo custo calculado dele, que soma os
+     * níveis de baixo (ADR 0027); no kit, cada peça entra pela ficha congelada na versão, sobre os produtos intermediários dela
      * ([CostRollup.of]). Quem não vê custos ([visible]) recebe nulo, sem leitura de ficha nem de preço.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -51,7 +51,7 @@ class ItemCostService(
 
     /**
      * Os preços dos insumos das fichas [sheets] e das peças congeladas nelas, numa leitura, as taxas da fábrica e o custo calculado
-     * dos subprodutos que elas alcançam (ADR 0027).
+     * dos produtos intermediários que elas alcançam (ADR 0027).
      */
     private fun basis(group: GroupId, plant: PlantId, method: PriceMethod, sheets: List<ItemComposition>): Basis {
         val frozen = sheets.flatMap { it.parts }
@@ -65,7 +65,7 @@ class ItemCostService(
     private class Basis(val prices: Map<UUID, UnitCost>, val rates: Map<String, BigDecimal>, val calculated: List<CalculatedCost>)
 
     /**
-     * O custo calculado, com a precisão cheia, de cada subproduto com ficha publicada entre [items], que a simulação do kit
+     * O custo calculado, com a precisão cheia, de cada produto intermediário com ficha publicada entre [items], que a simulação do kit
      * usa no lugar do preço de Compras, com os níveis de baixo somados; os demais ficam de fora. Os preços dos insumos de todas
      * as fichas vêm numa leitura só.
      */

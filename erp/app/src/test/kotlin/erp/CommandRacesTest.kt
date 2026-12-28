@@ -6,6 +6,8 @@ import erp.engineering.application.CatalogService
 import erp.engineering.application.PartSheetService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.BundleLine
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartInput
@@ -13,8 +15,6 @@ import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
@@ -207,34 +207,35 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
     }
 
-    /** Composição, 2.2: a ficha do subproduto corre como a do produto, e a trava do catálogo barra excluir o insumo citado. */
+    /** Composição, 2.2: a ficha do produto intermediário corre como a do produto, e a trava do catálogo barra excluir o insumo citado. */
     @Test
     @Tag("concurrency")
     @Races(
-        "POST /api/units/{plant}/subproducts/{subproduct}/drafts",
-        "PUT /api/units/{plant}/subproducts/{subproduct}/drafts/{id}",
-        "POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication",
-        "DELETE /api/units/{plant}/subproducts/{subproduct}/drafts/{id}",
+        "POST /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts",
+        "PUT /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}",
+        "POST /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}/publication",
+        "DELETE /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}",
     )
-    fun subproductDraftsRaceWithoutLosingAnEditOrARawMaterial() {
+    fun intermediateProductDraftsRaceWithoutLosingAnEditOrARawMaterial() {
         db.update("insert into sector(plant_id,id,name) values(?,'pintura','Pintura')", plant)
         val family = item(Kind.CATEGORY, "Madeira")
         val (raw, paint) = listOf("Placa crua", "Tinta").map { item(Kind.MATERIAL, it, family, unit) }
-        val input = ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isSubproduct = true)
-        val subproduct = "$unitPath/subproducts/${catalog.save(GroupId(group), Kind.MATERIAL, input, null).id}"
-        val drafts = "$subproduct/drafts"
-        fun sheet(minutes: Int, vararg inputs: UUID) = SubproductSheet(
-            inputs.map { SubproductMaterial(it, unit, BigDecimal.ONE) },
+        val input =
+            ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isIntermediateProduct = true)
+        val intermediateProduct = "$unitPath/intermediate-products/${catalog.save(GroupId(group), Kind.MATERIAL, input, null).id}"
+        val drafts = "$intermediateProduct/drafts"
+        fun sheet(minutes: Int, vararg inputs: UUID) = IntermediateProductSheet(
+            inputs.map { IntermediateProductMaterial(it, unit, BigDecimal.ONE) },
             listOf(RouteStep("Pintura")),
             mapOf("Pintura" to minutes.toBigDecimal()),
         )
         assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1, raw))))
-        val kept = get("$subproduct/draft")["draft"]["id"].stringValue()
+        val kept = get("$intermediateProduct/draft")["draft"]["id"].stringValue()
         val edits = listOf(2, 3).map { putting("$drafts/$kept", mapOf("revision" to 1, "sheet" to sheet(it, raw))) }
         assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
         assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
-        val dropped = get("$subproduct/draft")["draft"]["id"].stringValue()
+        val dropped = get("$intermediateProduct/draft")["draft"]["id"].stringValue()
         assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
         // Sem a trava, o rascunho leria a tinta antes de a exclusão gravar, e os dois passariam (200 e 204).
         val outcome = race(posting(drafts, sheet(1, raw, paint)), deleting("$unitPath/catalog/material/$paint"))
@@ -247,17 +248,18 @@ class CommandRacesTest @Autowired constructor(
      */
     @Test
     @Tag("concurrency")
-    @Races("POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication")
+    @Races("POST /api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}/publication")
     fun twoPublicationsNeverCloseACycle() {
         db.update("insert into sector(plant_id,id,name) values(?,'pintura','Pintura')", plant)
         val family = item(Kind.CATEGORY, "Madeira")
         val (white, green) = listOf("Placa branca", "Placa verde").map {
-            val input = ItemInput(UUID.randomUUID().toString(), it, categoryId = family, unitId = unit, isSubproduct = true)
+            val input = ItemInput(UUID.randomUUID().toString(), it, categoryId = family, unitId = unit, isIntermediateProduct = true)
             catalog.save(GroupId(group), Kind.MATERIAL, input, null).id
         }
-        val publications = listOf(white to green, green to white).map { (subproduct, input) ->
-            val drafts = "$unitPath/subproducts/$subproduct"
-            val sheet = SubproductSheet(listOf(SubproductMaterial(input, unit, BigDecimal.ONE)), listOf(RouteStep("Pintura")))
+        val publications = listOf(white to green, green to white).map { (intermediateProduct, input) ->
+            val drafts = "$unitPath/intermediate-products/$intermediateProduct"
+            val sheet =
+                IntermediateProductSheet(listOf(IntermediateProductMaterial(input, unit, BigDecimal.ONE)), listOf(RouteStep("Pintura")))
             assertEquals(200, race(posting("$drafts/drafts", sheet)).single())
             val draft = get("$drafts/draft")["draft"]["id"].stringValue()
             posting("$drafts/drafts/$draft/publication", mapOf("revision" to 1))
@@ -266,7 +268,7 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(1, count("select count(*) from publication where product_id in (?,?)", white, green))
     }
 
-    /** Composição, 3.2: a ficha da peça corre como a do subproduto, e a trava do catálogo barra excluir o insumo citado. */
+    /** Composição, 3.2: a ficha da peça corre como a do produto intermediário, e a trava do catálogo barra excluir o insumo citado. */
     @Test
     @Tag("concurrency")
     @Races(
@@ -331,7 +333,7 @@ class CommandRacesTest @Autowired constructor(
     @Tag("concurrency")
     @Races(
         "DELETE /api/units/{plant}/products/{product}/versions/{version}",
-        "DELETE /api/units/{plant}/subproducts/{subproduct}/versions/{version}",
+        "DELETE /api/units/{plant}/intermediate-products/{intermediateProduct}/versions/{version}",
         "DELETE /api/units/{plant}/parts/{part}/versions/{version}",
     )
     fun aVersionLeavesOnceAndNeverFromUnderANewOrder() {
@@ -339,10 +341,10 @@ class CommandRacesTest @Autowired constructor(
         val painted = catalog.save(
             GroupId(group),
             Kind.MATERIAL,
-            ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isSubproduct = true),
+            ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isIntermediateProduct = true),
             null,
         ).id
-        val own = listOf("products" to product, "subproducts" to painted, "parts" to wheel)
+        val own = listOf("products" to product, "intermediate-products" to painted, "parts" to wheel)
         for ((path, owner) in own) {
             val draft = UUID.randomUUID()
             db.update("insert into draft(id,product_id,revision,body) values(?,?,1,'{}')", draft, owner)

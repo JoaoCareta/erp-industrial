@@ -23,8 +23,8 @@ enum class Kind(override val key: String, val label: String) : Keyed {
 
     override fun toString() = key
 
-    /** Somente matérias-primas têm classificação de subproduto: nos demais cadastros, a coluna gravada não vale. */
-    fun subproduct(stored: Boolean): Boolean? = stored.takeIf { this == MATERIAL }
+    /** Somente matérias-primas têm classificação de produto intermediário: nos demais cadastros, a coluna gravada não vale. */
+    fun intermediateProduct(stored: Boolean): Boolean? = stored.takeIf { this == MATERIAL }
 
     /** Somente produtos são marcados como kit (ADR 0028): nos demais cadastros, a coluna gravada não vale. */
     fun bundle(stored: Boolean): Boolean? = stored.takeIf { this == PRODUCT }
@@ -42,7 +42,7 @@ data class ItemInput(
     val categoryId: UUID? = null,
     val unitId: UUID? = null,
     /** Somente matérias-primas têm classificação; nulo nos demais cadastros e, numa edição, mantém a classificação gravada. */
-    val isSubproduct: Boolean? = null,
+    val isIntermediateProduct: Boolean? = null,
     /**
      * Produto marcado como kit (ADR 0028); nulo nos demais cadastros e, numa edição, mantém a marca gravada. Fora do corpo
      * quando nulo, para as versões publicadas antes do kit continuarem iguais.
@@ -58,7 +58,7 @@ data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
 
 /**
  * Regras de um cadastro: código e descrição obrigatórios e com teto, dimensão para unidades,
- * vínculo com categoria e unidade ativas e classificação de subproduto somente para matérias-primas.
+ * vínculo com categoria e unidade ativas e classificação de produto intermediário somente para matérias-primas.
  * A unicidade do código ignora caixa e acento (coluna `code_key`).
  */
 object CatalogRules {
@@ -80,7 +80,9 @@ object CatalogRules {
             "Informe código de até $CODE_MAX caracteres e descrição de até ${Limits.NAME}"
         }
         ensure(clean.dimension.length <= DIMENSION_MAX) { "Informe a dimensão com até $DIMENSION_MAX caracteres" }
-        ensure(kind == Kind.MATERIAL || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }
+        ensure(kind == Kind.MATERIAL || input.isIntermediateProduct != true) {
+            "Somente materiais podem ser classificados como produtos intermediários"
+        }
         ensure(kind == Kind.PRODUCT || input.isBundle != true) { "Somente produtos podem ser kits" }
         if (kind == Kind.UNIT) ensure(clean.dimension.isNotEmpty()) { "Informe a dimensão" }
         if (kind == Kind.MATERIAL) {
@@ -140,7 +142,7 @@ data class Draft(val id: UUID, val revision: Int, val sheet: Sheet) {
     fun requireRevision(expected: Int) = requireRevision(revision, expected)
 }
 
-/** Rascunho da ficha de um subproduto ou de uma peça ([sheet]), com a mesma revisão do rascunho da ficha do produto. */
+/** Rascunho da ficha de um produto intermediário ou de uma peça ([sheet]), com a mesma revisão do rascunho da ficha do produto. */
 data class ItemDraft<S>(val id: UUID, val revision: Int, val sheet: S) {
     fun edit(expectedRevision: Int, published: Boolean, next: S): ItemDraft<S> {
         requireChangeable(expectedRevision, published)

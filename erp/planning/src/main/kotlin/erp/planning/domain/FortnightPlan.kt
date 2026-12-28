@@ -19,8 +19,8 @@ import java.util.UUID
 
 /**
  * O que a análise da quinzena lê: as vendas e as saídas da janela, a última ficha de cada produto e kit ([sheets], sem a de
- * subproduto), a última de cada peça e subproduto ([compositions]), o cadastro de materiais da fábrica e quais são
- * subproduto, o livre de cada item (material, peça e acabado) e o que já está em produção.
+ * produto intermediário), a última de cada peça e produto intermediário ([compositions]), o cadastro de materiais da fábrica e quais são
+ * produto intermediário, o livre de cada item (material, peça e acabado) e o que já está em produção.
  */
 internal data class FortnightInput(
     val window: Window,
@@ -30,7 +30,7 @@ internal data class FortnightInput(
     val sheets: List<ProductionSheet>,
     val compositions: Map<UUID, ItemComposition>,
     val materials: List<StockMaterial>,
-    val subproducts: Set<UUID>,
+    val intermediateProducts: Set<UUID>,
     val free: Map<UUID, Quantity>,
     val inProduction: Map<UUID, Quantity>,
 )
@@ -59,7 +59,7 @@ internal class FortnightPlan(private val input: FortnightInput) {
     private val parts = products.flatMap { sheet -> sheet.pieces.mapNotNull { it.partId } }.toSet()
     private val bundled = current.flatMap { sheet -> sheet.bundleLines.map { it.productId } }.toSet() -
         current.map { it.product.productId }.toSet()
-    private val raw = input.materials.map { it.id }.filter { it !in input.subproducts }
+    private val raw = input.materials.map { it.id }.filter { it !in input.intermediateProducts }
     private val names = input.names()
     private val units = input.materials.associate { it.id to it.unitCode }
     private val lines = current.associate { sheet ->
@@ -77,7 +77,7 @@ internal class FortnightPlan(private val input: FortnightInput) {
             today,
             next,
             area(raw, sale = false),
-            area(input.subproducts, sale = false),
+            area(input.intermediateProducts, sale = false),
             area(parts, sale = false),
             area(products.map { it.product.productId } + bundled, sale = true),
             area(bundles, sale = true),
@@ -86,7 +86,7 @@ internal class FortnightPlan(private val input: FortnightInput) {
 
     private fun nodes(): List<Node> = current.map { node(it.product.productId, it.inputs(), sale = true) } +
         bundled.map { node(it, emptyMap(), sale = true) } +
-        (parts + input.subproducts).map { node(it, input.compositions[it].inputs(), sale = false) } +
+        (parts + input.intermediateProducts).map { node(it, input.compositions[it].inputs(), sale = false) } +
         raw.map { node(it, emptyMap(), sale = false, whole = false) }
 
     private fun node(id: UUID, inputs: Map<UUID, Quantity>, sale: Boolean, whole: Boolean = true) =
@@ -101,7 +101,7 @@ internal class FortnightPlan(private val input: FortnightInput) {
     private fun area(ids: Collection<UUID>, sale: Boolean): List<FortnightItem> =
         ids.mapNotNull { item(it, sale) }.filter { it.total > Quantity.ZERO || it.demand > Quantity.ZERO }.sortedWith(ACTION_FIRST)
 
-    /** Em produção só existe no kit, no produto e no subproduto: a peça é feita dentro da OS do produto. */
+    /** Em produção só existe no kit, no produto e no produto intermediário: a peça é feita dentro da OS do produto. */
     private fun item(id: UUID, sale: Boolean): FortnightItem? {
         val need = needs.getValue(id)
         val trend = trend(series(id, sale))
@@ -115,7 +115,7 @@ internal class FortnightPlan(private val input: FortnightInput) {
             if (sale) units(trend.forecast) else null,
             need.demand,
             freeOf(id),
-            if (sale || id in input.subproducts) input.inProduction[id] ?: Quantity.ZERO else null,
+            if (sale || id in input.intermediateProducts) input.inProduction[id] ?: Quantity.ZERO else null,
             need.suggestion,
             need.sources.map { (source, quantity) -> Source(source, names[source].orEmpty(), quantity) }.sortedWith(BY_NAME),
             lines[id].orEmpty(),
@@ -145,7 +145,7 @@ private fun FortnightInput.names(): Map<UUID, String> {
     return names
 }
 
-/** A peça e o subproduto levam os insumos da última ficha deles; sem ficha, nada. */
+/** A peça e o produto intermediário levam os insumos da última ficha deles; sem ficha, nada. */
 private fun ItemComposition?.inputs(): Map<UUID, Quantity> = this?.inputs.orEmpty().associate { it.materialId to it.perUnit }
 
 /**

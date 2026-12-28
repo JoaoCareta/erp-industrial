@@ -23,7 +23,7 @@ import java.util.UUID
 
 /**
  * Composição, 4.4: o custo do kit sobe o último nível. Cada peça entra pelo custo calculado da ficha congelada na versão, com
- * a precisão cheia, e o item direto pelo preço em uso (ou pelo custo calculado, se for subproduto). Só a saída arredonda.
+ * a precisão cheia, e o item direto pelo preço em uso (ou pelo custo calculado, se for produto intermediário). Só a saída arredonda.
  */
 @Tag("unit")
 class KitCostTest {
@@ -61,12 +61,12 @@ class KitCostTest {
         carton.materialId to UnitCost.of("2".toBigDecimal()),
     )
 
-    /** O custo do kit como o ItemCostService o monta: o subproduto, as peças sobre ele e o kit sobre as peças. */
+    /** O custo do kit como o ItemCostService o monta: o produto intermediário, as peças sobre ele e o kit sobre as peças. */
     private fun cost(kit: ItemComposition, paintPrice: String, rates: Map<String, BigDecimal> = emptyMap()) =
         prices(paintPrice).let { priced ->
-            val subproduct = listOf(CostRollup.calculated(painted, priced, rates))
-            val parts = kit.parts.map { CostRollup.calculated(it, priced, rates, subproduct) }
-            CostRollup.of(kit, PriceMethod.LAST, priced, rates, subproduct + parts)
+            val intermediateProduct = listOf(CostRollup.calculated(painted, priced, rates))
+            val parts = kit.parts.map { CostRollup.calculated(it, priced, rates, intermediateProduct) }
+            CostRollup.of(kit, PriceMethod.LAST, priced, rates, intermediateProduct + parts)
         }
 
     /** A simulação da mesma versão: os materiais e os minutos do kit, com a precisão cheia, a [rate] R$/hora em cada etapa. */

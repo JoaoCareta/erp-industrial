@@ -3,16 +3,16 @@ package erp.engineering.application
 import erp.access.api.AccountNames
 import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
+import erp.engineering.domain.IntermediateProductSheet
+import erp.engineering.domain.IntermediateProductSnapshot
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.Removal
 import erp.engineering.domain.Routing
-import erp.engineering.domain.SubproductSheet
-import erp.engineering.domain.SubproductSnapshot
+import erp.engineering.domain.asIntermediateProduct
 import erp.engineering.domain.asPart
-import erp.engineering.domain.asSubproduct
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
@@ -117,30 +117,30 @@ abstract class ItemSheetService<S, P>(
     }
 }
 
-/** Ficha do subproduto: só o material classificado como subproduto, feito de matérias-primas e de outros subprodutos (ADR 0027). */
+/** Ficha do produto intermediário: só o material classificado como produto intermediário, feito de matérias-primas e de outros produtos intermediários (ADR 0027). */
 @Service
-class SubproductSheetService(
+class IntermediateProductSheetService(
     sheets: SheetRepository,
-    subproducts: SubproductSheetRepository,
+    intermediateProducts: IntermediateProductSheetRepository,
     private val catalog: CatalogService,
     private val composition: SheetComposition,
     accounts: AccountNames,
     events: ApplicationEventPublisher,
     sectors: PlantSectors,
-) : ItemSheetService<SubproductSheet, SubproductSnapshot>(sheets, subproducts, accounts, events, sectors) {
-    override fun steps(sheet: SubproductSheet) = sheet.steps
+) : ItemSheetService<IntermediateProductSheet, IntermediateProductSnapshot>(sheets, intermediateProducts, accounts, events, sectors) {
+    override fun steps(sheet: IntermediateProductSheet) = sheet.steps
 
-    override fun owner(group: GroupId, id: UUID): Item = catalog.found(group, setOf(id))[id].asSubproduct()
+    override fun owner(group: GroupId, id: UUID): Item = catalog.found(group, setOf(id))[id].asIntermediateProduct()
 
-    override fun snapshot(group: GroupId, owner: UUID, sheet: SubproductSheet): SubproductSnapshot {
+    override fun snapshot(group: GroupId, owner: UUID, sheet: IntermediateProductSheet): IntermediateProductSnapshot {
         val found = catalog.cited(group, sheet.references() + owner)
-        return SubproductSnapshot.of(found[owner].asSubproduct(), sheet, found)
+        return IntermediateProductSnapshot.of(found[owner].asIntermediateProduct(), sheet, found)
     }
 
-    override fun requireComposable(group: GroupId, owner: UUID, sheet: SubproductSheet) = composition.require(group, owner, sheet)
+    override fun requireComposable(group: GroupId, owner: UUID, sheet: IntermediateProductSheet) = composition.require(group, owner, sheet)
 }
 
-/** Ficha da peça (composição, decisão 1): só o cadastro de peça, com matérias-primas e subprodutos como insumos. */
+/** Ficha da peça (composição, decisão 1): só o cadastro de peça, com matérias-primas e produtos intermediários como insumos. */
 @Service
 class PartSheetService(
     sheets: SheetRepository,

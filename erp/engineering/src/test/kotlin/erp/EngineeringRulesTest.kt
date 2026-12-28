@@ -82,11 +82,16 @@ class EngineeringRulesTest {
         assertEquals("Código já cadastrado", assertThrows<DomainError.Conflict> { CatalogRules.requireUniqueCode(written = false) }.message)
     }
 
-    /** Volta ao 10/10, 4.10: só a matéria-prima tem classificação de subproduto; a coluna dos demais é ignorada. */
-    @Test fun onlyAMaterialCarriesTheSubproductFlag() {
-        assertEquals(true, Kind.MATERIAL.subproduct(true))
-        assertEquals(false, Kind.MATERIAL.subproduct(false))
-        assertEquals(listOf(null, null, null, null), listOf(Kind.CATEGORY, Kind.UNIT, Kind.PRODUCT, Kind.PART).map { it.subproduct(true) })
+    /** Volta ao 10/10, 4.10: só a matéria-prima tem classificação de produto intermediário; a coluna dos demais é ignorada. */
+    @Test fun onlyAMaterialCarriesTheIntermediateProductFlag() {
+        assertEquals(true, Kind.MATERIAL.intermediateProduct(true))
+        assertEquals(false, Kind.MATERIAL.intermediateProduct(false))
+        assertEquals(
+            listOf(null, null, null, null),
+            listOf(Kind.CATEGORY, Kind.UNIT, Kind.PRODUCT, Kind.PART).map {
+                it.intermediateProduct(true)
+            },
+        )
     }
 
     /** Volta ao 10/10, 4.6: material com estoque lançado não troca de unidade; os novos e os demais cadastros não têm a trava. */
@@ -225,10 +230,10 @@ class EngineeringRulesTest {
         CatalogRules.validate(Kind.MATERIAL, material.value, ::lookup)
         CatalogRules.validate(Kind.UNIT, unit.value, ::lookup)
         CatalogRules.validate(Kind.PRODUCT, product.value, ::lookup)
-        CatalogRules.validate(Kind.MATERIAL, material.value.copy(isSubproduct = true), ::lookup)
+        CatalogRules.validate(Kind.MATERIAL, material.value.copy(isIntermediateProduct = true), ::lookup)
         invalid { CatalogRules.validate(Kind.PART, ItemInput(" ", "Peça"), ::lookup) }
         invalid { CatalogRules.validate(Kind.PART, ItemInput("P", " "), ::lookup) }
-        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", isSubproduct = true), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", isIntermediateProduct = true), ::lookup) }
         invalid { CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade"), ::lookup) }
         invalid { CatalogRules.validate(Kind.MATERIAL, material.value.copy(categoryId = null), ::lookup) }
         invalid { CatalogRules.validate(Kind.MATERIAL, material.value.copy(unitId = null), ::lookup) }

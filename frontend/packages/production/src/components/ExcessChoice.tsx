@@ -9,8 +9,8 @@ type Props = {
   last: boolean;
   /** O nome da etapa seguinte, quando o setor a vê. */
   next: string | null;
-  /** OS de subproduto: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
-  subproduct: boolean;
+  /** OS de produto intermediário: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
+  intermediateProduct: boolean;
   choice: ExcessTo | null;
   /** O apontamento foi enviado sem o destino. */
   refused: boolean;
@@ -19,9 +19,9 @@ type Props = {
 
 /**
  * O destino do excedente do apontamento (estoque de peças): fora da última etapa, segue para a próxima ou vai para o estoque
- * daquela etapa; na última, entra pronto. A OS de subproduto não tem estoque pela metade: no meio do roteiro ele só segue.
+ * daquela etapa; na última, entra pronto. A OS de produto intermediário não tem estoque pela metade: no meio do roteiro ele só segue.
  */
-export function ExcessChoice({ excess, last, next, subproduct, choice, refused, choose }: Readonly<Props>) {
+export function ExcessChoice({ excess, last, next, intermediateProduct, choice, refused, choose }: Readonly<Props>) {
   const errorId = useId();
   if (!excess) return null;
   const refusal = refused ? "Escolha se o excedente segue para a próxima etapa ou vai para o estoque." : undefined;
@@ -30,11 +30,14 @@ export function ExcessChoice({ excess, last, next, subproduct, choice, refused, 
     return (
       <p>
         {pieces +
-          (subproduct ? " entra no estoque do subproduto pela conferência." : " vai para o estoque como peça pronta.")}
+          (intermediateProduct
+            ? " entra no estoque do produto intermediário pela conferência."
+            : " vai para o estoque como peça pronta.")}
       </p>
     );
   const following = next ?? "a próxima etapa";
-  if (subproduct) return <p>{pieces + " segue para " + following + ": o do subproduto só vai ao estoque pronto."}</p>;
+  if (intermediateProduct)
+    return <p>{pieces + " segue para " + following + ": o do produto intermediário só vai ao estoque pronto."}</p>;
   return (
     <fieldset className="excess-choice" role="radiogroup" {...refusedField(errorId, refusal)}>
       <legend>{pieces} segue para a próxima etapa ou vai para o estoque?</legend>

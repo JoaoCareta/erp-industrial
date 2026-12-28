@@ -8,7 +8,7 @@ import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /**
  * `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. `steps`: as etapas da peça
- * na OS, uma das quais o terceiro faz (Dia na fábrica, R1-07). `kits`: a OS produz kits; a de subproduto não, e só manda
+ * na OS, uma das quais o terceiro faz (Dia na fábrica, R1-07). `kits`: a OS produz kits; a de produto intermediário não, e só manda
  * peças (A1-42). `productSteps`: as etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual).
  */
 export type SourceOrder = {
@@ -103,7 +103,7 @@ export function sheetOfOrder(order: Pick<components["schemas"]["ProductionOrder"
   return routes.engineeringSheet(order.bundleLines?.length ? "bundle" : "product", order.productId);
 }
 
-/** As OS com peça sem vínculo com o cadastro. A de subproduto fica de fora: a ficha dele não tem esse vínculo (achado 10). */
+/** As OS com peça sem vínculo com o cadastro. A de produto intermediário fica de fora: a ficha dele não tem esse vínculo (achado 10). */
 export const unlinkedOrders = (orders: SourceOrder[]) =>
   orders.filter((o) => o.kits && o.pieces.some((p) => !p.registered));
 

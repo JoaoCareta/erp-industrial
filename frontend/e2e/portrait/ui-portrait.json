@@ -29,7 +29,7 @@
           "Produto",
           "Serviços de terceiros",
           "Situação atual",
-          "Subproduto",
+          "Produto intermediário",
           "Tendência e sugestão da quinzena",
           "Valor das vendas expedidas",
           "Valor liberado a terceiros"
@@ -78,7 +78,7 @@
           "Matéria-prima",
           "Peças",
           "Produtos",
-          "Subprodutos"
+          "Produtos intermediários"
         ],
         "columns": [],
         "fields": []
@@ -92,7 +92,7 @@
           "Matéria-prima",
           "Peças",
           "Produtos",
-          "Subprodutos"
+          "Produtos intermediários"
         ],
         "columns": [],
         "fields": []
@@ -106,7 +106,7 @@
           "Planejamento",
           "Produto",
           "Reposição de matéria-prima",
-          "Subproduto",
+          "Produto intermediário",
           "Tendência e sugestão da quinzena"
         ],
         "buttons": [
@@ -203,7 +203,7 @@
           "Peça",
           "Prévia de materiais",
           "Produto",
-          "Subproduto"
+          "Produto intermediário"
         ],
         "columns": [],
         "fields": [
@@ -382,7 +382,7 @@
           "Peça",
           "Prévia de materiais",
           "Produto",
-          "Subproduto"
+          "Produto intermediário"
         ],
         "columns": [],
         "fields": [

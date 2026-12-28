@@ -65,7 +65,7 @@ function StartEditing({ state, convert }: Readonly<{ state: State; convert: () =
 
 /**
  * A versão consultada: o cabeçalho com o custo e os botões de editar, a composição e o calculado do produto que vem das
- * fichas das peças congeladas nela; a mais recente mostra também o custo do produto, como a peça e o subproduto publicados. A
+ * fichas das peças congeladas nela; a mais recente mostra também o custo do produto, como a peça e o produto intermediário publicados. A
  * exclusão da versão fica no fim, longe do editar.
  */
 function PublishedKit({ state, view, convert }: Readonly<{ state: State; view: Snapshot; convert: () => void }>) {

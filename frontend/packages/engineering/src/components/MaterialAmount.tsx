@@ -3,20 +3,20 @@ import { pluralOf } from "@erp/shared/domain/plural";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { eachText, type Words } from "../domain/cycle";
 import { PER_CYCLE_MAX } from "../domain/sheet";
-import type { SubproductLine } from "../domain/subproduct";
+import type { IntermediateProductLine } from "../domain/intermediateProduct";
 import { AmountChoice, QuantityField } from "./InputAmount";
 import { Refusable } from "./Refusable";
 
 type Props = {
-  line: SubproductLine;
+  line: IntermediateProductLine;
   unit: string | undefined;
-  /** A unidade do subproduto em palavras: `placa`, `placas`. */
+  /** A unidade do produto intermediário em palavras: `placa`, `placas`. */
   words: Words;
-  replace: (line: SubproductLine) => void;
+  replace: (line: IntermediateProductLine) => void;
 };
 
 /**
- * Quanto do insumo vai em cada unidade do subproduto: a quantidade ou o rendimento ("1 GL rende 270 placas"), com a conta
+ * Quanto do insumo vai em cada unidade do produto intermediário: a quantidade ou o rendimento ("1 GL rende 270 placas"), com a conta
  * ao lado. Sem o "sai de" do insumo da peça: a OS leva a fração exata, e não o galão inteiro.
  */
 export function MaterialAmount({ line, unit, words, replace }: Readonly<Props>) {

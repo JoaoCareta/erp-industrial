@@ -97,8 +97,8 @@ export const convertProduct = (api: ApiClient, product: string, request: ReturnT
 /** O custo calculado da última versão publicada do item, pela média ponderada. */
 export const itemCostPath = (item: string) => urlPath("costs", "items", item) + "?method=average";
 
-/** Cadastro com ficha própria que não é produto: o subproduto e a peça, com as mesmas rotas de rascunho e versões. */
-export type SheetOwner = "subproducts" | "parts";
+/** Cadastro com ficha própria que não é produto: o produto intermediário e a peça, com as mesmas rotas de rascunho e versões. */
+export type SheetOwner = "intermediate-products" | "parts";
 
 /** Exclui a versão publicada da ficha, só para administrador; as OS criadas com ela continuam (ADR 0020). */
 export async function removeVersion(

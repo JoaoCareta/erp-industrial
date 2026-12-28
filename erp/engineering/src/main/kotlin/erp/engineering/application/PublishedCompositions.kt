@@ -5,12 +5,12 @@ import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
 import erp.engineering.api.ProductionCatalog
+import erp.engineering.domain.IntermediateProductSnapshot
 import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialNames
 import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
-import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
@@ -20,30 +20,30 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * A composição publicada para Custos: a última ficha de cada subproduto e de cada peça, com os nomes e as unidades da
- * publicação, por unidade do subproduto e por peça. O insumo com rendimento vira a fração de uma peça (1/33), cheia, para a conta.
+ * A composição publicada para Custos: a última ficha de cada produto intermediário e de cada peça, com os nomes e as unidades da
+ * publicação, por unidade do produto intermediário e por peça. O insumo com rendimento vira a fração de uma peça (1/33), cheia, para a conta.
  * O kit vem da versão do produto, com a ficha de cada peça congelada nela.
  */
 @Service
 class PublishedCompositions(
-    private val subproducts: SubproductSheetRepository,
+    private val intermediateProducts: IntermediateProductSheetRepository,
     private val parts: PartSheetRepository,
-    private val subproductSheets: SubproductSheetService,
+    private val intermediateProductSheets: IntermediateProductSheetService,
     private val partSheets: PartSheetService,
     private val kits: KitCompositions,
     private val catalog: CatalogService,
     private val sheets: ProductionCatalog,
 ) : CompositionCatalog {
     override fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition> =
-        subproducts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) } +
+        intermediateProducts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) } +
             parts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) }
 
     override fun nested(group: GroupId, items: Set<UUID>): List<ItemComposition> =
-        subproducts.nested(group, items).map { it.snapshot.composition(it.product, it.version) }
+        intermediateProducts.nested(group, items).map { it.snapshot.composition(it.product, it.version) }
 
     /**
-     * Sem rascunho, a última ficha publicada do subproduto, da peça ou do produto. O rascunho do produto e o da peça são lidos
-     * nas fichas deles; o de qualquer outro cadastro, na do subproduto, que recusa o que não é.
+     * Sem rascunho, a última ficha publicada do produto intermediário, da peça ou do produto. O rascunho do produto e o da peça são lidos
+     * nas fichas deles; o de qualquer outro cadastro, na do produto intermediário, que recusa o que não é.
      */
     override fun composition(group: GroupId, item: UUID, draft: UUID?): ItemComposition =
         if (draft != null) drafted(group, item, draft) else compositions(group, setOf(item))[item] ?: kits.latest(group, item)
@@ -54,7 +54,7 @@ class PublishedCompositions(
         return if (kind == Kind.PART) {
             partSheets.draftSnapshot(group, item, draft).composition(item, null)
         } else {
-            subproductSheets.draftSnapshot(group, item, draft).composition(item, null)
+            intermediateProductSheets.draftSnapshot(group, item, draft).composition(item, null)
         }
     }
 
@@ -62,7 +62,7 @@ class PublishedCompositions(
 
     override fun stages(group: GroupId): List<String> {
         val kits = sheets.kitSheets(group).distinctBy { it.product.productId }.flatMap { it.steps() }
-        val items = subproducts.latest(group).flatMap { it.snapshot.sheet.steps } + parts.latest(group).flatMap { it.snapshot.sheet.steps }
+        val items = intermediateProducts.latest(group).flatMap { it.snapshot.sheet.steps } + parts.latest(group).flatMap { it.snapshot.sheet.steps }
         return (kits + items.map { it.name }).distinct()
     }
 }
@@ -109,7 +109,7 @@ private fun PublicationSnapshot.kit(item: UUID, version: Int?): ItemComposition 
     return ItemComposition(item, version, perPart + direct, minutes, frozen)
 }
 
-private fun SubproductSnapshot.composition(item: UUID, version: Int?): ItemComposition {
+private fun IntermediateProductSnapshot.composition(item: UUID, version: Int?): ItemComposition {
     val inputs = sheet.materials.zip(materials) { line, names -> input(names, line.materialId, line.unitId, line.consumed()) }
     return ItemComposition(item, version, inputs, sheet.minutesPerUnit().mapValues { Quantity.of(it.value) })
 }

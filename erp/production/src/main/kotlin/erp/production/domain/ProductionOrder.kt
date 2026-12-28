@@ -32,7 +32,7 @@ import java.util.UUID
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long, val lost: Long = 0)
 
 /**
- * Uma OS aberta de um subproduto, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14), com o que
+ * Uma OS aberta de um produto intermediário, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14), com o que
  * ela ainda entrega ([remaining]): a em rascunho, o lote; a liberada, o que resta a conferir (R2-05).
  */
 data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus, val remaining: Int)
@@ -107,10 +107,10 @@ data class ProductionOrder(
     val closesWithCost get() = producesIntermediate && status == OrderStatus.RELEASED
 
     /**
-     * OS de subproduto: produz o próprio subproduto, numa peça sem cadastro. O produto com saída também é de intermediário,
+     * OS de produto intermediário: produz o próprio produto intermediário, numa peça sem cadastro. O produto com saída também é de intermediário,
      * mas a peça dele é cadastrada e o excedente dela segue a rota do kit.
      */
-    val producesSubproduct get() = output?.materialId == productId
+    val producesIntermediateProduct get() = output?.materialId == productId
 
     /** A OS com as [separations] dela. */
     fun withSeparations(separations: List<Separation>) = copy(separations = separations)

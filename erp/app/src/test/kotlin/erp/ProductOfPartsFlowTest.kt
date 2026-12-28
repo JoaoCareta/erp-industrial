@@ -2,15 +2,15 @@ package erp
 
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.application.CatalogService
+import erp.engineering.application.IntermediateProductSheetService
 import erp.engineering.application.PartSheetService
-import erp.engineering.application.SubproductSheetService
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -46,7 +46,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
     val catalog: CatalogService,
-    val subproducts: SubproductSheetService,
+    val intermediateProducts: IntermediateProductSheetService,
     val parts: PartSheetService,
     val production: ProductionCatalog,
 ) {
@@ -56,9 +56,17 @@ class ProductOfPartsFlowTest @Autowired constructor(
     private val code = UUID.randomUUID().toString().take(8)
     private val author = Actor("teste", "Engenharia")
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
-        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        val input =
+            ItemInput(
+                "$name-$code",
+                name,
+                "contagem",
+                categoryId = family?.id,
+                unitId = unit?.id,
+                isIntermediateProduct = intermediateProduct,
+            )
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
@@ -67,7 +75,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
     private val box by lazy { item(Kind.UNIT, "CX") }
     private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
     private val paint by lazy { item(Kind.MATERIAL, "Tinta branca", liter) }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, intermediateProduct = true) }
     private val carton by lazy { item(Kind.MATERIAL, "Caixa", box) }
     private val product by lazy { item(Kind.PRODUCT, "Vila Natalina 2") }
     private val chalet by lazy { item(Kind.PART, "Chalé A Branca") }
@@ -105,31 +113,44 @@ class ProductOfPartsFlowTest @Autowired constructor(
     private fun publication(draft: UUID) = send("$units/products/${product.id}/drafts/$draft/publication", mapOf("revision" to 1))
 
     private fun publishPlan(): Int {
-        val materialsOnly = SubproductSheet(
-            listOf(SubproductMaterial(raw.id, plate.id, "1".toBigDecimal()), SubproductMaterial(paint.id, liter.id, "0.15".toBigDecimal())),
+        val materialsOnly = IntermediateProductSheet(
+            listOf(
+                IntermediateProductMaterial(raw.id, plate.id, "1".toBigDecimal()),
+                IntermediateProductMaterial(paint.id, liter.id, "0.15".toBigDecimal()),
+            ),
             listOf(RouteStep("Pintura")),
         )
-        val sheet = subproducts.create(group, painted.id, materialsOnly)
-        subproducts.publish(group, painted.id, sheet.id, sheet.revision, author, PlantId("eduk"))
+        val sheet = intermediateProducts.create(group, painted.id, materialsOnly)
+        intermediateProducts.publish(group, painted.id, sheet.id, sheet.revision, author, PlantId("eduk"))
         publishPart(chalet, 33)
         publishPart(house, 49)
         return ok(publication(draft(kit()))).intValue()
     }
 
     /**
-     * Revisão 2: Custos lista uma vez cada etapa das fichas vigentes, do kit, da peça e do subproduto, para o R$/hora de cada
-     * uma, também a da peça e a do subproduto que nenhum kit usa, cujo custo calculado depende dela.
+     * Revisão 2: Custos lista uma vez cada etapa das fichas vigentes, do kit, da peça e do produto intermediário, para o R$/hora de cada
+     * uma, também a da peça e a do produto intermediário que nenhum kit usa, cujo custo calculado depende dela.
      */
     @Test fun costsListsTheStagesOfEverySheetInForce() {
         publishPlan()
         val lonePart = item(Kind.PART, "Telhado solto")
         val draft = parts.create(group, lonePart.id, partSheet(10).copy(steps = listOf(RouteStep("Lixa $code", "pintura"))))
         parts.publish(group, lonePart.id, draft.id, draft.revision, author, PlantId("eduk"))
-        val varnished = item(Kind.MATERIAL, "Placa envernizada", plate, subproduct = true)
+        val varnished = item(Kind.MATERIAL, "Placa envernizada", plate, intermediateProduct = true)
         val sheet =
-            SubproductSheet(listOf(SubproductMaterial(raw.id, plate.id, BigDecimal.ONE)), listOf(RouteStep("Verniz $code", "pintura")))
-        val loneSubproduct = subproducts.create(group, varnished.id, sheet)
-        subproducts.publish(group, varnished.id, loneSubproduct.id, loneSubproduct.revision, author, PlantId("eduk"))
+            IntermediateProductSheet(
+                listOf(IntermediateProductMaterial(raw.id, plate.id, BigDecimal.ONE)),
+                listOf(RouteStep("Verniz $code", "pintura")),
+            )
+        val loneIntermediateProduct = intermediateProducts.create(group, varnished.id, sheet)
+        intermediateProducts.publish(
+            group,
+            varnished.id,
+            loneIntermediateProduct.id,
+            loneIntermediateProduct.revision,
+            author,
+            PlantId("eduk"),
+        )
         val stages = read("$units/costs/stages").values().map { it.stringValue() }
         assertTrue(stages.containsAll(listOf("Corte Laser", "Pintura", "Lixa $code", "Verniz $code")), stages.toString())
         assertEquals(stages.distinct(), stages)

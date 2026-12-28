@@ -30,17 +30,17 @@ import java.util.UUID
 
 enum class StockCategory(override val key: String) : Keyed {
     RAW("raw"),
-    SUBPRODUCT("subproduct"),
+    INTERMEDIATE_PRODUCT("intermediateProduct"),
     ;
 
     override fun toString() = key
 }
 
-/** Uma ficha vigente que usa o material: a do subproduto, a da peça ou a do produto (composição, 4.9). */
+/** Uma ficha vigente que usa o material: a do produto intermediário, a da peça ou a do produto (composição, 4.9). */
 data class UsedIn(@get:JsonUnwrapped val item: StockItemReference, val kind: SheetKind)
 
 /**
- * Material com a classificação do estoque, as fichas vigentes que o usam ([usedIn]), na ordem subproduto, peça, produto, e o saldo
+ * Material com a classificação do estoque, as fichas vigentes que o usam ([usedIn]), na ordem produto intermediário, peça, produto, e o saldo
  * de hoje na fábrica ([totals]).
  */
 data class InventoryMaterial(
@@ -53,7 +53,7 @@ data class InventoryMaterial(
 /** Produto da lista do estoque com o saldo dele na fábrica, o mesmo de [InventoryProduct]. */
 data class ListedProduct(@get:JsonUnwrapped val item: StockItemReference, @get:JsonUnwrapped val balance: KitBalance)
 
-data class InventoryProduct(@get:JsonUnwrapped val balance: KitBalance, val subproducts: List<StockItemReference>)
+data class InventoryProduct(@get:JsonUnwrapped val balance: KitBalance, val intermediateProducts: List<StockItemReference>)
 
 /** Leituras do estoque que combinam saldos da fábrica com as fichas vigentes do grupo. */
 @Service
@@ -68,11 +68,11 @@ class StockInventoryService(
     private val windows: MaterialWindows,
 ) {
     fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
-        val intermediate = catalog.subproducts(group)
+        val intermediate = catalog.intermediateProducts(group)
         val byInput = catalog.materialUses(group).groupBy({ it.input.id }) { UsedIn(it.parent, it.sheet) }
         val totals = windows.current(plant)
         return stock.list(group, plant).map { material ->
-            val category = if (material.id in intermediate) StockCategory.SUBPRODUCT else StockCategory.RAW
+            val category = if (material.id in intermediate) StockCategory.INTERMEDIATE_PRODUCT else StockCategory.RAW
             InventoryMaterial(material, category, byInput[material.id].orEmpty(), totals[material.id] ?: MaterialTotals.UNMOVED)
         }
     }
@@ -108,7 +108,7 @@ class StockInventoryService(
 
     fun productBalance(group: GroupId, plant: PlantId, product: UUID): InventoryProduct {
         if (references(group, plant, product).isEmpty()) notFound("Produto ausente")
-        val intermediate = catalog.subproducts(group)
+        val intermediate = catalog.intermediateProducts(group)
         val used = catalog.materialUses(group, product).map { it.input }.filter { it.id in intermediate }
         return InventoryProduct(finished.balance(plant, product), used)
     }

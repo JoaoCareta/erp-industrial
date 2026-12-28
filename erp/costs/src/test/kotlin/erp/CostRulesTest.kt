@@ -94,7 +94,7 @@ class CostRulesTest {
         assertEquals("product=Kit Vila;price=2990 → ", SalesChannels.auditedBasePrice("Kit Vila", 2990, null))
     }
 
-    /** O excedente do subproduto aprovado na conferência é unidade boa: o mesmo total da OS se divide por mais unidades. */
+    /** O excedente do produto intermediário aprovado na conferência é unidade boa: o mesmo total da OS se divide por mais unidades. */
     @Test fun approvedExcessLowersTheFinalUnitCost() {
         val basis = InternalCost(BigDecimal("1.00"), "Ficha", Money.of(BigDecimal("105")))
         assertEquals(reais("1.05"), InternalCost.value(basis, 100, 0, emptyList()).finalUnitCost)

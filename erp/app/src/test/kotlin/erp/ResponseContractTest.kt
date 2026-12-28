@@ -89,7 +89,7 @@ class ResponseContractTest @Autowired constructor(
         val material = catalog.save(
             group,
             Kind.MATERIAL,
-            ItemInput(code, "Placa branca", categoryId = category.id, unitId = unit.id, isSubproduct = true),
+            ItemInput(code, "Placa branca", categoryId = category.id, unitId = unit.id, isIntermediateProduct = true),
             null,
         )
         val product = catalog.save(group, Kind.PRODUCT, ItemInput(code, "Quadro"), null)

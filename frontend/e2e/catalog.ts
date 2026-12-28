@@ -116,7 +116,7 @@ export async function finishRouting(request: APIRequestContext, authorization: s
 /** Na Engenharia, abre a ficha de [name]: a aba do tipo dela, a busca com o mesmo nome e o item da lista. */
 export async function openSheet(
   page: Page,
-  kind: "Produto" | "Kit" | "Subproduto" | "Peça",
+  kind: "Produto" | "Kit" | "Produto intermediário" | "Peça",
   code: string,
   name: string,
 ) {

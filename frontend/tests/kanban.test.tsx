@@ -944,11 +944,11 @@ test("apontar excedente fora da última etapa pergunta se segue ou vai para o es
     { pieceIndex: 0, stepIndex: 0, quantity: 300, consumption: [], excess: 5, excessTo: "next" },
   ]);
   cleanup();
-  // OS de subproduto: no meio do roteiro o excedente só segue, sem a opção do estoque.
-  const subproduct = { ...initial, subproduct: true };
+  // OS de produto intermediário: no meio do roteiro o excedente só segue, sem a opção do estoque.
+  const intermediateProduct = { ...initial, intermediateProduct: true };
   portal((path, method, body) => {
-    if (path === board) return [subproduct];
-    if (path === execution) return subproduct;
+    if (path === board) return [intermediateProduct];
+    if (path === execution) return intermediateProduct;
     bodies.push(sentBody(body));
     return afterCut;
   });
@@ -956,7 +956,9 @@ test("apontar excedente fora da última etapa pergunta se segue ou vai para o es
   await click(cut);
   await change("Peças concluídas", "302");
   expect(
-    await screen.findByText("O excedente de 2 peças segue para Limpeza: o do subproduto só vai ao estoque pronto."),
+    await screen.findByText(
+      "O excedente de 2 peças segue para Limpeza: o do produto intermediário só vai ao estoque pronto.",
+    ),
   ).toBeTruthy();
   expect(screen.queryByRole("radio", { name: "Vai para o estoque" })).toBeNull();
   await click("Registrar apontamento");
@@ -995,17 +997,17 @@ test("na última etapa o excedente vai para o estoque sem perguntar", async () =
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(bodies).toEqual([{ pieceIndex: 0, stepIndex: 1, quantity: 60, consumption: [], excess: 3, excessLost: 1 }]);
   cleanup();
-  const subproduct = { ...atCleaning, subproduct: true };
-  portal((path) => (path === board ? [subproduct] : subproduct));
+  const intermediateProduct = { ...atCleaning, intermediateProduct: true };
+  portal((path) => (path === board ? [intermediateProduct] : intermediateProduct));
   await click("Kanban");
   await click(cleaning);
   await change("Peças concluídas", "62");
   expect(
-    await screen.findByText("O excedente de 2 peças entra no estoque do subproduto pela conferência."),
+    await screen.findByText("O excedente de 2 peças entra no estoque do produto intermediário pela conferência."),
   ).toBeTruthy();
   await change("Peças concluídas", "61");
   expect(
-    await screen.findByText("O excedente de 1 peça entra no estoque do subproduto pela conferência."),
+    await screen.findByText("O excedente de 1 peça entra no estoque do produto intermediário pela conferência."),
   ).toBeTruthy();
 });
 
@@ -1024,7 +1026,11 @@ test("as peças além do saldo da primeira etapa pedem confirmação antes de gr
     planned: [{ ...plates, quantity: "20" }],
     starts: [mine],
   };
-  const plate = { ...initial, subproduct: true, pieces: [{ ...initial.pieces[0], total: "20", steps: [painting] }] };
+  const plate = {
+    ...initial,
+    intermediateProduct: true,
+    pieces: [{ ...initial.pieces[0], total: "20", steps: [painting] }],
+  };
   portal((path, method, body) => {
     if (path === board || path === execution) return path === board ? [plate] : plate;
     bodies.push(sentBody(body));

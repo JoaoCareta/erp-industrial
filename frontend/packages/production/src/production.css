@@ -678,7 +678,7 @@ fieldset.order-confirm {
   }
 }
 
-/* A OS aberta do subproduto na faixa de falta: um link para ela, antes do atalho de criar outra. */
+/* A OS aberta do produto intermediário na faixa de falta: um link para ela, antes do atalho de criar outra. */
 .order-open-link {
   margin-inline-end: 0.75rem;
   padding: 0;

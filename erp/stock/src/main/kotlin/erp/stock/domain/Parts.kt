@@ -88,7 +88,7 @@ data class PartSheets(val uses: Map<UUID, List<PartUse>>, val stages: Map<UUID, 
 
 /**
  * Por peça, onde ela é usada: dos produtos ativos ([active]), como nos insumos das fichas vigentes, só a última versão
- * publicada de cada um ([published]); se ela tem saída (subproduto), o produto fica de fora, e as linhas sem `partId`
+ * publicada de cada um ([published]); se ela tem saída (produto intermediário), o produto fica de fora, e as linhas sem `partId`
  * também. Só os corpos das versões escolhidas são lidos, de uma vez ([read]). Cada lista sai pelo nome do produto. Das
  * mesmas fichas saem as etapas da peça, na ordem dos roteiros, sem a última de cada um: depois dela a peça é pronta.
  */

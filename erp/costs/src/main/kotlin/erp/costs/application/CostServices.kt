@@ -68,7 +68,7 @@ interface StageRateRepository {
 }
 
 /**
- * Simulação de preço de um kit a partir da ficha publicada e do preço em uso de cada matéria-prima em Compras; o subproduto
+ * Simulação de preço de um kit a partir da ficha publicada e do preço em uso de cada matéria-prima em Compras; o produto intermediário
  * com ficha publicada entra pelo custo calculado dela ([ItemCostService.calculated]).
  */
 @Service
@@ -78,12 +78,12 @@ class CostingService(
     private val itemCosts: ItemCostService,
     private val compositions: CompositionCatalog,
 ) {
-    /** Só as fichas de kit: a de subproduto (e a antiga com destino) tem o custo calculado dela (composição, 6.1). */
+    /** Só as fichas de kit: a de produto intermediário (e a antiga com destino) tem o custo calculado dela (composição, 6.1). */
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group).filter { it.outputUnitCode == null }
 
     fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).steps()
 
-    /** As etapas de todas as fichas vigentes (kit, peça e subproduto), para o R$/hora da fábrica ([CompositionCatalog.stages]). */
+    /** As etapas de todas as fichas vigentes (kit, peça e produto intermediário), para o R$/hora da fábrica ([CompositionCatalog.stages]). */
     fun stages(group: GroupId): List<String> = compositions.stages(group)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -96,7 +96,7 @@ class CostingService(
         val method = keyed<PriceMethod>(input.method)?.takeIf { visible.costs }
         val ids = materials.map { it.materialId }.toSet()
         val unitCosts = method?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
-        // O produto do kit (ADR 0028) entra pelo custo calculado da ficha dele, como o subproduto.
+        // O produto do kit (ADR 0028) entra pelo custo calculado da ficha dele, como o produto intermediário.
         val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) + itemCosts.products(group, plant, it, kit) }.orEmpty()
         return CostSimulation.quote(materials, sheet.steps(), minutes, input, unitCosts, visible, calculated)
     }
@@ -132,7 +132,7 @@ class StageRateService(
     }
 }
 
-/** O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o subproduto pelo custo calculado. */
+/** O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o produto intermediário pelo custo calculado. */
 @Service
 class AverageMaterialCosts(private val prices: PurchasePrices, private val itemCosts: ItemCostService) : MaterialCosts {
     override fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> {
@@ -182,7 +182,7 @@ class InternalCostService(
         return scope.group.takeIf { scope.allowsField(Permission.ORDERS_COSTS) } ?: forbidden()
     }
 
-    /** Sem estimativa e com a OS aberta, sugere o custo calculado do material produzido, se ele for subproduto com ficha. */
+    /** Sem estimativa e com a OS aberta, sugere o custo calculado do material produzido, se ele for produto intermediário com ficha. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun read(group: GroupId, plant: PlantId, order: UUID): InternalValuation {
         val view = orders.get(plant, order)

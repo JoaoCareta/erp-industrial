@@ -47,7 +47,7 @@ describe("catálogo", () => {
     expect(kindLabels).toEqual({
       category: "Família do material",
       unit: "Unidade",
-      material: "Material (matéria-prima ou subproduto)",
+      material: "Material (matéria-prima ou produto intermediário)",
       product: "Produto",
       part: "Peça",
     });
@@ -56,37 +56,37 @@ describe("catálogo", () => {
       category: "Família do material",
       unit: "Unidade",
       material: "Matéria-prima",
-      subproduct: "Subproduto",
+      intermediateProduct: "Produto intermediário",
       product: "Produto",
       bundle: "Kit",
       part: "Peça",
     });
-    expect(formKinds).toEqual(["category", "unit", "material", "subproduct", "product", "bundle", "part"]);
+    expect(formKinds).toEqual(["category", "unit", "material", "intermediateProduct", "product", "bundle", "part"]);
     expect(blankValue()).toStrictEqual({ code: "", name: "", active: true, dimension: "" });
     expect(emptyCatalog()).toStrictEqual({ category: [], unit: [], material: [], product: [], part: [] });
-    expect(storedKind("subproduct")).toBe("material");
+    expect(storedKind("intermediateProduct")).toBe("material");
     expect(storedKind("part")).toBe("part");
     expect(storedKind("bundle")).toBe("product");
   });
 
   test("itens por tipo do formulário", () => {
     const raw = item("m1", "material", {});
-    const sub = item("m2", "material", { isSubproduct: true });
-    const declared = item("m3", "material", { isSubproduct: false });
+    const sub = item("m2", "material", { isIntermediateProduct: true });
+    const declared = item("m3", "material", { isIntermediateProduct: false });
     const product = item("p1", "product", {});
     const bundle = item("k1", "product", { isBundle: true });
     const catalog: Catalog = { ...emptyCatalog(), material: [raw, sub, declared], product: [product, bundle] };
     expect(itemsOf(catalog, "material")).toEqual([raw, declared]);
-    expect(itemsOf(catalog, "subproduct")).toEqual([sub]);
+    expect(itemsOf(catalog, "intermediateProduct")).toEqual([sub]);
     expect(itemsOf(catalog, "product")).toEqual([product]);
     expect(itemsOf(catalog, "bundle")).toEqual([bundle]);
     expect(itemsOf(catalog, "part")).toEqual([]);
   });
 
   test("a classificação só acompanha materiais", () => {
-    const value = { ...blankValue(), code: "X", isSubproduct: true };
-    expect(withClassification("material", value)).toStrictEqual({ ...value, isSubproduct: false });
-    expect(withClassification("subproduct", { ...value, isSubproduct: false })).toStrictEqual(value);
+    const value = { ...blankValue(), code: "X", isIntermediateProduct: true };
+    expect(withClassification("material", value)).toStrictEqual({ ...value, isIntermediateProduct: false });
+    expect(withClassification("intermediateProduct", { ...value, isIntermediateProduct: false })).toStrictEqual(value);
     expect(withClassification("product", value)).toStrictEqual({ code: "X", name: "", active: true, dimension: "" });
     expect(withClassification("bundle", value)).toStrictEqual({
       code: "X",
