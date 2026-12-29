@@ -51,7 +51,7 @@ class FinishedLossTest {
         val lost = routed.copy(finishedLost = 1)
         assertEquals(listOf(2L, 3L), listOf(routed, lost).map { ReceiptPolicy.lostKits(it, reports) })
         assertEquals(2, ReceiptPolicy.routeLost(lost, reports))
-        assertEquals(listOf(3L, 2L), listOf(routed, lost).map { ReceiptPolicy.unchecked(it, 5, 0, emptyList(), finished = 8) })
+        assertEquals(listOf(3L, 2L), listOf(routed, lost).map { ReceiptPolicy.unchecked(it, 5, 0, finished = 8) })
         val ten = Quantity.of(BigDecimal.TEN)
         assertEquals(FinishedBalance(5, 2, ten, 2, false), ReceiptPolicy.balance(10, 5, ten, 2, lostOutside = 1))
         assertEquals(FinishedBalance(9, 0, ten, 0, false), ReceiptPolicy.balance(10, 9, ten, 0, lostOutside = 2))

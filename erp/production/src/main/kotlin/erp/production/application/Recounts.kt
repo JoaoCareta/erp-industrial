@@ -79,7 +79,7 @@ class RecountService(
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recount(plant: PlantId, id: UUID, key: UUID, request: RecountRequest, actor: Actor): Correction {
-        val order = external.routed(plant, orders.aggregate(plant, id, lock = true))
+        val order = receipts.routed(plant, id, lock = true)
         val replay = recounts.find(plant, id, key)?.also {
             it.recount.requireSameRequest(request.receiptId, request.revision, request.counted, request.reason.text)
         }

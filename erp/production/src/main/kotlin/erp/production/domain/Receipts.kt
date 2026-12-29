@@ -92,14 +92,14 @@ object ReceiptPolicy {
 
     /**
      * Kits que o roteiro interno terminou ([finished]) e ainda não foram conferidos internamente: do conferido ([received]) saem
-     * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as [separations] montaram com peças
-     * do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([ProductionOrder.sentKits]), que levaram as prontas e
+     * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as separações da [order] montaram com
+     * peças do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([ProductionOrder.sentKits]), que levaram as prontas e
      * os separados (T2-09: o perdido lá não volta a ser kit); com ele, os separados passam pelo roteiro e só contam embalados (A2-31), e os
      * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]). A perda depois do roteiro ([ProductionOrder.finishedLost],
-     * A1) também sai.
+     * A1) também sai. As separações são as que a [order] já traz, as mesmas do [finished]: a peça separada conta uma vez só.
      */
-    fun unchecked(order: ProductionOrder, received: Int, returned: Long, separations: List<Separation>, finished: Long): Long {
-        val formed = if (order.productSteps.isEmpty()) finished + SeparatedKits.of(separations) else finished
+    fun unchecked(order: ProductionOrder, received: Int, returned: Long, finished: Long): Long {
+        val formed = if (order.productSteps.isEmpty()) finished + SeparatedKits.of(order.separations) else finished
         val sent = if (order.productSteps.isEmpty()) minOf(order.sentKits, formed) else 0
         return formed - sent - (received - returned) - order.finishedLost
     }

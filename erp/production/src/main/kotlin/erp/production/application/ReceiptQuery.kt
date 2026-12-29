@@ -67,9 +67,8 @@ class ReceiptQuery(
         }
         val received = receipts.received(plant, order.id)
         val returned = external.returned(plant, order.id)
-        val separations = assembly.forOrder(plant, order.id)
         val lost = withLoss(plant, order)
-        return { ReceiptPolicy.unchecked(lost, received, returned, separations, it) }
+        return { ReceiptPolicy.unchecked(lost, received, returned, it) }
     }
 
     /** O que a OS já terminou e ninguém conferiu ainda. */
@@ -80,10 +79,11 @@ class ReceiptQuery(
     fun withLoss(plant: PlantId, order: ProductionOrder) = order.withFinishedLoss { receipts.finishedLost(plant, order.id) }
 
     /**
-     * A OS com as etapas feitas por terceiros (R1-07), em que as devolvidas na última etapa terminam kits e unidades, e com a
-     * perda depois do roteiro ([withLoss]).
+     * A OS com os kits das separações dela (A2-31), com as etapas feitas por terceiros (R1-07), em que as devolvidas na última
+     * etapa terminam kits e unidades, e com a perda depois do roteiro ([withLoss]).
      */
-    fun routed(plant: PlantId, id: UUID, lock: Boolean = false) = withLoss(plant, external.routed(plant, orders.aggregate(plant, id, lock)))
+    fun routed(plant: PlantId, id: UUID, lock: Boolean = false) =
+        withLoss(plant, external.routed(plant, assembly.separated(plant, orders.aggregate(plant, id, lock))))
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun current(plant: PlantId, id: UUID): ReceiptTotals {
@@ -99,9 +99,8 @@ class ReceiptQuery(
         val balance = balance(plant, order, reported)
         val produced = RoutingProgress.finished(order, reported)
         if (order.producesIntermediate) return ReceiptTotals(balance, produced, balance.remaining.toLong())
-        val separations = assembly.forOrder(plant, order.id)
         val toReceive = order.toReceive(balance.received)
-        val unchecked = ReceiptPolicy.unchecked(order, balance.received, external.returned(plant, order.id), separations, produced)
+        val unchecked = ReceiptPolicy.unchecked(order, balance.received, external.returned(plant, order.id), produced)
             .coerceIn(0, toReceive.toLong())
         val checkable = ReceiptPolicy.checkable(toReceive, external.outstandingKits(plant, order.id), unchecked)
         return ReceiptTotals(
@@ -140,7 +139,6 @@ class ReceiptQuery(
                 order,
                 current.received,
                 this.external.returned(plant, order.id),
-                assembly.forOrder(plant, order.id),
                 RoutingProgress.finished(order, reported),
             )
         }

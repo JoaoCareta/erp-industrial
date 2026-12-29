@@ -522,8 +522,18 @@ class ProductionRulesTest {
     @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
         // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
         val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))
-        assertEquals(8L, ReceiptPolicy.unchecked(released, received = 10, returned = 4, separations, finished = 6))
-        assertEquals(6L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, emptyList(), finished = 6))
+        assertEquals(8L, ReceiptPolicy.unchecked(released.withSeparations(separations), received = 10, returned = 4, finished = 6))
+        assertEquals(6L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, finished = 6))
+    }
+
+    /** A separação que tirou as prontas da própria OS não soma outro kit: as peças de 1 kit dão 1 a conferir, antes e depois dela. */
+    @Test fun aSeparationOfTheOrdersOwnPartsCountsOnce() {
+        val part = id()
+        val piece = released.pieces[0].copy(partId = part, perKit = 4)
+        val order = released.copy(quantity = 2, pieces = listOf(piece), stockParts = listOf(StockPart(id(), 0, 1, 4, null)))
+        val separated = order.withSeparations(listOf(Separation(id(), 1, 0, cancelled = false, held = mapOf(part to 4))))
+        val toCheck = listOf(order, separated).map { ReceiptPolicy.unchecked(it, 0, 0, RoutingProgress.finished(it, emptyList())) }
+        assertEquals(listOf(1L, 1L), toCheck)
     }
 
     /**
@@ -547,8 +557,8 @@ class ProductionRulesTest {
         assertEquals(listOf(2L, 2L), listOf(moved.available, moved.fromStock))
         val free = RoutingProgress.balances(given.withSeparations(listOf(two)), emptyList())[1][0]
         assertEquals(listOf(4L, 2L), listOf(free.available, free.fromStock))
-        assertEquals(0L, ReceiptPolicy.unchecked(routed, received = 0, returned = 0, listOf(two), finished = 0))
-        assertEquals(2L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, listOf(two), finished = 0))
+        assertEquals(0L, ReceiptPolicy.unchecked(separated, received = 0, returned = 0, finished = 0))
+        assertEquals(2L, ReceiptPolicy.unchecked(released.withSeparations(listOf(two)), received = 0, returned = 0, finished = 0))
         // Os kits que a 1ª etapa tomou depois da separação são dela e levam as peças dela, não as da OS.
         assertEquals(0L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 2, sent = 0))
         assertEquals(1L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 3, sent = 0))
