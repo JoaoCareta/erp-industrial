@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-/** Voltar à aba dispara `visibilitychange` e `focus` em seguida: o segundo do par, dentro desta janela, não relê. */
+/** Voltar à aba dispara `visibilitychange` e `focus` em seguida: cada releitura absorve um parceiro nesta janela. */
 const RETURN_PAIR_MS = 500;
 
 /**
@@ -19,7 +19,10 @@ export function useLiveRefresh(intervalMs?: number) {
     const returned = ({ type }: Event) => {
       if (document.visibilityState !== "visible") return;
       const at = Date.now();
-      if (type !== last.type && at - last.at < RETURN_PAIR_MS) return;
+      if (type !== last.type && at - last.at < RETURN_PAIR_MS) {
+        last = { type: "", at: 0 };
+        return;
+      }
       last = { type, at };
       visible();
     };
