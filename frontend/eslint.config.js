@@ -134,7 +134,7 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ["tests/**", "e2e/**", "operations/**"],
+    files: ["tests/**", "e2e/**", "operations/**", "staging/**"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {
       // Cenários de teste são roteiros lineares: tamanho e ramos acompanham a história contada.
