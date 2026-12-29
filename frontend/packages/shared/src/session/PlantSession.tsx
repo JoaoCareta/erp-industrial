@@ -24,6 +24,8 @@ export type Plant = Sector & {
   sectors: Sector[];
   managed?: boolean;
   accessRevision?: string;
+  /** Endereço do Financeiro do cliente, só para quem pode abri-lo. */
+  financeUrl?: string | null;
 };
 
 export type PlantSession = {

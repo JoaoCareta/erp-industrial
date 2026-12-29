@@ -47,7 +47,7 @@
     }
   }
 
-  .station-nav button[aria-current]::after {
+  .station-nav :is(button, a)[aria-current]::after {
     animation: station-nav-in 180ms var(--motion-enter);
   }
 
@@ -125,12 +125,12 @@
     position: relative;
     anchor-scope: --open-item;
   }
-  .station-nav button[aria-current],
+  .station-nav :is(button, a)[aria-current],
   .tabs [aria-selected="true"] {
     anchor-name: --open-item;
     box-shadow: none;
   }
-  .station-nav button[aria-current]::after {
+  .station-nav :is(button, a)[aria-current]::after {
     content: none;
   }
   .station-nav:has([aria-current])::after,
