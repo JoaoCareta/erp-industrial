@@ -6,6 +6,9 @@ import erp.shared.web.ErrorHandler
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.dao.CannotAcquireLockException
+import org.springframework.http.ResponseEntity
+import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver
 
 /** Auditoria 2.16 e 3.7: a recusa de uma entrada malformada não repete o texto interno da biblioteca. */
 @Tag("unit")
@@ -19,6 +22,15 @@ class WebErrorsTest {
         val response = ErrorHandler().duplicate()
         assertEquals(409, response.statusCode.value())
         assertEquals(ErrorBody("Já existe um cadastro com esses dados."), response.body)
+    }
+
+    /** A trava que o banco não deu, como a do impasse entre duas gravações, pede para tentar de novo, sem citar o banco. */
+    @Test fun aLockFailureAsksToTryAgain() {
+        val method = ExceptionHandlerMethodResolver(ErrorHandler::class.java)
+            .resolveMethod(CannotAcquireLockException("Deadlock found when trying to get lock"))
+        val response = checkNotNull(method) { "Falha de trava sem tratamento" }.invoke(ErrorHandler()) as ResponseEntity<*>
+        assertEquals(503, response.statusCode.value())
+        assertEquals(ErrorBody("Outra pessoa está gravando os mesmos dados; tente de novo."), response.body)
     }
 
     /** Dia na fábrica, R1-11: toda recusa do domínio chega à tela como frase, com ponto final uma vez só. */

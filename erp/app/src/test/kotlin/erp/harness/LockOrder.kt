@@ -1,0 +1,142 @@
+package erp.harness
+
+import erp.harness.QueryLog.Query
+import org.springframework.test.context.TestContext
+import org.springframework.test.context.TestExecutionListener
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * A ordem das travas de linha dos comandos (ADR 0010), lida do que cada transação executou na integração ([QueryLog]): quem
+ * trava sempre na mesma ordem não espera em círculo, com qualquer número de usuários. Ao fim de cada classe, a soma do que
+ * já rodou é conferida:
+ * - `commandsNeverLockInOppositeOrders`: a tabela que um comando trava antes de outra nunca é travada depois dela por outro;
+ * - `keysOfATableAreLockedInOrder`: as linhas de uma tabela de [ACCOUNTS] são travadas num comando só ou, uma por vez, em
+ *   ordem crescente. Não vale misturar: o MariaDB ordena o `uuid` pelo fim dele, e o Kotlin, pelo começo;
+ * - `manyRowsAreLockedInOrder`: o `for update` de várias linhas (`in (...)`) tem `order by`;
+ * - `theFirstReadOfWhatIsWrittenIsALock`: a tabela que a transação grava não é lida antes da primeira trava dela.
+ *
+ * Conta como trava `select ... for update`, `insert ... on duplicate key update`, `update` e `delete`, na primeira vez da
+ * tabela na transação. Ficam de fora a linha que o `insert` simples cria e a linha-mãe que a chave estrangeira segura.
+ */
+class LockOrder : TestExecutionListener {
+    override fun afterTestClass(testContext: TestContext) {
+        val violations = (oppositeOrders(orders) + outOfOrder).filter(reported::add).sorted()
+        if (violations.isNotEmpty()) throw AssertionError("Travas fora de ordem:\n" + violations.joinToString("\n"))
+    }
+
+    companion object {
+        /** As contas e os registros que comandos diferentes disputam, com a coluna que diz qual linha é. */
+        val ACCOUNTS = mapOf(
+            "production_order" to "id",
+            "item" to "id",
+            "piece_account" to "part_id",
+            "stock_account" to "material_id",
+            "finished_stock" to "product_id",
+        )
+
+        /** Inversões entre tabelas aceitas: a [Order] e o motivo de ela não prender ninguém. */
+        private val ACCEPTED = emptyMap<Order, String>()
+
+        private val orders = ConcurrentHashMap<Order, String>()
+        private val outOfOrder: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val reported: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val parentheses = Regex("""\([^()]*\)""")
+        private val written = Regex("""^(?:update|delete from|insert into) (\w+)""", RegexOption.IGNORE_CASE)
+        private val read = Regex("""\b(?:from|join) (\w+)""", RegexOption.IGNORE_CASE)
+        private val inserted = Regex("""^insert into \w+ ?\(([^)]*)\) ?values ?\(([^)]*)\)""", RegexOption.IGNORE_CASE)
+
+        /** Anota as travas de uma transação da [route]. */
+        fun saw(route: String, transaction: List<Query>) {
+            orders(transaction).forEach { orders.putIfAbsent(it, route) }
+            val rules = listOf(::keysOfATableAreLockedInOrder, ::manyRowsAreLockedInOrder, ::theFirstReadOfWhatIsWrittenIsALock)
+            outOfOrder += rules.flatMap { rule -> rule(transaction).map { "$route: $it" } }
+        }
+
+        /** As tabelas que o comando trava; a consulta dentro de parênteses não trava nada. */
+        fun locked(sql: String): Set<String> {
+            var outer = sql
+            while (parentheses.containsMatchIn(outer)) outer = parentheses.replace(outer, " ")
+            val reads = outer.startsWith("select", ignoreCase = true)
+            return when {
+                reads && FOR_UPDATE in outer.lowercase() -> read.findAll(outer).map { it.groupValues[1].lowercase() }.toSet()
+                reads || outer.startsWith("insert", ignoreCase = true) && ON_DUPLICATE !in outer.lowercase() -> emptySet()
+                else -> setOfNotNull(written.find(outer)?.run { groupValues[1].lowercase() })
+            }
+        }
+
+        /** Cada par de tabelas que a transação travou, na ordem da primeira trava de cada uma. */
+        fun orders(transaction: List<Query>): List<Order> {
+            val tables = transaction.flatMap { locked(it.sql) }.distinct()
+            return tables.flatMapIndexed { index, table -> tables.drop(index + 1).map { Order(table, it) } }
+        }
+
+        /** Cada volta das [seen] (ordem → rota) sem as aceitas, uma vez por conjunto de tabelas, com a rota de cada passo. */
+        fun oppositeOrders(seen: Map<Order, String>, accepted: Set<Order> = ACCEPTED.keys): List<String> {
+            val next = (seen.keys - accepted).groupBy({ it.first }, { it.second })
+            return seen.keys.minus(accepted).sortedBy { "$it" }.mapNotNull { back(it, next) }.distinctBy { it.toSet() }.map { circle ->
+                circle.zip(circle.drop(1) + circle.first()).joinToString("; ") { (first, second) ->
+                    "$first antes de $second em ${seen[Order(first, second)]}"
+                }
+            }
+        }
+
+        /** As tabelas da volta mais curta que começa por [step], ou nulo quando ninguém volta à primeira dela. */
+        private fun back(step: Order, next: Map<String, List<String>>): List<String>? {
+            val paths = ArrayDeque(listOf(listOf(step.first, step.second)))
+            val visited = mutableSetOf(step.second)
+            while (paths.isNotEmpty()) {
+                val path = paths.removeFirst()
+                val following = next[path.last()].orEmpty()
+                if (step.first in following) return path
+                following.filter(visited::add).forEach { paths += path + it }
+            }
+            return null
+        }
+
+        fun keysOfATableAreLockedInOrder(transaction: List<Query>): List<String> = ACCOUNTS.mapNotNull { (table, column) ->
+            val steps = transaction.filter { table in locked(it.sql) }.map { it.sql to keys(it, column) }
+            steps.indices.firstOrNull { late(steps.take(it).map { step -> step.second }, steps[it].second) }
+                ?.let { "$table com outra linha já travada: ${steps[it].first}" }
+        }
+
+        /** Se [keys] traz linha nova depois das já travadas ([earlier]) fora da ordem crescente, uma por vez. */
+        private fun late(earlier: List<List<UUID>>, keys: List<UUID>): Boolean {
+            val held = earlier.flatten()
+            val fresh = keys - held.toSet()
+            if (held.isEmpty() || fresh.isEmpty()) return false
+            return fresh.size > 1 || earlier.any { it.size > 1 } || fresh.single() < held.max()
+        }
+
+        fun manyRowsAreLockedInOrder(transaction: List<Query>): List<String> = transaction.map { it.sql.lowercase() }
+            .filter { FOR_UPDATE in it && " in (" in it && " order by " !in it }.map { "várias linhas sem order by: $it" }
+
+        fun theFirstReadOfWhatIsWrittenIsALock(transaction: List<Query>): List<String> {
+            val writes = transaction.mapNotNull { written.find(it.sql)?.run { groupValues[1].lowercase() } }.toSet()
+            return transaction.takeWhile { it.sql.startsWith("select", ignoreCase = true) && locked(it.sql).isEmpty() }
+                .flatMap { query -> read.findAll(query.sql).map { it.groupValues[1].lowercase() } }
+                .filter(writes::contains).distinct().map { "lê $it antes da primeira trava" }
+        }
+
+        /** Os valores de [column] no comando: os do `where` (`=` ou `in`) ou, no `insert`, o da posição dela. */
+        private fun keys(query: Query, column: String): List<UUID> {
+            val (sql, parameters) = query
+            val places = inserted.find(sql)?.let { insert ->
+                val values = insert.groupValues[2].split(',')
+                val index = insert.groupValues[1].split(',').indexOfFirst { it.trim() == column }
+                val before = values.take(index).sumOf { value -> value.count { it == '?' } }
+                before..before
+            } ?: Regex("""\b$column ?(?:= ?\?|in ?\([?, ]*\))""").findAll(sql).lastOrNull()?.let { place ->
+                val before = sql.take(place.range.first).count { it == '?' }
+                before until before + place.value.count { it == '?' }
+            } ?: return emptyList()
+            return places.mapNotNull { parameters.getOrNull(it) as? UUID }.distinct()
+        }
+
+        private const val FOR_UPDATE = " for update"
+        private const val ON_DUPLICATE = "on duplicate key update"
+    }
+
+    /** A tabela [first] travada antes da [second]. */
+    data class Order(val first: String, val second: String)
+}
