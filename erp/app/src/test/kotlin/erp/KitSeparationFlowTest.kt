@@ -488,6 +488,29 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * O complemento repõe a perda do terceiro com as unidades separadas que ainda esperam na etapa do produto: das 5 separadas, 4
+     * vão à Montagem externa, que devolve 1 e perde 3; só a 5ª espera, e o complemento de 2 passa dela.
+     */
+    @Test fun aSupplementTakesTheSeparatedKitsThatWaitInTheStep() {
+        publish()
+        val order = released(5)
+        report(order, 0, 0, 0, lost = 20)
+        opening(20)
+        send(separation(order), mapOf("quantity" to 5))
+        val shipment = dispatch(order, mapOf("contractUnit" to "kit", "stepIndex" to 0, "quantity" to 4))
+        back(shipment, returned = 1, lost = 3)
+        assertEquals(listOf("1", "1"), assembly(order))
+        fun supplement(quantity: Int) = mapOf("date" to "2026-12-12", "quantity" to quantity, "note" to "Reposição")
+        refused(
+            "$shipment/supplements/${UUID.randomUUID()}",
+            "O complemento passa do que espera na etapa Montagem desta OS: até 1 produto",
+            supplement(2),
+        )
+        send("$shipment/supplements/${UUID.randomUUID()}", supplement(1))
+        assertEquals(listOf("0", "0"), assembly(order))
+    }
+
+    /**
      * Achado 9 do manual (decisão de 22/12/2026: o material da etapa feita fora é do terceiro; a fábrica consome o das etapas
      * antes e depois): o terceiro faz só a Montagem das 2 unidades separadas e devolve 1, que segue para a Embalagem da fábrica;
      * a perdida lá sai da separação. A unidade embalada é conferida e a OS encerra.
