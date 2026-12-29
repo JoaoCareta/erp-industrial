@@ -22,8 +22,7 @@ class AdministratorRoleTest {
     private val demotion = PersonInput("Ana")
     private val lastOne = "Esta é a única pessoa administradora. Dê o acesso a outra antes"
 
-    private fun person(administrator: Boolean) =
-        AdminPerson(ana, "Ana", "ana", administrator, 1, emptySet(), emptyList(), emptyList())
+    private fun person(administrator: Boolean) = AdminPerson(ana, "Ana", "ana", administrator, 1, emptySet(), emptyList(), emptyList())
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block).message
 
