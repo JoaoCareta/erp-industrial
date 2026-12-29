@@ -192,6 +192,31 @@ test("keeps the unit chosen in this tab when another tab chooses a different one
   await settled();
 });
 
+test("keeps the unit of this tab after a reload when another tab chose a different one", async () => {
+  const units = unitsWithSectors();
+  await openUnit(() => units);
+  localStorage.setItem("erp.plant.a", "b");
+  await settled();
+  cleanup();
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  expect(((await screen.findByLabelText("Trocar unidade")) as HTMLSelectElement).value).toBe("a");
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});
+
+test("opens the only unit left when the server revokes the others", async () => {
+  let units = unitsWithSectors();
+  await openUnit(() => units);
+  units = units.slice(2);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(await screen.findByText("Unidade c")).toBeTruthy();
+  expect(screen.queryByLabelText("Trocar unidade")).toBeNull();
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});
+
 test("leaves the unit when the server no longer releases it", async () => {
   let units = unitsWithSectors();
   await openUnit(() => units);
