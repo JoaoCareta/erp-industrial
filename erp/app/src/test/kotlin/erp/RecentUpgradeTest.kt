@@ -22,8 +22,7 @@ import java.io.File
  * em cada tabela; `check` sobe a versão atual sobre o mesmo banco (ou, no corte do ADR 0011, sobre o banco novo para
  * onde os dados foram copiados) e confere esquema, registros e leituras. Os históricos do Flyway ficam fora da contagem.
  * Nas tabelas de direitos só contam as chaves do catálogo: a chave que sai dele sai também do banco, numa correção de
- * dados própria (ADR 0011, M6), e as demais linhas não podem mudar. A chave que entra no catálogo copiada de outra por uma
- * correção de dados ([COPIED]) fica fora da contagem: a cópia é linha nova, e as linhas de antes não mudam.
+ * dados própria (ADR 0011, M6), e as demais linhas não podem mudar.
  */
 @SpringBootTest
 @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install|check")
@@ -42,7 +41,7 @@ class RecentUpgradeTest @Autowired constructor(
     ).filterNotNull().associateWith { table ->
         if (table in RIGHTS) {
             db.queryForList("select permission_key from `$table`", String::class.java)
-                .count { it in PermissionCatalog.keys && it !in COPIED }.toLong()
+                .count { it in PermissionCatalog.keys }.toLong()
         } else {
             db.one("select count(*) from `$table`", Long::class.java)
         }
@@ -89,8 +88,5 @@ class RecentUpgradeTest @Autowired constructor(
     private companion object {
         /** Tabelas que guardam chaves de permissão. */
         val RIGHTS = setOf("person_rule", "access_team_right", "access_profile_right")
-
-        /** Chaves que uma correção de dados copia de outra: `board.reverse` de `orders.correct` (V9, dia na fábrica, A1-10). */
-        val COPIED = setOf("board.reverse")
     }
 }

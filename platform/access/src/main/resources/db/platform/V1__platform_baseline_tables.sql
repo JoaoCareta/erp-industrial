@@ -1,6 +1,5 @@
--- Baseline do corte (ADR 0011): as tabelas de platform iguais às do banco de produção em 04/12/2026 (legado
--- V1–V72). Uma seção por contexto dono, dependências antes, com os nomes de constraint que o MariaDB gerou.
--- Migração integrada não se edita: a correção é uma migração nova (M4).
+-- Base do reset (ADR 0036): as tabelas de platform, iguais às do banco de produção em 28/12/2026. Uma seção por contexto
+-- dono, com os nomes de restrição que o banco já tinha. Migração integrada não se edita: a correção é uma migração nova (M4).
 
 -- Acesso (access)
 
@@ -35,8 +34,8 @@ CREATE TABLE `business_group` (
 CREATE TABLE `account` (
   `id` uuid NOT NULL,
   `group_id` varchar(255) NOT NULL,
-  `issuer` longtext NOT NULL,
-  `subject` longtext NOT NULL,
+  `issuer` varchar(512) NOT NULL,
+  `subject` varchar(191) NOT NULL,
   `name` longtext NOT NULL,
   `active` tinyint(1) NOT NULL DEFAULT 1 CHECK (`active` in (0,1)),
   `directory_login` varchar(128) DEFAULT NULL,
@@ -44,8 +43,8 @@ CREATE TABLE `account` (
   `email` varchar(254) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `group_id` (`group_id`,`id`),
-  UNIQUE KEY `issuer` (`issuer`,`subject`) USING HASH,
-  UNIQUE KEY `account_directory_login` (`issuer`,`directory_login`) USING HASH,
+  UNIQUE KEY `issuer` (`issuer`,`subject`),
+  UNIQUE KEY `account_directory_login` (`issuer`,`directory_login`),
   CONSTRAINT `account_ibfk_1` FOREIGN KEY (`group_id`) REFERENCES `business_group` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_nopad_bin;
 
@@ -146,8 +145,13 @@ CREATE TABLE `sector` (
   `plant_id` varchar(255) NOT NULL,
   `id` varchar(255) NOT NULL,
   `name` varchar(128) NOT NULL,
+  `production_step` tinyint(1) NOT NULL DEFAULT 1,
+  `parameters` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '[]',
+  `request_key` uuid DEFAULT NULL,
   PRIMARY KEY (`plant_id`,`id`),
-  CONSTRAINT `sector_ibfk_1` FOREIGN KEY (`plant_id`) REFERENCES `plant` (`id`)
+  CONSTRAINT `sector_ibfk_1` FOREIGN KEY (`plant_id`) REFERENCES `plant` (`id`),
+  CONSTRAINT `ck_sector_production_step` CHECK (`production_step` in (0,1)),
+  CONSTRAINT `ck_sector_parameters` CHECK (json_valid(`parameters`))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_nopad_bin;
 
 CREATE TABLE `access_team` (
@@ -255,6 +259,19 @@ CREATE TABLE `person_rule` (
   CONSTRAINT `person_rule_ibfk_2` FOREIGN KEY (`plant_id`, `sector_id`) REFERENCES `sector` (`plant_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_nopad_bin;
 
+CREATE TABLE `team_schedule` (
+  `plant_id` varchar(255) NOT NULL,
+  `team_id` uuid NOT NULL,
+  `since` date NOT NULL,
+  `sector_id` varchar(255) NOT NULL,
+  `stations` int(11) NOT NULL,
+  `shifts` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  PRIMARY KEY (`team_id`,`since`),
+  KEY `ix_team_schedule_plant` (`plant_id`,`since`),
+  CONSTRAINT `fk_team_schedule_plant` FOREIGN KEY (`plant_id`) REFERENCES `plant` (`id`),
+  CONSTRAINT `ck_team_schedule_stations` CHECK (`stations` between 1 and 999),
+  CONSTRAINT `ck_team_schedule_shifts` CHECK (json_valid(`shifts`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_nopad_bin;
 
 -- Catálogos que toda instalação recebe (legado V1, V5, V29, V43 e V47). Numa instalação que já existe, o corte
 -- substitui estas linhas pelas do banco de origem, que pode ter papéis próprios do cliente.

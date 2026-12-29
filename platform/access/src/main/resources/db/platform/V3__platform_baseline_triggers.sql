@@ -1,5 +1,5 @@
--- Baseline do corte (ADR 0011): os gatilhos de platform, por último. O corte carrega os dados antes deles,
--- porque os gatilhos de inclusão recalculam a numeração da unidade e o grupo.
+-- Base do reset (ADR 0036): os gatilhos de platform, por último. O reset carrega os dados antes deles, porque os
+-- gatilhos de inclusão recalculam a numeração da unidade e o grupo.
 DELIMITER $$
 
 create trigger access_audit_append_only_delete before delete on access_audit for each row
