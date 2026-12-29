@@ -780,6 +780,7 @@ ui|tests/access-layout.test.ts#o nome longo sem espaço quebra dentro do cartão
 ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
 ui|tests/account-context.test.tsx#a renovação do login que falha por rede mantém a tela, avisa e volta sozinha; a sessão acabada tira a tela
 ui|tests/account-context.test.tsx#keeps the unit chosen in this tab when another tab chooses a different one
+ui|tests/account-context.test.tsx#keeps the unit of this tab after a reload when another tab chose a different one
 ui|tests/account-context.test.tsx#leaves the unit when the server no longer releases it
 ui|tests/account-context.test.tsx#sem rede, a releitura do contexto mantém a unidade na tela e o primeiro acesso avisa em português
 ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (com a revisão do servidor)
