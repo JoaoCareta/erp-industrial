@@ -110,7 +110,7 @@ Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`
 | A plataforma cria só tabelas do Acesso e nunca aponta FK para tabela do ERP; o ERP não cria tabela do Acesso. | falha de arquitetura | `TableOwnershipTest#eachModuleCreatesOnlyItsOwnTables()` |
 | As migrações usam `DB_MIGRATE_USER`/`DB_MIGRATE_PASSWORD` quando definidos (auditoria P4.1); a conta da API não altera o esquema nem derruba os gatilhos. | erro do banco | `AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards()` |
 
-O corte do ADR 0011 (linhas de base da plataforma e do ERP aplicadas sobre o banco legado, até as visões e depois até os gatilhos) já foi feito em produção. O `CutoverTest` só roda pelo `scripts/cutover.ps1`, contra um banco com as migrações antigas, que a base atual não tem; por isso fica fora da conferência deste mapa.
+O corte dos ADRs 0011 e 0036 (baselines da plataforma e do ERP num banco novo, até as visões, depois os dados e por fim os gatilhos) não roda na API. O `CutoverTest` só roda pelo `scripts/cutover.ps1` e, quando a revisão refaz as baselines, pelo `scripts/upgrade.ps1`; por isso fica fora da conferência deste mapa.
 
 ### Collation
 

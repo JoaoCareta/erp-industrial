@@ -61,7 +61,7 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         ) == 1
 
     override fun unreturned(plant: PlantId, order: UUID, report: UUID): List<ReportConsumption> = db.query(
-        // A baixa de antes da V14 não guardou a origem: saiu inteira da reserva, a única forma aceita até a V13.
+        // A baixa anterior às colunas de origem não a guardou: saiu inteira da reserva, a única forma aceita até então.
         """select m.request_id,m.material_id,-m.quantity,coalesce(m.from_reserve,-m.quantity),coalesce(m.from_free,0),
             -m.quantity-coalesce(m.from_reserve,-m.quantity)-coalesce(m.from_free,0) from stock_movement m
             where m.plant_id=? and m.order_id=? and m.report_id=? and m.kind='consumption' and not exists(

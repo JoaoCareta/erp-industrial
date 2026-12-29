@@ -429,40 +429,6 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("50", "50", "0"), balance(glue))
     }
 
-    /**
-     * V16: o apontamento anterior à lista vira linhas com previsto = real = o que a baixa dele tirou do estoque. O ensaio roda o
-     * preenchimento da migração duas vezes numa cópia vazia da tabela (idempotente: a segunda não copia nada) e compara com o
-     * que o apontamento novo gravou sem ajuste.
-     */
-    @Test fun theMigrationCopiesEachOldReportFromItsStockDebit() {
-        publishVillage()
-        stockOf(painted, plate, "10")
-        stockOf(glue, gram, "50")
-        val order = create(100)
-        ok(put("$order/release", mapOf("withShortage" to true)))
-        val (cut, glued) = UUID.randomUUID() to UUID.randomUUID()
-        ok(list(order, 0, 0, 30, key = cut))
-        ok(list(order, 0, 1, 10, key = glued))
-        val migration = javaClass.getResource("/db/erp/V16__production_report_materials_from_movements.sql")?.readText().orEmpty()
-        val backfill = Regex("""insert into production_report_material[\s\S]*?;""").find(migration)?.value
-        db.execute("create temporary table report_material_copy like production_report_material")
-        val fill = checkNotNull(backfill) {
-            "V16 sem o preenchimento"
-        }.trimEnd(';').replace("production_report_material", "report_material_copy")
-        repeat(2) { db.execute(fill) }
-        val copied = db.queryForList(
-            "select request_id,material_id,planned,actual,unit_cost from report_material_copy where request_id in (?,?)",
-            cut,
-            glued,
-        ).map { row -> row.values.map { it?.let(::plain) } }
-        assertEquals(
-            setOf(cut, glued).flatMap { key ->
-                recorded(key).map { listOf(key.toString()) + it }
-            }.sortedBy { it.toString() },
-            copied.sortedBy { it.toString() },
-        )
-    }
-
     private fun JsonNode.texts(vararg fields: String) = fields.map { this[it]?.takeUnless(JsonNode::isNull)?.asString() }
 
     /**

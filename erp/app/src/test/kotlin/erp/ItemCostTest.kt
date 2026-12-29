@@ -211,7 +211,7 @@ class ItemCostTest @Autowired constructor(
 
     /**
      * Composição, decisão 6: publicada a ficha, o custo do produto intermediário é calculado e o preço digitado em Compras é recusado.
-     * O produto intermediário ainda sem ficha publicada continua aceitando o preço digitado, como o que a V7 copiou do inventário.
+     * O produto intermediário ainda sem ficha publicada continua aceitando o preço digitado, como o copiado do inventário.
      */
     @Test fun anIntermediateProductWithAPublishedSheetTakesNoTypedPrice() {
         send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))

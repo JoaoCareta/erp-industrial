@@ -1,4 +1,4 @@
--- Baseline do corte (ADR 0011): as visões de platform, com o texto da última definição no legado.
+-- Base do reset (ADR 0036): as visões de platform, com o texto da última definição.
 
 -- Acesso (access)
 

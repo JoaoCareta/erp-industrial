@@ -1,6 +1,6 @@
-# Rehearse the upgrade of the installation in production (the master release) to this revision,
-# inside verify.ps1's disposable project. While production still runs the legacy migrations (db/migration), the
-# rehearsal is the ADR 0011 cutover: legacy install, new database with the baselines, data copy, triggers, check.
+# Rehearse the upgrade of the installation in production (the master release) to this revision, inside verify.ps1's
+# disposable project. The installation migrates in place; when this revision resets the baselines (ADR 0036), its database
+# is refused, so the rehearsal is the cutover: new database with the baselines, data copy, triggers, check.
 param([Parameter(Mandatory)][string]$Project, [string]$From)
 . "$PSScriptRoot/common.ps1"
 if ($Project -notmatch '^erp-check-[0-9a-f]{32}$') { throw 'Use verify.ps1' }
@@ -8,23 +8,8 @@ if ($Project -notmatch '^erp-check-[0-9a-f]{32}$') { throw 'Use verify.ps1' }
 # Production runs the latest master merge. Rebase first when master gained migrations this branch lacks.
 if (-not $From) { $From = git rev-parse --verify --quiet origin/master; if (-not $From) { $From = git rev-parse master } }
 $workspace = (New-Item -ItemType Directory -Force "build/upgrade/$Project").FullName
-$recent = "$workspace/recent"
-git archive --format=zip --output="$recent.zip" $From
-Expand-Archive "$recent.zip" $recent
-# Migrations aceita uma raiz só: db/ e seed/ da revisão antiga, estejam na raiz ou em módulos, vão para uma pasta.
-$resources = "$workspace/resources".Replace('\', '/')
-foreach ($folder in @(Get-Item "$recent/src/main/resources", "$recent/*/*/src/main/resources" -ErrorAction Ignore)) {
-    foreach ($file in Get-ChildItem -LiteralPath $folder.FullName -Recurse -File) {
-        $name = [IO.Path]::GetRelativePath($folder.FullName, $file.FullName)
-        if ($name -notmatch '^(db|seed)[\\/]') { continue }
-        $target = Join-Path $resources $name
-        if (Test-Path -LiteralPath $target) { throw "$name aparece em mais de um módulo de $From" }
-        New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
-        Copy-Item -LiteralPath $file.FullName $target
-    }
-}
-if (-not (Test-Path "$resources/db")) { throw "Nenhum db/ em $From" }
-$names = 'DB_URL','ERP_DEMO','ERP_MIGRATIONS_ROOT','ERP_RECENT_UPGRADE','ERP_RECENT_COUNTS','ERP_CUTOVER','ERP_LEGACY_LOCATIONS','ERP_SERVER_DEFAULT_COLLATION'
+$resources = Expand-Migrations $From $workspace
+$names = 'DB_URL','ERP_DEMO','ERP_MIGRATIONS_ROOT','ERP_RECENT_UPGRADE','ERP_RECENT_COUNTS','ERP_CUTOVER','ERP_SERVER_DEFAULT_COLLATION'
 $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 
 function New-Database([string]$Name, [string]$Collation = 'utf8mb4_nopad_bin') {
@@ -47,6 +32,16 @@ function Compare-Schema([string]$Left, [string]$Right) {
     "[$(Get-Content -Raw $Left),$(Get-Content -Raw $Right)]" | Invoke-Python @('scripts/database_compare.py','diff')
 }
 
+# As baselines são imutáveis (M4): só um reset muda a V1 de um módulo.
+function Test-Reset {
+    foreach ($module in 'platform/access/src/main/resources/db/platform', 'erp/app/src/main/resources/db/erp') {
+        $current = Get-Item "$module/V1__*.sql"
+        $previous = "$resources/db/$(Split-Path -Leaf $module)/$($current.Name)"
+        if ((Get-Content -Raw $current).ReplaceLineEndings() -ne (Get-Content -Raw $previous).ReplaceLineEndings()) { return $true }
+    }
+    return $false
+}
+
 $venv = Join-Path (Get-Location).Path 'build/migration-python'
 $python = Join-Path $venv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })
 if (-not (Test-Path -LiteralPath $python)) { python -m venv $venv }
@@ -62,11 +57,12 @@ try {
 
     New-Database erp_upgrade_recent
     $env:ERP_RECENT_COUNTS = "$workspace/recent-counts.txt"
-    if (Test-Path "$resources/db/migration") {
-        $env:ERP_CUTOVER = 'legacy'
-        $env:ERP_LEGACY_LOCATIONS = "filesystem:$resources/db/migration,filesystem:$resources/db/demo"
-        & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
-        $legacy = Save-Schema erp_upgrade_recent
+    $env:ERP_MIGRATIONS_ROOT = "filesystem:$resources/"
+    $env:ERP_RECENT_UPGRADE = 'install'
+    & $Gradle :erp:app:test --rerun --tests erp.RecentUpgradeTest
+    $env:ERP_MIGRATIONS_ROOT = $null
+    if (Test-Reset) {
+        $recent = Save-Schema erp_upgrade_recent
         New-Database erp_upgrade_cut
         $env:ERP_CUTOVER = 'schema'
         & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
@@ -75,14 +71,9 @@ try {
         $env:ERP_CUTOVER = 'triggers'
         & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
         $upgraded = Save-Schema erp_upgrade_cut
-        Compare-Schema $legacy $upgraded
-        # A demonstração veio copiada do legado; em produção o módulo também fica desligado.
+        Compare-Schema $recent $upgraded
+        # A demonstração veio copiada da instalação recente; em produção o módulo também fica desligado.
         $env:ERP_DEMO = 'false'
-    } else {
-        $env:ERP_MIGRATIONS_ROOT = "filesystem:$resources/"
-        $env:ERP_RECENT_UPGRADE = 'install'
-        & $Gradle :erp:app:test --rerun --tests erp.RecentUpgradeTest
-        $env:ERP_MIGRATIONS_ROOT = $null
     }
     $env:ERP_RECENT_UPGRADE = 'check'
     & $Gradle :erp:app:test --rerun --tests erp.RecentUpgradeTest

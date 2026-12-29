@@ -1,14 +1,15 @@
-# Corte das migrações (ADR 0011) feito na máquina local, sobre uma réplica do banco de produção, e entregue ao
+# Corte das migrações (ADR 0011 e 0036) feito na máquina local, sobre uma réplica do banco de produção, e entregue ao
 # servidor por restauração. Passos, na ordem da janela (docs/deploy.md):
 #   Replica  sobe a réplica local (MariaDB igual ao da hospedagem), se ainda não existe;
 #   Pull     dump do banco em uso no servidor -> banco `producao` da réplica; confere contagem e CHECKSUM tabela a tabela;
+#   Level    leva `producao` à última versão antes do reset (-From, a revisão): o corte exige as mesmas colunas;
 #   Cut      banco `corte`: baselines até as visões, cutover.py, gatilhos; compara esquema e dados com `producao`;
 #   Reads    a API desta revisão sobe no `corte`, confere as contagens da produção e lê cada unidade;
 #   Ship     dump do `corte` -> banco novo do servidor (-NewDatabase, vazio); confere contagem e CHECKSUM de novo.
 # As senhas não passam pela tela: no servidor saem do api.env para um .cnf temporário; na réplica ficam em .erp-local.
 # Os dados do cliente ficam só em .erp-local (fora do git); os relatórios têm contagens e hashes.
-param([Parameter(Mandatory)][ValidateSet('Replica','Pull','Cut','Reads','Ship')][string]$Step,
-    [string]$NewDatabase, [string]$Server = 'erp-mundoeduk', [string]$Target = 'corte')
+param([Parameter(Mandatory)][ValidateSet('Replica','Pull','Level','Cut','Reads','Ship')][string]$Step,
+    [string]$NewDatabase, [string]$From, [string]$Server = 'erp-mundoeduk', [string]$Target = 'corte')
 . "$PSScriptRoot/common.ps1"
 $replica = 'erp-replica-db'
 $state = (New-Item -ItemType Directory -Force '.erp-local/replica').FullName
@@ -57,15 +58,15 @@ function Assert-Same([string[]]$Expected, [string[]]$Actual, [string]$What) {
     if ($found -or -not $Expected) { $found | Format-Table | Out-String | Write-Output; throw "$What não confere" }
     Write-Output "$What confere: $($Expected.Count) tabelas"
 }
-function Set-Replica-Env {
-    $env:DB_URL = "jdbc:mariadb://127.0.0.1:55434/$Target"
+function Set-Replica-Env([string]$Database = $Target) {
+    $env:DB_URL = "jdbc:mariadb://127.0.0.1:55434/$Database"
     $env:DB_USER = 'replica_admin'; $env:DB_PASSWORD = Get-Secret 'admin-password'
     $env:DB_MIGRATE_USER = $null; $env:DB_MIGRATE_PASSWORD = $null
     $env:OIDC_ISSUER = 'http://issuer.invalid/auth/realms/industrial'; $env:OIDC_JWKS = 'http://jwks.invalid/certs'
     $env:ERP_SOURCE_PASSWORD = $env:ERP_TARGET_PASSWORD = $env:ERP_COMPARE_PASSWORD = $env:DB_PASSWORD
 }
 
-$names = 'DB_URL','DB_USER','DB_PASSWORD','DB_MIGRATE_USER','DB_MIGRATE_PASSWORD','OIDC_ISSUER','OIDC_JWKS','ERP_CUTOVER','ERP_DEMO',
+$names = 'DB_URL','DB_USER','DB_PASSWORD','DB_MIGRATE_USER','DB_MIGRATE_PASSWORD','OIDC_ISSUER','OIDC_JWKS','ERP_CUTOVER','ERP_DEMO','ERP_MIGRATIONS_ROOT',
     'ERP_RECENT_UPGRADE','ERP_RECENT_COUNTS','ERP_SOURCE_PASSWORD','ERP_TARGET_PASSWORD','ERP_COMPARE_PASSWORD'
 $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
@@ -102,6 +103,14 @@ rm -f /tmp/producao.sql.gz
 '@ @('producao')
             Invoke-Replica $fingerprint @('producao') | Set-Content "$evidence/producao.tsv"
             Assert-Same (Get-Content "$evidence/servidor-antigo.tsv") (Get-Content "$evidence/producao.tsv") 'Produção -> réplica'
+        }
+        'Level' {
+            if (-not $From) { throw 'Informe -From com a revisão anterior ao reset (a que está na master antes do merge)' }
+            Set-Replica-Env 'producao'
+            $workspace = (New-Item -ItemType Directory "build/upgrade/level-$(New-Guid)").FullName
+            $env:ERP_MIGRATIONS_ROOT = "filesystem:$(Expand-Migrations $From $workspace)/"
+            $env:ERP_CUTOVER = 'recent'
+            & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
         }
         'Cut' {
             Set-Replica-Env
