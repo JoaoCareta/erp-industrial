@@ -159,6 +159,8 @@ class InternalCostLedger(private val costs: InternalCostRepository, private val 
         val current = InternalCost.beforeClosing(costs.find(plant, order))
         if (current.finalizes(total, stock.consumptions(plant, order).isNotEmpty())) costs.finalize(plant, order, total.amount)
     }
+
+    override fun finalTotal(plant: PlantId, order: UUID): Money? = costs.find(plant, order)?.total
 }
 
 /** Custo das OS de intermediário: estimativa antes da conferência e valorização dos lotes recebidos. */

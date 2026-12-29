@@ -13,6 +13,7 @@ import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.PartnerStep
 import erp.production.api.StageReport
+import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.IntermediateCheck
@@ -96,13 +97,33 @@ class ProductionRulesTest {
     }
 
     @Test fun closingNeedsAReleasedOrderWithNothingAtPartners() {
-        assertTrue(released.close("Lote concluído", null, 0))
-        assertFalse(released.copy(closedAt = now, closureReason = "Lote concluído").close("Lote concluído", null, 0))
-        conflict { released.copy(closedAt = now, closureReason = "Outro").close("Lote concluído", null, 0) }
-        conflict { draft.close("Lote concluído", null, 0) }
-        conflict { released.close("Lote concluído", null, 1) }
-        assertThrows<DomainError.Invalid> { released.close("Lote concluído", "10.00", 0) }
-        assertTrue(intermediate.close("Lote concluído", "10.00", 0))
+        val closure = Closure("Lote concluído", emptyMap(), null)
+        assertTrue(released.close(closure, null, 0))
+        conflict { released.copy(closedAt = now).close(closure, null, 0) }
+        conflict { draft.close(closure, null, 0) }
+        conflict { released.close(closure, null, 1) }
+        assertTrue(intermediate.close(closure.copy(totalCost = Money.of(BigDecimal.TEN)), null, 0))
+    }
+
+    /** A repetição compara o motivo, as perdas e o custo pelo valor; sem o custo informado, só o motivo e as perdas. */
+    @Test fun aRepeatedClosureMustCarryTheSameData() {
+        val material = id()
+        val closed = intermediate.copy(closedAt = now, closureReason = "Lote concluído")
+        val recorded = Closure("Lote concluído", mapOf(material to q("2.000000")), Money.of(BigDecimal.TEN))
+        val same = Closure("Lote concluído", mapOf(material to q("2")), Money.of("10.00".toBigDecimal()))
+        assertFalse(closed.close(same, recorded, 0))
+        assertFalse(closed.close(same.copy(totalCost = null), recorded, 0))
+        val others = listOf(
+            same.copy(reason = "Outro"),
+            same.copy(losses = emptyMap()),
+            same.copy(losses = mapOf(material to q("3"))),
+            same.copy(losses = mapOf(id() to q("2"))),
+            same.copy(totalCost = Money.of("10.01".toBigDecimal())),
+        )
+        for (other in others) {
+            assertEquals("Esta OS já foi encerrada com outros dados", conflict { closed.close(other, recorded, 0) }.message)
+        }
+        conflict { closed.close(same, recorded.copy(totalCost = null), 0) }
     }
 
     /**
@@ -126,7 +147,10 @@ class ProductionRulesTest {
         assertNull(intermediate.finalCost(sees, null))
         assertNull(intermediate.finalCost(reading(costs = false), null))
         assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), "12.3") }
-        assertNull(released.finalCost(reading(costs = false), "12.3"))
+        assertEquals(
+            "O custo final informado exige uma OS de intermediário",
+            assertThrows<DomainError.Invalid> { released.finalCost(sees, "12.3") }.message,
+        )
         assertNull(released.finalCost(sees, null))
     }
 

@@ -316,6 +316,9 @@ erp.planning.domain.PartCapacity
 erp.planning.domain.PlannedProduct
   {"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","code":"code-a","name":"name-a","version":7,"removed":true}
   {"productId":"c9066187-9d09-399d-ab90-878af8d7670a","code":"code-b","name":"name-b","version":3,"removed":false}
+erp.production.domain.Closure
+  {"reason":"reason-a","losses":{"b48614e1-3c4e-354e-ad9a-705c6f9fb9e9":"7.25"},"totalCost":"7.25"}
+  {"reason":"reason-b","losses":{"6ed7cea2-c82b-3a42-9250-dbe6e8f4db80":"3.5"},"totalCost":"3.50"}
 erp.production.domain.ClosureEstimate
   {"total":"7.25","unitCosts":{"5bfd529d-6415-38c2-9885-07ac0fdd10d9":{"amount":7.25}},"service":"7.25"}
   {"total":"3.50","unitCosts":{"8655af4a-7826-3480-9d20-1e0d30e0fe4e":{"amount":3.50}},"service":"3.50"}

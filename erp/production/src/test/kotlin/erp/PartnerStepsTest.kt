@@ -4,6 +4,7 @@ import erp.production.api.OrderPiece
 import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.domain.AssemblyQueue
+import erp.production.domain.Closure
 import erp.production.domain.KitCheck
 import erp.production.domain.LotYield
 import erp.production.domain.PartnerWork
@@ -40,6 +41,7 @@ class PartnerStepsTest {
         productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")),
     )
     private val cut = report(0, 20)
+    private val closure = Closure("Lote concluído", emptyMap(), null)
 
     private fun report(step: Int, quantity: Int, lost: Int = 0) =
         StageReport(UUID.randomUUID(), 0, step, quantity, emptyList(), "Júlia", now, lost)
@@ -210,7 +212,7 @@ class PartnerStepsTest {
         assertEquals(1L, PartnerWork.sendableKits(away, emptyList()))
         val gone = assertThrows<DomainError.Conflict> { SeparatedKits.requireCancellable(away, emptyList(), two.id) }
         assertEquals("As unidades desta separação já foram ao terceiro: ela sai com a devolução ou a perda delas", gone.message)
-        val pending = assertThrows<DomainError.Conflict> { away.close("Lote concluído", null, 0) }
+        val pending = assertThrows<DomainError.Conflict> { away.close(closure, null, 0) }
         assertEquals("Há produtos desta OS com terceiros", pending.message)
         val back = three.withPartners(montagem(sent = 2, returned = 1, lost = 1))
         assertEquals(q(1), step(back, emptyList(), piece = 1)[1].available)
@@ -232,8 +234,8 @@ class PartnerStepsTest {
     }
 
     @Test fun theOrderDoesNotCloseWithPiecesAtThePartner() {
-        val refusal = assertThrows<DomainError.Conflict> { painting(4, 2, 1).close("Lote concluído", null, 0) }
+        val refusal = assertThrows<DomainError.Conflict> { painting(4, 2, 1).close(closure, null, 0) }
         assertEquals("Há peças desta OS com terceiros", refusal.message)
-        assertTrue(painting(4, 3, 1).close("Lote concluído", null, 0))
+        assertTrue(painting(4, 3, 1).close(closure, null, 0))
     }
 }
