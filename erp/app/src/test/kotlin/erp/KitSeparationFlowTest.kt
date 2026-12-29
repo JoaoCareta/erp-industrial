@@ -467,6 +467,27 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * A OS que perdeu o corte inteiro não recebe reserva das Paredes que chegam: a separação as tira do saldo livre, e essas
+     * unidades também vão ao terceiro na etapa do produto.
+     */
+    @Test fun partsSeparatedFromFreeStockGoToAPartner() {
+        publish()
+        val order = released(5)
+        report(order, 0, 0, 0, lost = 20)
+        opening(20)
+        assertEquals(listOf(20L, 0L, 20L), stock().take(3))
+        send(separation(order), mapOf("quantity" to 5))
+        val lot = mapOf("contractUnit" to "kit", "stepIndex" to 0, "quantity" to 3)
+        dispatch(order, lot)
+        assertEquals(listOf("2", "2"), assembly(order))
+        refused(
+            "$units/outsourcing/${UUID.randomUUID()}",
+            "Quantidade acima do que espera na etapa Montagem desta OS: até 2 produtos",
+            lot + mapOf("orderId" to order, "partner" to "Montagens Rápidas", "unitPrice" to "2", "date" to "2026-12-12"),
+        )
+    }
+
+    /**
      * Achado 9 do manual (decisão de 22/12/2026: o material da etapa feita fora é do terceiro; a fábrica consome o das etapas
      * antes e depois): o terceiro faz só a Montagem das 2 unidades separadas e devolve 1, que segue para a Embalagem da fábrica;
      * a perdida lá sai da separação. A unidade embalada é conferida e a OS encerra.
