@@ -42,7 +42,13 @@ Se alguma verificação pública falhar, o instalador restaura a API e o índice
 **Do merge à produção.**
 
 1. O merge termina a verificação, e o job **Deploy staging** publica a versão sozinho. Ele confere a prontidão, o emissor e os arquivos públicos.
-2. A validação acontece no endereço do staging, com login e dados de lá. Prints e respostas ficam fora do GitHub, porque o repositório é público e os dados são os do cliente.
+2. A validação acontece no endereço do staging, com login e dados de lá. Prints e respostas ficam fora do GitHub, porque o repositório é público e os dados são os do cliente. O [teste das telas](../frontend/staging/screens.spec.ts) entra como `teste.staging`, abre cada tela do menu e falha com resposta de erro, erro no console ou aviso na tela, sem gravar nada. Em `frontend/`, a senha sai do servidor direto para a variável, sem aparecer:
+
+   ```powershell
+   $env:ERP_STAGING_PASSWORD = ssh erp-mundoeduk 'cat ~/.config/erp-industrial-staging/test-login'
+   npm run staging
+   ```
+
 3. O dono aprova o **Deploy ERP** na mesma execução. O job confirma que o staging ainda tem aquela versão e entrega o mesmo pacote à produção.
 
 Se houver mais de uma execução esperando, aprove só a mais recente e cancele as outras: a anterior falha, porque o staging já tem a versão seguinte. Se o **Deploy staging** falhar, a produção não é oferecida; corrija e use **Re-run failed jobs**. Para uma emergência com o staging fora do ar, resta o deploy manual (`deploy_release.py <sha> <execução>`).
