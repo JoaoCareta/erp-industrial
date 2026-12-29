@@ -38,7 +38,7 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** O preço por unidade da matéria-prima em Compras: a rota, o preço em uso e a cópia do custo do inventário inicial (V7). */
+/** O preço por unidade da matéria-prima em Compras: a rota, o preço em uso e o custo do inventário inicial. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
@@ -238,31 +238,18 @@ class MaterialPriceTest @Autowired constructor(
         db.one("select $column from material_price where plant_id=? and material_id=?", type, plant, material)
 
     /**
-     * Composição, 1.2 e correção 1: a V7 copia o custo do inventário inicial como preço digitado, num instante fixo (meio-dia
-     * UTC de 31/12/1999) anterior a qualquer data de compra aceita (`BusinessDate.FIRST`, 01/01/2000): a compra continua
-     * vencendo, inclusive a lançada depois da migração com data passada. Rodar de novo não copia nada.
+     * Composição, 1.2 e correção 1: o custo do inventário inicial é, na produção, um preço digitado num instante fixo (meio-dia
+     * UTC de 31/12/1999), anterior a qualquer data de compra aceita (`BusinessDate.FIRST`, 01/01/2000): a compra vence, inclusive
+     * a lançada depois com data passada.
      */
-    @Test fun theOpeningCostBecomesATypedPriceOlderThanEveryPurchase() {
-        val (bought, opened) = List(2) { material() }
-        for (material in listOf(bought, opened)) {
-            put("$units/stock/materials/$material/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "10"))
-        }
-        purchase(bought, "2026-11-05")
-        purchase(bought, "2026-11-03")
-        db.update("update stock_account set opening_cost=35.90 where plant_id=? and material_id in (?,?)", plant, bought, opened)
-        val expected = db.one(
-            """select count(*) from stock_account a where opening_cost is not null
-            and not exists (select 1 from material_price m where m.plant_id=a.plant_id and m.material_id=a.material_id)""",
-            Int::class.java,
+    @Test fun theOpeningCostIsATypedPriceOlderThanEveryPurchase() {
+        val opened = material()
+        db.update(
+            """insert into material_price (plant_id,material_id,unit_price,set_at,actor_subject,actor_issuer)
+                values (?,?,35.90,'1999-12-31 12:00:00','inventario','ensaio')""",
+            plant,
+            opened,
         )
-        val copy = checkNotNull(javaClass.getResource("/db/erp/V7__purchasing_copy_opening_cost.sql")) { "V7 ausente" }.readText()
-        assertEquals(expected, db.update(copy))
-        assertEquals(0, db.update(copy))
-        for (material in listOf(bought, opened)) {
-            assertEquals(0, BigDecimal("35.90").compareTo(stored(material, "unit_price", BigDecimal::class.java)))
-            assertEquals(LocalDateTime.parse("1999-12-31T12:00"), stored(material, "set_at", LocalDateTime::class.java))
-        }
-        assertEquals(shown("10.00", "purchase", "2026-11-05"), inUse(bought))
         assertEquals(shown("35.90", "typed", "1999-12-31"), inUse(opened))
         purchase(opened, "2000-01-01")
         assertEquals(shown("10.00", "purchase", "2000-01-01"), inUse(opened))

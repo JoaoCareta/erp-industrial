@@ -94,8 +94,8 @@ O inventário inicial de acabados não fica mais nesta tela: em Estoque › Prod
 
 ## Dados
 
-- Tabelas: `product_sale`, `sale_dispatch`, `sale_return_event`, `sale_inspection_reversal` (V26: um estorno por inspeção, chave do pedido única por fábrica, FK para a inspeção em `sale_return_event`).
-- `sale_dispatch.recorded_at` (V25): quando a remessa foi registrada, com padrão no banco; nulo nas remessas gravadas antes da coluna. A rota de expedições devolve `recordedAt`.
+- Tabelas: `product_sale`, `sale_dispatch`, `sale_return_event`, `sale_inspection_reversal` (um estorno por inspeção, chave do pedido única por fábrica, FK para a inspeção em `sale_return_event`).
+- `sale_dispatch.recorded_at`: quando a remessa foi registrada, com padrão no banco; nulo nas remessas gravadas antes da coluna. A rota de expedições devolve `recordedAt`.
 - Visões publicadas: `sales_management_posting` (expedições e estornos valorizados, lidos pela Gestão do Painel) e `sales_shift_event` (pedidos por data da venda, lidos pelo Painel do turno).
 - Gatilhos: `product_sale_append_only_delete`, `product_sale_append_only_update`, `sale_dispatch_append_only_delete`, `sale_dispatch_append_only_update`, `sale_return_event_append_only_delete`, `sale_return_event_append_only_update`, `sale_inspection_reversal_append_only_delete`, `sale_inspection_reversal_append_only_update`.
 - Auditoria gravada no Acesso: `sales.cancel`, `stock.opening.correct`.

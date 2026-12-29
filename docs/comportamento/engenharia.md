@@ -182,7 +182,7 @@ Tabelas: `catalog_lock`, `draft`, `item`, `item_photo`, `publication`. Visão pu
 - O preço por unidade da matéria-prima, no painel Cadastros, vai para a rota de Compras (`PUT …/purchases/prices/{materialId}`) pelo cliente HTTP compartilhado, depois de salvar o cadastro; os blocos "Custo por unidade" da ficha do produto intermediário, "Custo por peça" da ficha da peça e "Custo do produto" da composição do produto vêm de `@erp/costs` (`UnitCost`).
 - Consome `StockedMaterials` (implementado pelo Estoque) para travar a unidade do material com conta aberta; `AccountNames` e `OperationAudit` do Acesso (auditoria `engineering.catalog.remove` e `engineering.sheet.remove`).
 - Rotas marcadas `@UnitRoutes(UnitModule.ENGINEERING)`; leituras e escritas com `@ScopedProjection`, exceto a exclusão.
-- O rascunho gravado no servidor (`draft`, com `saved_at` desde a V4 de `db/erp`) volta à tela ao escolher o produto, o produto intermediário ou a peça, com o aviso de quando foi salvo e do que já traz preenchido (o banco não guarda quem salvou); o do produto pode ser excluído; os esquecidos aparecem um a um, do mais recente ao mais antigo.
+- O rascunho gravado no servidor (`draft`, com `saved_at`) volta à tela ao escolher o produto, o produto intermediário ou a peça, com o aviso de quando foi salvo e do que já traz preenchido (o banco não guarda quem salvou); o do produto pode ser excluído; os esquecidos aparecem um a um, do mais recente ao mais antigo.
 
 ## Lacunas
 

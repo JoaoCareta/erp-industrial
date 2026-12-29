@@ -340,7 +340,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf("Direção de teste (Removido)", "Direção de teste"), actors)
     }
 
-    /** Um apontamento inserido só com as colunas da V35, como a API anterior o gravava; devolve a chave dele. */
+    /** Um apontamento inserido sem o início e o tempo da tarefa, como a API anterior a eles o gravava; devolve a chave dele. */
     private fun legacyReport(order: UUID): UUID = UUID.randomUUID().also { request ->
         db.update(
             """insert into production_stage_report

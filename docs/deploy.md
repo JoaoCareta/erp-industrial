@@ -54,16 +54,16 @@ O MariaDB confirma cada `alter table` e `create table` na hora em que os executa
 6. Corrija a causa. Se foi um dado do servidor, corrija o dado e repita a entrega. Se foi o SQL, mude o próprio arquivo: ele nunca terminou no servidor, e uma migração nova viria depois dele e não seria alcançada. O banco de teste em que a versão antiga do arquivo passou precisa ser recriado, porque o checksum muda.
 7. Ensaie numa cópia dos dados do servidor e faça a nova entrega. `/api/ready` só responde pronto quando o histórico de todos os módulos termina sem falha.
 
-## Corte das migrações (ADR 0011)
+## Corte das migrações (ADR 0011 e 0036)
 
-A release que troca `db/migration` pelas baselines por módulo não sobe sobre o banco atual: a API nova recusa um banco sem `flyway_history_platform`, e a antiga recusa um banco sem `flyway_schema_history`. O corte é feito na máquina local, sobre uma réplica da produção, e chega ao servidor por restauração num banco novo. O banco atual fica intacto e é o caminho de volta. Os dados do cliente ficam só em `.erp-local/` (fora do git); os relatórios em `.erp-local/replica/ensaio/` têm só contagens e hashes. [ADR 0011](adr/0011-migracoes-por-modulo.md) · [Ferramenta](../scripts/cutover.ps1)
+A release que refaz as baselines não sobe sobre o banco em uso: o Flyway acusa o checksum da `V1` e a API nova recusa o banco antigo, como a antiga recusa o novo. O corte é feito na máquina local, sobre uma réplica da produção, e chega ao servidor por restauração num banco novo. O banco atual fica intacto e é o caminho de volta. Os dados do cliente ficam só em `.erp-local/` (fora do git); os relatórios em `.erp-local/replica/ensaio/` têm só contagens e hashes. [ADR 0011](adr/0011-migracoes-por-modulo.md) · [ADR 0036](adr/0036-reset-das-migracoes.md) · [Ferramenta](../scripts/cutover.ps1)
 
-**O que não muda.** O corte só troca o banco do ERP. O Keycloak de produção (realm, tema da tela de login, usuários e senhas) não é tocado: o deploy troca a `lib` da API e a interface e reinicia só a API. Ninguém refaz login com senha provisória nem troca senha; a tabela `account` vai para o banco novo com o mesmo emissor e o mesmo sujeito de cada pessoa (CHECKSUM conferido no passo 5). A senha provisória e o tema "Estação de turno" são só do Keycloak local (`infra/realm.json`), que nunca é importado em produção.
+**O que não muda.** O corte só troca o banco do ERP. O Keycloak de produção (realm, tema da tela de login, usuários e senhas) não é tocado: o deploy troca a `lib` da API e a interface e reinicia só a API. Ninguém refaz login com senha provisória nem troca senha; a tabela `account` vai para o banco novo com o mesmo emissor e o mesmo sujeito de cada pessoa (CHECKSUM conferido no passo 6). A senha provisória e o tema "Estação de turno" são só do Keycloak local (`infra/realm.json`), que nunca é importado em produção.
 
 **Antes da janela.**
 
 1. No CWP, o dono da hospedagem cria um banco novo vazio e concede tudo nele à conta de migração (`DB_MIGRATE_USER`); à conta de dados (`DB_USER`), só os privilégios da seção anterior. Por SSH, `show grants` das duas contas confere.
-2. `./scripts/cutover.ps1 -Step Replica` sobe a réplica local (MariaDB 11.8.10, a mesma collation, `sql_mode` e fuso da hospedagem) e o Python do corte. Um ensaio completo (`Pull`, `Cut`, `Reads`) sem parar a API mostra que tudo bate antes do dia.
+2. `./scripts/cutover.ps1 -Step Replica` sobe a réplica local (MariaDB 11.8.10, a mesma collation, `sql_mode` e fuso da hospedagem) e o Python do corte. Um ensaio completo (`Pull`, `Level`, `Cut`, `Reads`) sem parar a API mostra que tudo bate antes do dia.
 3. Merge do PR com a verificação verde. O job **Deploy ERP** fica esperando a aprovação do ambiente `production`; nenhum outro merge até o fim da janela.
 
 **Durante a janela.**
@@ -72,17 +72,18 @@ A release que troca `db/migration` pelas baselines por módulo não sobe sobre o
 |---|---|---|
 | 1 | `systemctl --user stop erp-api` (o Keycloak continua) | `/api/ready` deixa de responder |
 | 2 | `cutover.ps1 -Step Pull`: dump do banco em uso para `producao` na réplica | contagem e `CHECKSUM TABLE … EXTENDED` iguais, tabela a tabela |
-| 3 | `cutover.ps1 -Step Cut`: `corte` com as baselines até as visões, `scripts/cutover.py`, gatilhos | `database_compare.py`: 0 diferença de esquema e de dados entre `producao` e `corte` |
-| 4 | `cutover.ps1 -Step Reads`: esta revisão sobe no `corte` | `RecentUpgradeTest`: históricos em dia, contagens da produção, leitura de cada unidade |
-| 5 | `cutover.ps1 -Step Ship -NewDatabase <banco novo>`: dump do `corte` sem `DEFINER`, restauração no banco novo (recusa se não estiver vazio) | contagem e `CHECKSUM` do banco novo iguais aos do `corte` |
-| 6 | Backup do `api.env` (`api.env.bak-<data>`); `DB_URL` aponta para o banco novo; sai `SPRING_FLYWAY_LOCATIONS` | `diff` com o backup mostra só essas linhas |
-| 7 | O dono aprova o **Deploy ERP**. O servidor puxa o pacote, troca a `lib` e reinicia a API; o Flyway só valida | o job confere a prova, a prontidão e o emissor |
-| 8 | Login real com a conta e a senha de sempre (sem troca de senha), extratos, OS, vendas e saldos | `/api/ready/detail` conta as migrações dos dois históricos; QA em `docs/qa/` |
-| 9 | Reabrir para o cliente | a partir daqui a volta deixa de ser trivial |
+| 3 | `cutover.ps1 -Step Level -From <revisão anterior ao reset>`: leva `producao` à última versão antes do reset, quando a produção está atrás dela | os dois históricos do Flyway terminam sem falha |
+| 4 | `cutover.ps1 -Step Cut`: `corte` com as baselines até as visões, `scripts/cutover.py`, gatilhos | `database_compare.py`: 0 diferença de esquema e de dados entre `producao` e `corte` |
+| 5 | `cutover.ps1 -Step Reads`: esta revisão sobe no `corte` | `RecentUpgradeTest`: históricos em dia, contagens da produção, leitura de cada unidade |
+| 6 | `cutover.ps1 -Step Ship -NewDatabase <banco novo>`: dump do `corte` sem `DEFINER`, restauração no banco novo (recusa se não estiver vazio) | contagem e `CHECKSUM` do banco novo iguais aos do `corte` |
+| 7 | Backup do `api.env` (`api.env.bak-<data>`); `DB_URL` aponta para o banco novo | `diff` com o backup mostra só essa linha |
+| 8 | O dono aprova o **Deploy ERP**. O servidor puxa o pacote, troca a `lib` e reinicia a API; o Flyway só valida | o job confere a prova, a prontidão e o emissor |
+| 9 | Login real com a conta e a senha de sempre (sem troca de senha), extratos, OS, vendas e saldos | `/api/ready/detail` conta as migrações dos dois históricos; QA em `docs/qa/` |
+| 10 | Reabrir para o cliente | a partir daqui a volta deixa de ser trivial |
 
-**Volta atrás.** Até o passo 6: devolver o `DB_URL`, se já trocado, e `systemctl --user start erp-api`; a release antiga sobe no banco antigo. Se o passo 7 falhar, o `deploy_release.py` devolve a `lib` antiga, que recusa o banco novo: cancelar a execução do Deploy ERP no GitHub (o `pull_release.py` tenta de novo a cada 30 s enquanto ela está em andamento), devolver o `DB_URL` e reiniciar a API. A nova tentativa usa **Re-run failed jobs**. Depois do passo 9, as escritas novas existem só no banco novo: a correção é para frente.
+**Volta atrás.** Até o passo 7: devolver o `DB_URL`, se já trocado, e `systemctl --user start erp-api`; a release antiga sobe no banco antigo. Se o passo 8 falhar, o `deploy_release.py` devolve a `lib` antiga, que recusa o banco novo: cancelar a execução do Deploy ERP no GitHub (o `pull_release.py` tenta de novo a cada 30 s enquanto ela está em andamento), devolver o `DB_URL` e reiniciar a API. A nova tentativa usa **Re-run failed jobs**. Depois do passo 10, as escritas novas existem só no banco novo: a correção é para frente.
 
-**Depois.** O banco antigo fica sem acesso da conta de dados pelo prazo combinado e depois é apagado, mantendo o dump da janela. A réplica local e os dumps em `.erp-local/replica/` também.
+**Depois.** Validada a produção, o dono confirma e o banco antigo é apagado, com a réplica local e os dumps em `.erp-local/replica/` (ADR 0036). A exclusão não tem volta: a correção passa a ser para a frente.
 
 ## Cliente novo e saída de cliente
 
