@@ -793,6 +793,7 @@ ui|tests/access-layout.test.ts#a lista Pessoas não parte palavra curta
 ui|tests/access-layout.test.ts#o nome longo sem espaço quebra dentro do cartão e do formulário, sem esticar a página
 ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
 ui|tests/account-context.test.tsx#a renovação do login que falha por rede mantém a tela, avisa e volta sozinha; a sessão acabada tira a tela
+ui|tests/account-context.test.tsx#does not keep in the tab a unit outside the released list
 ui|tests/account-context.test.tsx#keeps the unit chosen in this tab when another tab chooses a different one
 ui|tests/account-context.test.tsx#keeps the unit of this tab after a reload when another tab chose a different one
 ui|tests/account-context.test.tsx#leaves the unit when the server no longer releases it

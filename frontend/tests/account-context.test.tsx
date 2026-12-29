@@ -2,6 +2,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
+import { keepPlant } from "../packages/app/src/plantPreference";
 import { ApiError } from "../packages/shared/src/api/http";
 import { settled } from "./support/settled";
 
@@ -203,6 +204,11 @@ test("keeps the unit of this tab after a reload when another tab chose a differe
   cleanup();
   vi.unstubAllGlobals();
   await settled();
+});
+
+test("does not keep in the tab a unit outside the released list", () => {
+  keepPlant("a", [{ id: "a" }, { id: "b" }], "c");
+  expect(sessionStorage.getItem("erp.plant.a")).toBeNull();
 });
 
 test("opens the only unit left when the server revokes the others", async () => {
