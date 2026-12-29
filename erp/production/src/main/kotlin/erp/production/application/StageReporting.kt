@@ -19,6 +19,7 @@ import erp.production.domain.StageStartRules.withStarts
 import erp.production.domain.Worked
 import erp.production.domain.WorkedTime
 import erp.shared.kernel.PlantId
+import erp.stock.api.OrderDebit
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
@@ -123,15 +124,8 @@ class ReportConsumption(private val costs: MaterialCosts, private val excess: Ex
         val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, access.plant, used.map { it.materialId }.toSet())
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
         excess.enter(access, order, before, materials, request, command)
-        reservations.consume(
-            access.group,
-            access.plant,
-            order.id,
-            request,
-            ReportMaterials.debit(order, materials),
-            access.actor,
-            occurredAt,
-        )
+        val debit = OrderDebit(order.id, request, ReportMaterials.debit(order, materials))
+        reservations.consume(access.group, access.plant, listOf(debit), access.actor, occurredAt)
         return materials
     }
 }

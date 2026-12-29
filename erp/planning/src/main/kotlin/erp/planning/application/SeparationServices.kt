@@ -80,7 +80,7 @@ class SeparationItems(private val sheets: ProductionCatalog, private val partSto
     fun requireProducts(plant: PlantId, order: OrderView, kits: Int) {
         val lines = order.bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }
         val products = lines.map { it.partId }.toSet()
-        products.sorted().forEach { finished.lock(plant, it) }
+        finished.lock(plant, products)
         AssemblyRules.requireFree(kits, lines, finishedBalances(finished.balances(plant, products)), emptyMap())
     }
 }

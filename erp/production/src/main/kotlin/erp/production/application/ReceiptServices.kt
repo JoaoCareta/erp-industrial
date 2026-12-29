@@ -73,6 +73,7 @@ class ReceiptService(
         actorName: String,
         external: Boolean,
     ): FinishedBalance {
+        entries.lock(plant, order)
         val reported = reports.forOrder(plant, order.id)
         if (!query.accepts(plant, order, request, entry, reported, external)) return query.balance(plant, order, reported)
         entries.receive(plant, order, request, entry, reported, actor, actorName)
@@ -90,6 +91,9 @@ class KitEntries(
     private val route: SeparatedKitRoute,
     private val audit: OperationAudit,
 ) {
+    /** O saldo do produto e, no kit, os dos produtos dele travam antes de qualquer leitura, como na recontagem ([RecountStock.lock]). */
+    fun lock(plant: PlantId, order: ProductionOrder) = finished.lock(plant, order.finishedProducts())
+
     /** A conferência [entry]: as aprovadas ([check]) e, depois, as perdidas. */
     fun receive(
         plant: PlantId,

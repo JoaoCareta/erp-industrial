@@ -14,7 +14,7 @@ import java.util.UUID
 
 /**
  * O que a recontagem mexe na conferência e no estoque de acabados. Roda na transação dela, com a OS travada e, antes do saldo, o
- * produto ([lock]).
+ * produto e, no kit, os produtos dele ([lock]), na mesma ordem da conferência ([KitEntries.lock]).
  */
 @Component
 class RecountStock(
@@ -25,7 +25,7 @@ class RecountStock(
 ) {
     fun lines(plant: PlantId, id: UUID): List<ReceiptRevision> = receipts.lines(plant, id)
 
-    fun lock(plant: PlantId, order: ProductionOrder) = finished.lock(plant, order.productId)
+    fun lock(plant: PlantId, order: ProductionOrder) = finished.lock(plant, order.finishedProducts())
 
     fun balance(plant: PlantId, order: ProductionOrder): KitBalance = finished.balance(plant, order.productId)
 

@@ -38,13 +38,15 @@ class StockPartDemand(
     /**
      * Grava as peças novas em cada OS, devolve ao livre o material que elas deixam de usar (Decisão 9), numa leitura só, e
      * baixa a caixa dos kits que as prontas completam ([StockParts.directDebit]), pela reserva, com a chave da recepção; a
-     * repetição não muda nada. Os apontamentos só são lidos quando chega peça pronta.
+     * repetição não muda nada. As contas dos materiais das OS travam juntas, antes da devolução e da baixa. Os apontamentos só
+     * são lidos quando chega peça pronta.
      */
     @Transactional(propagation = MANDATORY)
     override fun receive(group: GroupId, plant: PlantId, parts: Map<UUID, List<StockPart>>, actor: Actor) {
         val received = StockParts.receivable(orders.orders(plant, parts.keys), parts)
         if (received.isEmpty()) return
         stockParts.add(plant, received.mapKeys { it.key.id })
+        reservations.lock(plant, received.keys.flatMap { order -> order.materials.map { it.materialId } })
         reservations.reduce(plant, StockParts.materialsToRelease(received))
         debitBoxes(group, plant, StockParts.completing(received), actor)
     }

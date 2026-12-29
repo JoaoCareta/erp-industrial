@@ -2657,6 +2657,7 @@ unit|erp.harness.LockOrderTest#keysOfATableAreLockedInOrder
 unit|erp.harness.LockOrderTest#manyRowsAreLockedInOrder
 unit|erp.harness.LockOrderTest#onlyLockingCommandsCount
 unit|erp.harness.LockOrderTest#oppositeOrdersAreCaught
+unit|erp.harness.LockOrderTest#rowsOfALockedOwnerMakeNobodyWait
 unit|erp.planning.domain.BundleCapacityTest#aBundleCapacityComesFromTheAvailableOfEachProduct
 unit|erp.planning.domain.CascadeRulesTest#aCycleIsRefused
 unit|erp.planning.domain.CascadeRulesTest#cascadeFromBundleToMaterial

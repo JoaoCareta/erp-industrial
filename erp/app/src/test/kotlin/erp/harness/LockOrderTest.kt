@@ -49,6 +49,14 @@ class LockOrderTest {
         assertEquals(listOf("a antes de b em PUT /1; b antes de c em PUT /2; c antes de a em PUT /3"), oppositeOrders(seen, emptySet()))
     }
 
+    @Test fun rowsOfALockedOwnerMakeNobodyWait() {
+        val order = lock("production_order", "id", low)
+        val account = lock("stock_account", "material_id", high)
+        val separation = Query("update assembly_separation set lost=? where plant_id=? and order_id=?", listOf(1, "fabrica", low))
+        assertEquals(listOf(Order("production_order", "stock_account")), orders(listOf(order, separation, account)))
+        assertEquals(listOf(Order("assembly_separation", "stock_account")), orders(listOf(separation, account)))
+    }
+
     @Test fun onlyLockingCommandsCount() {
         val group = "select id from business_group where id=(select group_id from plant where id=?) for update"
         assertEquals(setOf("business_group"), locked(group))

@@ -16,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - `manyRowsAreLockedInOrder`: o `for update` de várias linhas (`in (...)`) tem `order by`.
  *
  * Conta como trava `select ... for update`, `insert ... on duplicate key update`, `update` e `delete`, na primeira vez da
- * tabela na transação. Ficam de fora a linha que o `insert` simples cria e a linha-mãe que a chave estrangeira segura.
+ * tabela na transação. Ficam de fora a linha que o `insert` simples cria, a linha-mãe que a chave estrangeira segura e a
+ * linha de um dono já travado ([OWNED]).
  */
 class LockOrder : TestExecutionListener {
     override fun afterTestClass(testContext: TestContext) {
@@ -34,8 +35,26 @@ class LockOrder : TestExecutionListener {
             "finished_stock" to "product_id",
         )
 
+        /**
+         * Tabelas cujas linhas só têm um dono (a OS, o grupo): com a linha dele já travada na transação, ninguém mais disputa as
+         * delas, e a ordem não importa.
+         */
+        private val OWNED = mapOf(
+            "assembly_separation" to "production_order",
+            "assembly_receipt" to "production_order",
+            "finished_kit_receipt" to "production_order",
+            "kit_correction" to "production_order",
+            "access_profile" to "business_group",
+            "access_team" to "business_group",
+            "account" to "business_group",
+            "user_policy" to "business_group",
+        )
+
         /** Inversões entre tabelas aceitas: a [Order] e o motivo de ela não prender ninguém. */
-        private val ACCEPTED = emptyMap<Order, String>()
+        private val ACCEPTED = mapOf(
+            Order("stock_account", "item") to
+                "a baixa só trava o item do material sem conta na fábrica, e quem recebe esse material não espera conta nenhuma",
+        )
 
         private val orders = ConcurrentHashMap<Order, String>()
         private val outOfOrder: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -63,9 +82,10 @@ class LockOrder : TestExecutionListener {
             }
         }
 
-        /** Cada par de tabelas que a transação travou, na ordem da primeira trava de cada uma. */
+        /** Cada par de tabelas disputadas que a transação travou, na ordem da primeira trava de cada uma. */
         fun orders(transaction: List<Query>): List<Order> {
-            val tables = transaction.flatMap { locked(it.sql) }.distinct()
+            val locked = transaction.flatMap { locked(it.sql) }.distinct()
+            val tables = locked.filterIndexed { index, table -> locked.take(index).none { it == OWNED[table] } }
             return tables.flatMapIndexed { index, table -> tables.drop(index + 1).map { Order(table, it) } }
         }
 
