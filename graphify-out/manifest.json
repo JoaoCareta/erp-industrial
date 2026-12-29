@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/verify.yml": {
-    "mtime": 1798536805.7207682,
-    "seen": 1798537481.834663,
-    "ast_hash": "0b4b13b1d31ced0b1a83b6e4220331bc",
+    "mtime": 1798538639.2515905,
+    "seen": 1798539520.3109567,
+    "ast_hash": "37e42be03bf154ec6d1d3462d359b7e3",
     "semantic_hash": ""
   },
   "compose.yaml": {
@@ -786,9 +786,9 @@
     "semantic_hash": ""
   },
   "docs/deploy.md": {
-    "mtime": 1798536889.686376,
-    "seen": 1798537481.836358,
-    "ast_hash": "e70528e3dd72caf5fae58cebc504c54f",
+    "mtime": 1798538623.3885384,
+    "seen": 1798539520.7002666,
+    "ast_hash": "de12874cd5113f295f163c57d9677cdd",
     "semantic_hash": ""
   },
   "docs/glossario.md": {
@@ -7095,6 +7095,24 @@
     "mtime": 1798536889.6868756,
     "seen": 1798537481.836399,
     "ast_hash": "fc7fdcfae9f4f453efec3ddd2e083e09",
+    "semantic_hash": ""
+  },
+  "infra/staging/copy-data.sh": {
+    "mtime": 1798538492.962052,
+    "seen": 1798539520.6138945,
+    "ast_hash": "df4140891c8b5d3e37cfdfd5b4b8f393",
+    "semantic_hash": ""
+  },
+  "scripts/staging_login.py": {
+    "mtime": 1798538492.9645576,
+    "seen": 1798539520.6610522,
+    "ast_hash": "f8304bd55d435d1357d91d523a19065a",
+    "semantic_hash": ""
+  },
+  "scripts/test_staging_login.py": {
+    "mtime": 1798538492.9645576,
+    "seen": 1798539520.666078,
+    "ast_hash": "c91c3f6906b7960bf1eba36f99ead955",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
