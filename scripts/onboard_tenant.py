@@ -2,7 +2,8 @@
 """Entrada de um cliente novo (auditoria P3, fase 4). Roda no servidor, como o dono dos serviços, com uma sessão kcadm.
 
     python3 onboard_tenant.py --kcadm ~/keycloak/bin/kcadm.sh --group ID --name "Empresa" --plant ID \
-        --plant-name "Fábrica" --host empresa.exemplo.com.br --admin-login LOGIN --admin-name "Nome" --admin-email EMAIL
+        --plant-name "Fábrica" --host empresa.exemplo.com.br --admin-login LOGIN --admin-name "Nome" --admin-email EMAIL \
+        [--finance-url https://financeiro.empresa.exemplo.com.br]
 
 Cria, só o que ainda não existe (repetir é seguro):
 1. o realm do cliente, a partir de infra/realm-template.json, com o segredo do `erp-directory` gerado aqui e gravado em
@@ -87,11 +88,13 @@ def database_rows(args, issuer, jwks, subject, account):
     """
     group, plant = sql_text(args.group), sql_text(args.plant)
     owner, issued = sql_text(str(account)), sql_text(issuer)
+    # Só quem tem o Financeiro ganha o item no menu (ADR 0038).
+    finance = [("finance_url", sql_text(args.finance_url))] if args.finance_url else []
     rows = [
         ("business_group", [("id", group), ("name", sql_text(args.name))]),
         ("plant", [("id", plant), ("group_id", group), ("name", sql_text(args.plant_name))]),
         ("tenant", [("group_id", group), ("issuer", issued), ("jwks_uri", sql_text(jwks)), ("realm", group),
-                    ("web_host", sql_text(args.host))]),
+                    ("web_host", sql_text(args.host))] + finance),
         ("account", [("id", owner), ("group_id", group), ("issuer", issued), ("subject", sql_text(subject)),
                      ("name", sql_text(args.admin_name)), ("directory_login", sql_text(args.admin_login)),
                      ("email", sql_text(args.admin_email))]),
@@ -144,12 +147,15 @@ def main():
     parser.add_argument("--issuer-base", help="Base pública do Keycloak; padrão https://<host>/auth")
     for name in ("group", "name", "plant", "plant-name", "host", "admin-login", "admin-name", "admin-email"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--finance-url", help="Endereço do Financeiro do cliente, que põe o item no menu; sem ele, o menu não o mostra")
     args = parser.parse_args()
     args.server = args.server.rstrip("/")
     if not IDENTIFIER.fullmatch(args.group) or not IDENTIFIER.fullmatch(args.plant) or args.group in ("master", "industrial"):
         parser.exit(1, "Grupo e fábrica: letras minúsculas, números e hífen; master e industrial são reservados.\n")
     if not HOST.fullmatch(args.host):
         parser.exit(1, "Endereço inválido: use só o nome, como empresa.exemplo.com.br.\n")
+    if args.finance_url and not (args.finance_url.startswith("https://") and HOST.fullmatch(args.finance_url[len("https://"):])):
+        parser.exit(1, "Endereço do Financeiro inválido: use https:// e só o nome, como https://financeiro.exemplo.com.br.\n")
     try:
         issuer = onboard(args, Kcadm(args.kcadm, args.config, args.server, "master"),
                          lambda realm: Kcadm(args.kcadm, args.config, args.server, realm), check_directory)
