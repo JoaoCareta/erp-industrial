@@ -42,6 +42,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0036](0036-reset-das-migracoes.md) | Segunda consolidação das migrações em V1–V3 por módulo; o banco antigo é apagado depois da validação |
 | [0037](0037-staging-antes-da-producao.md) | Todo merge vai primeiro para o staging; a produção espera a aprovação, confere que o staging ainda tem a versão e recebe o mesmo pacote |
 | [0039](0039-toda-unidade-mantem-um-administrador.md) | Toda unidade mantém um administrador; numa edição, o papel só sai pela mão do próprio titular, e só ele troca a própria senha e o próprio e-mail |
+| [0040](0040-unidade-escolhida-por-aba.md) | A unidade aberta é de cada aba; o navegador lembra a última só para a aba nova ou recarregada |
 
 ## Formato
 

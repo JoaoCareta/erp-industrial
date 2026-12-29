@@ -153,3 +153,53 @@ test("a renovação do login que falha por rede mantém a tela, avisa e volta so
   expect(screen.queryByLabelText("Setor")).toBeNull();
   await settled();
 });
+
+/** Unidades com a tela de Equipe, para a escolha do setor valer como o que a pessoa preencheu (ADR 0040). */
+const unitsWithSectors = () =>
+  ["a", "b", "c"].map((id) => ({
+    ...plant,
+    id,
+    name: "Unidade " + id,
+    actions: ["team.read"],
+    sectors: [
+      { id: "corte", name: "Corte" },
+      { id: "pintura", name: "Pintura" },
+    ],
+  }));
+
+async function openUnit(units: () => unknown[]) {
+  localStorage.clear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path === "/api/me/context" ? Response.json({ accountId: "a", units: units() }) : Response.json([]),
+    ),
+  );
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Unidade a" }));
+  fireEvent.change(await screen.findByLabelText("Setor"), { target: { value: "pintura" } });
+}
+
+test("keeps the unit chosen in this tab when another tab chooses a different one", async () => {
+  const units = unitsWithSectors();
+  await openUnit(() => units);
+  localStorage.setItem("erp.plant.a", "b");
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect((screen.getByLabelText("Trocar unidade") as HTMLSelectElement).value).toBe("a");
+  expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("pintura");
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});
+
+test("leaves the unit when the server no longer releases it", async () => {
+  let units = unitsWithSectors();
+  await openUnit(() => units);
+  units = units.slice(1);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(await screen.findByRole("heading", { name: "Escolha uma unidade" })).toBeTruthy();
+  expect(screen.queryByLabelText("Setor")).toBeNull();
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});

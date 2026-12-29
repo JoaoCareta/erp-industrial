@@ -2,7 +2,7 @@ import React, { type ReactNode, useCallback, useEffect, useMemo, useState } from
 import { ApiError, createHttpClient, Status } from "@erp/shared/api/http";
 import { withSignals } from "@erp/shared/api/signals";
 import type { Plant } from "@erp/shared/session/PlantSession";
-import { forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
+import { currentPlant, forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
 import { allowedRoute } from "./menu";
 import { useRoute } from "./navigation";
@@ -52,9 +52,8 @@ function useAccountContext(token: () => Promise<string>) {
         const next = await withSignals([signal, limit], (request) =>
           api<Context>("me/context", "GET", undefined, request),
         );
-        const current = next.units.length === 1 ? next.units[0] : rememberedPlant(next.accountId, next.units);
-        setSelected(current?.id ?? "");
-        if (!current) forgetPlant(next.accountId);
+        setSelected((selected) => currentPlant(selected, next));
+        if (!rememberedPlant(next.accountId, next.units)) forgetPlant(next.accountId);
         setContext(next);
         setMessage("");
       } catch (error) {
