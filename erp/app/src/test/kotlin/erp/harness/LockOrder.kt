@@ -105,7 +105,7 @@ class LockOrder : TestExecutionListener {
             val held = earlier.flatten()
             val fresh = keys - held.toSet()
             if (held.isEmpty() || fresh.isEmpty()) return false
-            return fresh.size > 1 || earlier.any { it.size > 1 } || fresh.single() < held.max()
+            return keys.size > 1 || earlier.any { it.size > 1 } || fresh.single() < held.max()
         }
 
         fun manyRowsAreLockedInOrder(transaction: List<Query>): List<String> = transaction.map { it.sql.lowercase() }
