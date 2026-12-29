@@ -439,6 +439,8 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - matchMedia - <https://developer.mozilla.org/en-US/docs/Web/API/Window/matchMedia> · `texto:matchMedia`
 - prefers-reduced-motion - <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion> · `texto:prefers-reduced-motion`
 - CSS: :has() - <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:has> · `texto::has(`
+- CSS: clamp() - <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/clamp> · `texto:clamp(`
+- CSP: frame-ancestors - <https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors> · `texto:frame-ancestors`
 - Web Animations: Element.animate - <https://developer.mozilla.org/en-US/docs/Web/API/Element/animate> · `texto:.animate(` `texto:.finished`
 - scrollIntoView - <https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView> · `texto:scrollIntoView`
 - focus com preventScroll - <https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/focus>
@@ -463,6 +465,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - BigInt - <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt> · `texto:BigInt(`
 - JSON.stringify com substituição - <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify> · `arquivo:*shared/src/api/http.ts`
 - Object.hasOwn - <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/hasOwn> · `texto:Object.hasOwn`
+- Link em outra aba: <a target> e rel="noopener" - <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a> · `texto:target="_blank"`
 - <output> - <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/output> · `texto:<output`
 - <datalist> - <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/datalist> · `texto:<datalist`
 - <progress> - <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/progress> · `texto:<progress`

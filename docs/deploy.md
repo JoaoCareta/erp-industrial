@@ -57,7 +57,7 @@ Se houver mais de uma execução esperando, aprove só a mais recente e cancele 
 
 O limite de threads (`nproc`) vale para a conta inteira, produção e staging somados, e os serviços ficam com o que valia quando o gerenciador da conta iniciou. Mudar o limite no CWP não basta. Para aplicá-lo sem root, pela própria conta, com a fábrica parada: `loginctl disable-linger`, encerre todas as sessões SSH, espere a produção sair do ar e entre de novo com `loginctl enable-linger`. Os serviços voltam sozinhos; em 29/12/2026 levou 27 segundos no total e o limite passou de 100 para 1.024. Confira em `Max processes` de `/proc/<PID>/limits`.
 
-**Dados.** `~/.local/lib/erp-industrial-staging/copy-data.sh` refaz o banco do ERP do staging com uma cópia do da produção, que só é lida. Tudo o que foi lançado no staging se perde. A cópia troca o emissor do login em todos os registros e confere a contagem de cada tabela. Ela precisa da mesma versão do ERP nos dois lados, ou de uma mais nova no staging, que migra a cópia ao iniciar.
+**Dados.** `~/.local/lib/erp-industrial-staging/copy-data.sh` refaz o banco do ERP do staging com uma cópia do da produção, que só é lida. Tudo o que foi lançado no staging se perde. A cópia troca o emissor do login em todos os registros e confere a contagem de cada tabela. O endereço do Financeiro não vem da produção: cada cliente fica com o que já tinha no staging, ou sem nenhum ([ADR 0038](adr/0038-financeiro-separado-ligado-pelo-menu.md)). Ela precisa da mesma versão do ERP nos dois lados, ou de uma mais nova no staging, que migra a cópia ao iniciar.
 
 **Logins.** As senhas da produção não vão para o staging. `python3 staging_login.py <login>`, na mesma pasta, pede uma senha que só vale ali e libera a pessoa, que mantém o acesso da conta copiada. O login dos testes automáticos é `teste.staging`: repita `python3 staging_login.py teste.staging --test-admin` (a senha sai de `~/.config/erp-industrial-staging/test-login`) depois de cada cópia, porque a conta dele não existe na produção.
 
@@ -154,6 +154,14 @@ O script cria o realm a partir de `realm-template.json` (sem usuários de demons
 
 O cliente começa sem setores e sem perfis prontos; o administrador cria os dois na tela.
 
+**Financeiro no menu.** O item só aparece no cliente que tem o endereço do Financeiro gravado, e só para o administrador e para quem recebeu a permissão "Abrir o Financeiro" ([ADR 0038](adr/0038-financeiro-separado-ligado-pelo-menu.md)). No cliente novo, acrescente `--finance-url https://financeiro.acme.exemplo.com.br` ao comando da entrada. No que já existe, repetir a entrada com o endereço para com erro, sem mudar nada; grave-o no banco do ERP daquele ambiente, depois que o Financeiro estiver no ar nele:
+
+```sql
+update tenant set finance_url='https://financeiro.acme.exemplo.com.br' where group_id='acme';
+```
+
+O banco recusa o que não começa por `https://`. As telas abertas recebem o item na próxima leitura do contexto, em até 10 segundos; `finance_url=null` o tira do mesmo jeito.
+
 **Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
 
 ## Registro de validação em 26/11/2026
@@ -218,15 +226,17 @@ $K update realms/REALM -s resetPasswordAllowed=false
 3. Troque a pasta `themes/estacao` pela de `infra/themes/estacao` desta revisão. O tema parte do `keycloak.v2`, que já existe na 26.6, e por isso também pode ser instalado antes da troca de versão.
 4. Pare o Keycloak e só então copie o banco `identity`. Guarde a cópia fora da pasta da instalação. Com ele parado, ninguém entra, e quem está dentro sai quando o token vence.
 5. Aponte o serviço para a instalação nova e inicie. A mudança do banco roda sozinha na partida; acompanhe o log até o fim.
-6. Dê ao `erp-directory` de cada realm o escopo `kc-admin-api`. Desde a 26.8.2, a Admin API responde 401 à conta de serviço que não o tem, e o cadastro de pessoas pelo ERP para até este passo. O login não depende dele.
+6. Dê o escopo `kc-admin-api` aos clientes de diretório de cada realm: o `erp-directory` e, onde houver o Financeiro, o `financeiro-directory`. Desde a 26.8.2, a Admin API responde 401 à conta de serviço que não o tem, e o cadastro de pessoas, no ERP e no Financeiro, para até este passo. O login não depende dele. O comando pula o cliente que o realm não tem.
 
    ```sh
-   CLIENTE=$($K get clients -r REALM -q clientId=erp-directory --fields id --format csv --noquotes)
    ESCOPO=$($K get client-scopes -r REALM --fields id,name --format csv --noquotes | grep ',kc-admin-api$' | cut -d, -f1)
-   $K update clients/$CLIENTE/default-client-scopes/$ESCOPO -r REALM -n -b '{}'
+   for NOME in erp-directory financeiro-directory; do
+     CLIENTE=$($K get clients -r REALM -q clientId=$NOME --fields id --format csv --noquotes)
+     [ -z "$CLIENTE" ] || $K update clients/$CLIENTE/default-client-scopes/$ESCOPO -r REALM -n -b '{}'
+   done
    ```
 
-7. Confira antes de liberar: a versão em `$K get serverinfo --fields 'systemInfo(version)'`; o login, a senha errada e o "Sair" no endereço de cada cliente, com o visual da estação; o código de saída de `check-directory`; e a edição do nome de uma conta de teste pelo ERP.
+7. Confira antes de liberar: a versão em `$K get serverinfo --fields 'systemInfo(version)'`; o login, a senha errada e o "Sair" no endereço de cada cliente, com o visual da estação; o código de saída de `check-directory`; a edição do nome de uma conta de teste pelo ERP; e, onde houver o Financeiro, a mesma edição por ele.
 8. Religue "Esqueceu sua senha?" nos realms que têm caixa de envio (`-s resetPasswordAllowed=true`) e faça uma troca completa pelo e-mail com uma conta de teste.
 
 **Endereço de retorno dos realms que já existem.** Os realms novos aceitam só a raiz do endereço ([ADR 0033](adr/0033-o-login-volta-sempre-para-a-raiz.md)). Nos antigos, faça a troca **depois** que a tela que volta sempre para a raiz estiver no ar naquele endereço. A tela anterior volta para a página aberta, e o Keycloak recusaria o login dela.
