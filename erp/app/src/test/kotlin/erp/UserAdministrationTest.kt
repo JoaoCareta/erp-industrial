@@ -4,6 +4,7 @@ import erp.access.api.AdministrationChanged
 import erp.access.api.Permission
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
+import erp.access.application.PolicyRepository
 import erp.access.application.TeamAdministrationService
 import erp.access.domain.SectorInput
 import erp.access.domain.personId
@@ -44,6 +45,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     @MockitoBean lateinit var identity: DirectoryIdentity
 
     @Autowired lateinit var teams: TeamAdministrationService
+
+    @Autowired lateinit var policies: PolicyRepository
     val issuer = System.getenv("OIDC_ISSUER")
     val admin = "00000000-0000-4000-8000-000000000002"
     val leader = "00000000-0000-4000-8000-000000000001"
@@ -934,6 +937,48 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             status { isOk() }
             jsonPath("$.email") { value("regional@fabrica.example") }
         }
+    }
+
+    /** A contagem que segura o último administrador vale o mesmo que a autoridade de cada conta. */
+    @Test fun theAdministratorCountAgreesWithEachAccountsAuthority() {
+        fun account(active: Boolean = true) = UUID.randomUUID().also {
+            db.update(
+                "insert into account(id,group_id,issuer,subject,name,active) values(?,'grupo-demo',?,?,'Conta',?)",
+                it,
+                issuer,
+                it.toString(),
+                active,
+            )
+        }
+        fun legacy(id: UUID, unit: String?, sector: String? = null) = db.update(
+            "insert into assignment(group_id,account_id,role_id,plant_id,sector_id) values('grupo-demo',?,'admin',?,?)",
+            id,
+            unit,
+            sector,
+        )
+        db.update("insert into sector(plant_id,id,name) values('birigui','conferida','Conferida')")
+        val managed = account().also { administers("birigui", it.toString()) }
+        val demoted = account().also {
+            legacy(it, null)
+            administers("birigui", it.toString(), false)
+        }
+        val wholeGroup = account().also { legacy(it, null) }
+        val oneUnit = account().also { legacy(it, "birigui") }
+        val oneSector = account().also { legacy(it, "birigui", "conferida") }
+        val inactive = account(active = false).also { legacy(it, null) }
+        val cases = listOf(managed, demoted, wholeGroup, oneUnit, oneSector, inactive)
+        val plants = listOf(PlantId("birigui"), PlantId("aracatuba"))
+
+        val counted = policies.administrators(plants)
+
+        for (id in cases) {
+            val authorities = policies.authorities(id, plants)
+            for (plant in plants) {
+                val administrator = authorities[plant]?.administrator == true
+                assertEquals(administrator, id in counted[plant].orEmpty(), "caso ${cases.indexOf(id)} em ${plant.value}")
+            }
+        }
+        assertEquals(listOf(managed, wholeGroup, oneUnit), cases.filter { it in counted[plants.first()].orEmpty() })
     }
 
     @Test fun legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin() {

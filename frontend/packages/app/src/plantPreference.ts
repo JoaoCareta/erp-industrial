@@ -12,6 +12,19 @@ export function rememberedPlant<T extends Unit>(accountId: string, units: readon
   return units.find((unit) => unit.id === last);
 }
 
+/**
+ * A unidade da aba (ADR 0040): a já aberta nela, enquanto liberada; senão, a única; senão, a lembrada no navegador; sem
+ * nenhuma, "" e a pessoa escolhe.
+ */
+export function currentPlant(
+  selected: string,
+  { accountId, units }: { accountId: string; units: readonly Unit[] },
+): string {
+  if (units.some((unit) => unit.id === selected)) return selected;
+  const unit = units.length === 1 ? units[0] : rememberedPlant(accountId, units);
+  return unit?.id ?? "";
+}
+
 export function rememberPlant(accountId: string, units: readonly Unit[], plantId: string) {
   const unit = units.find((candidate) => candidate.id === plantId);
   if (unit) localStorage.setItem(key(accountId), unit.id);

@@ -19,7 +19,8 @@ Só o administrador muda os acessos de uma unidade, e a administração fica tod
 - Uma unidade nunca fica sem quem administre os acessos.
 - Para sair, o único administrador dá antes o acesso a outra pessoa.
 - Um administrador que não larga o papel só o perde com a exclusão da conta.
-- Protegem a decisão: `AdministratorRoleTest`, `AdministrationRulesTest.onlyTheOwnerChangesAnAdministratorsEmail`, `UserAdministrationTest` (`theLastAdministratorNeverLeaves`, `onlyWhoStillAdministersThePlantCounts`, `everyPlantKeepsAnAdministrator`, `onlyTheHolderDropsTheAdministratorRole`, `onlyTheHolderChangesAnAdministratorsEmail`) e `CommandRacesTest.rivalAdministratorsNeverDropEachOther`.
+- O administrador que perde a senha não a tem redefinida por outro administrador: ele a recupera pelo e-mail, se a recuperação estiver ligada, ou com quem opera o login.
+- Protegem a decisão: `AdministratorRoleTest`, `AdministrationRulesTest.onlyTheOwnerChangesAnAdministratorsEmail`, `UserAdministrationTest` (`theLastAdministratorNeverLeaves`, `onlyWhoStillAdministersThePlantCounts`, `everyPlantKeepsAnAdministrator`, `onlyTheHolderDropsTheAdministratorRole`, `onlyTheHolderChangesAnAdministratorsEmail`, `theAdministratorCountAgreesWithEachAccountsAuthority`) e `CommandRacesTest.rivalAdministratorsNeverDropEachOther`.
 
 ## Justificativa na documentação
 
