@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
+/** Voltar à aba dispara `visibilitychange` e `focus` em seguida: o segundo do par, dentro desta janela, não relê. */
+const RETURN_PAIR_MS = 500;
+
 /**
  * Uma política de atualização para as telas de turno: relê ao voltar o foco, quando a aba volta a
  * ficar visível e, se `intervalMs` for informado, periodicamente enquanto a aba está visível.
@@ -12,13 +15,21 @@ export function useLiveRefresh(intervalMs?: number) {
     const visible = () => {
       if (document.visibilityState === "visible") refresh();
     };
+    let last = { type: "", at: 0 };
+    const returned = ({ type }: Event) => {
+      if (document.visibilityState !== "visible") return;
+      const at = Date.now();
+      if (type !== last.type && at - last.at < RETURN_PAIR_MS) return;
+      last = { type, at };
+      visible();
+    };
     const timer = intervalMs ? window.setInterval(visible, intervalMs) : undefined;
-    window.addEventListener("focus", visible);
-    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("focus", returned);
+    document.addEventListener("visibilitychange", returned);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("focus", visible);
-      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("focus", returned);
+      document.removeEventListener("visibilitychange", returned);
     };
   }, [intervalMs, refresh]);
   return { revision, refresh };
