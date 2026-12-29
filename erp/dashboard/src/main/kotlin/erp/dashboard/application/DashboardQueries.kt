@@ -13,6 +13,8 @@ import erp.dashboard.domain.visibleKinds
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
 import erp.planning.api.AssemblyOption
+import erp.planning.api.FortnightView
+import erp.planning.api.PlanningFortnight
 import erp.planning.api.PlanningQueries
 import erp.production.api.ProductionOrders
 import erp.production.api.StageLocator
@@ -30,8 +32,6 @@ import erp.shared.kernel.plain
 import erp.stock.api.NegativeStock
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Isolation
-import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
 import java.math.BigDecimal
@@ -193,44 +193,52 @@ class ManagementQuery(private val ledger: ManagementLedger, private val authoriz
 
 /** As etapas do Kanban no Painel, recortadas pelo escopo de quem lê. */
 @Service
-@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class CurrentStages(
     private val stages: StageTotals,
     private val clock: Clock,
     private val authorizer: Authorizer,
     private val locator: StageLocator,
+    private val gate: ReportGate,
 ) {
     /** Colunas do Kanban com os cartões cujo setor está no escopo do Painel e no do Kanban; a de concluídos exige a fábrica inteira. */
-    fun stages(actor: Actor, plant: PlantId): CurrentRows<StageTotal> {
+    fun stages(actor: Actor, plant: PlantId): CurrentRows<StageTotal> = gate.read {
         val panel = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
         val source = authorizer.scope(actor, Permission.BOARD_OPEN, plant)
         val rows = stages.rows(plant)
-        if (reachesWholePlant(panel, source)) return CurrentRows(clock.instant(), rows)
-        val sectors = locator.sectors(plant)
-        return CurrentRows(clock.instant(), rows.mapNotNull { sectors.visibleColumn(it, panel, source) })
+        val visible = if (reachesWholePlant(panel, source)) {
+            rows
+        } else {
+            val sectors = locator.sectors(plant)
+            rows.mapNotNull { sectors.visibleColumn(it, panel, source) }
+        }
+        CurrentRows(clock.instant(), visible)
     }
 }
 
 /** Situação atual da fábrica, composta pelas leituras publicadas de Planejamento, Estoque e Terceirização. */
 @Service
-@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class CurrentSituation(
     private val planning: PlanningQueries,
     private val outsourcing: PendingServices,
     private val negativeStock: NegativeStock,
     private val orders: ProductionOrders,
     private val clock: Clock,
+    private val gate: ReportGate,
+    private val fortnights: PlanningFortnight,
 ) {
-    fun assembly(group: GroupId, plant: PlantId): CurrentRows<AssemblyOption> =
-        CurrentRows(clock.instant(), planning.assembly(group, plant))
+    /** A quinzena do Planejamento: a transação de leitura dele entra na que o [ReportGate] abre. */
+    fun fortnight(group: GroupId, plant: PlantId): FortnightView = gate.read { fortnights.fortnight(group, plant) }
 
-    fun outsourcing(plant: PlantId): CurrentRows<ServiceGroup> = CurrentRows(clock.instant(), outsourcing.groups(plant))
+    fun assembly(group: GroupId, plant: PlantId): CurrentRows<AssemblyOption> =
+        gate.read { CurrentRows(clock.instant(), planning.assembly(group, plant)) }
+
+    fun outsourcing(plant: PlantId): CurrentRows<ServiceGroup> = gate.read { CurrentRows(clock.instant(), outsourcing.groups(plant)) }
 
     /** Materiais com o livre negativo; o alerta some sozinho quando a entrada devolve o livre a zero ou mais. */
-    fun stockAlerts(plant: PlantId): CurrentRows<StockAlertRow> {
+    fun stockAlerts(plant: PlantId): CurrentRows<StockAlertRow> = gate.read {
         val alerts = negativeStock.alerts(plant)
         val numbers = orders.numbers(plant, alerts.mapNotNullTo(mutableSetOf()) { it.orderId })
-        return CurrentRows(
+        CurrentRows(
             clock.instant(),
             alerts.map { StockAlertRow(it.materialId, it.name, it.unitCode, it.free, it.orderId?.let(numbers::get)) },
         )

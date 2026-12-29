@@ -18,6 +18,7 @@ Quem cuida de mais de uma unidade abre uma em cada aba. A conferência do contex
 
 - Duas unidades lado a lado funcionam, cada uma na sua aba.
 - Uma aba nova abre a última unidade escolhida no navegador, que pode ter sido escolhida em outra.
+- A aba duplicada herda a unidade da aba original.
 - Protegem a decisão, em `frontend/tests/account-context.test.tsx`: `keeps the unit chosen in this tab when another tab chooses a different one`, `keeps the unit of this tab after a reload when another tab chose a different one`, `opens the only unit left when the server revokes the others` e `leaves the unit when the server no longer releases it`.
 
 ## Justificativa na documentação

@@ -27,6 +27,7 @@ import { money, moneyText } from "../packages/shared/src/format/money";
 import { displayQuantity, entryCovering, kits } from "../packages/shared/src/format/quantity";
 import { useRead } from "../packages/shared/src/reads/useRead";
 import { usePagedRead } from "../packages/shared/src/reads/usePagedRead";
+import { useLiveRefresh } from "../packages/shared/src/reads/useLiveRefresh";
 import { routes, type Route } from "../packages/shared/src/navigation/routes";
 import { checkNotNull } from "./support/checkNotNull";
 import { quiet } from "../packages/shared/src/ui/forms";
@@ -513,4 +514,18 @@ test("o tempo trabalhado: o zero é 0 min; o resto segue o displayHours", () => 
   expect(workedTime(0)).toBe("0 min");
   expect(workedTime(45)).toBe("45 min");
   expect(workedTime(85)).toBe("1 h 25");
+});
+
+test("voltar à aba dispara o foco e a visibilidade, e relê uma vez só", () => {
+  const view = renderHook(() => useLiveRefresh());
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  expect(view.result.current.revision).toBe(1);
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  expect(view.result.current.revision).toBe(2);
+  view.unmount();
 });

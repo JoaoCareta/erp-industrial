@@ -46,6 +46,12 @@ def silenced(source):
     return [number for number, line in enumerate(source.splitlines(), 1) if SILENCED.search(line)]
 
 
+def mutation_runs_that_stop(source):
+    """Comando do Pitest sem `--continue`: o primeiro módulo abaixo do piso deixaria os seguintes sem medida."""
+    return [number for number, line in enumerate(source.splitlines(), 1)
+            if "gradlew pitest" in line and "--continue" not in line]
+
+
 def analyzed_files(root):
     tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
     return [root / name for name in tracked if Path(name).suffix in ANALYZED and (root / name).is_file()]
@@ -103,6 +109,13 @@ class Rules(unittest.TestCase):
         self.assertEqual([], pinned_versions('    testImplementation(libs.archunit)'))
         self.assertEqual([1], silenced('url = "http://%s/api/ready" % host  # ' + "NO" + "SONAR loopback"))
         self.assertEqual([], silenced('url = urlunsplit(("http", host, "/api/ready", "", ""))'))
+        self.assertEqual([1], mutation_runs_that_stop("      - run: ./gradlew pitest -PmutationThreshold=90"))
+        self.assertEqual([], mutation_runs_that_stop("      - run: ./gradlew pitest --continue -PmutationThreshold=90"))
+
+    def test_mutation_measures_every_module(self):
+        workflow = (ROOT / ".github/workflows/mutation.yml").read_text(encoding="utf-8")
+        self.assertIn("gradlew pitest", workflow)
+        self.assertEqual([], mutation_runs_that_stop(workflow))
 
     def test_python_builds_collections_with_comprehensions(self):
         for path in sorted(ROOT.glob("scripts/**/*.py")):

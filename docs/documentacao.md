@@ -87,6 +87,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Java: MemoryCacheImageInputStream - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/stream/MemoryCacheImageInputStream.html> · `javax.imageio.stream`
 - Gradle: Plugins de convenção (scripts pré-compilados) - <https://docs.gradle.org/9.1.0/userguide/implementing_gradle_plugins_precompiled.html> · `texto:kotlin-dsl` `texto:erp.kotlin` `texto:erp.spring` `texto:erp.app`
 - Gradle: Composite build (includeBuild) - <https://docs.gradle.org/9.1.0/userguide/composite_builds.html> · `texto:includeBuild`
+- Gradle: --continue (seguir as demais tarefas depois de uma falha) - <https://docs.gradle.org/9.1.0/userguide/command_line_interface.html#sec:continue_build_on_failure> · `texto:pitest --continue`
 - Gradle: Version catalog - <https://docs.gradle.org/9.1.0/userguide/version_catalogs.html> · `arquivo:gradle/libs.versions.toml` `texto:VersionCatalogsExtension`
 - Gradle: Dependency locking - <https://docs.gradle.org/9.1.0/userguide/dependency_locking.html> · `texto:dependencyLocking` `texto:lockAllConfigurations` `arquivo:*gradle.lockfile`
 - Gradle: Configuração lazy - <https://docs.gradle.org/9.1.0/userguide/lazy_configuration.html> · `texto:providers.gradleProperty`
@@ -501,6 +502,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Gradle: tarefa test - <https://docs.gradle.org/9.1.0/dsl/org.gradle.api.tasks.testing.Test.html>
 - Gradle: failOnNoDiscoveredTests - <https://docs.gradle.org/9.1.0/javadoc/org/gradle/api/tasks/testing/AbstractTestTask.html> · `texto:failOnNoDiscoveredTests`
 - Gradle: entradas de tarefa e UP-TO-DATE - <https://docs.gradle.org/9.1.0/userguide/incremental_build.html> · `arquivo:*RepoFiles.kt` `texto:inputs.files` `texto:CommandLineArgumentProvider`
+- Spring: contêiner montado no teste (AnnotationConfigApplicationContext) - <https://docs.spring.io/spring-framework/reference/7.0/core/beans/java/instantiating-container.html> · `org.springframework.context.annotation.AnnotationConfigApplicationContext`
 - Spring: cache de contexto - <https://docs.spring.io/spring-framework/reference/7.0/testing/testcontext-framework/ctx-management/caching.html> · `org.springframework.test.context`
 - Spring: ContextCustomizer - <https://docs.spring.io/spring-framework/reference/7.0/testing/testcontext-framework/ctx-management/context-customizers.html> · `org.springframework.test.context.ContextCustomizer` `org.springframework.test.context.ContextCustomizerFactory`
 - Spring: TestExecutionListener - <https://docs.spring.io/spring-framework/reference/7.0/testing/testcontext-framework/tel-config.html> · `org.springframework.test.context.TestExecutionListener`
