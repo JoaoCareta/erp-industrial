@@ -150,6 +150,42 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   await expect(page.getByText("Ana", { exact: true })).toHaveCount(0);
   await admin.close();
 });
+test("o Financeiro abre em outra aba e a tela aberta continua", async ({ page, context }) => {
+  const financeUrl = "https://financeiro.example/";
+  await context.route(financeUrl, (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>Financeiro de exemplo</title>" }),
+  );
+  // A demonstração não tem o endereço cadastrado: ele entra na resposta do servidor, como a de um cliente que o tem.
+  await page.route("**/api/me/context", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { units: object[] };
+    await route.fulfill({ response, json: { ...body, units: body.units.map((unit) => ({ ...unit, financeUrl })) } });
+  });
+  await login(page, "admin");
+  await page.getByRole("button", { name: "Compras", exact: true }).click();
+  const menu = page.getByRole("navigation", { name: "Menu principal" });
+  const link = menu
+    .getByRole("group", { name: "Comercial" })
+    .getByRole("link", { name: "Financeiro (abre em nova aba)" });
+  await link.focus();
+  const popup = page.waitForEvent("popup");
+  await page.keyboard.press("Enter");
+  const finance = await popup;
+  await expect(finance).toHaveURL(financeUrl);
+  await expect(finance).toHaveTitle("Financeiro de exemplo");
+  await finance.close();
+  await expect(menu.getByRole("button", { name: "Compras", current: "page" })).toBeVisible();
+  // No celular, o item fica no menu recolhido, com a altura do toque e sem alargar a página.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(link).toBeHidden();
+  await page.getByRole("button", { name: "Menu · Compras", expanded: false }).click();
+  const box = checkNotNull(await link.boundingBox(), "caixa do Financeiro");
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("funcionário sem concessão", async ({ page }) => {
   await login(page, "operador");
   await expect(page.getByRole("heading", { name: "Nenhuma unidade liberada" })).toBeVisible();

@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from argparse import Namespace
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -64,10 +65,10 @@ class TenantScriptsTest(unittest.TestCase):
             return Completed(outputs.pop(0) if outputs else b"")
         return run
 
-    def onboard(self, keycloak, checks, run=None):
+    def onboard(self, keycloak, checks, run=None, finance_url=None):
         args = Namespace(group="acme", name="Acme O'Brien", plant="acme-sp", plant_name="São Paulo", host="acme.example.com",
                          admin_login="ana", admin_name="Ana Souza", admin_email="ana@acme.example.com",
-                         issuer_base=None, server="http://127.0.0.1:38081/auth")
+                         issuer_base=None, server="http://127.0.0.1:38081/auth", finance_url=finance_url)
         return onboard_tenant.onboard(args, keycloak.admin("master"), keycloak.admin, lambda *a: checks.append(a),
                                       run=run or self.run_fake(), secrets_dir=self.root / "tenants")
 
@@ -105,6 +106,22 @@ class TenantScriptsTest(unittest.TestCase):
             self.assertIn(b"from " + table + b" where ", checked)
         self.assertNotIn(b"commit;", written)
         self.assertLess(checked.index(b"signal sqlstate '45000'"), checked.index(b"commit;"))
+
+    def test_the_finance_address_enters_only_when_it_is_given(self):
+        self.onboard(FakeKeycloak(), [], finance_url="https://financeiro.acme.example.com")
+        self.assertIn(b"insert ignore into tenant(group_id,issuer,jwks_uri,realm,web_host,finance_url) values(", self.calls[0][1])
+        self.assertIn(b"finance_url<=>'https://financeiro.acme.example.com'", self.calls[0][1])
+
+    def test_a_finance_address_that_is_not_https_stops_before_anything_is_created(self):
+        required = ["--kcadm", "kcadm", "--group", "acme", "--name", "Acme", "--plant", "acme-sp", "--plant-name", "SP", "--host",
+                    "acme.example.com", "--admin-login", "ana", "--admin-name", "Ana", "--admin-email", "ana@acme.example.com"]
+        for address in ("http://financeiro.acme.example.com", "https://", "financeiro.acme.example.com", "https://ana@acme.example.com"):
+            stderr = StringIO()
+            with patch.object(sys, "argv", ["onboard_tenant.py"] + required + ["--finance-url", address]), \
+                    patch.object(onboard_tenant, "onboard") as onboard, patch("sys.stderr", stderr), self.assertRaises(SystemExit):
+                onboard_tenant.main()
+            onboard.assert_not_called()
+            self.assertIn("Endereço do Financeiro inválido", stderr.getvalue())
 
     def test_a_refused_onboarding_says_the_realm_stays_in_keycloak(self):
         refused = Namespace(returncode=1, stdout=b"", stderr=b"ERROR 1644 (45000): dados diferentes")

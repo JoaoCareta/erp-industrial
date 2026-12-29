@@ -390,4 +390,34 @@ class UnitFieldProjectionTest @Autowired constructor(
             jsonPath("$[0].visibleFields.prices") { value(false) }
         }
     }
+
+    /** ADR 0038: o endereço do Financeiro só vai na resposta de quem o abre na unidade inteira, ou do administrador. */
+    @Test fun theFinanceAddressOnlyReachesWhoOpensItInTheWholeUnit() {
+        val person = "00000000-0000-4000-8000-000000000001"
+        val user = jwt().jwt { it.issuer(System.getenv("OIDC_ISSUER")).subject(person) }
+        fun register(url: String?) = db.update("update tenant set finance_url=? where group_id='mundo-eduk'", url)
+        fun rule(decision: String, sector: String?) = db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values ('eduk',?,'finance.open',?,?)",
+            person,
+            sector,
+            decision,
+        )
+        fun address(): String? {
+            val response = mvc.get("/api/me/context") { with(user) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
+            return json.readTree(response)["units"][0]["financeUrl"].takeUnless { it.isNull }?.stringValue()
+        }
+        db.update("insert into user_policy(plant_id,account_id) values ('eduk',?)", person)
+        register("https://financeiro.example")
+        assertNull(address(), "sem a permissão")
+        rule("allow", "corte")
+        assertNull(address(), "só num setor")
+        rule("allow", null)
+        assertEquals("https://financeiro.example", address())
+        rule("deny", "pintura")
+        assertNull(address(), "negado num setor")
+        db.update("update user_policy set administrator=true where plant_id='eduk' and account_id=?", person)
+        assertEquals("https://financeiro.example", address(), "administrador")
+        register(null)
+        assertNull(address(), "cliente sem endereço")
+    }
 }
