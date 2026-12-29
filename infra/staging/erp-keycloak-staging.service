@@ -5,9 +5,12 @@ Description=Keycloak do staging
 WorkingDirectory=%h/erp-staging
 UMask=0077
 EnvironmentFile=%h/.config/erp-industrial-staging/kc.env
+EnvironmentFile=%h/.config/erp-industrial-staging/db.env
 ExecStart=%h/erp-staging/kc/bin/kc.sh start --optimized
 Restart=on-failure
 RestartSec=5
+StandardOutput=file:%h/erp-staging/log/keycloak.log
+StandardError=inherit
 
 [Install]
 WantedBy=default.target

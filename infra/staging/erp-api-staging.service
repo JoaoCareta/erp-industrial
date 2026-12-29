@@ -10,6 +10,8 @@ EnvironmentFile=%h/.config/erp-industrial-staging/directory.env
 ExecStart=%h/erp-runtime/java/bin/java -Xms64m -Xmx384m -cp %h/erp-staging/app/lib/* erp.ApplicationKt
 Restart=on-failure
 RestartSec=5
+StandardOutput=file:%h/erp-staging/log/api.log
+StandardError=inherit
 
 [Install]
 WantedBy=default.target

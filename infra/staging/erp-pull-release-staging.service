@@ -6,4 +6,4 @@ ConditionPathExists=%h/.config/erp-industrial-staging/actions-token
 Type=oneshot
 UMask=0077
 Environment=ERP_SITE=staging
-ExecStart=/usr/bin/python3 %h/.local/lib/erp-industrial/pull_release.py
+ExecStart=/usr/bin/python3 %h/.local/lib/erp-industrial-staging/pull_release.py
