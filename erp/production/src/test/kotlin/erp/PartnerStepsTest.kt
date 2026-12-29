@@ -128,8 +128,8 @@ class PartnerStepsTest {
         assertEquals(q(20), step(order, painted, piece = 1)[0].available)
         // A OS-0004 do terceiro dia: 5 kits sem roteiro do produto, as peças de todos prontas e 2 devolvidos conferidos de fora.
         val loose = sent.copy(quantity = 5, productSteps = emptyList())
-        assertEquals(2L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 5))
-        assertEquals(0L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, emptyList(), finished = 0))
+        assertEquals(2L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, finished = 5))
+        assertEquals(0L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, finished = 0))
         val third = assertThrows<DomainError.Conflict> { ReceiptPolicy.acceptsKits(loose, KitCheck(3), null, 3, { 0 }, false) { 2 } }
         val kept = "A conferência passa do que a última etapa do roteiro concluiu e não foi ao terceiro: ela tem 2 unidades para conferir"
         assertEquals(kept, third.message)
@@ -193,7 +193,7 @@ class PartnerStepsTest {
     @Test fun separatedKitsSentToThePartnerLeaveTheCheckWithoutARoute() {
         val two = listOf(Separation(UUID.randomUUID(), 2, 1, cancelled = false))
         val sent = order.copy(quantity = 3, productSteps = emptyList()).withPartners(listOf(PartnerStep(-1, 0, 2, 1, 1, Money.ZERO)))
-        assertEquals(0L, ReceiptPolicy.unchecked(sent, received = 1, returned = 1, two, finished = 0))
+        assertEquals(0L, ReceiptPolicy.unchecked(sent.withSeparations(two), received = 1, returned = 1, finished = 0))
     }
 
     /**

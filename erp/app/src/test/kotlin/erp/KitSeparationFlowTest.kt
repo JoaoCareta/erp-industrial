@@ -696,6 +696,37 @@ class KitSeparationFlowTest @Autowired constructor(
         "$plant/$order/$receipt/%",
     ).map { "${it["action"]} ${it["target"].toString().split('/').drop(3).joinToString("/")} · ${it["reason"]}" }
 
+    /**
+     * Sem roteiro do produto, a peça separada conta uma vez só: a OS de 2 unidades recebeu do Estoque as 4 Paredes de 1, e a
+     * separação de 1 unidade tira essas mesmas 4. "Por conferir" segue em 1, e conferir 2 é recusado.
+     */
+    @Test fun aSeparationOfTheOrdersOwnPartsDoesNotAddAUnitToCheck() {
+        publish(steps = emptyList())
+        opening(4)
+        val order = released(2)
+        assertEquals(1L, read("$orders/$order/finished-receipts")["checkable"].longValue())
+        send(separation(order), mapOf("quantity" to 1))
+        assertEquals(1L, read("$orders/$order/finished-receipts")["checkable"].longValue())
+        assertEquals("$UNFINISHED: ela tem 1 unidade para conferir.", receive(order, 2, 409)["error"].stringValue())
+        val checked = receive(order, 1)
+        assertEquals(listOf(1L, 0L), listOf(checked["stock"].longValue(), checked["checkable"].longValue()))
+        assertEquals(listOf(0L, 0L, 0L, 4L, 0L), stock())
+    }
+
+    /** A recontagem segue a mesma conta: com as peças de 1 unidade, separadas e conferidas, corrigir de 1 para 2 é recusado. */
+    @Test fun aRecountDoesNotAddTheSeparatedUnitTwice() {
+        publish(steps = emptyList())
+        opening(4)
+        val order = released(2)
+        send(separation(order), mapOf("quantity" to 1))
+        val receipt = UUID.randomUUID()
+        send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 1))
+        val more = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 2, "reason" to "Recontagem")
+        val beyond = "A correção passa do que a última etapa do roteiro terminou: as conferências somariam 2 de no máximo 1 unidades"
+        refused("$orders/$order/corrections/${UUID.randomUUID()}", "$beyond. Aponte antes a produção que falta", more)
+        assertEquals(1L, read("$orders/$order/finished-receipts")["stock"].longValue())
+    }
+
     /** A venda de [kits] da Casinha no WhatsApp da fábrica, que os reserva no saldo do produto. */
     private fun sell(kits: Int) {
         mvc.patch("$units/costs/channels/whatsapp") {
