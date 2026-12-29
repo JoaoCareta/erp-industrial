@@ -1108,6 +1108,29 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertEquals(listOf(204, 404), twice(deleting("$path?revision=2")))
     }
+
+    /** Toda unidade mantém um administrador: os dois únicos largam o papel ao mesmo tempo, e um fica. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/user-administration/people/{id}")
+    fun rivalAdministratorsNeverDropEachOther() {
+        val rival = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            rival,
+            group,
+            issuer,
+            rival.toString(),
+            "Direção de teste",
+        )
+        db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, rival)
+        val drops = listOf(account, rival).map { person ->
+            putting("$administration/people/$person", mapOf("name" to "Direção de teste", "administrator" to false, "revision" to 0))
+                .copy(actor = jwt().jwt { it.subject(person.toString()).issuer(issuer) })
+        }
+        assertEquals(listOf(200, 409), race(*drops.toTypedArray()))
+        assertEquals(1, count("select count(*) from user_policy where plant_id=? and not administrator", plant))
+    }
 }
 
 /** Quantas vezes a corrida que só às vezes se encontra é repetida. */

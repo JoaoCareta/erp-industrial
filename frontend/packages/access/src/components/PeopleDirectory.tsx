@@ -5,6 +5,7 @@ import { profileName, teamNames, type Directory, type Person, type PersonEntry }
 import { initials } from "../domain/initials";
 import { CreateButton } from "./CreateButton";
 import { DeleteConfirmation } from "./DeleteConfirmation";
+import { RefusedReason } from "./EditorParts";
 import { EffectiveAccess } from "./EffectiveAccess";
 import type { Administration } from "./useAdministration";
 import { usePeopleSearch } from "./usePeopleSearch";
@@ -17,6 +18,7 @@ function PersonDetails({ person, directory, admin }: Readonly<Props & { person: 
   const can = directory.capabilities;
   const { arrival, busy, open, submit } = admin;
   const [removing, setRemoving] = useState(false);
+  const refusal = admin.refusal("people");
   return (
     <section className="ua-card ua-detail">
       <div className="ua-heading">
@@ -46,11 +48,17 @@ function PersonDetails({ person, directory, admin }: Readonly<Props & { person: 
           <button onClick={() => open("preview")}>Ver Kanban como {person.name}</button>
         )}
         {can.includes("people.delete") && (
-          <button className="danger" disabled={busy} onClick={() => setRemoving(true)}>
+          <button
+            className="danger"
+            disabled={busy}
+            aria-describedby={refusal.fields.includes("administrator") ? "ua-removal-refusal" : undefined}
+            onClick={() => setRemoving(true)}
+          >
             Excluir usuário
           </button>
         )}
       </div>
+      <RefusedReason refusal={refusal} name="administrator" id="ua-removal-refusal" />
       {removing && (
         <DeleteConfirmation
           name={person.name}

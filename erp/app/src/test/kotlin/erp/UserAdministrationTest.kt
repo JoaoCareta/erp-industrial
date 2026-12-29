@@ -4,6 +4,7 @@ import erp.access.api.AdministrationChanged
 import erp.access.api.Permission
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
+import erp.access.application.PolicyRepository
 import erp.access.application.TeamAdministrationService
 import erp.access.domain.SectorInput
 import erp.access.domain.personId
@@ -44,6 +45,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     @MockitoBean lateinit var identity: DirectoryIdentity
 
     @Autowired lateinit var teams: TeamAdministrationService
+
+    @Autowired lateinit var policies: PolicyRepository
     val issuer = System.getenv("OIDC_ISSUER")
     val admin = "00000000-0000-4000-8000-000000000002"
     val leader = "00000000-0000-4000-8000-000000000001"
@@ -264,7 +267,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
             .andExpect { status { isConflict() } }
         mvc.put("$path/people/$id") {
-            with(principal(admin))
+            with(principal(id.toString()))
             contentType = APPLICATION_JSON
             content = person(false, 2)
         }
@@ -752,9 +755,9 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
         verify(identity).update(issuer, id.toString(), null, null, password)
         // A administração fica só no ERP: o diretório não ganha papel nem passa a exigir segundo fator.
-        for ((revision, administrator) in listOf(3 to true, 4 to false)) {
+        for ((revision, administrator, who) in listOf(Triple(3, true, admin), Triple(4, false, id.toString()))) {
             mvc.put("$path/people/$id") {
-                with(principal(admin))
+                with(principal(who))
                 contentType = APPLICATION_JSON
                 content = """{"name":"Pessoa editada","revision":$revision,"administrator":$administrator}"""
             }.andExpect { status { isOk() } }
@@ -828,14 +831,14 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"id":"$key","name":"Outra","login":"outra.admin","administrator":true,"temporaryPassword":"$password"}"""
         }.andExpect { status { isOk() } }
-        for (administrator in listOf(true, false)) {
+        for ((administrator, act) in listOf(true to "redefine a senha", false to "tira o papel")) {
             mvc.put("$path/people/$id") {
                 with(principal(admin))
                 contentType = APPLICATION_JSON
                 content = """{"name":"Outra","administrator":$administrator,"revision":1,"temporaryPassword":"nova-senha-12345"}"""
             }.andExpect {
                 status { isConflict() }
-                jsonPath("$.error") { value("Um administrador não redefine a senha de outro administrador.") }
+                jsonPath("$.error") { value("Um administrador não $act de outro administrador.") }
             }
         }
         mvc.put("$path/people/$id") {
@@ -844,6 +847,138 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = """{"name":"Outra","administrator":true,"revision":1,"temporaryPassword":"nova-senha-12345"}"""
         }.andExpect { status { isOk() } }
         verify(identity, times(1)).update(issuer, id.toString(), null, null, "nova-senha-12345")
+    }
+
+    private val manager = "00000000-0000-4000-8000-000000000007"
+    private val regional = "00000000-0000-4000-8000-000000000006"
+    private val names = mapOf(manager to "Gerência de Birigui", regional to "Gerência regional", admin to "Administrador")
+    private val lastOne = "Esta é a única pessoa administradora. Dê o acesso a outra antes."
+
+    private fun administers(unit: String, account: String, administrator: Boolean = true) =
+        db.update("insert into user_policy(plant_id,account_id,administrator) values(?,?,?)", unit, account, administrator)
+
+    /** [actor] grava a ficha de [person] na [unit] com o papel [administrator]; o nome fica o mesmo. */
+    private fun role(unit: String, actor: String, person: String, revision: Int, administrator: Boolean, extra: String = "") =
+        mvc.put("/api/units/$unit/user-administration/people/$person") {
+            with(principal(actor))
+            contentType = APPLICATION_JSON
+            content = """{"name":"${names[person]}","revision":$revision,"administrator":$administrator$extra}"""
+        }
+
+    private fun leave(unit: String, person: String, revision: Int) =
+        mvc.delete("/api/units/$unit/user-administration/people/$person?revision=$revision") { with(principal(person)) }
+
+    private fun ResultActionsDsl.refused(message: String) = andExpect {
+        status { isConflict() }
+        jsonPath("$.error") { value(message) }
+    }
+
+    /** Toda unidade mantém um administrador: o único não larga o papel nem exclui a própria conta. */
+    @Test fun theLastAdministratorNeverLeaves() {
+        administers("birigui", manager)
+        role("birigui", manager, manager, 1, false).refused(lastOne)
+        leave("birigui", manager, 1).refused(lastOne)
+        mvc.get("/api/units/birigui/user-administration/people/$manager") { with(principal(manager)) }.andExpect {
+            jsonPath("$.administrator") { value(true) }
+            jsonPath("$.revision") { value(1) }
+        }
+        role("birigui", manager, regional, 0, true).andExpect { status { isOk() } }
+        role("birigui", manager, manager, 1, false).andExpect {
+            status { isOk() }
+            jsonPath("$.administrator") { value(false) }
+        }
+        verifyNoInteractions(identity)
+    }
+
+    /** Conta quem administra de verdade: a conta legada com o papel, e não a removida nem a que a ficha já tirou dele. */
+    @Test fun onlyWhoStillAdministersThePlantCounts() {
+        val others = db.queryForList(
+            "select account_id from assignment where group_id='mundo-eduk' and role_id='admin' and account_id<>?",
+            String::class.java,
+            admin,
+        ).filterNotNull()
+        val (removed, demoted) = others
+        db.update("update account set active=false where id=?", removed)
+        leave("eduk", admin, 0).andExpect { status { isNoContent() } }
+        db.update("update account set active=true,removed_at=null where id=?", admin)
+        administers("eduk", demoted, false)
+        leave("eduk", admin, 0).refused(lastOne)
+    }
+
+    /** A conta sai de todas as unidades: basta uma ficar sem administrador para a exclusão ser recusada. */
+    @Test fun everyPlantKeepsAnAdministrator() {
+        for (unit in listOf("birigui", "aracatuba")) administers(unit, manager)
+        administers("birigui", regional)
+        leave("birigui", manager, 1).refused(lastOne)
+        administers("aracatuba", regional)
+        leave("birigui", manager, 1).andExpect { status { isNoContent() } }
+    }
+
+    @Test fun onlyTheHolderDropsTheAdministratorRole() {
+        for (person in listOf(manager, regional)) administers("birigui", person)
+        role("birigui", manager, regional, 1, false).refused("Um administrador não tira o papel de outro administrador.")
+        mvc.get("/api/units/birigui/user-administration/people/$regional") { with(principal(manager)) }.andExpect {
+            jsonPath("$.administrator") { value(true) }
+            jsonPath("$.revision") { value(1) }
+        }
+        role("birigui", regional, regional, 1, false).andExpect { status { isOk() } }
+    }
+
+    /** Vale para quem é administrador em qualquer unidade, como a senha. */
+    @Test fun onlyTheHolderChangesAnAdministratorsEmail() {
+        for (unit in listOf("birigui", "aracatuba")) administers(unit, manager)
+        administers("aracatuba", regional)
+        val email = ""","email":"regional@fabrica.example""""
+        role("birigui", manager, regional, 1, false, email).refused("Um administrador não altera o e-mail de outro administrador.")
+        assertNull(db.queryForObject("select email from account where id=?", String::class.java, regional))
+        verifyNoInteractions(identity)
+        administers("birigui", regional)
+        role("birigui", regional, regional, 1, true, email).andExpect {
+            status { isOk() }
+            jsonPath("$.email") { value("regional@fabrica.example") }
+        }
+    }
+
+    /** A contagem que segura o último administrador vale o mesmo que a autoridade de cada conta. */
+    @Test fun theAdministratorCountAgreesWithEachAccountsAuthority() {
+        fun account(active: Boolean = true) = UUID.randomUUID().also {
+            db.update(
+                "insert into account(id,group_id,issuer,subject,name,active) values(?,'grupo-demo',?,?,'Conta',?)",
+                it,
+                issuer,
+                it.toString(),
+                active,
+            )
+        }
+        fun legacy(id: UUID, unit: String?, sector: String? = null) = db.update(
+            "insert into assignment(group_id,account_id,role_id,plant_id,sector_id) values('grupo-demo',?,'admin',?,?)",
+            id,
+            unit,
+            sector,
+        )
+        db.update("insert into sector(plant_id,id,name) values('birigui','conferida','Conferida')")
+        val managed = account().also { administers("birigui", it.toString()) }
+        val demoted = account().also {
+            legacy(it, null)
+            administers("birigui", it.toString(), false)
+        }
+        val wholeGroup = account().also { legacy(it, null) }
+        val oneUnit = account().also { legacy(it, "birigui") }
+        val oneSector = account().also { legacy(it, "birigui", "conferida") }
+        val inactive = account(active = false).also { legacy(it, null) }
+        val cases = listOf(managed, demoted, wholeGroup, oneUnit, oneSector, inactive)
+        val plants = listOf(PlantId("birigui"), PlantId("aracatuba"))
+
+        val counted = policies.administrators(plants)
+
+        for (id in cases) {
+            val authorities = policies.authorities(id, plants)
+            for (plant in plants) {
+                val administrator = authorities[plant]?.administrator == true
+                assertEquals(administrator, id in counted[plant].orEmpty(), "caso ${cases.indexOf(id)} em ${plant.value}")
+            }
+        }
+        assertEquals(listOf(managed, wholeGroup, oneUnit), cases.filter { it in counted[plants.first()].orEmpty() })
     }
 
     @Test fun legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin() {

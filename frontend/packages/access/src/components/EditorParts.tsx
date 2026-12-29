@@ -85,12 +85,22 @@ export function NameField({
   );
 }
 
-/** Campos que o servidor recusou e como avisar que um deles mudou (dia na fábrica, A1-13). */
-export type FieldRefusal = { fields: string[]; edited: (field: string) => void };
+/** Campos que o servidor recusou, a frase dele e como avisar que um deles mudou (dia na fábrica, A1-13). */
+export type FieldRefusal = { fields: string[]; reason: string; edited: (field: string) => void };
+
+/** A frase do servidor junto do campo [name] que ele recusou; o aviso da tela já a anuncia. */
+export function RefusedReason({ refusal, name, id }: Readonly<{ refusal: FieldRefusal; name: string; id?: string }>) {
+  if (!refusal.fields.includes(name)) return null;
+  return (
+    <span id={id} className="ua-field-error">
+      {refusal.reason}
+    </span>
+  );
+}
 
 /**
  * Native validation with an announced message once the browser rejects the value. O campo que o servidor recusou também
- * fica marcado, até mudar; o motivo está no aviso da tela.
+ * fica marcado, com o motivo sob ele, até mudar.
  */
 export function PersonField({
   label,
@@ -124,6 +134,7 @@ export function PersonField({
             {error}
           </span>
         )}
+        {!invalid && <RefusedReason refusal={refusal} name={name} />}
       </div>
     </div>
   );
