@@ -77,7 +77,12 @@ describe("lint do front", () => {
     const right =
       'import { checkNotNull } from "../tests/support/checkNotNull";\n' +
       'export const last = (lines: string[]) => checkNotNull(lines.at(-1), "última linha");\n';
-    for (const path of ["tests/fixture.test.ts", "e2e/fixture.spec.ts", "operations/fixture.spec.ts"]) {
+    for (const path of [
+      "tests/fixture.test.ts",
+      "e2e/fixture.spec.ts",
+      "operations/fixture.spec.ts",
+      "staging/fixture.spec.ts",
+    ]) {
       expect(await rules(wrong, path), path).toContain("@typescript-eslint/no-non-null-assertion");
       expect(await rules(right, path), path).toEqual([]);
     }
