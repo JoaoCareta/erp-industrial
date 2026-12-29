@@ -736,13 +736,26 @@ class AdministrationRulesTest {
     @Test fun onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique() {
         val prior = AdminPerson(id(), "Ana", "ana", true, 1, emptySet(), emptyList(), emptyList())
         val reset = IdentityChange(prior, PersonInput("Ana", temporaryPassword = "x".repeat(12)))
-        assertDoesNotThrow { reset.requirePasswordReset({ true }) { error("não consulta") } }
-        assertDoesNotThrow { reset.requirePasswordReset({ false }) { false } }
-        val other = assertThrows<DomainError.Conflict> { reset.requirePasswordReset({ false }) { true } }
+        assertDoesNotThrow { reset.requireOwnCredentials({ true }) { error("não consulta") } }
+        assertDoesNotThrow { reset.requireOwnCredentials({ false }) { false } }
+        val other = assertThrows<DomainError.Conflict> { reset.requireOwnCredentials({ false }) { true } }
         assertEquals("Um administrador não redefine a senha de outro administrador", other.message)
-        assertDoesNotThrow { IdentityChange(prior, PersonInput("Bia")).requirePasswordReset({ error("não consulta") }) { true } }
+        assertDoesNotThrow { IdentityChange(prior, PersonInput("Bia")).requireOwnCredentials({ error("não consulta") }) { true } }
         assertDoesNotThrow { requireFreeLogin(false) }
         assertEquals("Login já cadastrado", assertThrows<DomainError.Conflict> { requireFreeLogin(true) }.message)
+    }
+
+    @Test fun onlyTheOwnerChangesAnAdministratorsEmail() {
+        val prior = AdminPerson(id(), "Ana", "ana", true, 1, emptySet(), emptyList(), emptyList(), email = "ana@x.com")
+        for (email in listOf("outra@x.com", "")) {
+            val change = IdentityChange(prior, PersonInput("Ana", email = email))
+            assertDoesNotThrow { change.requireOwnCredentials({ true }) { error("não consulta") } }
+            assertDoesNotThrow { change.requireOwnCredentials({ false }) { false } }
+            val other = assertThrows<DomainError.Conflict> { change.requireOwnCredentials({ false }) { true } }
+            assertEquals("Um administrador não altera o e-mail de outro administrador", other.message)
+        }
+        val same = IdentityChange(prior, PersonInput("Bia", email = "ana@x.com"))
+        assertDoesNotThrow { same.requireOwnCredentials({ error("não consulta") }) { true } }
     }
 
     /** Auditoria de UI: o período do histórico são dias inteiros da fábrica, e a data fora da faixa vale como o limite dela. */

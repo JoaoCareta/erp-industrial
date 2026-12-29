@@ -9,6 +9,7 @@ import erp.access.domain.personChanges
 import erp.access.domain.personId
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
+import erp.access.domain.requireRoleKept
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
@@ -47,12 +48,13 @@ class PersonAdministrationService(
         gate.lockedGroup(actor, plant)
         val prior = validated(plant, id, input) ?: notFound("Pessoa não encontrada")
         requireRevision(prior.revision, input.revision)
+        prior.requireRoleKept(input, { identity.owns(actor, id) }) { policies.administrators(listOf(plant)) }
         val directory = identity.change(actor, plant, prior, input)
         personPolicies.savePolicy(plant, id, input.administrator, prior.revision + 1)
         return saved(actor, plant, id, input, prior, directory)
     }
 
-    /** Remove a conta de todas as fábricas e desativa o login; exige ser administrador em todas elas. */
+    /** Remove a conta de todas as fábricas e desativa o login; exige ser administrador em todas elas, e cada uma mantém outro. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deletePerson(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
         gate.lockedGroup(actor, plant)

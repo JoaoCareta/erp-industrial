@@ -39,7 +39,10 @@ export function Credentials({ person, refusal }: Readonly<{ person?: Person; ref
         spellCheck={false}
         autoComplete="off"
         defaultValue={person?.email}
-        help="Opcional. É para ele que vai o link de “Esqueceu sua senha?”; sem e-mail, só um administrador redefine a senha."
+        help={
+          "Opcional. É para ele que vai o link de “Esqueceu sua senha?”; sem e-mail, só um administrador redefine a senha." +
+          (person?.administrator ? " O e-mail de um administrador só pode ser trocado por ele mesmo." : "")
+        }
         error="Informe um e-mail válido ou deixe em branco."
       />
       <PersonField

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { toggledIds, type Directory, type Person, type PersonInput } from "../domain/administration";
 import { Credentials } from "./Credentials";
-import { EditorActions, type EditorProps, type FieldRefusal } from "./EditorParts";
+import { EditorActions, RefusedReason, type EditorProps, type FieldRefusal } from "./EditorParts";
 import { Rules } from "./Rules";
 import { counted } from "@erp/shared/domain/plural";
 import { formText } from "@erp/shared/ui/forms";
@@ -74,8 +74,16 @@ function ProfileSelect({
 function AccessType({
   administrator,
   canDelegate,
+  refusal,
   change,
-}: Readonly<{ administrator: boolean; canDelegate: boolean; change: (administrator: boolean) => void }>) {
+}: Readonly<{
+  administrator: boolean;
+  canDelegate: boolean;
+  refusal: FieldRefusal;
+  change: (administrator: boolean) => void;
+}>) {
+  const refused = refusal.fields.includes("administrator");
+  const described = [administrator && "ua-admin-help", refused && "ua-admin-refusal"].filter(Boolean).join(" ");
   return (
     <>
       <label>
@@ -83,13 +91,18 @@ function AccessType({
         <select
           disabled={!canDelegate}
           value={administrator ? "admin" : "custom"}
-          aria-describedby={administrator ? "ua-admin-help" : undefined}
-          onChange={(e) => change(e.target.value === "admin")}
+          aria-invalid={refused || undefined}
+          aria-describedby={described || undefined}
+          onChange={(e) => {
+            change(e.target.value === "admin");
+            refusal.edited("administrator");
+          }}
         >
           <option value="custom">Personalizado</option>
           <option value="admin">Administrador</option>
         </select>
       </label>
+      <RefusedReason refusal={refusal} name="administrator" id="ua-admin-refusal" />
       {administrator && (
         <small id="ua-admin-help" className="ua-hint">
           Concede acesso total ao ERP e permite nomear outros administradores.
@@ -140,7 +153,12 @@ export function PersonEditor({
         </legend>
         <Credentials person={person} refusal={refusal} />
         <section className="ua-block">
-          <AccessType administrator={administrator} canDelegate={canDelegate} change={setAdministrator} />
+          <AccessType
+            administrator={administrator}
+            canDelegate={canDelegate}
+            refusal={refusal}
+            change={setAdministrator}
+          />
           {!administrator && <ProfileSelect directory={directory} profileId={profileId} change={setProfileId} />}
           <TeamChecks directory={directory} teamIds={teamIds} change={setTeamIds} />
         </section>

@@ -631,6 +631,7 @@ class|erp.access.domain.AdminSector
 class|erp.access.domain.AdminSector$Companion
 class|erp.access.domain.AdminTeam
 class|erp.access.domain.AdministrationKt
+class|erp.access.domain.AdministratorRoleKt
 class|erp.access.domain.AuditAction
 class|erp.access.domain.AuditActionKt
 class|erp.access.domain.AuditEntry

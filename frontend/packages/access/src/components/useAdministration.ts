@@ -31,6 +31,7 @@ const citedFields: [RegExp, string][] = [
   [/\bnome\b/i, "name"],
   [/\blogin\b/i, "login"],
   [/e-mail/i, "email"],
+  [/papel de outro administrador|única pessoa administradora/i, "administrator"],
 ];
 
 /**
@@ -82,6 +83,7 @@ export function useAdministration(api: ApiClient, refresh: () => void, start: Sc
     if (next === "newPerson" || next === "newTeam" || next === "newProfile") createId.current = crypto.randomUUID();
     setFault(false);
     setMessage("");
+    setRefused(null);
     setScreen(next);
   }
   /** A tela recusou antes de enviar: o aviso do comando anterior sai, para não dizer que algo foi confirmado. */
@@ -93,6 +95,7 @@ export function useAdministration(api: ApiClient, refresh: () => void, start: Sc
     setPersonId(id);
     arrive(id);
     setMessage("");
+    setRefused(null);
     setFault(false);
   }
   /** O comando falhou: o aviso, os campos recusados e se recarregar os cadastros ajuda. */
@@ -139,9 +142,10 @@ export function useAdministration(api: ApiClient, refresh: () => void, start: Sc
     setFault(false);
     setMessage("");
   }
-  /** Os campos de [kind] que o servidor recusou e como avisar que um deles mudou. */
+  /** Os campos de [kind] que o servidor recusou, a frase dele e como avisar que um deles mudou. */
   const refusal = (kind: DirectoryKind) => ({
     fields: refused?.kind === kind ? refused.fields : [],
+    reason: message,
     edited: (field: string) => edited(kind, field),
   });
   return {
