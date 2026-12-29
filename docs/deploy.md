@@ -194,15 +194,25 @@ password=SENHA-DA-CAIXA
 name=ERP Mundo Eduk
 ```
 
-Depois, rode o configurador com `--smtp`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". Ele para sem gravar nada se a versão do servidor não tiver a correção descrita em [Atualizar o Keycloak](#atualizar-o-keycloak); a sessão da CLI precisa ser do realm `master`, o único que mostra a versão. As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo: se ele a perder, recupera pelo e-mail, com a recuperação ligada, ou com quem opera o login.
+Depois, rode o configurador com `--smtp`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". Ele para sem gravar nada se a versão do servidor não tiver a correção descrita em [Atualizar o Keycloak](#atualizar-o-keycloak); a sessão da CLI precisa ser do realm `master`, o único que mostra a versão. As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo: se ele a perder, recupera pelo e-mail, com a recuperação ligada, ou com quem opera o login, que [põe uma provisória](#senha-provisória-de-um-administrador).
 
 **Segundo fator (OTP) para administradores.** O configurador cria o papel `erp-administrador` e os fluxos `erp-navegador` (login) e `erp-redefinir-senha` ("Esqueceu sua senha?"), e os liga ao realm. Quem tem o papel responde a um código de aplicativo autenticador (Google Authenticator, Microsoft Authenticator, FreeOTP) depois da senha, também ao redefini-la por e-mail. No primeiro login depois de virar administrador, o Keycloak mostra o QR code para cadastrar o aplicativo. Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele. **Desligado em 03/12/2026, depois de um incidente no cliente:** a API não concede o papel a ninguém, e ninguém o recebe à mão. Sem o papel, os fluxos não pedem código. Quem perder o celular pede ao suporte, que confere a identidade da pessoa e apaga a credencial `otp` dela (`kcadm.sh get users/ID/credentials` e `kcadm.sh delete users/ID/credentials/CREDENCIAL`); no login seguinte, o Keycloak pede um novo cadastro. Se um fluxo com esses nomes já existir com outra estrutura, o configurador para e não o altera. O realm de demonstração (`infra/realm.json`) traz o papel, mas não exige OTP, para os testes de ponta a ponta.
+
+### Senha provisória de um administrador
+
+Quem opera o login, com a [CLI administrativa](https://www.keycloak.org/docs/latest/server_admin/index.html#admin-cli) autenticada no realm do cliente ou no `master`, confere a identidade da pessoa e roda, com o realm e o login dela:
+
+```sh
+kcadm.sh set-password -r REALM --username LOGIN --temporary
+```
+
+Sem `--new-password` e sem a variável `KC_CLI_PASSWORD`, a CLI pede a senha no terminal, sem mostrá-la, e ela não entra na linha de comando. A pessoa troca a provisória no primeiro acesso.
 
 ### Atualizar o Keycloak
 
 A versão do projeto está em `compose.yaml`. Antes de atualizar um servidor, leia no [guia de atualização](https://www.keycloak.org/docs/latest/upgrading/index.html) as mudanças entre a versão dele e a nova. A versão nova altera o banco `identity` na primeira partida, e o Keycloak não desfaz essa mudança: a única volta é a instalação anterior com a cópia do banco.
 
-**Enquanto a versão for menor que 26.7.2** (ou 26.6.6 e 26.4.15, nas linhas delas), deixe "Esqueceu sua senha?" desligado em todos os realms. Nessas versões, um defeito permite trocar a senha de outra pessoa sem o link do e-mail ([CVE-2026-18963](https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh)). O configurador recusa `--smtp-file` nelas. Quem esquecer a senha pede uma provisória ao administrador; o administrador que perder a própria a recupera com quem opera o login, porque outro administrador não a redefine.
+**Enquanto a versão for menor que 26.7.2** (ou 26.6.6 e 26.4.15, nas linhas delas), deixe "Esqueceu sua senha?" desligado em todos os realms. Nessas versões, um defeito permite trocar a senha de outra pessoa sem o link do e-mail ([CVE-2026-18963](https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh)). O configurador recusa `--smtp-file` nelas. Quem esquecer a senha pede uma provisória ao administrador; o administrador que perder a própria a recupera com quem opera o login ([como](#senha-provisória-de-um-administrador)), porque outro administrador não a redefine.
 
 Os comandos abaixo usam uma sessão `kcadm` no realm `master`. `REALM` é cada realm de cliente, um por vez.
 

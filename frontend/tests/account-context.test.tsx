@@ -205,6 +205,18 @@ test("keeps the unit of this tab after a reload when another tab chose a differe
   await settled();
 });
 
+test("opens the only unit left when the server revokes the others", async () => {
+  let units = unitsWithSectors();
+  await openUnit(() => units);
+  units = units.slice(2);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(await screen.findByText("Unidade c")).toBeTruthy();
+  expect(screen.queryByLabelText("Trocar unidade")).toBeNull();
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});
+
 test("leaves the unit when the server no longer releases it", async () => {
   let units = unitsWithSectors();
   await openUnit(() => units);
