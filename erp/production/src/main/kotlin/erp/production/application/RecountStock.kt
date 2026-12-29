@@ -5,6 +5,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.SeparatedKits
+import erp.production.domain.finishedProducts
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock

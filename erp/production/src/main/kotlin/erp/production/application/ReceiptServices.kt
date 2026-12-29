@@ -10,6 +10,7 @@ import erp.production.domain.KitCheck
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.SeparatedKits
+import erp.production.domain.finishedProducts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock

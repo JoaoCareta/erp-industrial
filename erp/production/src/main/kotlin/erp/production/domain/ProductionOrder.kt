@@ -101,9 +101,6 @@ data class ProductionOrder(
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
 
-    /** Os produtos cujo saldo de acabados a conferência da OS mexe: o dela e, no kit, os que ele leva. */
-    fun finishedProducts(): Set<UUID> = bundleLines.mapTo(mutableSetOf(productId)) { it.productId }
-
     /** Só a OS de unidades com roteiro do produto perde unidades depois dele (A1); sem ele, a unidade se forma na conferência. */
     val finishedLossAllowed get() = !producesIntermediate && productSteps.isNotEmpty()
 
