@@ -96,7 +96,7 @@ function StepTimes({ step }: Readonly<{ step: RouteStep }>) {
   );
 }
 
-/** Ficha da peça: matérias-primas e subprodutos por peça, onde cada um é consumido, o roteiro e o custo por peça. */
+/** Ficha da peça: matérias-primas e produtos intermediários por peça, onde cada um é consumido, o roteiro e o custo por peça. */
 export function PartSheetPage({ all, initial, requested, run, onCatalog, onNew }: Readonly<Props>) {
   const state = useItemSheet<EditablePart, PublishedPart, PartSnapshot>(run, model, initial);
   return (

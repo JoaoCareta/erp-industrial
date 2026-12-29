@@ -107,7 +107,7 @@ interface ExternalLotRepository {
 data class DispatchPiece(val name: String, val registered: Boolean, val steps: List<String>)
 
 /**
- * [kits]: a OS produz kits; a de subproduto não, e só manda peças a terceiros (Dia na fábrica, A1-42). [productSteps]: as etapas do
+ * [kits]: a OS produz kits; a de produto intermediário não, e só manda peças a terceiros (Dia na fábrica, A1-42). [productSteps]: as etapas do
  * produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual).
  */
 data class DispatchOrder(

@@ -56,7 +56,7 @@ export function ReportArea({ work, target, step, command, send, resume, started 
       orderId={work.orderId}
       piece={piece}
       step={step}
-      subproduct={!!work.subproduct}
+      intermediateProduct={!!work.intermediateProduct}
       materials={work.materials}
       started={started}
       save={({ quantity, ...extra }, consumption) => {

@@ -41,14 +41,15 @@ class RemovalTest {
     }
 
     /**
-     * ADR 0027: a ficha guardada do subproduto que voltou a matéria-prima não muda, e nenhuma versão dela sai; assim, ao voltar a
-     * subproduto, ele não fecha ciclo com as fichas publicadas enquanto isso.
+     * ADR 0027: a ficha guardada do produto intermediário que voltou a matéria-prima não muda, e nenhuma versão dela sai; assim, ao voltar a
+     * produto intermediário, ele não fecha ciclo com as fichas publicadas enquanto isso.
      */
     @Test fun onlyAnItemThatHasSheetsNowLosesAVersion() {
-        fun material(subproduct: Boolean) = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("PP-1", "Placa", isSubproduct = subproduct))
+        fun material(intermediateProduct: Boolean) =
+            Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("PP-1", "Placa", isIntermediateProduct = intermediateProduct))
         for (owner in listOf(part, material(true), part.copy(kind = Kind.PRODUCT))) assertSame(owner, Removal.owner(owner))
         val refused = assertThrows<DomainError.NotFound> { Removal.owner(material(false)) }
-        assertEquals("Cadastro ausente: subproduto", refused.message)
+        assertEquals("Cadastro ausente: produto intermediário", refused.message)
     }
 
     @Test fun theReturningProductSheetSaysWhyItCouldNotBePublishedToday() {

@@ -26,7 +26,7 @@ import java.util.UUID
 
 @Repository
 class JdbcSheetRepository(private val db: JdbcTemplate, private val json: ObjectMapper) : SheetRepository {
-    /** Só as publicações de ficha de produto; a do subproduto mora na mesma tabela (composição, 2.2). */
+    /** Só as publicações de ficha de produto; a do produto intermediário mora na mesma tabela (composição, 2.2). */
     private val productPublication = "from publication p $OWNED and i.kind='product'"
 
     /** As que a Engenharia oferece, sem as excluídas (ADR 0020); a leitura por número usa a tabela inteira, pelas OS. */
@@ -157,7 +157,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
 /** O dono da publicação `p`, no grupo. */
 private const val OWNED = "join item i on i.id=p.product_id where i.group_id=?"
 
-/** O rascunho e a publicação das fichas do produto e do subproduto: as mesmas instruções, com o corpo já serializado. */
+/** O rascunho e a publicação das fichas do produto e do produto intermediário: as mesmas instruções, com o corpo já serializado. */
 internal object SheetTables {
     const val INSERT_DRAFT = "insert into draft(id,product_id,revision,body) values(?,?,?,?)"
     const val FIND_DRAFT = "select id,revision,body from draft where product_id=? and id=?"

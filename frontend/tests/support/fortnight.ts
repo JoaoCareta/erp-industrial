@@ -29,7 +29,7 @@ export function fortnightView(overrides: Partial<FortnightView> = {}): Fortnight
     until: "2026-12-21",
     next: "2027-01-05",
     materials: [],
-    subproducts: [],
+    intermediateProducts: [],
     parts: [],
     products: [],
     bundles: [],

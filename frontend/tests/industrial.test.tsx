@@ -539,7 +539,7 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   expect(screen.queryByText("R$ 6,40", { exact: true })).toBeNull();
   await settled();
 });
-test("o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {
+test("o produto intermediário com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {
   const fn = vi.fn(async (p: string) =>
     p === "costs/products"
       ? [product]

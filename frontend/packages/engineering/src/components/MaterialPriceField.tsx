@@ -12,13 +12,16 @@ import { Refusable } from "./Refusable";
  * Preço por unidade da matéria-prima no cadastro, opcional e só para quem registra compras na fábrica inteira e vê os
  * preços. Vale para a fábrica em uso: é gravado em Compras logo depois do cadastro; em branco ou igual ao preço em uso, que
  * o campo mostra ao editar, o preço lá não muda.
- * O subproduto em edição ([editing]) com ficha publicada tem o custo calculado pela ficha: no lugar do campo, um aviso, mesmo que a
+ * O produto intermediário em edição ([editing]) com ficha publicada tem o custo calculado pela ficha: no lugar do campo, um aviso, mesmo que a
  * tela o reclassifique como matéria-prima antes de salvar.
  */
-/** O subproduto em edição tem ficha publicada: o custo dele sai da ficha. */
+/** O produto intermediário em edição tem ficha publicada: o custo dele sai da ficha. */
 function useCalculated(editing?: Item) {
-  const subproduct = editing?.value.isSubproduct ? editing.id : null;
-  const versions = useRead<number[]>(useApi(), subproduct && itemVersionsPath("subproducts", subproduct));
+  const intermediateProduct = editing?.value.isIntermediateProduct ? editing.id : null;
+  const versions = useRead<number[]>(
+    useApi(),
+    intermediateProduct && itemVersionsPath("intermediate-products", intermediateProduct),
+  );
   return Array.isArray(versions.value) && versions.value.length > 0;
 }
 
@@ -46,7 +49,7 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
   const stored = useStoredPrice(shown && editing ? materialPricePath(editing.id) : null);
   const price = typedPrice ?? stored;
   const notice = calculated && (
-    <p>O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado.</p>
+    <p>O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado.</p>
   );
   const field =
     notice ||

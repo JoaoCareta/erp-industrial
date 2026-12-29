@@ -17,14 +17,14 @@ export function ProductStock({ item, changed }: Readonly<{ item: StockProduct; c
   const heading = useOpenedHeading();
   if (!stock.value) return <Loading>Consultando saldo…</Loading>;
   if (stock.value === "error") return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
-  const { disputed, bundleSeparated = 0, bundleUsed = 0, subproducts } = stock.value;
+  const { disputed, bundleSeparated = 0, bundleUsed = 0, intermediateProducts } = stock.value;
   return (
     <div className="stock-detail">
       <StockSummary item={item} heading={heading} balances={productCells({ ...stock.value, opened: item.opened })} />
       {disputed > 0 && <p>{kits(disputed)} em disputa por recontagem.</p>}
       {bundleSeparated > 0 && <p>Separados para kit: {kits(bundleSeparated)}.</p>}
       {bundleUsed > 0 && <p>Usados em kits: {kits(bundleUsed)}.</p>}
-      <RelatedItems category="product" items={subproducts} />
+      <RelatedItems category="product" items={intermediateProducts} />
       <ProductOpening
         product={item}
         changed={() => {

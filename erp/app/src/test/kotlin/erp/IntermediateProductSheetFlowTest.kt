@@ -1,7 +1,7 @@
 package erp
 
+import erp.engineering.adapters.web.IntermediateProductEditRequest
 import erp.engineering.adapters.web.RevisionRequest
-import erp.engineering.adapters.web.SubproductEditRequest
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ProductionCatalog
@@ -10,6 +10,9 @@ import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockCatalog
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
+import erp.engineering.domain.IntermediateProductDraft
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
@@ -17,10 +20,7 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
-import erp.engineering.domain.SubproductDraft
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
-import erp.purchasing.domain.SUBPRODUCT_PURCHASE
+import erp.purchasing.domain.INTERMEDIATE_PRODUCT_PURCHASE
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -48,11 +48,11 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID
 
-/** Composição, Fase 2: a ficha do subproduto usa as tabelas da ficha do produto, e nenhuma leitura de produto a enxerga. */
+/** Composição, Fase 2: a ficha do produto intermediário usa as tabelas da ficha do produto, e nenhuma leitura de produto a enxerga. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class SubproductSheetFlowTest @Autowired constructor(
+class IntermediateProductSheetFlowTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
     val catalog: CatalogService,
@@ -67,9 +67,17 @@ class SubproductSheetFlowTest @Autowired constructor(
     private val leader = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000001").issuer(System.getenv("OIDC_ISSUER")) }
     private val code = UUID.randomUUID().toString().take(8)
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
-        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        val input =
+            ItemInput(
+                "$name-$code",
+                name,
+                "contagem",
+                categoryId = family?.id,
+                unitId = unit?.id,
+                isIntermediateProduct = intermediateProduct,
+            )
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
@@ -78,13 +86,17 @@ class SubproductSheetFlowTest @Autowired constructor(
     private val liter by lazy { item(Kind.UNIT, "L") }
     private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
     private val paint by lazy { item(Kind.MATERIAL, "Tinta branca", liter) }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
-    private val path by lazy { "/api/units/eduk/subproducts/${painted.id}" }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, intermediateProduct = true) }
+    private val path by lazy { "/api/units/eduk/intermediate-products/${painted.id}" }
 
     private fun line(material: Item, perUnit: String) =
-        SubproductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
+        IntermediateProductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
     private val sheet by lazy {
-        SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
+        IntermediateProductSheet(
+            listOf(line(raw, "1"), line(paint, "0.15")),
+            listOf(RouteStep("Pintura")),
+            mapOf("Pintura" to BigDecimal.TEN),
+        )
     }
 
     private fun send(request: MockHttpServletRequestDsl, body: Any?) {
@@ -106,18 +118,18 @@ class SubproductSheetFlowTest @Autowired constructor(
     }
     private fun publish(): Int = ok(publishing(painted, line(raw, "1"), line(paint, "0.15"))).toInt()
 
-    /** Salva o rascunho da ficha de [subproduct] com os [inputs], pintados em 10 minutos, e pede a publicação. */
-    private fun publishing(subproduct: Item, vararg inputs: SubproductMaterial): ResultActionsDsl {
-        val drafts = "/api/units/eduk/subproducts/${subproduct.id}/drafts"
-        val draft: SubproductDraft = json.readValue(ok(post(drafts, sheet.copy(materials = inputs.toList()))))
+    /** Salva o rascunho da ficha de [intermediateProduct] com os [inputs], pintados em 10 minutos, e pede a publicação. */
+    private fun publishing(intermediateProduct: Item, vararg inputs: IntermediateProductMaterial): ResultActionsDsl {
+        val drafts = "/api/units/eduk/intermediate-products/${intermediateProduct.id}/drafts"
+        val draft: IntermediateProductDraft = json.readValue(ok(post(drafts, sheet.copy(materials = inputs.toList()))))
         return post("$drafts/${draft.id}/publication", RevisionRequest(draft.revision))
     }
     private fun kind(table: String, id: UUID) =
         db.one("select json_value(body,'$.kind') from $table where ${if (table == "draft") "id" else "draft_id"}=?", String::class.java, id)
 
-    /** Decisão D3: a ficha do subproduto só publica com o setor de cada etapa. */
-    @Test fun aSubproductSheetPublishesOnlyWithTheSectorOfEachStep() {
-        val draft: SubproductDraft = json.readValue(
+    /** Decisão D3: a ficha do produto intermediário só publica com o setor de cada etapa. */
+    @Test fun anIntermediateProductSheetPublishesOnlyWithTheSectorOfEachStep() {
+        val draft: IntermediateProductDraft = json.readValue(
             ok(post("$path/drafts", sheet.copy(steps = listOf(RouteStep("Verniz")), stageMinutes = emptyMap()))),
         )
         refused(post("$path/drafts/${draft.id}/publication", RevisionRequest(1)), 409, "Escolha o setor da etapa Verniz")
@@ -126,66 +138,100 @@ class SubproductSheetFlowTest @Autowired constructor(
         assertTrue(read("$path/draft")["draft"].isNull)
     }
 
-    @Test fun aSubproductSheetIsDraftedEditedAndPublishedOnce() {
+    @Test fun anIntermediateProductSheetIsDraftedEditedAndPublishedOnce() {
         assertTrue(read("$path/draft")["draft"].isNull)
-        val created: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
-        assertEquals("subproduct", kind("draft", created.id))
+        val created: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        assertEquals("intermediateProduct", kind("draft", created.id))
         val edited = sheet.copy(stageMinutes = mapOf("Pintura" to "12.5".toBigDecimal()))
-        val saved: SubproductDraft = json.readValue(ok(put("$path/drafts/${created.id}", SubproductEditRequest(1, edited))))
+        val saved: IntermediateProductDraft = json.readValue(
+            ok(put("$path/drafts/${created.id}", IntermediateProductEditRequest(1, edited))),
+        )
         assertEquals(2, saved.revision)
-        refused(put("$path/drafts/${created.id}", SubproductEditRequest(1, sheet)), 409, "O rascunho foi alterado ou já publicado")
+        refused(put("$path/drafts/${created.id}", IntermediateProductEditRequest(1, sheet)), 409, "O rascunho foi alterado ou já publicado")
         val open = read("$path/draft")["draft"]
         assertFalse(read("$path/draft")["savedAt"].isNull)
         assertEquals(created.id.toString(), open["id"].stringValue())
         assertEquals(0, "0.15".toBigDecimal().compareTo(open["sheet"]["materials"][1]["perUnit"].decimalValue()))
         refused(post("$path/drafts/${created.id}/publication", RevisionRequest(1)), 409, "O rascunho foi alterado")
         repeat(2) { assertEquals("1", ok(post("$path/drafts/${created.id}/publication", RevisionRequest(2)))) }
-        assertEquals("subproduct", kind("publication", created.id))
+        assertEquals("intermediateProduct", kind("publication", created.id))
         assertTrue(read("$path/draft")["draft"].isNull)
         assertEquals("[1]", read("$path/versions").toString())
         val version = read("$path/versions/1")
-        assertEquals("subproduct", version["kind"].stringValue())
+        assertEquals("intermediateProduct", version["kind"].stringValue())
         assertEquals(1, version["version"].intValue())
-        assertEquals("Placa branca pintada", version["subproduct"]["value"]["name"].stringValue())
+        assertEquals("Placa branca pintada", version["intermediateProduct"]["value"]["name"].stringValue())
         assertEquals("Tinta branca", version["materials"][1]["material"]["value"]["name"].stringValue())
         assertEquals(0, "12.5".toBigDecimal().compareTo(version["sheet"]["stageMinutes"]["Pintura"].decimalValue()))
         mvc.get("$path/versions/2") { with(actor) }.andExpect { status { isNotFound() } }
     }
 
-    @Test fun onlyMaterialsOfTheRegistrationGoIntoTheSubproduct() {
+    /** ADR 0030: o que foi gravado como `subproduct` até 28/12/2026 não é reescrito; toda leitura o devolve com o nome de hoje. */
+    @Test fun whatWasStoredWithTheFormerNameIsStillRead() {
+        fun former(body: String) = "replace(replace($body,'\"intermediateProduct\":','\"subproduct\":')," +
+            "'\"kind\":\"intermediateProduct\"','\"kind\":\"subproduct\"')"
+        assertEquals("1", ok(publishing(painted, *sheet.materials.toTypedArray())))
+        val second: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        db.update(
+            "insert into publication(product_id,version,draft_id,actor,body) " +
+                "select product_id,2,?,'teste',${former("body")} from publication where product_id=? and version=1",
+            second.id,
+            painted.id,
+        )
+        val open: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        db.update("update draft set body=${former("body")} where id=?", open.id)
+        assertEquals(listOf("subproduct", "subproduct"), listOf(kind("publication", second.id), kind("draft", open.id)))
+
+        val (today, before) = listOf(1, 2).map { read("$path/versions/$it") }
+        assertFalse(before.has("subproduct"))
+        for (name in listOf("kind", "intermediateProduct", "sheet", "materials")) assertEquals(today[name], before[name], name)
+        assertEquals("[1,2]", read("$path/versions").toString())
+        assertEquals(open.id.toString(), read("$path/draft")["draft"]["id"].stringValue())
+        val listed = production.products(group).filter { it.productId == painted.id }.associateBy { it.version }
+        assertEquals(setOf(1, 2), listed.keys)
+        assertEquals(listed.getValue(1), listed.getValue(2).copy(version = 1))
+        assertEquals(production.sheet(group, painted.id, 1).materials, production.sheet(group, painted.id, 2).materials)
+        assertEquals("3", ok(post("$path/drafts/${open.id}/publication", RevisionRequest(open.revision))))
+    }
+
+    @Test fun onlyMaterialsOfTheRegistrationGoIntoTheIntermediateProduct() {
         val itself = sheet.copy(materials = listOf(line(painted, "1")))
         refused(post("$path/drafts", itself), 400, "A ficha não pode consumir o material que ela mesma produz")
-        val part = SubproductMaterial(item(Kind.PART, "Chalé").id, plate.id, BigDecimal.ONE)
+        val part = IntermediateProductMaterial(item(Kind.PART, "Chalé").id, plate.id, BigDecimal.ONE)
         refused(post("$path/drafts", sheet.copy(materials = listOf(part))), 404, "Cadastro ausente: material")
-        val wrongUnit = SubproductMaterial(paint.id, plate.id, BigDecimal.ONE)
+        val wrongUnit = IntermediateProductMaterial(paint.id, plate.id, BigDecimal.ONE)
         refused(post("$path/drafts", sheet.copy(materials = listOf(wrongUnit))), 400, "Insumo 1: confira a unidade")
         refused(post("$path/drafts", sheet.copy(steps = emptyList(), stageMinutes = emptyMap())), 400, "Inclua de 1 a 50 etapas")
         for (other in listOf(raw, item(Kind.PRODUCT, "Vila"))) {
-            refused(post("/api/units/eduk/subproducts/${other.id}/drafts", sheet), 404, "Cadastro ausente: subproduto")
+            refused(post("/api/units/eduk/intermediate-products/${other.id}/drafts", sheet), 404, "Cadastro ausente: produto intermediário")
         }
-        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
-        val other = item(Kind.MATERIAL, "Outra pintada", plate, subproduct = true)
-        refused(put("/api/units/eduk/subproducts/${other.id}/drafts/${draft.id}", SubproductEditRequest(1, sheet)), 404, "Rascunho ausente")
+        val draft: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        val other = item(Kind.MATERIAL, "Outra pintada", plate, intermediateProduct = true)
+        refused(
+            put("/api/units/eduk/intermediate-products/${other.id}/drafts/${draft.id}", IntermediateProductEditRequest(1, sheet)),
+            404,
+            "Rascunho ausente",
+        )
         mvc.post("$path/drafts") {
             with(leader)
             contentType = MediaType.APPLICATION_JSON
             content = json.writeValueAsString(sheet)
         }.andExpect { status { isForbidden() } }
-        mvc.get("/api/units/birigui/subproducts/${painted.id}/versions") { with(actor) }.andExpect { status { isForbidden() } }
+        mvc.get("/api/units/birigui/intermediate-products/${painted.id}/versions") { with(actor) }.andExpect { status { isForbidden() } }
     }
 
     /**
-     * ADR 0016: a ficha do subproduto que a pessoa envia tem no máximo duas casas, no rascunho novo e na edição; a quantidade por
+     * ADR 0016: a ficha do produto intermediário que a pessoa envia tem no máximo duas casas, no rascunho novo e na edição; a quantidade por
      * unidade, quatro (ADR 0018: 1 GL de tinta para 270 placas, 0,0037 GL por placa).
      */
-    @Test fun aSubproductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit() {
+    @Test fun anIntermediateProductSheetTakesTwoPlacesAndFourInTheQuantityPerUnit() {
         val typed = "Informe no máximo 2 casas decimais"
         val fifth = sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.00375")))
         refused(post("$path/drafts", fifth), 400, "Informe no máximo 4 casas decimais")
         val painted = sheet.copy(materials = listOf(line(raw, "1"), line(paint, "0.0037")))
-        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", painted)))
+        val draft: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", painted)))
         val slow = painted.copy(stageMinutes = mapOf("Pintura" to "10.125".toBigDecimal()))
-        refused(put("$path/drafts/${draft.id}", SubproductEditRequest(1, slow)), 400, typed)
+        refused(put("$path/drafts/${draft.id}", IntermediateProductEditRequest(1, slow)), 400, typed)
     }
 
     /**
@@ -194,12 +240,12 @@ class SubproductSheetFlowTest @Autowired constructor(
      */
     @Test fun aRawMaterialIsRecordedByItsYield() {
         val yields = line(paint, "1").copy(perUnit = null, unitsYielded = 270)
-        fun with(line: SubproductMaterial) = sheet.copy(materials = listOf(line(raw, "1"), line))
+        fun with(line: IntermediateProductMaterial) = sheet.copy(materials = listOf(line(raw, "1"), line))
         val either = "Insumo 2: informe a quantidade por unidade ou o rendimento"
         for (bad in listOf(yields.copy(perUnit = BigDecimal.ONE), yields.copy(unitsYielded = null))) {
             refused(post("$path/drafts", with(bad)), 400, either)
         }
-        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", with(yields))))
+        val draft: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", with(yields))))
         assertEquals("1", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(1))))
         val recorded = read("$path/versions/1")["sheet"]["materials"][1]
         assertEquals(270, recorded["unitsYielded"].intValue())
@@ -208,7 +254,7 @@ class SubproductSheetFlowTest @Autowired constructor(
         assertEquals(BigDecimal.ONE.divide(270.toBigDecimal(), MathContext.DECIMAL128), perUnit.value)
     }
 
-    /** Um produto com ficha de kit publicada e o subproduto com a ficha dele publicada, para as leituras abaixo. */
+    /** Um produto com ficha de kit publicada e o produto intermediário com a ficha dele publicada, para as leituras abaixo. */
     private fun publishBoth(): Item {
         val product = item(Kind.PRODUCT, "Vila")
         val kit = sheets.create(
@@ -222,11 +268,11 @@ class SubproductSheetFlowTest @Autowired constructor(
     }
 
     /**
-     * Composição, 2.2 e 6.1: o catálogo publicado para a produção (`ProductionCatalog`) lista a ficha do subproduto para a OS de
-     * subproduto, sem produto de mentira: ela é lida como uma ficha que produz o próprio subproduto, na unidade dele. As leituras
+     * Composição, 2.2 e 6.1: o catálogo publicado para a produção (`ProductionCatalog`) lista a ficha do produto intermediário para a OS de
+     * produto intermediário, sem produto de mentira: ela é lida como uma ficha que produz o próprio produto intermediário, na unidade dele. As leituras
      * de kit (as fichas de kit e as versões pedidas pelas peças concluídas) continuam só com fichas de produto.
      */
-    @Test fun theProductionCatalogReadsTheSubproductSheetAsItsOwnOutput() {
+    @Test fun theProductionCatalogReadsTheIntermediateProductSheetAsItsOwnOutput() {
         val product = publishBoth()
         val published = production.products(group).filter { it.productId in setOf(product.id, painted.id) }
         assertEquals(listOf(product.id to null, painted.id to plate.value.code), published.map { it.productId to it.outputUnitCode })
@@ -239,29 +285,29 @@ class SubproductSheetFlowTest @Autowired constructor(
         assertThrows<DomainError.NotFound> { production.sheet(group, painted.id, 2) }
     }
 
-    /** Composição, 2.2: as rotas da ficha do produto (`JdbcSheetRepository`) não mostram a ficha do subproduto. */
-    @Test fun theProductSheetRoutesDoNotShowASubproductSheet() {
+    /** Composição, 2.2: as rotas da ficha do produto (`JdbcSheetRepository`) não mostram a ficha do produto intermediário. */
+    @Test fun theProductSheetRoutesDoNotShowAnIntermediateProductSheet() {
         publishBoth()
         assertEquals("[]", read("/api/units/eduk/products/${painted.id}/versions").toString())
         mvc.get("/api/units/eduk/products/${painted.id}/versions/1") { with(actor) }.andExpect { status { isNotFound() } }
     }
 
     /**
-     * Composição, 4.9: as leituras do estoque (`JdbcMaterialReferenceRepository`) leem os insumos da ficha do subproduto, que
+     * Composição, 4.9: as leituras do estoque (`JdbcMaterialReferenceRepository`) leem os insumos da ficha do produto intermediário, que
      * produz ele mesmo; ele não vira acabado.
      */
-    @Test fun theStockReadingsSeeTheSubproductSheetAsItsOwnOutput() {
+    @Test fun theStockReadingsSeeTheIntermediateProductSheetAsItsOwnOutput() {
         publishBoth()
         val uses = stock.materialUses(group).filter { it.parent.id == painted.id }
         assertEquals(setOf(raw.id, paint.id), uses.map { it.input.id }.toSet())
-        assertTrue(uses.all { it.sheet == SheetKind.SUBPRODUCT && it.output?.id == painted.id })
+        assertTrue(uses.all { it.sheet == SheetKind.INTERMEDIATE_PRODUCT && it.output?.id == painted.id })
         assertTrue(stock.finishedProducts(group, emptySet()).none { it.id == painted.id })
-        assertTrue(painted.id in stock.subproducts(group))
+        assertTrue(painted.id in stock.intermediateProducts(group))
     }
 
-    /** Composição, 2.2: o insumo da ficha do subproduto, em rascunho ou publicado, não sai do cadastro (`mentions`). */
-    @Test fun aRawMaterialOfASubproductSheetStaysInTheCatalog() {
-        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+    /** Composição, 2.2: o insumo da ficha do produto intermediário, em rascunho ou publicado, não sai do cadastro (`mentions`). */
+    @Test fun aRawMaterialOfAnIntermediateProductSheetStaysInTheCatalog() {
+        val draft: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", sheet)))
         val deleting = { mvc.delete("/api/units/eduk/catalog/material/${paint.id}") { with(actor) } }
         refused(
             deleting(),
@@ -276,12 +322,12 @@ class SubproductSheetFlowTest @Autowired constructor(
         )
     }
 
-    /** Composição, 2.3: a porta entrega a última versão publicada de cada subproduto pedido, com os nomes da publicação. */
-    @Test fun theCompositionIsTheLastPublishedSubproductSheet() {
+    /** Composição, 2.3: a porta entrega a última versão publicada de cada produto intermediário pedido, com os nomes da publicação. */
+    @Test fun theCompositionIsTheLastPublishedIntermediateProductSheet() {
         val product = publishBoth()
-        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet.copy(materials = listOf(line(raw, "2"))))))
+        val draft: IntermediateProductDraft = json.readValue(ok(post("$path/drafts", sheet.copy(materials = listOf(line(raw, "2"))))))
         assertEquals("2", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision))))
-        // Mais ids que um lote do IN: a leitura vai em pedaços, e o que não é subproduto publicado fica de fora.
+        // Mais ids que um lote do IN: a leitura vai em pedaços, e o que não é produto intermediário publicado fica de fora.
         val asked = (1..IN_CHUNK).map { UUID.randomUUID() }.toSet() + painted.id + product.id + raw.id
         val composition = compositions.compositions(group, asked)
         assertEquals(setOf(painted.id), composition.keys)
@@ -293,17 +339,22 @@ class SubproductSheetFlowTest @Autowired constructor(
     }
 
     /** Salva o cadastro de [material] com a classificação e a situação pedidas. */
-    private fun register(material: Item, subproduct: Boolean, active: Boolean = true) {
+    private fun register(material: Item, intermediateProduct: Boolean, active: Boolean = true) {
         val value = material.value
         val body = mapOf("code" to value.code, "name" to value.name, "categoryId" to value.categoryId, "unitId" to value.unitId)
-        ok(put("/api/units/eduk/catalog/material/${material.id}", body + ("isSubproduct" to subproduct) + ("active" to active)))
+        ok(
+            put(
+                "/api/units/eduk/catalog/material/${material.id}",
+                body + ("isIntermediateProduct" to intermediateProduct) + ("active" to active),
+            ),
+        )
     }
 
-    /** ADR 0027: a matéria-prima da ficha publicada de um subproduto vira subproduto e ganha a ficha dela; o custo desce por ela. */
-    @Test fun aRawMaterialOfAPublishedSubproductBecomesASubproductWithItsOwnSheet() {
+    /** ADR 0027: a matéria-prima da ficha publicada de um produto intermediário vira produto intermediário e ganha a ficha dela; o custo desce por ela. */
+    @Test fun aRawMaterialOfAPublishedIntermediateProductBecomesAnIntermediateProductWithItsOwnSheet() {
         assertEquals(1, publish())
         register(paint, true)
-        assertEquals(true, catalog.get(group, paint.id, Kind.MATERIAL).value.isSubproduct)
+        assertEquals(true, catalog.get(group, paint.id, Kind.MATERIAL).value.isIntermediateProduct)
         assertEquals(listOf(painted.id), compositions.nested(group, setOf(painted.id)).map { it.itemId })
         val pigment = item(Kind.MATERIAL, "Pigmento", liter)
         assertEquals("1", ok(publishing(paint, line(pigment, "1"))))
@@ -312,10 +363,10 @@ class SubproductSheetFlowTest @Autowired constructor(
 
     /**
      * ADR 0027: sem limite de níveis, só o ciclo é recusado, direto ou por outra ficha. A trava conta também a ficha guardada do
-     * cadastro inativo e a do subproduto que voltou a matéria-prima: reativado, ou reclassificado, ele fecharia o ciclo.
+     * cadastro inativo e a do produto intermediário que voltou a matéria-prima: reativado, ou reclassificado, ele fecharia o ciclo.
      */
     @Test fun onlyASheetThatClosesACycleIsRefused() {
-        val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, subproduct = true) }
+        val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, intermediateProduct = true) }
         assertEquals(1, publish())
         assertEquals("1", ok(publishing(green, line(painted, "1"))))
         assertEquals("1", ok(publishing(striped, line(green, "1"), line(painted, "1"), line(raw, "1"))))
@@ -336,25 +387,25 @@ class SubproductSheetFlowTest @Autowired constructor(
     }
 
     /**
-     * Lacuna inversa (Fase 4): o subproduto que volta a matéria-prima guarda a ficha publicada, sem uso. Custos não o custeia por
-     * ela, e Compras não o marca calculado: aceita o preço digitado. Voltando a subproduto, sem recusa nova, a ficha vale de novo.
+     * Lacuna inversa (Fase 4): o produto intermediário que volta a matéria-prima guarda a ficha publicada, sem uso. Custos não o custeia por
+     * ela, e Compras não o marca calculado: aceita o preço digitado. Voltando a produto intermediário, sem recusa nova, a ficha vale de novo.
      */
-    @Test fun aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused() {
+    @Test fun anIntermediateProductReclassifiedAsRawKeepsItsSheetStoredButUnused() {
         assertEquals(1, publish())
         val catalogPath = "/api/units/eduk/catalog/material/${painted.id}"
         val body = with(painted.value) { mapOf("code" to code, "name" to name, "categoryId" to categoryId, "unitId" to plate.id) }
-        ok(put(catalogPath, body + ("isSubproduct" to false)))
+        ok(put(catalogPath, body + ("isIntermediateProduct" to false)))
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(painted.id)))
         refused(mvc.get("/api/units/eduk/costs/items/${painted.id}?method=last") { with(actor) }, 404, "Ficha publicada ausente")
         val price = json.readTree(ok(put("/api/units/eduk/purchases/prices/${painted.id}", mapOf("unitPrice" to "50"))))
         assertEquals("typed", price["source"].stringValue())
-        ok(put(catalogPath, body + ("isSubproduct" to true)))
+        ok(put(catalogPath, body + ("isIntermediateProduct" to true)))
         assertEquals(setOf(painted.id), compositions.compositions(group, setOf(painted.id)).keys)
         assertEquals("[1]", read("$path/versions").toString())
     }
 
     /**
-     * Defeito 16 do manual: Compras registra só matéria-prima. O subproduto continua na lista de Compras, que nomeia as compras
+     * Defeito 16 do manual: Compras registra só matéria-prima. O produto intermediário continua na lista de Compras, que nomeia as compras
      * antigas dele no histórico, mas sem aceitar compra; a compra dele é recusada.
      */
     @Test fun purchasesTakeOnlyRawMaterials() {
@@ -372,12 +423,12 @@ class SubproductSheetFlowTest @Autowired constructor(
                 "supplier" to "Madeireira",
             ),
         )
-        refused(purchase(painted), 400, SUBPRODUCT_PURCHASE)
+        refused(purchase(painted), 400, INTERMEDIATE_PRODUCT_PURCHASE)
         ok(purchase(raw))
     }
 
-    /** A ficha antiga de produto, com destino, produz até a matéria-prima de um subproduto; só o ciclo com a ficha dele é recusado. */
-    @Test fun anOldProductSheetProducesAnInputOfASubproductButClosesNoCycle() {
+    /** A ficha antiga de produto, com destino, produz até a matéria-prima de um produto intermediário; só o ciclo com a ficha dele é recusado. */
+    @Test fun anOldProductSheetProducesAnInputOfAnIntermediateProductButClosesNoCycle() {
         assertEquals(1, publish())
         val product = item(Kind.PRODUCT, "Placa cortada")
         val scrap = PieceLine(item(Kind.PART, "Retalho").id, 1, listOf(RouteStep("Corte")))

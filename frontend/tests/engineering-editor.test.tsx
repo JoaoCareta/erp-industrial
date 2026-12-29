@@ -113,13 +113,13 @@ test("a composição não tem destino da produção: a ficha antiga com destino 
   });
 });
 
-test("classifica um material já cadastrado como subproduto", async () => {
+test("classifica um material já cadastrado como produto intermediário", async () => {
   const family = { id: "chapas", value: { code: "CH", name: "Chapas", active: true } };
   const write = await openProduct(true, [], { "catalog/category": [family] });
   fireEvent.click(button("Novo produto"));
   change("Tipo", "material");
   fireEvent.click(button("MDF · Madeira"));
-  change("Tipo", "subproduct");
+  change("Tipo", "intermediateProduct");
   change("Família do material", "chapas");
   await act(async () => {
     fireEvent.click(button("Salvar alterações"));
@@ -127,7 +127,7 @@ test("classifica um material já cadastrado como subproduto", async () => {
   expect(write).toHaveBeenCalledWith(
     "catalog/material/mdf",
     "PUT",
-    expect.objectContaining({ name: "Madeira", isSubproduct: true }),
+    expect.objectContaining({ name: "Madeira", isIntermediateProduct: true }),
   );
 });
 

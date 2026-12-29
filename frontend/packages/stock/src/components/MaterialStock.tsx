@@ -44,7 +44,7 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
 }
 
 /**
- * O preço em uso de Compras, só para leitura e só para quem vê os custos do Estoque. O subproduto com ficha publicada não
+ * O preço em uso de Compras, só para leitura e só para quem vê os custos do Estoque. O produto intermediário com ficha publicada não
  * tem preço em Compras: o custo dele é calculado pela ficha.
  */
 function PriceInUseLine({ balance }: Readonly<{ balance: Balance }>) {
@@ -52,7 +52,8 @@ function PriceInUseLine({ balance }: Readonly<{ balance: Balance }>) {
   if (isCalculated(balance.priceInUse))
     return (
       <p className="price-in-use">
-        Custo calculado pela ficha publicada do subproduto; o custo por unidade aparece na ficha, na Engenharia.
+        Custo calculado pela ficha publicada do produto intermediário; o custo por unidade aparece na ficha, na
+        Engenharia.
       </p>
     );
   return (
@@ -62,7 +63,7 @@ function PriceInUseLine({ balance }: Readonly<{ balance: Balance }>) {
   );
 }
 
-/** Os saldos do cartão; o preço por unidade e o valor do físico, só com os custos e fora do subproduto de custo calculado. */
+/** Os saldos do cartão; o preço por unidade e o valor do físico, só com os custos e fora do produto intermediário de custo calculado. */
 function summaryCells(balance: Balance): BalanceCell[] {
   // Aqui o extrato já conta a história: o saldo zero aparece como zero, mesmo sem inventário inicial.
   const cells = balanceCells({ ...balance, opened: true }, (amount) => display(amount, balance.unitCode));

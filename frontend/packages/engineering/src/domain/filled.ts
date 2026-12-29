@@ -2,7 +2,7 @@ import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Item } from "./catalog";
 import type { EditablePart } from "./part";
 import { isBundled, isPiece, type EditableSheet, type RouteStep } from "./sheet";
-import type { EditableSubproduct } from "./subproduct";
+import type { EditableIntermediateProduct } from "./intermediateProduct";
 
 /** O que o rascunho salvo já traz preenchido, por bloco da ficha: o título do bloco e os nomes dele. */
 export type Filled = { label: string; names: string }[];
@@ -13,7 +13,7 @@ const route = (steps: RouteStep[]) => steps.map((step) => stageName(step.name)).
 const blocks = (filled: Record<string, string>): Filled =>
   Object.entries(filled).flatMap(([label, text]) => (text ? { label, names: text } : []));
 
-/** A ficha do subproduto e a da peça trazem os mesmos dois blocos. */
+/** A ficha do produto intermediário e a da peça trazem os mesmos dois blocos. */
 const filledInputs = (lines: { materialId: string }[], steps: RouteStep[], all: Catalog): Filled =>
   blocks({
     Insumos: names(
@@ -23,7 +23,7 @@ const filledInputs = (lines: { materialId: string }[], steps: RouteStep[], all: 
     Etapas: route(steps),
   });
 
-export const filledSubproduct = ({ lines, steps }: EditableSubproduct, all: Catalog): Filled =>
+export const filledIntermediateProduct = ({ lines, steps }: EditableIntermediateProduct, all: Catalog): Filled =>
   filledInputs(lines, steps, all);
 
 export const filledPart = ({ lines, route: { steps } }: EditablePart, all: Catalog): Filled =>

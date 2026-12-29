@@ -9,19 +9,19 @@ import {
   openOrderText,
   shortageText,
   stillMissing,
-  subproductOrders,
+  intermediateProductOrders,
   type DraftShortage,
   type OpenOrder,
   type PublishedProduct,
 } from "../domain/order";
 
-type SubproductLine = ReturnType<typeof subproductOrders>[number];
+type IntermediateProductLine = ReturnType<typeof intermediateProductOrders>[number];
 
 /**
- * O atalho de um subproduto; com OS dele que ainda entrega, a faixa avisa de cada uma, com o link e quanto entrega, e o atalho
+ * O atalho de um produto intermediário; com OS dele que ainda entrega, a faixa avisa de cada uma, com o link e quanto entrega, e o atalho
  * vira "Criar outra" pelo que falta depois delas; coberta a falta, o atalho some (dia na fábrica, A2-14 e R2-05).
  */
-function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
+function IntermediateProductOrder({ line: m }: Readonly<{ line: IntermediateProductLine }>) {
   const navigate = useNavigate();
   const open = useRead<OpenOrder[]>(useApi(), productionPaths.open(m.materialId));
   if (open.value === null) return null;
@@ -37,22 +37,22 @@ function SubproductOrder({ line: m }: Readonly<{ line: SubproductLine }>) {
       ))}
       {lot > 0 && (
         <button type="button" onClick={() => navigate(routes.newOrder(m.materialId, lot))}>
-          {`${orders.length ? "Criar outra OS" : "Criar OS"} de subproduto (${integerFormat.format(lot)} ${m.unitCode})`}
+          {`${orders.length ? "Criar outra OS" : "Criar OS"} de produto intermediário (${integerFormat.format(lot)} ${m.unitCode})`}
         </button>
       )}
     </li>
   );
 }
 
-/** Composição, 6.3: na falta de um subproduto com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
-function SubproductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
+/** Composição, 6.3: na falta de um produto intermediário com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
+function IntermediateProductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
   const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
-  const lines = Array.isArray(catalog.value) ? subproductOrders(items, catalog.value) : [];
+  const lines = Array.isArray(catalog.value) ? intermediateProductOrders(items, catalog.value) : [];
   if (!lines.length) return null;
   return (
     <ul className="order-shortage-actions">
       {lines.map((m) => (
-        <SubproductOrder key={m.materialId} line={m} />
+        <IntermediateProductOrder key={m.materialId} line={m} />
       ))}
     </ul>
   );
@@ -77,7 +77,7 @@ export function ShortageNotice({ items, actions }: Readonly<{ items: DraftShorta
           primeiro o negativo, antes de chegar à OS.
         </p>
       ))}
-      {actions && canCreate && <SubproductOrders items={items} />}
+      {actions && canCreate && <IntermediateProductOrders items={items} />}
     </section>
   );
 }

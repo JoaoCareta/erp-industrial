@@ -8,23 +8,24 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
+import erp.engineering.adapters.withCurrentNames
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.RouteSector
 import erp.engineering.application.CatalogService
+import erp.engineering.application.IntermediateProductSheetService
 import erp.engineering.application.KitPreview
 import erp.engineering.application.OpenDraft
 import erp.engineering.application.PublishedVersion
 import erp.engineering.application.RouteSteps
 import erp.engineering.application.SheetService
-import erp.engineering.application.SubproductSheetService
 import erp.engineering.application.kitPreview
 import erp.engineering.domain.Draft
+import erp.engineering.domain.IntermediateProductDraft
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.Sheet
-import erp.engineering.domain.SubproductDraft
-import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.typed
 import erp.shared.kernel.Shown
 import org.springframework.http.HttpStatus
@@ -57,11 +58,11 @@ data class ItemRequest(
     val active: Boolean = true,
     val categoryId: UUID? = null,
     val unitId: UUID? = null,
-    val isSubproduct: Boolean? = null,
+    val isIntermediateProduct: Boolean? = null,
     val photo: PhotoRequest? = null,
     val isBundle: Boolean? = null,
 ) {
-    fun input() = ItemInput(code, name, dimension, active, categoryId, unitId, isSubproduct, isBundle)
+    fun input() = ItemInput(code, name, dimension, active, categoryId, unitId, isIntermediateProduct, isBundle)
 
     fun photo() = photo?.let { ItemPhoto(it.dataUrl) }
 }
@@ -107,14 +108,15 @@ data class EditRequest(val revision: Int, val sheet: Sheet)
 
 /**
  * Versão publicada com autoria e instante. O corpo sai como foi gravado na publicação, sem reserializar,
- * para que versões publicadas por releases anteriores continuem idênticas. Sem acesso a
+ * para que versões publicadas por releases anteriores continuem idênticas; só o nome anterior do produto
+ * intermediário sai com o de hoje ([withCurrentNames]). Sem acesso a
  * `engineering.data.people`, a chave `actor` não aparece.
  */
 internal fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode =
     publishedVersion(published.record.body, published.record.version, published.record.publishedAt, published.actor)
 
 internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, author: Shown?): ObjectNode =
-    (reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(body) as ObjectNode).apply {
+    (reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(body) as ObjectNode).withCurrentNames().apply {
         put("version", version)
         put("publishedAt", ISO_LOCAL_DATE_TIME.format(publishedAt) + "+00:00")
         author?.let { set("actor", valueToTree<JsonNode>(it)) }
@@ -180,59 +182,71 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     }
 }
 
-data class SubproductEditRequest(val revision: Int, val sheet: SubproductSheet)
+data class IntermediateProductEditRequest(val revision: Int, val sheet: IntermediateProductSheet)
 
-/** Ficha do subproduto: as mesmas rotas e permissões da ficha do produto, no material classificado como subproduto. */
+/** Ficha do produto intermediário: as mesmas rotas e permissões da ficha do produto, no material classificado como produto intermediário. */
 @RestController
-@RequestMapping("/api/units/{plant}/subproducts/{subproduct}")
+@RequestMapping("/api/units/{plant}/intermediate-products/{intermediateProduct}")
 @UnitRoutes(UnitModule.ENGINEERING)
-class SubproductSheetController(
-    private val sheets: SubproductSheetService,
+class IntermediateProductSheetController(
+    private val sheets: IntermediateProductSheetService,
     private val authorizer: Authorizer,
     private val json: ObjectMapper,
 ) {
     @ScopedProjection
     @PostMapping("/drafts")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
-    fun create(access: PlantAccess, @PathVariable subproduct: UUID, @RequestBody sheet: SubproductSheet): SubproductDraft =
-        sheets.create(access.group, subproduct, sheet.typed())
+    fun create(
+        access: PlantAccess,
+        @PathVariable intermediateProduct: UUID,
+        @RequestBody sheet: IntermediateProductSheet,
+    ): IntermediateProductDraft = sheets.create(access.group, intermediateProduct, sheet.typed())
 
     @ScopedProjection
     @PutMapping("/drafts/{id}")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
-    fun edit(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestBody edit: SubproductEditRequest) =
-        sheets.edit(access.group, subproduct, id, edit.revision, edit.sheet.typed())
+    fun edit(
+        access: PlantAccess,
+        @PathVariable intermediateProduct: UUID,
+        @PathVariable id: UUID,
+        @RequestBody edit: IntermediateProductEditRequest,
+    ) = sheets.edit(access.group, intermediateProduct, id, edit.revision, edit.sheet.typed())
 
     @ScopedProjection
     @GetMapping("/draft")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
-    fun openDraft(access: PlantAccess, @PathVariable subproduct: UUID): OpenDraft<SubproductDraft> =
-        sheets.openDraft(access.group, subproduct)
+    fun openDraft(access: PlantAccess, @PathVariable intermediateProduct: UUID): OpenDraft<IntermediateProductDraft> =
+        sheets.openDraft(access.group, intermediateProduct)
 
     @ScopedProjection
     @DeleteMapping("/drafts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
-    fun removeDraft(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestParam revision: Int) =
-        sheets.removeDraft(access.group, subproduct, id, revision)
+    fun removeDraft(access: PlantAccess, @PathVariable intermediateProduct: UUID, @PathVariable id: UUID, @RequestParam revision: Int) =
+        sheets.removeDraft(access.group, intermediateProduct, id, revision)
 
     @ScopedProjection
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
-    fun publish(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest) =
-        sheets.publish(access.group, subproduct, id, revision.revision, access.actor, access.plant, access.actorName)
+    fun publish(
+        access: PlantAccess,
+        @PathVariable intermediateProduct: UUID,
+        @PathVariable id: UUID,
+        @RequestBody revision: RevisionRequest,
+    ) = sheets.publish(access.group, intermediateProduct, id, revision.revision, access.actor, access.plant, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")
     @RequiresAction(Permission.ENGINEERING_OPEN)
-    fun versions(access: PlantAccess, @PathVariable subproduct: UUID): List<Int> = sheets.versions(access.group, subproduct)
+    fun versions(access: PlantAccess, @PathVariable intermediateProduct: UUID): List<Int> =
+        sheets.versions(access.group, intermediateProduct)
 
     @ScopedProjection
     @GetMapping("/versions/{version}")
     @RequiresAction(Permission.ENGINEERING_OPEN)
-    fun version(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable version: Int): ObjectNode {
+    fun version(access: PlantAccess, @PathVariable intermediateProduct: UUID, @PathVariable version: Int): ObjectNode {
         val scope = authorizer.unitScope(access.actor, Permission.ENGINEERING_OPEN, access.plant)
-        return json.publishedVersion(sheets.publishedVersion(scope, subproduct, version))
+        return json.publishedVersion(sheets.publishedVersion(scope, intermediateProduct, version))
     }
 }
 

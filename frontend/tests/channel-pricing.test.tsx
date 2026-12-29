@@ -745,7 +745,7 @@ test("quem só simula calcula o custo sem salvar o R$/hora da fábrica", async (
   expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
 });
 
-/** Revisão 2: o R$/hora de cada etapa das fichas vigentes num lugar só, também a do subproduto que nenhum kit usa. */
+/** Revisão 2: o R$/hora de cada etapa das fichas vigentes num lugar só, também a do produto intermediário que nenhum kit usa. */
 test("R$/hora das etapas lista todas as etapas e salva só as preenchidas que mudaram", async () => {
   const { api } = fixture();
   const form = await screen.findByRole("form", { name: "R$/hora das etapas" });

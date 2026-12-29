@@ -25,19 +25,22 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID
 
-/** Composição, Fase 3: a ficha da peça diz o que ela consome (subproduto ou matéria-prima) e as etapas. */
+/** Composição, Fase 3: a ficha da peça diz o que ela consome (produto intermediário ou matéria-prima) e as etapas. */
 @Tag("unit")
 class PartSheetTest {
     private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("MAD", "Madeira"))
     private val plate = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("PL", "Placa", dimension = "contagem"))
     private val gram = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("G", "Grama", dimension = "massa"))
-    private val painted = material("PBP", "Placa branca pintada", plate, subproduct = true)
+    private val painted = material("PBP", "Placa branca pintada", plate, intermediateProduct = true)
     private val glue = material("COLA", "Cola", gram)
     private val chalet = Item(UUID.randomUUID(), Kind.PART, ItemInput("CHA", "Chalé A Branca"))
     private val found = listOf(category, plate, gram, painted, glue, chalet).associateBy { it.id }
 
-    private fun material(code: String, name: String, unit: Item, subproduct: Boolean = false) =
-        Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput(code, name, categoryId = category.id, unitId = unit.id, isSubproduct = subproduct))
+    private fun material(code: String, name: String, unit: Item, intermediateProduct: Boolean = false) = Item(
+        UUID.randomUUID(),
+        Kind.MATERIAL,
+        ItemInput(code, name, categoryId = category.id, unitId = unit.id, isIntermediateProduct = intermediateProduct),
+    )
 
     private val board = PartInput(painted.id, plate.id, piecesPerUnit = 33, unitsPerCycle = 2)
     private val drop = PartInput(glue.id, gram.id, perPiece = "0.5".toBigDecimal())
@@ -186,7 +189,7 @@ class PartSheetTest {
         assertThrows<DomainError.Invalid> { PartSnapshot.of(chalet, sheet.copy(inputs = emptyList()), found) }
     }
 
-    /** Matéria-prima ou subproduto, ativo e na unidade do cadastro; peça, produto ou cadastro ausente não é insumo. */
+    /** Matéria-prima ou produto intermediário, ativo e na unidade do cadastro; peça, produto ou cadastro ausente não é insumo. */
     @Test fun anInputIsAnActiveMaterialInItsUnit() {
         val wrong = sheet.copy(inputs = listOf(board, drop.copy(unitId = plate.id)))
         assertEquals("Insumo 2: confira a unidade", assertThrows<DomainError.Invalid> { PartSnapshot.of(chalet, wrong, found) }.message)

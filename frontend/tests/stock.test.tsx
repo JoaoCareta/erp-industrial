@@ -79,27 +79,28 @@ const painted = {
   id: "branca",
   code: "SP-014",
   name: "Placa 2,5 mm branca UF",
-  category: "subproduct",
+  category: "intermediateProduct",
   usedIn: [chalet, ...parents.map(({ id, code, name }) => ({ id, code, name, kind: "product" }))],
 };
 const photo = "data:image/png;base64,iVBORw0KGgo=";
 
-test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele é usado", async () => {
+test("atalho para produto intermediário abre a aba correta, sua foto, um saldo e onde ele é usado", async () => {
   const api = vi.fn(async (path: string) => {
-    if (path === "stock/materials") return [{ ...material, usedIn: [{ ...painted, kind: "subproduct" }] }, painted];
+    if (path === "stock/materials")
+      return [{ ...material, usedIn: [{ ...painted, kind: "intermediateProduct" }] }, painted];
     if (path === "stock/items/branca/photo") return { dataUrl: photo };
     if (path === "stock/materials/branca") return { ...empty, physical: "48", reserved: "12", available: "36" };
     if (path === "stock/products") return parents;
     if (path === "stock/items/quadro/photo") return { dataUrl: null };
     if (path === "stock/products/quadro")
-      return { physical: 18, reserved: 1, disputed: 2, available: 15, subproducts: [painted] };
+      return { physical: 18, reserved: 1, disputed: 2, available: 15, intermediateProducts: [painted] };
     if (path === "stock/materials/mdf") return empty;
     if (path === "stock/items/mdf/photo") return { dataUrl: null };
     throw Error(path);
   });
   renderWithPlant(<StockPage materialId="branca" />, { api, actions: ["stock.read", "stock.write"] });
   await screen.findByRole("heading", { name: painted.name });
-  const subTab = screen.getByRole("tab", { name: "Subprodutos", selected: true });
+  const subTab = screen.getByRole("tab", { name: "Produtos intermediários", selected: true });
   // O item aberto fica no lugar da tabela, com o foco no nome dele.
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: painted.name }));
   expect(screen.queryByRole("table", { name: "Saldos" })).toBeNull();
@@ -119,14 +120,16 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele �
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.queryByText("Registrar entrada")).toBeNull();
   expect(screen.queryByRole("region", { name: "Usado em" })).toBeNull();
-  const inputs = screen.getByRole("region", { name: "Subprodutos utilizados" });
+  const inputs = screen.getByRole("region", { name: "Produtos intermediários utilizados" });
   expect(within(inputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
   fireEvent.keyDown(screen.getByRole("tab", { name: "Produtos" }), { key: "Home" });
   const list = await screen.findByRole("table", { name: "Saldos" });
   expect(within(list).queryByText(/branca UF/)).toBeNull();
   await see("Placa MDF");
   const outputs = await screen.findByRole("region", { name: "Usado em" });
-  expect(within(outputs).getByRole("listitem").textContent).toBe("Subproduto · " + painted.code + " · " + painted.name);
+  expect(within(outputs).getByRole("listitem").textContent).toBe(
+    "Produto intermediário · " + painted.code + " · " + painted.name,
+  );
   await settled();
 });
 
@@ -142,7 +145,7 @@ test("o produto do kit mostra os separados para kit e os usados em kits", async 
         disputed: 0,
         bundleSeparated: 20,
         bundleUsed: 1,
-        subproducts: [],
+        intermediateProducts: [],
       };
     if (path === "stock/items/quadro/photo") return { dataUrl: null };
     return [];
@@ -182,8 +185,8 @@ test("as quatro abas funcionam mesmo quando uma categoria está vazia ou indispo
   fireEvent.click(screen.getByRole("tab", { name: "Produtos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await screen.findByText(/Nenhum produto disponível/);
-  fireEvent.click(screen.getByRole("tab", { name: "Subprodutos" }));
-  expect(await screen.findByText(/Nenhum subproduto disponível/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Produtos intermediários" }));
+  expect(await screen.findByText(/Nenhum produto intermediário disponível/)).toBeTruthy();
 });
 
 test("permite reler separadamente o saldo do produto e sua foto", async () => {
@@ -195,7 +198,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
     if (path === "stock/products") return parents;
     if (path === "stock/products/quadro") {
       if (++balanceReads === 1) throw Error("Saldo indisponível");
-      return { physical: 4, reserved: 0, available: 4, disputed: 0, subproducts: [] };
+      return { physical: 4, reserved: 0, available: 4, disputed: 0, intermediateProducts: [] };
     }
     if (++photos === 1) throw Error("Foto indisponível");
     return { dataUrl: photo };
@@ -213,7 +216,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   await screen.findByRole("img", { name: "Foto de Quadro de rotina" });
   expect(balances()).toEqual(["Físico 4 unidades", "Reservado 0 unidades", "Disponível 4 unidades"]);
   expect(screen.queryByText(/em disputa/)).toBeNull();
-  expect(screen.getByText("Nenhum subproduto vinculado a este produto nas fichas vigentes.")).toBeTruthy();
+  expect(screen.getByText("Nenhum produto intermediário vinculado a este produto nas fichas vigentes.")).toBeTruthy();
   expect(balanceReads).toBe(2);
   expect(photos).toBe(2);
   await settled();
@@ -807,9 +810,9 @@ test("extrato anda pelas páginas antigas e um lançamento volta para a mais rec
 });
 
 test("o item recém-cadastrado abre na aba da sua categoria", () => {
-  const item = (kind: string, isSubproduct?: boolean) => ({ id: "x", kind, value: { isSubproduct } });
+  const item = (kind: string, isIntermediateProduct?: boolean) => ({ id: "x", kind, value: { isIntermediateProduct } });
   expect(registeredTab(item("product"))).toBe("product");
-  expect(registeredTab(item("material", true))).toBe("subproduct");
+  expect(registeredTab(item("material", true))).toBe("intermediateProduct");
   expect(registeredTab(item("material"))).toBe("raw");
   expect(registeredTab(item("part"))).toBe("part");
   expect(registeredTab(item("category"))).toBeNull();
@@ -854,7 +857,7 @@ test("o preço em uso de Compras aparece só para leitura a quem vê os custos d
   expect(screen.queryByRole("button", { name: /Salvar (custo|preço)/ })).toBeNull();
 });
 
-test("o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha", async () => {
+test("o produto intermediário com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha", async () => {
   const calculated = {
     ...balance,
     showsCosts: true,
@@ -868,7 +871,7 @@ test("o subproduto com ficha publicada não mostra o preço de Compras: o custo 
   });
   renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write", "admin.open"] });
   await screen.findByText(
-    "Custo calculado pela ficha publicada do subproduto; o custo por unidade aparece na ficha, na Engenharia.",
+    "Custo calculado pela ficha publicada do produto intermediário; o custo por unidade aparece na ficha, na Engenharia.",
   );
   expect(screen.queryByText(/Preço em uso/)).toBeNull();
   expect(balances()).toHaveLength(3);
@@ -1353,7 +1356,7 @@ function productsApi(first: object, sent: { path: string; body: unknown }[]) {
       return undefined;
     }
     if (path === "stock/products") return [product];
-    if (path === "stock/products/quadro") return { ...product, subproducts: [] };
+    if (path === "stock/products/quadro") return { ...product, intermediateProducts: [] };
     return path.endsWith("/photo") ? { dataUrl: null } : [];
   });
 }

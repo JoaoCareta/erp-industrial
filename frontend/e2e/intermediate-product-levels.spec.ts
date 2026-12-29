@@ -4,7 +4,7 @@ import { addCatalogItem, countingUnit, loginToFactory, openSheet, stepSectors, s
 import { plant } from "./village";
 
 /**
- * O caso do cliente (ADR 0027): com o subproduto do estoque ele faz outro. A placa branca custa R$ 49,10; a verde, feita de uma
+ * O caso do cliente (ADR 0027): com o produto intermediário do estoque ele faz outro. A placa branca custa R$ 49,10; a verde, feita de uma
  * branca, 0,10 L de tinta a R$ 60,00 e 10 minutos de pintura, R$ 60,10. A OS de 4 verdes com 1 branca no estoque pede a OS de 3
  * brancas, e a branca não pode ser feita da verde.
  */
@@ -25,13 +25,13 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
   });
   const plate = await countingUnit(page.request, authorization, "PL", "Placa");
   const liter = await countingUnit(page.request, authorization, "L", "Litro");
-  const material = (code: string, name: string, unitId: string, isSubproduct = false) =>
+  const material = (code: string, name: string, unitId: string, isIntermediateProduct = false) =>
     addCatalogItem(page.request, authorization, "material", {
       code: code + "-" + suffix,
       name: name + " " + suffix,
       categoryId,
       unitId,
-      isSubproduct,
+      isIntermediateProduct,
     });
   const raw = await material("CRU", "Placa crua", plate);
   const whitePaint = await material("TB", "Tinta branca", liter);
@@ -47,7 +47,7 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
     [greenPaint, "60"],
   ])
     await send("put", "/purchases/prices/" + id, { unitPrice });
-  const draft = await send("post", "/subproducts/" + white + "/drafts", {
+  const draft = await send("post", "/intermediate-products/" + white + "/drafts", {
     materials: [
       { materialId: raw, unitId: plate, perUnit: 1 },
       { materialId: whitePaint, unitId: liter, perUnit: 0.15 },
@@ -55,16 +55,16 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
     steps: [step],
     stageMinutes: { [step]: 10 },
   });
-  await send("post", "/subproducts/" + white + "/drafts/" + draft.id + "/publication", { revision: 1 });
+  await send("post", "/intermediate-products/" + white + "/drafts/" + draft.id + "/publication", { revision: 1 });
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const input = page.getByLabel("Insumo do subproduto", { exact: true });
+  const input = page.getByLabel("Insumo do produto intermediário", { exact: true });
   const choose = async (index: number, code: string, name: string) => {
     await input.nth(index).fill(code + "-" + suffix);
     await button(code + "-" + suffix + " · " + name + " " + suffix).click();
   };
   await button("Engenharia").click();
-  await openSheet(page, "Subproduto", "PVP-" + suffix, "Placa verde " + suffix);
+  await openSheet(page, "Produto intermediário", "PVP-" + suffix, "Placa verde " + suffix);
   await choose(0, "PBP", "Placa branca");
   await button("Adicionar insumo").click();
   await choose(1, "TV", "Tinta verde");
@@ -78,7 +78,7 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
   await expect(cost.getByRole("definition")).toHaveText(["R$ 55,10", "R$ 5,00", "R$ 60,10"]);
 
   // A branca feita da verde fecharia o ciclo: o rascunho salva e a publicação diz por quê.
-  await openSheet(page, "Subproduto", "PBP-" + suffix, "Placa branca " + suffix);
+  await openSheet(page, "Produto intermediário", "PBP-" + suffix, "Placa branca " + suffix);
   await button("Editar composição").click();
   await choose(0, "PVP", "Placa verde");
   await button("Publicar ficha").click();
@@ -93,7 +93,7 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
   await page.getByRole("button", { name: new RegExp("OS-" + String(created.number).padStart(4, "0") + "\\b") }).click();
   const shortage = page.getByRole("region", { name: "Faltam materiais" });
   await expect(shortage).toContainText("3 PL de Placa branca " + suffix);
-  await shortage.getByRole("button", { name: "Criar OS de subproduto (3 PL)", exact: true }).click();
+  await shortage.getByRole("button", { name: "Criar OS de produto intermediário (3 PL)", exact: true }).click();
   await expect(page.getByLabel("Quantidade a produzir (PL)")).toHaveValue("3");
   await button("Criar OS").click();
   await expect(page.getByText("Rascunho", { exact: true })).toBeVisible();

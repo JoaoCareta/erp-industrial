@@ -13,7 +13,7 @@ data class PublishedProduct(val productId: UUID, val code: String, val name: Str
 /**
  * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, com
  * rendimento, cada unidade rende [piecesPerPlate] peças. Ele sai por ciclo inteiro de [platesPerCut] unidades ou, sem ciclo (a
- * matéria-prima do subproduto), na fração exata. Os nomes vêm da placa do corte a laser, o primeiro caso, e estão gravados nas OS.
+ * matéria-prima do produto intermediário), na fração exata. Os nomes vêm da placa do corte a laser, o primeiro caso, e estão gravados nas OS.
  */
 data class PublishedInput(
     val materialId: UUID,
@@ -73,7 +73,7 @@ data class ProductionSheet(
     val stageMinutes: Map<String, Quantity>,
     val output: PublishedOutput? = null,
     val productSteps: List<RouteStep> = emptyList(),
-    /** Os produtos da ficha do kit; vazia na ficha de produto e na de subproduto. */
+    /** Os produtos da ficha do kit; vazia na ficha de produto e na de produto intermediário. */
     val bundleLines: List<PublishedBundleLine> = emptyList(),
     /** O que um kit leva de cada material direto (lista da ficha e etapas), sem os insumos das peças, que vêm das fichas delas. */
     val direct: Map<UUID, Quantity> = emptyMap(),
@@ -114,7 +114,7 @@ interface ProductionCatalog {
 
 /**
  * Insumo da ficha publicada de um item, por unidade dele, na unidade do cadastro do insumo, com os nomes da publicação: a
- * matéria-prima ou o subproduto que entra no subproduto ou na peça (o rendimento vem como a fração cheia de uma peça).
+ * matéria-prima ou o produto intermediário que entra no produto intermediário ou na peça (o rendimento vem como a fração cheia de uma peça).
  * No kit, a peça pela ficha dela também é uma linha, sem unidade ([unitId] e [unitCode] nulos), pela quantidade por kit.
  */
 data class CompositionInput(
@@ -146,13 +146,13 @@ data class ItemComposition(
  */
 data class BundledComposition(val line: CompositionInput, val sheet: ItemComposition?)
 
-/** Composição dos itens que outro contexto custeia: o subproduto (Fase 2), a peça (Fase 3) e o kit feito de peças (Fase 4). */
+/** Composição dos itens que outro contexto custeia: o produto intermediário (Fase 2), a peça (Fase 3) e o kit feito de peças (Fase 4). */
 interface CompositionCatalog {
-    /** A última versão publicada da ficha de cada subproduto e de cada peça entre [items], em lotes; o resto fica de fora. */
+    /** A última versão publicada da ficha de cada produto intermediário e de cada peça entre [items], em lotes; o resto fica de fora. */
     fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition>
 
     /**
-     * A última versão publicada da ficha de cada subproduto entre [items] e de cada subproduto que elas levam, direta ou
+     * A última versão publicada da ficha de cada produto intermediário entre [items] e de cada produto intermediário que elas levam, direta ou
      * indiretamente (ADR 0027), para o custo subir nível a nível; o resto fica de fora.
      */
     fun nested(group: GroupId, items: Set<UUID>): List<ItemComposition>
@@ -168,7 +168,7 @@ interface CompositionCatalog {
 
     /**
      * O nome de cada etapa das fichas vigentes do grupo, uma vez: a última versão de cada kit, de cada peça e de cada
-     * subproduto, para o R$/hora de cada uma, também a da ficha que nenhum kit usa.
+     * produto intermediário, para o R$/hora de cada uma, também a da ficha que nenhum kit usa.
      */
     fun stages(group: GroupId): List<String>
 }
@@ -176,9 +176,9 @@ interface CompositionCatalog {
 /** Identificação de um material ou produto nas classificações do Estoque. */
 data class StockItemReference(val id: UUID, val code: String, val name: String)
 
-/** A ficha que usa um material: a do subproduto, a da peça ou a do produto (composição, 4.9). */
+/** A ficha que usa um material: a do produto intermediário, a da peça ou a do produto (composição, 4.9). */
 enum class SheetKind(override val key: String) : Keyed {
-    SUBPRODUCT("subproduct"),
+    INTERMEDIATE_PRODUCT("intermediateProduct"),
     PART("part"),
     PRODUCT("product"),
 
@@ -191,7 +191,7 @@ enum class SheetKind(override val key: String) : Keyed {
 
 /**
  * Insumo distinto da ficha vigente de [parent], do tipo [sheet], com a saída dessa ficha quando existe: a do produto que produz
- * um intermediário ou, na ficha do subproduto, o próprio subproduto. No produto, os insumos das peças congeladas na versão
+ * um intermediário ou, na ficha do produto intermediário, o próprio produto intermediário. No produto, os insumos das peças congeladas na versão
  * contam como insumos dele.
  */
 data class StockMaterialUse(
@@ -213,11 +213,11 @@ interface StockCatalog {
     /** Na transação de recebimento, conserva a unidade e o estado do cadastro até o commit. */
     fun lockForReceipt(group: GroupId, id: UUID): MaterialReference?
 
-    /** Materiais classificados como subproduto ou já publicados como saída de alguma ficha. */
-    fun subproducts(group: GroupId): Set<UUID>
+    /** Materiais classificados como produto intermediário ou já publicados como saída de alguma ficha. */
+    fun intermediateProducts(group: GroupId): Set<UUID>
 
     /**
-     * Insumos das fichas vigentes dos subprodutos, das peças e dos produtos ativos ou, com [product], só daquele produto, ativo
+     * Insumos das fichas vigentes dos produtos intermediários, das peças e dos produtos ativos ou, com [product], só daquele produto, ativo
      * ou não (composição, 4.9).
      */
     fun materialUses(group: GroupId, product: UUID? = null): List<StockMaterialUse>

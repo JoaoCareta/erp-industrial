@@ -71,7 +71,7 @@ export function StockSummary({ item, heading, balances, origin, photo = true }: 
   );
 }
 
-/** Itens ligados ao saldo; o que é usado em outra ficha leva o tipo dela (subproduto, peça ou produto). */
+/** Itens ligados ao saldo; o que é usado em outra ficha leva o tipo dela (produto intermediário, peça ou produto). */
 export function RelatedItems({
   category,
   items,

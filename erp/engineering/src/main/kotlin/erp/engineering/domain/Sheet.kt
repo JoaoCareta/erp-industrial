@@ -72,7 +72,7 @@ object SheetLimits {
     val NUMBER = BigDecimal("100000")
 }
 
-/** A recusa da ficha, de produto ou de subproduto, que leva o material que ela produz. */
+/** A recusa da ficha, de produto ou de produto intermediário, que leva o material que ela produz. */
 internal const val SELF_CONSUMING = "A ficha não pode consumir o material que ela mesma produz"
 
 /**
@@ -196,7 +196,7 @@ object Composition {
     ) = requireAcyclic(sheet.output?.materialId, inputs, uses)
 
     /**
-     * A ficha que produz [output] com os [inputs], a do produto com destino ou a do subproduto (ADR 0027): nenhum insumo é feito,
+     * A ficha que produz [output] com os [inputs], a do produto com destino ou a do produto intermediário (ADR 0027): nenhum insumo é feito,
      * direta ou indiretamente, com o que ela produz. Sem [output] (a ficha de kit), nada a conferir.
      */
     fun requireAcyclic(output: UUID?, inputs: Set<UUID>, uses: Map<UUID, Set<UUID>>) {

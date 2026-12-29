@@ -11,7 +11,7 @@ import java.math.MathContext
 import java.util.UUID
 
 /**
- * Insumo da peça, na unidade do cadastro: uma matéria-prima ou um subproduto, com a quantidade por peça ou com o rendimento
+ * Insumo da peça, na unidade do cadastro: uma matéria-prima ou um produto intermediário, com a quantidade por peça ou com o rendimento
  * (1 unidade rende [piecesPerUnit] peças e sai de [unitsPerCycle] em [unitsPerCycle] unidades; vazio, de 1 em 1). [step] é a
  * etapa em que o insumo é consumido ("Consumido em"); sem ela, a primeira do roteiro.
  */

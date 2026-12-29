@@ -7,42 +7,42 @@ import { stageName } from "@erp/shared/navigation/routes";
 import { itemAt } from "@erp/shared/domain/itemAt";
 import { itemsOf, type Catalog, type FormKind, type Kind } from "../domain/catalog";
 import {
-  editSubproduct,
-  firstSubproduct,
+  editIntermediateProduct,
+  firstIntermediateProduct,
   materialStep,
-  toSubproductSheet,
-  type EditableSubproduct,
-  type PublishedSubproduct,
-  type SubproductSnapshot,
-} from "../domain/subproduct";
+  toIntermediateProductSheet,
+  type EditableIntermediateProduct,
+  type PublishedIntermediateProduct,
+  type IntermediateProductSnapshot,
+} from "../domain/intermediateProduct";
 import { minutesText, timeText, unitWords, yieldText, type Words } from "../domain/cycle";
-import { filledSubproduct } from "../domain/filled";
+import { filledIntermediateProduct } from "../domain/filled";
 import { normalizeSteps, stepMinutes, type RouteStep } from "../domain/sheet";
 import { ItemSheetPage } from "./ItemSheetPage";
-import { SubproductEditor } from "./SubproductEditor";
+import { IntermediateProductEditor } from "./IntermediateProductEditor";
 import { useItemSheet, type SheetModel } from "./useItemSheet";
 import type { Run } from "./useRun";
 
 type Props = {
   all: Catalog;
-  /** O subproduto recém-cadastrado, que abre com a primeira ficha em branco. */
+  /** O produto intermediário recém-cadastrado, que abre com a primeira ficha em branco. */
   initial: string;
-  /** O subproduto pedido pelo endereço, que abre com a ficha dele. */
+  /** O produto intermediário pedido pelo endereço, que abre com a ficha dele. */
   requested: string;
   run: Run;
   onCatalog: (kind: Kind) => void;
   onNew: (kind: FormKind) => void;
 };
 
-const model: SheetModel<EditableSubproduct, PublishedSubproduct> = {
-  owner: "subproducts",
-  edit: editSubproduct,
-  first: firstSubproduct,
-  request: toSubproductSheet,
+const model: SheetModel<EditableIntermediateProduct, PublishedIntermediateProduct> = {
+  owner: "intermediate-products",
+  edit: editIntermediateProduct,
+  first: firstIntermediateProduct,
+  request: toIntermediateProductSheet,
 };
 
 /** Quanto do insumo vai numa unidade, como foi digitado: o rendimento, nas palavras da unidade dele, ou a quantidade. */
-function amountText(line: PublishedSubproduct["materials"][number], unit: string, words: Words): string {
+function amountText(line: PublishedIntermediateProduct["materials"][number], unit: string, words: Words): string {
   if (line.unitsYielded) return yieldText(unit, line.unitsYielded, null, words);
   return displayQuantity(decimalFromNumber(line.perUnit ?? 0), unit);
 }
@@ -64,13 +64,13 @@ const stepMinutesCell = (step: RouteStep) => (
   </>
 );
 
-function PublishedSubproduct({ view, words }: Readonly<{ view: SubproductSnapshot; words: Words }>) {
+function PublishedIntermediateProduct({ view, words }: Readonly<{ view: IntermediateProductSnapshot; words: Words }>) {
   const { sheet, materials } = view;
   const steps = normalizeSteps(sheet.steps, sheet.stageMinutes, []);
   return (
     <article className="published-sheet" aria-label={"Composição da V" + view.version}>
       <DataTable
-        label="Insumos do subproduto"
+        label="Insumos do produto intermediário"
         columns={["Insumo", "Quantidade por unidade", ...(steps.length ? [text("Consumido em")] : [])]}
         rows={sheet.materials.map((m, i) => ({
           id: m.materialId,
@@ -83,7 +83,7 @@ function PublishedSubproduct({ view, words }: Readonly<{ view: SubproductSnapsho
       />
       {steps.length > 0 && (
         <DataTable
-          label="Roteiro do subproduto"
+          label="Roteiro do produto intermediário"
           columns={["Etapa", "Tempo por unidade"]}
           rows={steps.map((step) => ({ id: step.name, cells: [stageName(step.name), stepMinutesCell(step)] }))}
         />
@@ -92,18 +92,22 @@ function PublishedSubproduct({ view, words }: Readonly<{ view: SubproductSnapsho
   );
 }
 
-/** Ficha do subproduto: os insumos, as etapas que a fábrica faz e o custo por unidade calculado. */
-export function SubproductSheetPage({ all, initial, requested, run, onCatalog, onNew }: Readonly<Props>) {
-  const state = useItemSheet<EditableSubproduct, PublishedSubproduct, SubproductSnapshot>(run, model, initial);
+/** Ficha do produto intermediário: os insumos, as etapas que a fábrica faz e o custo por unidade calculado. */
+export function IntermediateProductSheetPage({ all, initial, requested, run, onCatalog, onNew }: Readonly<Props>) {
+  const state = useItemSheet<EditableIntermediateProduct, PublishedIntermediateProduct, IntermediateProductSnapshot>(
+    run,
+    model,
+    initial,
+  );
   const unitId = all.material.find((m) => m.id === state.item)?.value.unitId;
   const words = unitWords(all.unit.find((u) => u.id === unitId));
   return (
     <ItemSheetPage
-      label="Subproduto"
-      create="Novo subproduto"
-      onNew={() => onNew("subproduct")}
-      name={state.view?.subproduct.value.name ?? ""}
-      owners={itemsOf(all, "subproduct")}
+      label="Produto intermediário"
+      create="Novo produto intermediário"
+      onNew={() => onNew("intermediateProduct")}
+      name={state.view?.intermediateProduct.value.name ?? ""}
+      owners={itemsOf(all, "intermediateProduct")}
       requested={requested}
       per="unidade"
       state={state}
@@ -112,13 +116,13 @@ export function SubproductSheetPage({ all, initial, requested, run, onCatalog, o
         version +
         " continuam abrindo normalmente."
       }
-      published={state.view && <PublishedSubproduct view={state.view} words={words} />}
-      filled={(sheet) => filledSubproduct(sheet, all)}
+      published={state.view && <PublishedIntermediateProduct view={state.view} words={words} />}
+      filled={(sheet) => filledIntermediateProduct(sheet, all)}
       fields={
         state.sheet && (
-          <SubproductEditor
+          <IntermediateProductEditor
             sheet={state.sheet}
-            subproduct={state.item}
+            intermediateProduct={state.item}
             words={words}
             all={all}
             change={state.setSheet}

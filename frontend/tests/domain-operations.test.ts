@@ -283,7 +283,7 @@ describe("remessas", () => {
       { value: "o1|0|1", label: "OS-7 · Kit · Lateral · Pintura por peça" },
       { value: "o1|2|0", label: "OS-7 · Kit · Tampo · Corte por peça" },
     ]);
-    // A1-42: a OS de subproduto não produz kits e não oferece a montagem por kit.
+    // A1-42: a OS de produto intermediário não produz kits e não oferece a montagem por kit.
     const plate = {
       id: "o2",
       number: 8,

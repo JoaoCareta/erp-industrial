@@ -21,7 +21,7 @@ data class FortnightTrend(val direction: Direction, val change: Quantity, val sl
 /**
  * Um item na análise da quinzena: a saída de cada um dos 15 dias ([daily]) e o total; o previsto da venda própria (kit e
  * produto); o pedido (previsto mais o que as fichas pedem, por quem em [sources]); o livre, o que já está em produção (kit,
- * produto e subproduto) e a sugestão: comprar, produzir ou montar. [unit] é a do material e do subproduto.
+ * produto e produto intermediário) e a sugestão: comprar, produzir ou montar. [unit] é a do material e do produto intermediário.
  */
 data class FortnightItem(
     val id: UUID,
@@ -47,7 +47,7 @@ data class FortnightView(
     val until: LocalDate,
     val next: LocalDate,
     val materials: List<FortnightItem>,
-    val subproducts: List<FortnightItem>,
+    val intermediateProducts: List<FortnightItem>,
     val parts: List<FortnightItem>,
     val products: List<FortnightItem>,
     val bundles: List<FortnightItem>,

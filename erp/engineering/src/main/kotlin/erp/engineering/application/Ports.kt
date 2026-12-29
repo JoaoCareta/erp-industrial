@@ -6,6 +6,8 @@ import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.Draft
 import erp.engineering.domain.FrozenPart
+import erp.engineering.domain.IntermediateProductSheet
+import erp.engineering.domain.IntermediateProductSnapshot
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.ItemInput
@@ -15,8 +17,6 @@ import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
-import erp.engineering.domain.SubproductSheet
-import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import java.time.Instant
@@ -117,7 +117,7 @@ fun SheetRepository.latest(group: GroupId, products: Collection<UUID>): List<Sto
 }
 
 /**
- * Ficha de um cadastro que não é produto (o subproduto [S] = `SubproductSheet`, a peça [S] = `PartSheet`), nas mesmas
+ * Ficha de um cadastro que não é produto (o produto intermediário [S] = `IntermediateProductSheet`, a peça [S] = `PartSheet`), nas mesmas
  * tabelas da ficha do produto: `draft` e `publication`, com `product_id` = o cadastro dono e `body.kind` dizendo o tipo.
  * A trava do catálogo, a versão seguinte e a publicação do rascunho vêm de [SheetRepository].
  */
@@ -149,18 +149,18 @@ interface ItemSheetRepository<S, P> {
     fun latest(group: GroupId): List<StoredPublication<P>>
 }
 
-interface SubproductSheetRepository : ItemSheetRepository<SubproductSheet, SubproductSnapshot> {
-    /** As versões publicadas das fichas de subproduto do grupo, com os nomes da publicação e a unidade de agora (composição, 6.1). */
-    fun publishedSubproducts(group: GroupId): List<PublishedProductRow>
+interface IntermediateProductSheetRepository : ItemSheetRepository<IntermediateProductSheet, IntermediateProductSnapshot> {
+    /** As versões publicadas das fichas de produto intermediário do grupo, com os nomes da publicação e a unidade de agora (composição, 6.1). */
+    fun publishedIntermediateProducts(group: GroupId): List<PublishedProductRow>
 
-    /** A última versão publicada de cada um dos [owners] e de cada subproduto que elas levam, em qualquer nível, uma vez cada. */
-    fun nested(group: GroupId, owners: Collection<UUID>): List<StoredPublication<SubproductSnapshot>>
+    /** A última versão publicada de cada um dos [owners] e de cada produto intermediário que elas levam, em qualquer nível, uma vez cada. */
+    fun nested(group: GroupId, owners: Collection<UUID>): List<StoredPublication<IntermediateProductSnapshot>>
 }
 
 typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
 
 /**
- * As versões excluídas da ficha (ADR 0020), de produto, subproduto ou peça: as linhas de `removed_publication`. O corpo publicado
+ * As versões excluídas da ficha (ADR 0020), de produto, produto intermediário ou peça: as linhas de `removed_publication`. O corpo publicado
  * só sai do banco quando nenhuma OS aponta para ele.
  */
 interface SheetRemovalRepository {
@@ -204,11 +204,11 @@ interface MaterialReferenceRepository {
 
     fun lockActive(group: GroupId, id: UUID): MaterialReference?
 
-    fun subproducts(group: GroupId): Set<UUID>
+    fun intermediateProducts(group: GroupId): Set<UUID>
 
     /**
      * O que se faz de cada material: o material consumido e as saídas das fichas vigentes que o consomem, sem a de [except]. Conta
-     * também a ficha do cadastro inativo e a do subproduto que voltou a matéria-prima, que podem voltar a valer.
+     * também a ficha do cadastro inativo e a do produto intermediário que voltou a matéria-prima, que podem voltar a valer.
      */
     fun feeds(group: GroupId, except: UUID): Map<UUID, Set<UUID>>
 

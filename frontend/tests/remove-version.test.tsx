@@ -13,7 +13,7 @@ const item = (id: string, name: string, more: object = {}) => ({
 });
 const village = item("vila", "Vila Natalina");
 const wheel = item("roda", "Roda");
-const painted = item("pintada", "Placa pintada", { unitId: "pl", isSubproduct: true });
+const painted = item("pintada", "Placa pintada", { unitId: "pl", isIntermediateProduct: true });
 const raw = item("mdf", "MDF", { unitId: "pl" });
 const plate = item("pl", "Placa");
 const input = { material: raw, unit: plate, category: plate };
@@ -34,11 +34,11 @@ const sheets = {
       materials: [input],
     },
   },
-  subproducts: {
+  "intermediate-products": {
     owner: painted,
-    label: "Subproduto",
+    label: "Produto intermediário",
     view: {
-      subproduct: painted,
+      intermediateProduct: painted,
       sheet: { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: [{ name: "Pintura" }] },
       materials: [input],
     },
@@ -88,7 +88,7 @@ async function open(path: keyof typeof sheets, versions: number[], actions = all
 test.each([
   ["products", "Ela sai da Engenharia, da Nova OS e de Custos, e não volta."],
   ["parts", "Os produtos já publicados e as OS já criadas com a V1 desta peça não mudam."],
-  ["subproducts", "As OS já criadas com a V1 continuam abrindo normalmente."],
+  ["intermediate-products", "As OS já criadas com a V1 continuam abrindo normalmente."],
 ] as const)("%s: a versão em consulta sai depois de confirmar, e a ficha volta à atual", async (path, note) => {
   const { remove } = await open(path, [1, 2]);
   await click("Consultar V1");
@@ -105,7 +105,7 @@ test.each([
   expect(button("Consultar V2").getAttribute("aria-pressed")).toBe("true");
 });
 
-test.each(["products", "parts", "subproducts"] as const)(
+test.each(["products", "parts", "intermediate-products"] as const)(
   "%s: excluída a única versão, a ficha volta a ficar em branco para criar",
   async (path) => {
     await open(path, [1]);

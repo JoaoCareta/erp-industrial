@@ -15,8 +15,8 @@ const plate = item("pl", "PL", "Placa");
 const liter = item("l", "L", "Litro");
 const raw = item("mdf", "MDF", "Placa crua", { unitId: "pl" });
 const paint = item("tinta", "TB", "Tinta branca", { unitId: "l" });
-const painted = item("pintada", "PBP", "Placa branca pintada", { unitId: "pl", isSubproduct: true });
-const green = item("verde", "PVP", "Placa verde pintada", { unitId: "pl", isSubproduct: true });
+const painted = item("pintada", "PBP", "Placa branca pintada", { unitId: "pl", isIntermediateProduct: true });
+const green = item("verde", "PVP", "Placa verde pintada", { unitId: "pl", isIntermediateProduct: true });
 const sheet = {
   materials: [
     { materialId: "mdf", unitId: "pl", perUnit: 1 },
@@ -26,10 +26,10 @@ const sheet = {
   stageMinutes: { pintura: 10 },
 };
 const snapshot = {
-  kind: "subproduct",
+  kind: "intermediateProduct",
   version: 1,
   publishedAt: "2026-12-08T10:00:00Z",
-  subproduct: painted,
+  intermediateProduct: painted,
   sheet,
   materials: [
     { material: raw, unit: plate, category: plate },
@@ -63,17 +63,17 @@ const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true, selector: "input, select" }), { target: { value } });
 
-/** Os campos do setor Pintura: o tempo vai na etapa; a Tinta, material, vai nos insumos do subproduto. */
+/** Os campos do setor Pintura: o tempo vai na etapa; a Tinta, material, vai nos insumos do produto intermediário. */
 const paintFields = [
   { kind: "time", name: "Tempo" },
   { kind: "material", name: "Tinta" },
 ];
 
 /**
- * Abre a Engenharia na ficha do subproduto Placa branca pintada, com [versions] publicadas. Sem [managed], a unidade usa as
+ * Abre a Engenharia na ficha do produto intermediário Placa branca pintada, com [versions] publicadas. Sem [managed], a unidade usa as
  * concessões operacionais (abrir Custos é `costs.read`); com perfil, `costs.open`.
  */
-async function openSubproduct(
+async function openIntermediateProduct(
   versions: number[],
   actions: Action[],
   costs: Record<string, unknown> = {},
@@ -84,10 +84,10 @@ async function openSubproduct(
     "catalog/material": [raw, paint, painted, green],
     "catalog/unit": [plate, liter],
     "route-steps": [{ id: "pintura", name: "Pintura", parameters: paintFields }],
-    "subproducts/pintada/versions": versions,
-    "subproducts/verde/draft": { draft: null },
-    "subproducts/pintada/versions/1": snapshot,
-    "subproducts/pintada/draft": { draft: null },
+    "intermediate-products/pintada/versions": versions,
+    "intermediate-products/verde/draft": { draft: null },
+    "intermediate-products/pintada/versions/1": snapshot,
+    "intermediate-products/pintada/draft": { draft: null },
     ...costs,
   };
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
@@ -99,22 +99,22 @@ async function openSubproduct(
     return reads[path] ?? [];
   });
   renderWithPlant(<EngineeringPage />, { actions, api, managed });
-  fireEvent.click(screen.getByRole("tab", { name: "Subproduto" }));
-  await pickSheet("Subproduto", "PBP · Placa branca pintada");
+  fireEvent.click(screen.getByRole("tab", { name: "Produto intermediário" }));
+  await pickSheet("Produto intermediário", "PBP · Placa branca pintada");
   return { write, api };
 }
 
-test("a ficha do subproduto leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação", async () => {
-  const { write } = await openSubproduct([], ["engineering.edit", "engineering.publish"]);
-  change("Subproduto", "Placa crua");
+test("a ficha do produto intermediário leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação", async () => {
+  const { write } = await openIntermediateProduct([], ["engineering.edit", "engineering.publish"]);
+  change("Produto intermediário", "Placa crua");
   expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
-  change("Insumo do subproduto", "a");
+  change("Insumo do produto intermediário", "a");
   fireEvent.click(button("TB · Tinta branca"));
   change("Quantidade por unidade", "0.15");
   expect(screen.getByText("L")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
-  // O material da etapa do subproduto vai no insumo: o cartão só avisa.
-  expect(screen.getByText("Tinta (material): informe nos insumos do subproduto.")).toBeTruthy();
+  // O material da etapa do produto intermediário vai no insumo: o cartão só avisa.
+  expect(screen.getByText("Tinta (material): informe nos insumos do produto intermediário.")).toBeTruthy();
   expect(screen.queryByLabelText("Quantidade de Tinta por unidade")).toBeNull();
   change("Tempo (min)", "10");
   await act(async () => {
@@ -125,22 +125,24 @@ test("a ficha do subproduto leva os insumos, as etapas com tempo e sem material,
     materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.15 }],
     steps: [{ name: "Pintura", sectorId: "pintura", parameters: [time] }],
   };
-  expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts", "POST", body);
+  expect(write).toHaveBeenCalledWith("intermediate-products/pintada/drafts", "POST", body);
   expect(screen.getByText("Rascunho salvo.")).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
   });
   expect(screen.getByText("Ficha publicada: V1.")).toBeTruthy();
-  expect(write).toHaveBeenLastCalledWith("subproducts/pintada/drafts/d1/publication", "POST", { revision: 1 });
+  expect(write).toHaveBeenLastCalledWith("intermediate-products/pintada/drafts/d1/publication", "POST", {
+    revision: 1,
+  });
   expect(write).toHaveBeenCalledTimes(2);
 });
 
 /** ADR 0027: a placa branca entra na verde; a lista só deixa de fora a ficha aberta, que não pode levar a si mesma. */
-test("um subproduto entra como insumo de outro, menos nele mesmo", async () => {
-  const { write } = await openSubproduct([], ["engineering.edit"]);
-  await pickSheet("Subproduto", "PVP · Placa verde pintada");
+test("um produto intermediário entra como insumo de outro, menos nele mesmo", async () => {
+  const { write } = await openIntermediateProduct([], ["engineering.edit"]);
+  await pickSheet("Produto intermediário", "PVP · Placa verde pintada");
   expect(screen.getByRole("group", { name: "Insumo 1" })).toBeTruthy();
-  change("Insumo do subproduto", "pintada");
+  change("Insumo do produto intermediário", "pintada");
   expect(screen.queryByRole("button", { name: "PVP · Placa verde pintada" })).toBeNull();
   fireEvent.click(button("PBP · Placa branca pintada"));
   fireEvent.click(button("Adicionar insumo"));
@@ -150,31 +152,31 @@ test("um subproduto entra como insumo de outro, menos nele mesmo", async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
   const [path, , body] = write.mock.calls[0] as [string, string, { materials: unknown[] }];
-  expect(path).toBe("subproducts/verde/drafts");
+  expect(path).toBe("intermediate-products/verde/drafts");
   expect(body.materials).toEqual([{ materialId: "pintada", unitId: "pl", perUnit: 1 }]);
 });
 
 test("o insumo que falta é cadastrado no meio da ficha, que continua como estava", async () => {
-  await openSubproduct([], ["engineering.edit"]);
-  change("Insumo do subproduto", "tinta");
+  await openIntermediateProduct([], ["engineering.edit"]);
+  change("Insumo do produto intermediário", "tinta");
   fireEvent.click(button("TB · Tinta branca"));
   fireEvent.click(button("Cadastrar material"));
   expect(await screen.findByRole("heading", { name: "Cadastros" })).toBeTruthy();
   expect(screen.getByLabelText<HTMLSelectElement>("Tipo").value).toBe("material");
   fireEvent.click(button("Cancelar cadastro"));
-  expect(screen.getByLabelText<HTMLInputElement>("Insumo do subproduto").value).toBe("TB · Tinta branca");
+  expect(screen.getByLabelText<HTMLInputElement>("Insumo do produto intermediário").value).toBe("TB · Tinta branca");
 });
 
 /**
  * Dia na fábrica, A2-25: cada insumo diz a etapa que o consome ("Consumido em"), como o insumo da peça; sem escolha,
  * a primeira, e o pedido só leva a etapa escolhida. O apontamento de cada etapa pede então só o material dela.
  */
-test("o insumo do subproduto escolhe a etapa em que é consumido", async () => {
+test("o insumo do produto intermediário escolhe a etapa em que é consumido", async () => {
   const sanding = { id: "lixamento", name: "Lixamento", parameters: [{ kind: "time", name: "Tempo" }] };
-  const { write } = await openSubproduct([], ["engineering.edit"], {
+  const { write } = await openIntermediateProduct([], ["engineering.edit"], {
     "route-steps": [sanding, { id: "pintura", name: "Pintura", parameters: paintFields }],
   });
-  change("Insumo do subproduto", "a");
+  change("Insumo do produto intermediário", "a");
   fireEvent.click(button("TB · Tinta branca"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Lixamento" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
@@ -189,8 +191,8 @@ test("o insumo do subproduto escolhe a etapa em que é consumido", async () => {
 
 /** O pedido do cliente: "1 GL rende 270 placas", no lugar da fração 0,0037, com a conta ao lado. */
 test("o insumo por Rendimento diz quantas placas 1 unidade rende", async () => {
-  const { write } = await openSubproduct([], ["engineering.edit"]);
-  change("Insumo do subproduto", "a");
+  const { write } = await openIntermediateProduct([], ["engineering.edit"]);
+  change("Insumo do produto intermediário", "a");
   fireEvent.click(button("TB · Tinta branca"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
   fireEvent.click(screen.getByRole("radio", { name: "Rendimento" }));
@@ -216,19 +218,19 @@ test("a versão publicada mostra o rendimento como foi digitado", async () => {
   const [first] = snapshot.sheet.materials;
   const yields = { materialId: "tinta", unitId: "l", perUnit: null, unitsYielded: 270 };
   const version = { ...snapshot, sheet: { ...snapshot.sheet, materials: [first, yields] } };
-  await openSubproduct([1], ["engineering.open"], { "subproducts/pintada/versions/1": version });
+  await openIntermediateProduct([1], ["engineering.open"], { "intermediate-products/pintada/versions/1": version });
   const published = within(screen.getByRole("article"));
   expect(published.getByRole("row", { name: "Tinta branca 1 L a cada 270 placas Pintura" })).toBeTruthy();
 });
 
 /**
- * O subproduto sem versão abre direto na edição: a ficha que vem de um rascunho salvo antes diz que é dele, de quando e o que já
+ * O produto intermediário sem versão abre direto na edição: a ficha que vem de um rascunho salvo antes diz que é dele, de quando e o que já
  * veio preenchido, para o insumo não parecer escolhido pelo sistema.
  */
 test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido", async () => {
   const sheet = { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: ["Pintura"] };
-  const { write } = await openSubproduct([], ["engineering.edit"], {
-    "subproducts/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: "2026-12-16T00:40:00Z" },
+  const { write } = await openIntermediateProduct([], ["engineering.edit"], {
+    "intermediate-products/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: "2026-12-16T00:40:00Z" },
   });
   const notice = screen.getByRole("note", { name: "Rascunho salvo" });
   expect(notice.textContent).toContain("rascunho salvo em 15/12/2026, 21:40");
@@ -250,10 +252,10 @@ test("a ficha aberta de um rascunho salvo avisa de quando ele é e o que já vei
 });
 
 /** Achado 1 do manual: a ficha sem versão abre no rascunho; fora da edição, ele se retoma ou se exclui, como no produto. */
-test("o rascunho do subproduto pode ser excluído depois de confirmar", async () => {
+test("o rascunho do produto intermediário pode ser excluído depois de confirmar", async () => {
   const sheet = { materials: [{ materialId: "mdf", unitId: "pl", perUnit: 1 }], steps: ["Pintura"] };
-  const costs = { "subproducts/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: null } };
-  const { write, api } = await openSubproduct([], ["engineering.edit"], costs);
+  const costs = { "intermediate-products/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: null } };
+  const { write, api } = await openIntermediateProduct([], ["engineering.edit"], costs);
   fireEvent.click(button("Cancelar edição"));
   expect(button("Retomar rascunho")).toBeTruthy();
   fireEvent.click(button("Excluir rascunho"));
@@ -267,15 +269,15 @@ test("o rascunho do subproduto pode ser excluído depois de confirmar", async ()
   await act(async () => {
     fireEvent.click(button("Excluir"));
   });
-  expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts/d1?revision=2", "DELETE");
+  expect(write).toHaveBeenCalledWith("intermediate-products/pintada/drafts/d1?revision=2", "DELETE");
   expect(await screen.findByRole("button", { name: "Criar composição" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Excluir rascunho" })).toBeNull();
 });
 
 test("o rascunho só com itens que saíram do cadastro avisa sem a lista", async () => {
   const sheet = { materials: [{ materialId: "excluída", unitId: "pl", perUnit: 1 }], steps: [] };
-  await openSubproduct([], ["engineering.edit"], {
-    "subproducts/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: "2026-12-16T00:40:00Z" },
+  await openIntermediateProduct([], ["engineering.edit"], {
+    "intermediate-products/pintada/draft": { draft: { id: "d1", revision: 2, sheet }, savedAt: "2026-12-16T00:40:00Z" },
   });
   expect(screen.getByRole("note", { name: "Rascunho salvo" }).textContent).toBe(
     "Esta ficha é um rascunho salvo em 15/12/2026, 21:40, ainda não publicado.",
@@ -283,23 +285,23 @@ test("o rascunho só com itens que saíram do cadastro avisa sem a lista", async
 });
 
 test("a ficha em branco não fala de rascunho", async () => {
-  await openSubproduct([], ["engineering.edit"]);
-  expect(screen.getByText("Composição do subproduto")).toBeTruthy();
+  await openIntermediateProduct([], ["engineering.edit"]);
+  expect(screen.getByText("Composição do produto intermediário")).toBeTruthy();
   expect(screen.queryByRole("note", { name: "Rascunho salvo" })).toBeNull();
 });
 
 test("a versão publicada diz o ciclo digitado ao lado dos minutos por unidade", async () => {
   const time = { kind: "time", name: "Tempo de corte", minutes: 120, every: 474 };
   const cut = { ...snapshot, sheet: { ...snapshot.sheet, steps: [{ name: "Corte", parameters: [time] }] } };
-  await openSubproduct([1], ["engineering.open"], { "subproducts/pintada/versions/1": cut });
-  const steps = within(screen.getByRole("table", { name: "Roteiro do subproduto" }));
+  await openIntermediateProduct([1], ["engineering.open"], { "intermediate-products/pintada/versions/1": cut });
+  const steps = within(screen.getByRole("table", { name: "Roteiro do produto intermediário" }));
   expect(
     steps.getByRole("row", { name: "Corte 0,253165 min Tempo de corte 120 min a cada 474 unidades" }),
   ).toBeTruthy();
 });
 
 test("a versão publicada mostra a composição e o custo por unidade a quem vê custos", async () => {
-  const { api } = await openSubproduct(
+  const { api } = await openIntermediateProduct(
     [1],
     ["costs.open"],
     {
@@ -327,7 +329,7 @@ test("a versão publicada mostra a composição e o custo por unidade a quem vê
 });
 
 test("o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some", async () => {
-  await openSubproduct([1], ["engineering.edit", "costs.read"], {
+  await openIntermediateProduct([1], ["engineering.edit", "costs.read"], {
     "costs/items/pintada?method=average": { cost: null },
     "costs/items/pintada?method=average&draft=d1": cost(null, "average"),
   });
@@ -343,15 +345,15 @@ test("o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o
 });
 
 test("quem não abre Custos não consulta o custo calculado", async () => {
-  const { api } = await openSubproduct([1], []);
+  const { api } = await openIntermediateProduct([1], []);
   await screen.findByRole("article");
   expect(api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("costs/"))).toEqual([]);
-  expect(api.mock.calls.map(([path]) => path)).not.toContain("subproducts/pintada/draft");
+  expect(api.mock.calls.map(([path]) => path)).not.toContain("intermediate-products/pintada/draft");
 });
 
 test("o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a da ficha", async () => {
   const named = [{ kind: "time", name: "Tempo (min por peça)" }];
-  await openSubproduct([], ["engineering.edit"], {
+  await openIntermediateProduct([], ["engineering.edit"], {
     "route-steps": [{ id: "pintura", name: "Pintura", parameters: named }],
   });
   fireEvent.click(screen.getByRole("checkbox", { name: "Pintura" }));
@@ -360,4 +362,39 @@ test("o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a d
   change("Tempo (min)", "30");
   change("Tempo a cada (unidades)", "200");
   expect(screen.getByText("= 0,15 min por unidade")).toBeTruthy();
+});
+
+/** A segunda linha tem a unidade e a quantidade dela: preencher uma não mexe na outra. */
+test("com dois insumos, mudar um não mexe no outro", async () => {
+  const { write } = await openIntermediateProduct([], ["engineering.edit"]);
+  const input = (index: number) => within(screen.getByRole("group", { name: "Insumo " + index }));
+  const fill = (index: number, option: string, quantity: string) => {
+    const fields = input(index);
+    fireEvent.change(fields.getByLabelText("Insumo do produto intermediário"), { target: { value: option } });
+    fireEvent.click(fields.getByRole("button", { name: option }));
+    fireEvent.change(fields.getByLabelText("Quantidade por unidade"), { target: { value: quantity } });
+  };
+  fill(1, "MDF · Placa crua", "1");
+  fireEvent.click(button("Adicionar insumo"));
+  fill(2, "TB · Tinta branca", "0.15");
+  expect(input(1).getByLabelText("Quantidade por unidade")).toHaveProperty("value", "1");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write.mock.lastCall?.[2]).toMatchObject({
+    materials: [
+      { materialId: "mdf", unitId: "pl", perUnit: 1 },
+      { materialId: "tinta", unitId: "l", perUnit: 0.15 },
+    ],
+  });
+});
+
+test("a ficha publicada sem etapas mostra os insumos sem a coluna da etapa e sem o roteiro", async () => {
+  await openIntermediateProduct([1], ["engineering.read"], {
+    "intermediate-products/pintada/versions/1": { ...snapshot, sheet: { ...sheet, steps: [], stageMinutes: {} } },
+  });
+  const published = await screen.findByRole("article", { name: "Composição da V1" });
+  expect(within(published).getByText("Placa crua")).toBeTruthy();
+  expect(within(published).queryByText("Consumido em")).toBeNull();
+  expect(within(published).queryByRole("table", { name: "Roteiro do produto intermediário" })).toBeNull();
 });

@@ -75,16 +75,16 @@ class EngineeringTest @Autowired constructor(
         val unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))
         val input = mapOf("code" to "UF", "name" to "Placa 2,5 mm branca UF", "categoryId" to category.id, "unitId" to unit.id)
         val material = json.readTree(post("catalog/material", input))
-        assertFalse(material["value"]["isSubproduct"].booleanValue())
+        assertFalse(material["value"]["isIntermediateProduct"].booleanValue())
         val path = "catalog/material/${material["id"].stringValue()}"
-        put(path, input + ("isSubproduct" to true)).andExpect { jsonPath("$.value.isSubproduct") { value(true) } }
+        put(path, input + ("isIntermediateProduct" to true)).andExpect { jsonPath("$.value.isIntermediateProduct") { value(true) } }
         // Older clients update the description without sending a classification.
-        put(path, input + ("name" to "Placa pintada")).andExpect { jsonPath("$.value.isSubproduct") { value(true) } }
-        put(path, input + ("isSubproduct" to false)).andExpect { jsonPath("$.value.isSubproduct") { value(false) } }
+        put(path, input + ("name" to "Placa pintada")).andExpect { jsonPath("$.value.isIntermediateProduct") { value(true) } }
+        put(path, input + ("isIntermediateProduct" to false)).andExpect { jsonPath("$.value.isIntermediateProduct") { value(false) } }
         mvc.post("/api/units/eduk/catalog/product") {
             with(actor)
             contentType = MediaType.APPLICATION_JSON
-            content = """{"code":"PA","name":"Quadro","isSubproduct":true}"""
+            content = """{"code":"PA","name":"Quadro","isIntermediateProduct":true}"""
         }.andExpect { status { isBadRequest() } }
     }
 

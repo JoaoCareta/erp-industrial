@@ -104,7 +104,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   expect(replay.ok()).toBe(true);
   await page.getByRole("button", { name: /^Menu · / }).click();
   await button("Estoque").click();
-  await page.getByRole("tab", { name: "Subprodutos", exact: true }).click();
+  await page.getByRole("tab", { name: "Produtos intermediários", exact: true }).click();
   await openBalance(page, materialId);
   const photo = page.getByRole("img", { name: "Foto de Placa intermediária " + prefix });
   // O servidor grava a foto codificada de novo; o formato e o tamanho se mantêm.
@@ -122,7 +122,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   await page.getByRole("tab", { name: "Produtos", exact: true }).click();
   await openBalance(page, consumer);
   await expect(page.getByRole("heading", { name: "Kit consumidor " + prefix })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Subprodutos utilizados" })).toContainText(
+  await expect(page.getByRole("region", { name: "Produtos intermediários utilizados" })).toContainText(
     "Placa intermediária " + prefix,
   );
   await expect(page.getByText("Registrar entrada", { exact: true })).toHaveCount(0);

@@ -119,7 +119,7 @@ function BundledFields({
 
 /**
  * Uma linha da composição: a peça com a quantidade por unidade, que segue a ficha publicada dela, ou o item direto
- * (matéria-prima ou subproduto) com quantidade decimal. A linha do formato antigo mantém o roteiro e o corte até perder
+ * (matéria-prima ou produto intermediário) com quantidade decimal. A linha do formato antigo mantém o roteiro e o corte até perder
  * as etapas.
  */
 export function SheetLineFields(props: Readonly<Props & { bundle?: boolean }>) {

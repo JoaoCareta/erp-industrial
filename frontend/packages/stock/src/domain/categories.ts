@@ -2,18 +2,18 @@ import type { StockCategory, UsedIn } from "./movements";
 
 export const categoryLabels: Record<StockCategory, string> = {
   raw: "Matéria-prima",
-  subproduct: "Subprodutos",
+  intermediateProduct: "Produtos intermediários",
   product: "Produtos",
   part: "Peças",
 };
 export const itemLabels: Record<StockCategory, string> = {
   raw: "Material",
-  subproduct: "Subproduto",
+  intermediateProduct: "Produto intermediário",
   product: "Produto",
   part: "Peça",
 };
 /** As abas do Estoque, na ordem da tela. */
-export const stockTabs = (["raw", "subproduct", "product", "part"] as const).map((id) => ({
+export const stockTabs = (["raw", "intermediateProduct", "product", "part"] as const).map((id) => ({
   id,
   label: categoryLabels[id],
 }));
@@ -22,7 +22,10 @@ export const usedInLabels: Record<UsedIn["kind"], string> = { ...itemLabels, bun
 /** Título e mensagem vazia da relação mostrada abaixo do saldo de cada categoria. */
 export const relationLabels: Record<StockCategory, [string, string]> = {
   raw: ["Usado em", "Nenhuma ficha vigente usa esta matéria-prima."],
-  subproduct: ["Usado em", "Nenhuma ficha vigente usa este subproduto."],
-  product: ["Subprodutos utilizados", "Nenhum subproduto vinculado a este produto nas fichas vigentes."],
+  intermediateProduct: ["Usado em", "Nenhuma ficha vigente usa este produto intermediário."],
+  product: [
+    "Produtos intermediários utilizados",
+    "Nenhum produto intermediário vinculado a este produto nas fichas vigentes.",
+  ],
   part: ["Usada em", "Nenhuma ficha vigente usa esta peça."],
 };

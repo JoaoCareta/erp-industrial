@@ -1,9 +1,11 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.IntermediateProductSheetService
 import erp.engineering.application.PartSheetService
 import erp.engineering.application.SheetService
-import erp.engineering.application.SubproductSheetService
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
@@ -13,8 +15,6 @@ import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -36,7 +36,7 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * Composição, 4.9: o Estoque mostra onde cada material é usado (subproduto, peça e produto) pelas fichas vigentes, e o grafo
+ * Composição, 4.9: o Estoque mostra onde cada material é usado (produto intermediário, peça e produto) pelas fichas vigentes, e o grafo
  * de ciclos lê os mesmos insumos, inclusive os da ficha da peça congelada na versão de outro produto. Cadastros e fichas
  * nascem dentro da transação do teste (`by lazy`), e o rollback os leva embora.
  */
@@ -47,7 +47,7 @@ class UsedInFlowTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
     val catalog: CatalogService,
-    val subproducts: SubproductSheetService,
+    val intermediateProducts: IntermediateProductSheetService,
     val parts: PartSheetService,
     val sheets: SheetService,
 ) {
@@ -56,9 +56,17 @@ class UsedInFlowTest @Autowired constructor(
     private val code = UUID.randomUUID().toString().take(8)
     private val author = Actor("teste", "Engenharia")
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
-        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        val input =
+            ItemInput(
+                "$name-$code",
+                name,
+                "contagem",
+                categoryId = family?.id,
+                unitId = unit?.id,
+                isIntermediateProduct = intermediateProduct,
+            )
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
@@ -67,7 +75,7 @@ class UsedInFlowTest @Autowired constructor(
     private val box by lazy { item(Kind.UNIT, "CX") }
     private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
     private val paint by lazy { item(Kind.MATERIAL, "Tinta branca", liter) }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, intermediateProduct = true) }
     private val carton by lazy { item(Kind.MATERIAL, "Caixa", box) }
     private val chalet by lazy { item(Kind.PART, "Chalé A Branca") }
     private val village by lazy { item(Kind.PRODUCT, "Vila Natalina 2") }
@@ -93,25 +101,33 @@ class UsedInFlowTest @Autowired constructor(
         .get("usedIn").values().map { it["kind"].stringValue() to it["name"].stringValue() }
 
     /**
-     * O plano: a placa pintada (subproduto) é feita de placa crua e tinta; o Chalé, da placa pintada; a Vila, do Chalé e da
-     * caixa direta. Cada material lista quem o usa na ficha vigente: o subproduto, a peça e o produto, que conta também os
+     * O plano: a placa pintada (produto intermediário) é feita de placa crua e tinta; o Chalé, da placa pintada; a Vila, do Chalé e da
+     * caixa direta. Cada material lista quem o usa na ficha vigente: o produto intermediário, a peça e o produto, que conta também os
      * insumos das peças congeladas na versão dele. A peça desativada sai da lista; a versão do produto, não.
      */
-    @Test fun eachMaterialListsTheSubproductsPartsAndProductsThatUseIt() {
-        val made = SubproductSheet(
-            listOf(SubproductMaterial(raw.id, plate.id, BigDecimal.ONE), SubproductMaterial(paint.id, liter.id, "0.15".toBigDecimal())),
+    @Test fun eachMaterialListsTheIntermediateProductsPartsAndProductsThatUseIt() {
+        val made = IntermediateProductSheet(
+            listOf(
+                IntermediateProductMaterial(raw.id, plate.id, BigDecimal.ONE),
+                IntermediateProductMaterial(paint.id, liter.id, "0.15".toBigDecimal()),
+            ),
             listOf(RouteStep("Pintura")),
         )
-        val draft = subproducts.create(group, painted.id, made)
-        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
+        val draft = intermediateProducts.create(group, painted.id, made)
+        intermediateProducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
         publishPart(chalet, cutPart(painted, 33))
         publish(village, Sheet(listOf(PieceLine(chalet.id, 1)), listOf(MaterialLine(carton.id, box.id, BigDecimal.ONE))))
-        val subproduct = "subproduct" to "Placa branca pintada"
-        assertEquals(listOf(subproduct), usedIn(raw))
-        assertEquals(listOf(subproduct), usedIn(paint))
+        val intermediateProduct = "intermediateProduct" to "Placa branca pintada"
+        assertEquals(listOf(intermediateProduct), usedIn(raw))
+        assertEquals(listOf(intermediateProduct), usedIn(paint))
         assertEquals(listOf("part" to "Chalé A Branca", "product" to "Vila Natalina 2"), usedIn(painted))
         assertEquals(listOf("product" to "Vila Natalina 2"), usedIn(carton))
-        assertEquals(listOf("${painted.id}"), read("products/${village.id}")["subproducts"].values().map { it["id"].stringValue() })
+        assertEquals(
+            listOf("${painted.id}"),
+            read("products/${village.id}")["intermediateProducts"].values().map {
+                it["id"].stringValue()
+            },
+        )
         catalog.save(group, Kind.PART, chalet.value.copy(active = false), chalet.id)
         assertEquals(listOf("product" to "Vila Natalina 2"), usedIn(painted))
     }

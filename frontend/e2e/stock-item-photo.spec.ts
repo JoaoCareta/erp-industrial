@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { addCatalogItem, loginToFactory, openBalance } from "./catalog";
 
-test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque", async ({ page }) => {
+test("a foto da placa cadastrada em Engenharia acompanha o produto intermediário no Estoque", async ({ page }) => {
   const authorization = await loginToFactory(page);
   const code = "UF-" + randomUUID().slice(0, 8);
   const name = "Placa 2,5 mm branca UF";
@@ -16,7 +16,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   const editor = async () => {
     await button("Engenharia").click();
     await button("Cadastros").click();
-    await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("subproduct");
+    await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("intermediateProduct");
   };
   const photo = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -50,7 +50,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
 
   const viewStock = async () => {
     await button("Estoque").click();
-    await page.getByRole("tab", { name: "Subprodutos" }).click();
+    await page.getByRole("tab", { name: "Produtos intermediários" }).click();
     const loaded = page.waitForResponse((response) => response.url().endsWith("/stock/items/" + id + "/photo"));
     await openBalance(page, id);
     const result = await loaded;

@@ -1,9 +1,9 @@
 package erp
 
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
@@ -16,7 +16,7 @@ import java.math.MathContext
 import java.util.UUID
 
 /**
- * Merge do #44 no #45: as etapas da ficha da peça e da de subproduto em registro. A etapa delas não leva Material (D1): o
+ * Merge do #44 no #45: as etapas da ficha da peça e da de produto intermediário em registro. A etapa delas não leva Material (D1): o
  * material vai no insumo, com "Consumido em", ou na matéria-prima. Os parâmetros Tempo da etapa somam (D4).
  */
 @Tag("unit")
@@ -58,17 +58,17 @@ class ItemSheetStepsTest {
         }
     }
 
-    @Test fun theSubproductStepTakesNoMaterialEither() {
+    @Test fun theIntermediateProductStepTakesNoMaterialEither() {
         val sheet =
-            SubproductSheet(
-                listOf(SubproductMaterial(board, plate, "1".toBigDecimal())),
+            IntermediateProductSheet(
+                listOf(IntermediateProductMaterial(board, plate, "1".toBigDecimal())),
                 listOf(RouteStep("Pintura", "pintura", listOf(time("10")))),
             )
         sheet.validate()
         assertEquals(0, 10.toBigDecimal().compareTo(sheet.minutesPerUnit().getValue("Pintura")))
         val refused =
             assertThrows<DomainError.Invalid> { sheet.copy(steps = listOf(RouteStep("Pintura", "pintura", listOf(paint)))).validate() }
-        assertEquals("Subproduto: a etapa Pintura não leva material; use o insumo com Consumido em", refused.message)
+        assertEquals("Produto intermediário: a etapa Pintura não leva material; use o insumo com Consumido em", refused.message)
     }
 
     /** D4: os tempos da etapa somam, o do ciclo (57 ÷ 66) e o por peça, com o minuto antigo da etapa (9). */

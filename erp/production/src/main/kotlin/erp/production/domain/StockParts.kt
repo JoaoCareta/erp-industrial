@@ -46,9 +46,9 @@ object StockParts {
     /** A etapa do estoque de onde veio a [part] e para onde volta: a anterior à de entrada na rota da OS. */
     fun stage(order: ProductionOrder, part: StockPart): String = order.pieces[part.pieceIndex].steps[part.stepIndex - 1].name
 
-    /** As [parts] que a OS ainda não recebeu. A OS de subproduto nunca recebe: a peça dela não é cadastrada. */
+    /** As [parts] que a OS ainda não recebeu. A OS de produto intermediário nunca recebe: a peça dela não é cadastrada. */
     fun receivable(order: ProductionOrder, parts: List<StockPart>): List<StockPart> {
-        check(!order.producesSubproduct) { "A OS de subproduto não recebe peças do estoque" }
+        check(!order.producesIntermediateProduct) { "A OS de produto intermediário não recebe peças do estoque" }
         return parts.filter { part -> order.stockParts.none { it.movementId == part.movementId } }
     }
 
@@ -123,10 +123,10 @@ object StockParts {
 object PartNeeds {
     /**
      * Cada peça cadastrada da OS com lote não iniciado ([StockParts.need]), com os alvos que [targets] dá pela rota dela; sem
-     * alvo, a peça não pede. A OS de subproduto e a peça sem cadastro (OS antiga) não pedem.
+     * alvo, a peça não pede. A OS de produto intermediário e a peça sem cadastro (OS antiga) não pedem.
      */
     fun of(order: ProductionOrder, reports: List<StageReport>, targets: (List<RouteStep>) -> List<StageTarget>): List<StockNeed> {
-        if (order.producesSubproduct) return emptyList()
+        if (order.producesIntermediateProduct) return emptyList()
         return order.pieces.mapIndexedNotNull { index, piece ->
             val part = piece.partId ?: return@mapIndexedNotNull null
             val wanted = targets(piece.steps)

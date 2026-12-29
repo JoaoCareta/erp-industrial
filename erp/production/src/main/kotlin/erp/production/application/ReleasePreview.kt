@@ -48,9 +48,9 @@ class ReleasePreview(
     }
 
     /**
-     * As OS abertas do subproduto [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer outra
+     * As OS abertas do produto intermediário [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer outra
      * (dia na fábrica, A2-14 e R2-05). A em rascunho entrega o lote; a liberada, o que resta a conferir; a que não tem mais nada a
-     * conferir fica de fora. Uma leitura do saldo por OS liberada: são poucas abertas por subproduto.
+     * conferir fica de fora. Uma leitura do saldo por OS liberada: são poucas abertas por produto intermediário.
      */
     fun open(plant: PlantId, product: UUID): List<OpenOrder> = orders.open(plant, product).map {
         val remaining = if (it.status == OrderStatus.DRAFT) it.quantity else receipts.current(plant, it.id).balance.remaining

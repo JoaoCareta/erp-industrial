@@ -19,20 +19,20 @@ import { MaterialPreview } from "./MaterialPreview";
 import { PartSheetPage } from "./PartSheetPage";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { SheetPage } from "./SheetPage";
-import { SubproductSheetPage } from "./SubproductSheetPage";
+import { IntermediateProductSheetPage } from "./IntermediateProductSheetPage";
 import { LOADING, useRun } from "./useRun";
 
 const PANEL = "engineering-sheet-panel";
 const tabs = [
   { id: "product", label: "Produto" },
   { id: "bundle", label: "Kit" },
-  { id: "subproduct", label: "Subproduto" },
+  { id: "intermediateProduct", label: "Produto intermediário" },
   { id: "part", label: "Peça" },
 ] as const satisfies readonly Tab<EngineeringSheet>[];
 const createdText: Record<EngineeringSheet, string> = {
   product: "Produto cadastrado: ",
   bundle: "Kit cadastrado: ",
-  subproduct: "Subproduto cadastrado: ",
+  intermediateProduct: "Produto intermediário cadastrado: ",
   part: "Peça cadastrada: ",
 };
 const sheetOfKind = (kind: FormKind) => tabs.find((tab) => tab.id === kind)?.id;
@@ -73,7 +73,7 @@ type Props = {
   itemId?: string;
 };
 
-/** Engenharia do produto: a ficha técnica com roteiro do produto, do kit, do subproduto ou da peça, e os cadastros. */
+/** Engenharia do produto: a ficha técnica com roteiro do produto, do kit, do produto intermediário ou da peça, e os cadastros. */
 export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<Props>) {
   const { notice, run, notify } = useRun();
   const { api, all, sectorSteps, failed, reload, start } = useCatalog(run);
@@ -186,7 +186,7 @@ export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<P
             </div>
             <div id={PANEL} role="tabpanel" aria-labelledby={PANEL + "-tab-" + sheetOf}>
               {sheetOf === "part" && <PartSheetPage {...sheet} key={sheet.key} />}
-              {sheetOf === "subproduct" && <SubproductSheetPage {...sheet} key={sheet.key} />}
+              {sheetOf === "intermediateProduct" && <IntermediateProductSheetPage {...sheet} key={sheet.key} />}
               {(sheetOf === "product" || sheetOf === "bundle") && (
                 <SheetPage {...sheet} key={sheet.key} bundle={sheetOf === "bundle"} />
               )}

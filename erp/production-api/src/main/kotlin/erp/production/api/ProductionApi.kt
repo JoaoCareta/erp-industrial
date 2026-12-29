@@ -98,7 +98,7 @@ data class OrderView(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val productSteps: List<RouteStep> = emptyList(),
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit; vazia na OS que não é de kit. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<OrderBundleLine> = emptyList(),
-    /** As unidades do lote já conferidas (no subproduto, aprovadas e perdidas): só na lista das OS, para quem vê a OS inteira. */
+    /** As unidades do lote já conferidas (no produto intermediário, aprovadas e perdidas): só na lista das OS, para quem vê a OS inteira. */
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val checked: Long? = null,
 ) {
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
@@ -227,8 +227,8 @@ data class Execution(
     val reports: List<StageReport>,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
     @get:JsonIgnore val productId: UUID,
-    /** OS de subproduto: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val subproduct: Boolean = false,
+    /** OS de produto intermediário: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val intermediateProduct: Boolean = false,
 )
 
 data class StageCard(
@@ -414,7 +414,7 @@ fun interface BoardFinances {
 }
 
 /**
- * Implementado por Custos: o custo médio de cada material como a simulação o usa (compras na média ou preço digitado; o subproduto
+ * Implementado por Custos: o custo médio de cada material como a simulação o usa (compras na média ou preço digitado; o produto intermediário
  * com ficha publicada, pelo custo calculado dela); sem custo, fora do mapa.
  */
 fun interface MaterialCosts {

@@ -449,8 +449,8 @@ test.each([
   await waitFor(() => expect(view.navigate).toHaveBeenCalledWith({ page: "engineering", ...sheet }));
 });
 
-/** Achado 10 do manual: a ficha do subproduto não liga a peça ao cadastro, e o aviso pedia um vínculo que não existe nela. */
-test("a OS de subproduto não pede vínculo com o cadastro na Nova remessa", async () => {
+/** Achado 10 do manual: a ficha do produto intermediário não liga a peça ao cadastro, e o aviso pedia um vínculo que não existe nela. */
+test("a OS de produto intermediário não pede vínculo com o cadastro na Nova remessa", async () => {
   const pieces = [{ name: "Placa", registered: false, steps: ["Pintura"] }];
   const plate = { id: "os", number: 7, productName: "Placa pintada", pieces, kits: false, productSteps: [] };
   const toy = { ...plate, id: "toy", number: 8, productName: "Casinha", kits: true, productSteps: [] };

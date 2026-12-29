@@ -2,13 +2,13 @@ package erp
 
 import erp.engineering.application.CatalogService
 import erp.engineering.application.PartSheetService
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.ParameterKind
@@ -40,13 +40,13 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * Composição, Fase 6: a OS de subproduto, aberta pela ficha publicada do subproduto (sem produto de mentira), na fábrica eduk
+ * Composição, Fase 6: a OS de produto intermediário, aberta pela ficha publicada do produto intermediário (sem produto de mentira), na fábrica eduk
  * semeada. Cadastros, fichas, saldo e OS nascem dentro da transação do teste, e o rollback os leva embora.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class SubproductOrderFlowTest @Autowired constructor(
+class IntermediateProductOrderFlowTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
     val catalog: CatalogService,
@@ -59,9 +59,17 @@ class SubproductOrderFlowTest @Autowired constructor(
     private val orders = "$units/production-orders"
     private val code = UUID.randomUUID().toString().take(8)
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
-        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        val input =
+            ItemInput(
+                "$name-$code",
+                name,
+                "contagem",
+                categoryId = family?.id,
+                unitId = unit?.id,
+                isIntermediateProduct = intermediateProduct,
+            )
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
@@ -69,7 +77,7 @@ class SubproductOrderFlowTest @Autowired constructor(
     private val liter by lazy { item(Kind.UNIT, "L") }
     private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
     private val paint by lazy { item(Kind.MATERIAL, "Tinta branca", liter) }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, intermediateProduct = true) }
 
     private fun put(path: String, body: Any? = null): MockHttpServletResponse = mvc.put(path) {
         with(admin)
@@ -93,14 +101,14 @@ class SubproductOrderFlowTest @Autowired constructor(
     private fun read(path: String): JsonNode = ok(mvc.get(path) { with(admin) }.andReturn().response)
 
     private fun line(material: Item, perUnit: String) =
-        SubproductMaterial(material.id, checkNotNull(material.value.unitId), BigDecimal(perUnit))
+        IntermediateProductMaterial(material.id, checkNotNull(material.value.unitId), BigDecimal(perUnit))
 
     /** A Placa branca pintada: 1 placa crua e 0,15 L de tinta por placa, pintada em 10 minutos. */
-    private fun publishSubproduct() = publishSubproduct(painted, line(raw, "1"), line(paint, "0.15"))
+    private fun publishIntermediateProduct() = publishIntermediateProduct(painted, line(raw, "1"), line(paint, "0.15"))
 
-    private fun publishSubproduct(subproduct: Item, vararg inputs: SubproductMaterial) {
-        val sheet = SubproductSheet(inputs.toList(), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
-        val path = "$units/subproducts/${subproduct.id}"
+    private fun publishIntermediateProduct(intermediateProduct: Item, vararg inputs: IntermediateProductMaterial) {
+        val sheet = IntermediateProductSheet(inputs.toList(), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
+        val path = "$units/intermediate-products/${intermediateProduct.id}"
         val draft = ok(post("$path/drafts", sheet))["id"].stringValue()
         ok(post("$path/drafts/$draft/publication", mapOf("revision" to 1)))
     }
@@ -116,13 +124,13 @@ class SubproductOrderFlowTest @Autowired constructor(
     private fun ids(path: String) = read(path).values().map { it["productId"].stringValue() }
 
     /**
-     * Composição, 6.1: a ficha publicada do subproduto aparece entre os produtos da OS, com a unidade dele, e abre a OS de
-     * subproduto: uma peça com o nome do subproduto (1 por unidade, sem peça cadastrada), as matérias-primas e o próprio
-     * subproduto como destino. A peça sem cadastro não quebra o Kanban, a separação (recusa: a OS não produz kits), Terceiros
+     * Composição, 6.1: a ficha publicada do produto intermediário aparece entre os produtos da OS, com a unidade dele, e abre a OS de
+     * produto intermediário: uma peça com o nome do produto intermediário (1 por unidade, sem peça cadastrada), as matérias-primas e o próprio
+     * produto intermediário como destino. A peça sem cadastro não quebra o Kanban, a separação (recusa: a OS não produz kits), Terceiros
      * (a peça não vai, nem o kit) e o Planejamento (que lista e calcula só fichas de kit).
      */
-    @Test fun theSubproductSheetOpensAnOrderThatProducesTheSubproduct() {
-        publishSubproduct()
+    @Test fun theIntermediateProductSheetOpensAnOrderThatProducesTheIntermediateProduct() {
+        publishIntermediateProduct()
         val listed = read("$orders/products").single { it["productId"].stringValue() == painted.id.toString() }
         assertEquals(
             listOf("Placa branca pintada", plate.value.code),
@@ -143,7 +151,7 @@ class SubproductOrderFlowTest @Autowired constructor(
         assertEquals(409, put("$units/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1)).status)
         val choice = read("$units/outsourcing/orders").single { it["id"].stringValue() == id.toString() }
         assertEquals(listOf(listOf("Placa branca pintada", "false")), choice["pieces"].rows("name", "registered"))
-        // A1-42: a OS de subproduto não produz kits, e a tela não oferece o serviço por kit.
+        // A1-42: a OS de produto intermediário não produz kits, e a tela não oferece o serviço por kit.
         assertFalse(choice["kits"].booleanValue())
         val dispatch = mapOf(
             "orderId" to id,
@@ -158,7 +166,7 @@ class SubproductOrderFlowTest @Autowired constructor(
             assertEquals(409, put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to unit)).status)
         }
         val kits = put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to "kit")).contentAsString
-        assertTrue(kits.contains("A OS de subproduto não monta produto: envie as peças dela por peça"), kits)
+        assertTrue(kits.contains("A OS de produto intermediário não monta produto: envie as peças dela por peça"), kits)
         assertTrue(painted.id.toString() !in ids("$units/planning/products"))
         val capacity = mvc.get("$units/planning/products/${painted.id}/versions/1/capacity") { with(admin) }.andReturn().response
         assertEquals(404, capacity.status)
@@ -172,11 +180,11 @@ class SubproductOrderFlowTest @Autowired constructor(
         ok(put("$units/costs/stage-rates", mapOf("Pintura" to "30")))
     }
 
-    private fun createSubproductOrder(quantity: Int, subproduct: Item = painted): UUID = UUID.randomUUID().also {
-        ok(put("$orders/$it", mapOf("productId" to subproduct.id, "version" to 1, "quantity" to quantity)))
+    private fun createIntermediateProductOrder(quantity: Int, intermediateProduct: Item = painted): UUID = UUID.randomUUID().also {
+        ok(put("$orders/$it", mapOf("productId" to intermediateProduct.id, "version" to 1, "quantity" to quantity)))
     }
 
-    /** Produz a OS de subproduto [id] inteira e a confere, com a estimativa sugerida, que devolve. */
+    /** Produz a OS de produto intermediário [id] inteira e a confere, com a estimativa sugerida, que devolve. */
     private fun finish(id: UUID, quantity: Int): String {
         ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to quantity, TOOK)))
         val costs = "$units/costs/internal-orders/$id"
@@ -187,19 +195,19 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
-     * Composição, 6.2: sem estimativa, a OS de subproduto traz preenchido o custo calculado da ficha dele (R$ 49,10, a precisão
-     * cheia só arredonda na exibição) com a origem "Ficha do subproduto V1"; sem preço, nada a sugerir. A estimativa registrada
+     * Composição, 6.2: sem estimativa, a OS de produto intermediário traz preenchido o custo calculado da ficha dele (R$ 49,10, a precisão
+     * cheia só arredonda na exibição) com a origem "Ficha do produto intermediário V1"; sem preço, nada a sugerir. A estimativa registrada
      * segue a mesma regra de antes, e a sugestão some.
      */
-    @Test fun theSubproductOrderEstimateComesFilledWithTheCalculatedCost() {
-        publishSubproduct()
-        val costs = "$units/costs/internal-orders/${createSubproductOrder(4)}"
+    @Test fun theIntermediateProductOrderEstimateComesFilledWithTheCalculatedCost() {
+        publishIntermediateProduct()
+        val costs = "$units/costs/internal-orders/${createIntermediateProductOrder(4)}"
         assertTrue(read(costs)["suggestion"].isNull)
         prices()
         val suggestion = read(costs)["suggestion"]
-        val expected = listOf("49.10", "Ficha do subproduto V1")
+        val expected = listOf("49.10", "Ficha do produto intermediário V1")
         assertEquals(expected, listOf(suggestion["unitCost"].stringValue(), suggestion["source"].stringValue()))
-        ok(put("$costs/estimate", mapOf("unitCost" to "49.10", "source" to "Ficha do subproduto V1")))
+        ok(put("$costs/estimate", mapOf("unitCost" to "49.10", "source" to "Ficha do produto intermediário V1")))
         val estimated = read(costs)
         assertEquals(expected, listOf(estimated["estimatedUnitCost"].stringValue(), estimated["estimateSource"].stringValue()))
         assertTrue(estimated["suggestion"].isNull)
@@ -226,11 +234,11 @@ class SubproductOrderFlowTest @Autowired constructor(
 
     /**
      * Composição, 6.3 (o laço inteiro): a OS de 100 Vilas liberada com falta de 4 PL de Placa branca pintada abre a OS de
-     * subproduto pela falta, 4 PL (o "Criar OS de subproduto (4 PL)" da tela); ela produz, a conferência põe as 4 PL no estoque,
+     * produto intermediário pela falta, 4 PL (o "Criar OS de produto intermediário (4 PL)" da tela); ela produz, a conferência põe as 4 PL no estoque,
      * a OS das Vilas reserva sozinha o que faltava (5.7) e o aviso some.
      */
-    @Test fun theSubproductOrderOpenedFromTheShortageCoversIt() {
-        publishSubproduct()
+    @Test fun theIntermediateProductOrderOpenedFromTheShortageCoversIt() {
+        publishIntermediateProduct()
         publishVillage()
         prices()
         stockOf(painted, plate, "6")
@@ -239,7 +247,8 @@ class SubproductOrderFlowTest @Autowired constructor(
         ok(put(kits, mapOf("productId" to village.id, "version" to 1, "quantity" to 100)))
         val line = ok(put("$kits/release", mapOf("withShortage" to true)))["shortages"].single()
         assertEquals(listOf(painted.id.toString(), "4"), listOf(line["materialId"].stringValue(), line["quantity"].stringValue()))
-        val id = createSubproductOrder(BigDecimal(line["quantity"].stringValue()).setScale(0, RoundingMode.CEILING).intValueExact())
+        val id =
+            createIntermediateProductOrder(BigDecimal(line["quantity"].stringValue()).setScale(0, RoundingMode.CEILING).intValueExact())
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
@@ -255,20 +264,20 @@ class SubproductOrderFlowTest @Autowired constructor(
      * OS das brancas, aberta pela falta, é produzida e conferida, e a das verdes reserva sozinha as 4. Ela baixa as brancas, põe
      * as verdes no estoque e sugere R$ 60,10, a soma dos dois níveis.
      */
-    @Test fun aSubproductMadeOfAnotherIsProducedFromTheStockOfTheFirst() {
-        val green = item(Kind.MATERIAL, "Placa verde", plate, subproduct = true)
+    @Test fun anIntermediateProductMadeOfAnotherIsProducedFromTheStockOfTheFirst() {
+        val green = item(Kind.MATERIAL, "Placa verde", plate, intermediateProduct = true)
         val greenPaint = item(Kind.MATERIAL, "Tinta verde", liter)
-        publishSubproduct()
-        publishSubproduct(green, line(painted, "1"), line(greenPaint, "0.10"))
+        publishIntermediateProduct()
+        publishIntermediateProduct(green, line(painted, "1"), line(greenPaint, "0.10"))
         prices()
         ok(put("$units/purchases/prices/${greenPaint.id}", mapOf("unitPrice" to "60")))
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         stockOf(greenPaint, liter, "1")
-        val second = createSubproductOrder(4, green)
+        val second = createIntermediateProductOrder(4, green)
         val shortage = ok(put("$orders/$second/release", mapOf("withShortage" to true)))["shortages"].single()
         assertEquals(listOf(painted.id.toString(), "4"), listOf("materialId", "quantity").map { shortage[it].stringValue() })
-        val first = createSubproductOrder(4)
+        val first = createIntermediateProductOrder(4)
         ok(put("$orders/$first/release"))
         assertEquals("49.10", finish(first, 4))
         fun balance(material: Item) = read("$units/stock/materials/${material.id}").let { stock ->
@@ -282,23 +291,23 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
-     * Dia na fábrica, A2-14 e R2-05: a faixa "Faltam materiais" pergunta pelas OS abertas do subproduto antes de oferecer outra.
+     * Dia na fábrica, A2-14 e R2-05: a faixa "Faltam materiais" pergunta pelas OS abertas do produto intermediário antes de oferecer outra.
      * Vêm as em rascunho e as liberadas que ainda entregam, da mais nova para a mais antiga, com número, lote, situação e quanto
      * ainda entregam (o rascunho, o lote; a liberada, o que resta a conferir: 6 − 1 perdida na Pintura − 3 conferidas = 2); a
      * liberada com tudo conferido, a OS de kits e a de outro produto, não.
      */
-    @Test fun theOpenOrdersOfASubproductAreListedForTheShortageNotice() {
-        publishSubproduct()
+    @Test fun theOpenOrdersOfAnIntermediateProductAreListedForTheShortageNotice() {
+        publishIntermediateProduct()
         publishVillage()
         prices()
         val open = "$orders/open?productId=${painted.id}"
         assertEquals(emptyList<JsonNode>(), read(open).values().toList())
         ok(put("$orders/${UUID.randomUUID()}", mapOf("productId" to village.id, "version" to 1, "quantity" to 10)))
-        val first = createSubproductOrder(6)
+        val first = createIntermediateProductOrder(6)
         stockOf(raw, plate, "6")
         stockOf(paint, liter, "1")
         ok(put("$orders/$first/release"))
-        val second = createSubproductOrder(2)
+        val second = createIntermediateProductOrder(2)
         fun listed() = read(open).values().map { order ->
             listOf("id", "quantity", "status", "remaining").map { order[it].asString() }
         }
@@ -314,27 +323,27 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
-     * Excedente do subproduto (estoque de peças, Peças 5): no meio do roteiro ele só segue, porque não há subproduto pela
-     * metade; pronto, entra pela conferência no estoque do próprio subproduto, além do lote. 4 placas mais 2 de excedente: a
+     * Excedente do produto intermediário (estoque de peças, Peças 5): no meio do roteiro ele só segue, porque não há produto intermediário pela
+     * metade; pronto, entra pela conferência no estoque do próprio produto intermediário, além do lote. 4 placas mais 2 de excedente: a
      * conferência aceita 6, nunca 7.
      */
-    @Test fun readySubproductExcessEntersThroughTheCheck() {
-        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Corte"), RouteStep("Pintura")))
-        val path = "$units/subproducts/${painted.id}"
+    @Test fun readyIntermediateProductExcessEntersThroughTheCheck() {
+        val sheet = IntermediateProductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Corte"), RouteStep("Pintura")))
+        val path = "$units/intermediate-products/${painted.id}"
         val draft = ok(post("$path/drafts", sheet))["id"].stringValue()
         ok(post("$path/drafts/$draft/publication", mapOf("revision" to 1)))
-        val id = createSubproductOrder(4)
+        val id = createIntermediateProductOrder(4)
         stockOf(raw, plate, "6")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
-        assertTrue(read("$orders/$id/execution")["subproduct"].booleanValue())
+        assertTrue(read("$orders/$id/execution")["intermediateProduct"].booleanValue())
         fun report(step: Int, excessTo: String) = put(
             "$orders/$id/reports/${UUID.randomUUID()}",
             mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 4, "excess" to 2, "excessTo" to excessTo, TOOK),
         )
         val refused = report(0, "stock")
         assertEquals(409, refused.status)
-        assertTrue("O excedente do subproduto só vai ao estoque pronto" in refused.contentAsString)
+        assertTrue("O excedente do produto intermediário só vai ao estoque pronto" in refused.contentAsString)
         ok(report(0, "next"))
         ok(report(1, "stock"))
         ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "10", "source" to "Ensaio")))
@@ -353,8 +362,8 @@ class SubproductOrderFlowTest @Autowired constructor(
      * 4 placas, 1 perdida no roteiro, 2 aprovadas e 1 com avaria fecham a conta, e conferir mais uma é recusado.
      */
     @Test fun theCheckWarnsOfTheMissingEstimateAndTheRouteLossIsNotLeftToCheck() {
-        publishSubproduct()
-        val id = createSubproductOrder(4)
+        publishIntermediateProduct()
+        val id = createIntermediateProductOrder(4)
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
@@ -369,12 +378,12 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
-     * ADR 0021: a OS de subproduto conta na Produtividade com os minutos por unidade da ficha dele. A etapa sem setor soma na
+     * ADR 0021: a OS de produto intermediário conta na Produtividade com os minutos por unidade da ficha dele. A etapa sem setor soma na
      * linha própria, e a placa perdida não produz: 3 boas de 10 min são 30 min a mais.
      */
-    @Test fun theSubproductOrderCountsInProductivity() {
-        publishSubproduct()
-        val id = createSubproductOrder(4)
+    @Test fun theIntermediateProductOrderCountsInProductivity() {
+        publishIntermediateProduct()
+        val id = createIntermediateProductOrder(4)
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
@@ -392,12 +401,12 @@ class SubproductOrderFlowTest @Autowired constructor(
      * Dia na fábrica, A2-25: cada matéria-prima sai na etapa marcada nela, como o insumo da peça: com 2 placas cortadas, o
      * corte pede só a placa crua e a pintura, só a tinta.
      */
-    @Test fun eachStepOfTheSubproductOrderAsksOnlyForItsOwnMaterial() {
+    @Test fun eachStepOfTheIntermediateProductOrderAsksOnlyForItsOwnMaterial() {
         val route = listOf(RouteStep("Corte"), RouteStep("Pintura"))
-        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15").copy(step = "Pintura")), route)
-        val path = "$units/subproducts/${painted.id}"
+        val sheet = IntermediateProductSheet(listOf(line(raw, "1"), line(paint, "0.15").copy(step = "Pintura")), route)
+        val path = "$units/intermediate-products/${painted.id}"
         ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
-        val id = createSubproductOrder(4)
+        val id = createIntermediateProductOrder(4)
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
@@ -415,15 +424,16 @@ class SubproductOrderFlowTest @Autowired constructor(
      */
     @Test fun theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction() {
         val paintYield = line(paint, "1").copy(perUnit = null, unitsYielded = 270)
-        val sheet = SubproductSheet(listOf(line(raw, "1"), paintYield), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
-        val path = "$units/subproducts/${painted.id}"
+        val sheet =
+            IntermediateProductSheet(listOf(line(raw, "1"), paintYield), listOf(RouteStep("Pintura")), mapOf("Pintura" to BigDecimal.TEN))
+        val path = "$units/intermediate-products/${painted.id}"
         ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
         prices()
         ok(put("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "270")))
         assertEquals("45.60", read("$units/costs/items/${painted.id}?method=average")["cost"]["total"].stringValue())
         fun required(id: UUID) = read("$orders/$id/materials").rows("name", "required").last()
-        assertEquals(listOf("Tinta branca", "1"), required(createSubproductOrder(270)))
-        val id = createSubproductOrder(10)
+        assertEquals(listOf("Tinta branca", "1"), required(createIntermediateProductOrder(270)))
+        val id = createIntermediateProductOrder(10)
         assertEquals(listOf("Tinta branca", "0.037037"), required(id))
         stockOf(raw, plate, "10")
         stockOf(paint, liter, "0.04")
@@ -445,25 +455,25 @@ class SubproductOrderFlowTest @Autowired constructor(
     }
 
     /**
-     * Dia na fábrica, A2-23 e A2-24: ao encerrar a OS de subproduto, o ERP calcula o custo apurado: o material baixado (4 placas
+     * Dia na fábrica, A2-23 e A2-24: ao encerrar a OS de produto intermediário, o ERP calcula o custo apurado: o material baixado (4 placas
      * a R$ 39,60 e 0,6 L de tinta a R$ 30,00), os minutos da pintura (4 placas, 3 boas e 1 perdida, × 10 min) a R$ 30,00/h e a
      * perda do encerramento (0,1 L de tinta): R$ 196,40 antes da perda e R$ 199,40 com ela. Quem vê custos lê o calculado sem a
      * perda e o custo médio dos materiais, para somar a perda digitada; o PCP, que encerra sem ver custos, não lê o valor nem o
-     * informa, e o encerramento dele grava o calculado. Sem terceiros (a peça do subproduto não vai a eles), o serviço é R$ 0,00.
+     * informa, e o encerramento dele grava o calculado. Sem terceiros (a peça do produto intermediário não vai a eles), o serviço é R$ 0,00.
      * A OS de kits não tem custo de encerramento a ler (404).
      */
-    @Test fun closingTheSubproductOrderRecordsTheCalculatedCost() {
+    @Test fun closingTheIntermediateProductOrderRecordsTheCalculatedCost() {
         val painting = RouteStep("Pintura", parameters = listOf(StepParameter(ParameterKind.TIME, "Tempo", minutes = BigDecimal.TEN)))
-        val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(painting))
-        val path = "$units/subproducts/${painted.id}"
+        val sheet = IntermediateProductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(painting))
+        val path = "$units/intermediate-products/${painted.id}"
         ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
         prices()
-        val id = createSubproductOrder(4)
+        val id = createIntermediateProductOrder(4)
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
         ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 3, "lost" to 1, TOOK)))
-        ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "49.10", "source" to "Ficha do subproduto V1")))
+        ok(put("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "49.10", "source" to "Ficha do produto intermediário V1")))
         val pcp = person("PCP", "orders.open", "orders.close")
         assertEquals(403, mvc.get("$orders/$id/closure-cost") { with(pcp) }.andReturn().response.status)
         val estimate = read("$orders/$id/closure-cost")

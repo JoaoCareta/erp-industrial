@@ -1,6 +1,10 @@
 package erp.engineering.adapters
 
+import erp.engineering.domain.IntermediateProductSheet
+import erp.engineering.domain.IntermediateProductSnapshot
+import erp.engineering.domain.Item
 import erp.engineering.domain.LegacyCut
+import erp.engineering.domain.MaterialNames
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
@@ -12,12 +16,14 @@ import tools.jackson.databind.DeserializationContext
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ValueDeserializer
 import tools.jackson.databind.module.SimpleModule
+import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.util.UUID
 
 /**
  * Lê a ficha da peça e a linha do produto, do banco ou do pedido: o corte a laser das fichas antigas, ou de uma aba aberta desde
- * antes, vira os campos do cliente ([LegacyCut], ADR 0023). A escrita é a do tipo, já sem os campos antigos.
+ * antes, vira os campos do cliente ([LegacyCut], ADR 0023); a versão publicada do produto intermediário com o nome anterior dele
+ * é lida igual ([withCurrentNames]). A escrita é a do tipo, já sem os campos antigos.
  */
 @Configuration
 class SheetJson {
@@ -25,6 +31,7 @@ class SheetJson {
     fun sheets(): SimpleModule = SimpleModule("sheets")
         .addDeserializer(PartSheet::class.java, PartSheetText)
         .addDeserializer(PieceLine::class.java, PieceLineText)
+        .addDeserializer(IntermediateProductSnapshot::class.java, IntermediateProductText)
 }
 
 /** Os parâmetros do bloco do laser, na ficha da peça ou na linha do produto. */
@@ -68,5 +75,37 @@ private object PieceLineText : ValueDeserializer<PieceLine>() {
         val body = ctxt.readTree(p)
         val (partId, quantity, steps, minutes) = ctxt.readTreeAsValue(body, LineFields::class.java)
         return ctxt.legacyCut(body).line(PieceLine(partId, quantity, steps, minutes))
+    }
+}
+
+/** O nome do produto intermediário no corpo gravado, no dono da ficha e em `kind`, e o que ele tinha até 28/12/2026. */
+internal const val INTERMEDIATE_PRODUCT = "intermediateProduct"
+internal const val FORMER_INTERMEDIATE_PRODUCT = "subproduct"
+private const val KIND = "kind"
+
+/** O corpo publicado com o nome anterior, lido com o de hoje: as mesmas chaves, na mesma ordem. O gravado não muda (ADR 0004). */
+internal fun ObjectNode.withCurrentNames(): ObjectNode = if (has(FORMER_INTERMEDIATE_PRODUCT)) renamed() else this
+
+private fun currentName(name: String) = if (name == FORMER_INTERMEDIATE_PRODUCT) INTERMEDIATE_PRODUCT else name
+
+private fun ObjectNode.renamed(): ObjectNode {
+    val current = objectNode()
+    properties().forEach { (name, value) -> current.set(currentName(name), value) }
+    // Só o valor muda: `put` numa chave que já existe mantém o lugar dela.
+    if (has(KIND)) current.put(KIND, INTERMEDIATE_PRODUCT)
+    return current
+}
+
+internal data class IntermediateProductFields(
+    val intermediateProduct: Item,
+    val sheet: IntermediateProductSheet,
+    val materials: List<MaterialNames>,
+)
+
+private object IntermediateProductText : ValueDeserializer<IntermediateProductSnapshot>() {
+    override fun deserialize(p: JsonParser, ctxt: DeserializationContext): IntermediateProductSnapshot {
+        val body = (ctxt.readTree(p) as ObjectNode).withCurrentNames()
+        val (item, sheet, materials) = ctxt.readTreeAsValue(body, IntermediateProductFields::class.java)
+        return IntermediateProductSnapshot(item, sheet, materials)
     }
 }

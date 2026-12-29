@@ -47,7 +47,7 @@ test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e
 
 test("produção interna identifica a OS pelo número e a pessoa no extrato do intermediário", async () => {
   const api = vi.fn(async (path: string) => {
-    if (path === "stock/materials") return [{ ...plate, category: "subproduct", usedIn: [] }];
+    if (path === "stock/materials") return [{ ...plate, category: "intermediateProduct", usedIn: [] }];
     if (path === "stock/items/plate/photo") return { dataUrl: null };
     expect(path).toBe("stock/materials/plate");
     return {
@@ -77,8 +77,8 @@ test("produção interna identifica a OS pelo número e a pessoa no extrato do i
     plantId: "factory",
   });
   const ledger = await screen.findByRole("table", { name: "Extrato de movimentos" });
-  expect(screen.getByRole("tab", { name: "Subprodutos", selected: true })).toBeTruthy();
-  expect(screen.getByText("Nenhuma ficha vigente usa este subproduto.")).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Produtos intermediários", selected: true })).toBeTruthy();
+  expect(screen.getByText("Nenhuma ficha vigente usa este produto intermediário.")).toBeTruthy();
   // Dia na fábrica, A1-45: nem a OS nem a conferência pelo identificador interno.
   const row = checkNotNull(
     within(ledger).getByText("Produção interna · OS-0041 · Ana").closest("tr"),

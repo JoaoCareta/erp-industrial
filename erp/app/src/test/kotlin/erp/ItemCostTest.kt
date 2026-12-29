@@ -1,16 +1,16 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.IntermediateProductSheetService
 import erp.engineering.application.SheetService
-import erp.engineering.application.SubproductSheetService
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.production.api.MaterialCosts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -36,7 +36,7 @@ import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Composição, 2.5: o custo por unidade do subproduto, calculado da ficha publicada ou do rascunho salvo, nunca digitado. */
+/** Composição, 2.5: o custo por unidade do produto intermediário, calculado da ficha publicada ou do rascunho salvo, nunca digitado. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ItemCostTest @Autowired constructor(
@@ -44,7 +44,7 @@ class ItemCostTest @Autowired constructor(
     val db: JdbcTemplate,
     val json: ObjectMapper,
     val catalog: CatalogService,
-    val sheets: SubproductSheetService,
+    val sheets: IntermediateProductSheetService,
     val productSheets: SheetService,
     val materialCosts: MaterialCosts,
 ) {
@@ -69,9 +69,9 @@ class ItemCostTest @Autowired constructor(
         db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, account)
     }
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(GroupId(group), Kind.CATEGORY, ItemInput("F-$name", "Família $name"), null) }
-        val input = ItemInput(name.uppercase(), name, if (unit == null) "contagem" else "", true, family?.id, unit?.id, subproduct)
+        val input = ItemInput(name.uppercase(), name, if (unit == null) "contagem" else "", true, family?.id, unit?.id, intermediateProduct)
         return catalog.save(GroupId(group), kind, input, null)
     }
 
@@ -79,20 +79,20 @@ class ItemCostTest @Autowired constructor(
     private val liter by lazy { item(Kind.UNIT, "L") }
     private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
     private val paint by lazy { item(Kind.MATERIAL, "Tinta branca", liter) }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, intermediateProduct = true) }
 
     private fun line(material: Item, perUnit: String) =
-        SubproductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
-    private fun sheet(paintPerUnit: String = "0.15", vararg more: SubproductMaterial) = SubproductSheet(
+        IntermediateProductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
+    private fun sheet(paintPerUnit: String = "0.15", vararg more: IntermediateProductMaterial) = IntermediateProductSheet(
         listOf(line(raw, "1"), line(paint, paintPerUnit)) + more,
         listOf(RouteStep("Pintura")),
         mapOf("Pintura" to BigDecimal.TEN),
     )
 
     /** Publica a ficha da placa pintada; o rascunho seguinte fica salvo, sem publicar. */
-    private fun publish(subproduct: Item = painted, sheet: SubproductSheet = sheet()): UUID {
-        val draft = sheets.create(GroupId(group), subproduct.id, sheet)
-        sheets.publish(GroupId(group), subproduct.id, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
+    private fun publish(intermediateProduct: Item = painted, sheet: IntermediateProductSheet = sheet()): UUID {
+        val draft = sheets.create(GroupId(group), intermediateProduct.id, sheet)
+        sheets.publish(GroupId(group), intermediateProduct.id, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
         return draft.id
     }
 
@@ -156,10 +156,10 @@ class ItemCostTest @Autowired constructor(
      * custa R$ 60,10; a listrada, feita da verde, R$ 65,10. A ficha nova da branca muda o custo das de cima sem republicá-las. Sem
      * ficha publicada, a branca vale o preço em uso de Compras, e sem preço o custo fica indeterminado.
      */
-    @Test fun aSubproductMadeOfAnotherCostsEveryLevelBelow() {
+    @Test fun anIntermediateProductMadeOfAnotherCostsEveryLevelBelow() {
         val greenPaint = item(Kind.MATERIAL, "Tinta verde", liter)
-        val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, subproduct = true) }
-        fun painting(vararg inputs: SubproductMaterial) = sheet().copy(materials = inputs.toList())
+        val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, intermediateProduct = true) }
+        fun painting(vararg inputs: IntermediateProductMaterial) = sheet().copy(materials = inputs.toList())
         prices()
         send("$units/purchases/prices/${greenPaint.id}", mapOf("unitPrice" to "60"))
         publish(green, painting(line(painted, "1"), line(greenPaint, "0.10")))
@@ -210,14 +210,14 @@ class ItemCostTest @Autowired constructor(
     }
 
     /**
-     * Composição, decisão 6: publicada a ficha, o custo do subproduto é calculado e o preço digitado em Compras é recusado.
-     * O subproduto ainda sem ficha publicada continua aceitando o preço digitado, como o que a V7 copiou do inventário.
+     * Composição, decisão 6: publicada a ficha, o custo do produto intermediário é calculado e o preço digitado em Compras é recusado.
+     * O produto intermediário ainda sem ficha publicada continua aceitando o preço digitado, como o que a V7 copiou do inventário.
      */
-    @Test fun aSubproductWithAPublishedSheetTakesNoTypedPrice() {
+    @Test fun anIntermediateProductWithAPublishedSheetTakesNoTypedPrice() {
         send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
         publish()
         val refused = send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "45"), 409)
-        val calculated = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado."
+        val calculated = "O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado."
         assertEquals(calculated, refused["error"].stringValue())
         send("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60"))
     }
@@ -262,8 +262,8 @@ class ItemCostTest @Autowired constructor(
         assertEquals(calculated, read("$units/stock/materials/${painted.id}")["priceInUse"].toString())
     }
 
-    /** O custo médio para a Produção troca o subproduto com ficha publicada pelo custo calculado (R$ 49,10), como a simulação do kit. */
-    @Test fun averageCostForProductionPricesTheSubproductByItsCalculatedCost() {
+    /** O custo médio para a Produção troca o produto intermediário com ficha publicada pelo custo calculado (R$ 49,10), como a simulação do kit. */
+    @Test fun averageCostForProductionPricesTheIntermediateProductByItsCalculatedCost() {
         send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
         publish()
         prices()

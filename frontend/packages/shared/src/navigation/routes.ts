@@ -1,5 +1,5 @@
-/** A ficha da Engenharia: a do produto, a do kit, a do subproduto ou a da peça. */
-export type EngineeringSheet = "product" | "bundle" | "subproduct" | "part";
+/** A ficha da Engenharia: a do produto, a do kit, a do produto intermediário ou a da peça. */
+export type EngineeringSheet = "product" | "bundle" | "intermediateProduct" | "part";
 
 /**
  * Telas endereçáveis por URL. Os contextos navegam por estes objetos tipados, nunca por rótulos

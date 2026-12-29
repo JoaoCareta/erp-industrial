@@ -65,7 +65,7 @@ class StockCategoriesTest @Autowired constructor(
         val plate = item(Kind.MATERIAL, "Placa 2,5 mm branca UF", unit, category).id
         val part = item(Kind.PART, "Base").id
         val prepainted = item(Kind.MATERIAL, "Placa já pintada", unit, category).id
-        db.update("update item set is_subproduct=true where id=?", prepainted)
+        db.update("update item set is_intermediate_product=true where id=?", prepainted)
         val coating = item(Kind.PRODUCT, "Pintura da placa").id
         val board = item(Kind.PRODUCT, "Quadro de rotina")
         val alphabet = item(Kind.PRODUCT, "Prancha do alfabeto")
@@ -80,25 +80,25 @@ class StockCategoriesTest @Autowired constructor(
         val rawLine = MaterialLine(raw, unit, 1.toBigDecimal())
         val coatingSheet = blankSheet.copy(materials = listOf(rawLine), output = StockOutput(plate, unit))
         sheets.create(group, coating, coatingSheet)
-        assertEquals("subproduct", material(prepainted)["category"].stringValue())
+        assertEquals("intermediateProduct", material(prepainted)["category"].stringValue())
         assertTrue(material(prepainted)["usedIn"].isEmpty)
         assertEquals("raw", material(plate)["category"].stringValue())
         publish(coating, coatingSheet)
         publish(board.id, blankSheet.copy(materials = listOf(plateLine)))
         publish(alphabet.id, blankSheet.copy(materials = listOf(plateLine)))
-        val subproduct = material(plate)
-        assertEquals("subproduct", subproduct["category"].stringValue())
+        val intermediateProduct = material(plate)
+        assertEquals("intermediateProduct", intermediateProduct["category"].stringValue())
         val inputMaterial = material(raw)
         assertEquals("raw", inputMaterial["category"].stringValue())
         val rawUses = inputMaterial["usedIn"].values().map { it["id"].stringValue() to it["kind"].stringValue() }
         assertEquals(listOf(coating.toString() to "product"), rawUses)
-        assertEquals(plate.toString(), read("products/${board.id}")["subproducts"].single()["id"].stringValue())
+        assertEquals(plate.toString(), read("products/${board.id}")["intermediateProducts"].single()["id"].stringValue())
         assertEquals(
             listOf(board, alphabet).sortedBy { it.value.code }.map { it.id.toString() },
-            subproduct["usedIn"].values().map { it["id"].stringValue() },
+            intermediateProduct["usedIn"].values().map { it["id"].stringValue() },
         )
         assertTrue(
-            subproduct["usedIn"].any {
+            intermediateProduct["usedIn"].any {
                 it["code"].stringValue() == board.value.code && it["name"].stringValue() == board.value.name
             },
         )
@@ -115,8 +115,8 @@ class StockCategoriesTest @Autowired constructor(
         publish(board.id, blankSheet.copy(materials = listOf(rawLine, MaterialLine(prepainted, unit, 1.toBigDecimal()))))
         publish(coating, blankSheet)
         assertEquals(setOf(board.id.toString()), usedIn(raw))
-        assertEquals(prepainted.toString(), read("products/${board.id}")["subproducts"].single()["id"].stringValue())
-        assertEquals("subproduct", material(plate)["category"].stringValue())
+        assertEquals(prepainted.toString(), read("products/${board.id}")["intermediateProducts"].single()["id"].stringValue())
+        assertEquals("intermediateProduct", material(plate)["category"].stringValue())
         assertEquals(setOf(alphabet.id.toString()), usedIn(plate))
         catalog.save(group, Kind.PRODUCT, alphabet.value.copy(active = false), alphabet.id)
         assertTrue(material(plate)["usedIn"].isEmpty)

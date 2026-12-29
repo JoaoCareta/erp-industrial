@@ -91,7 +91,7 @@ class FortnightPlanTest {
         assertEquals(listOf(listOf("Kit Ninja", "8", "5")), view.bundles.plan())
         assertEquals(listOf(listOf("Kunai", "25", "16"), listOf("Bandana", "5", "0")), view.products.plan())
         assertEquals(listOf(listOf("Lâmina", "16", "14")), view.parts.plan())
-        assertEquals(listOf(listOf("Placa pintada", "3.5", "1")), view.subproducts.plan())
+        assertEquals(listOf(listOf("Placa pintada", "3.5", "1")), view.intermediateProducts.plan())
         assertEquals(listOf(listOf("Caixa", "5", "5"), listOf("MDF", "1", "1")), view.materials.plan())
     }
 
@@ -109,8 +109,11 @@ class FortnightPlanTest {
         assertEquals(listOf(Source(kunai, "Kunai", q("16"))), part.sources)
         assertNull(part.forecast)
         assertNull(part.inProduction)
-        val subproduct = view.subproducts.single()
-        assertEquals(listOf("pl", "2", "1"), listOf(subproduct.unit, subproduct.inProduction.toString(), subproduct.free.toString()))
+        val intermediateProduct = view.intermediateProducts.single()
+        assertEquals(
+            listOf("pl", "2", "1"),
+            listOf(intermediateProduct.unit, intermediateProduct.inProduction.toString(), intermediateProduct.free.toString()),
+        )
         val wood = view.materials.last()
         assertEquals(q("3"), wood.daily[3])
         assertEquals(q("3"), wood.total)
@@ -121,7 +124,7 @@ class FortnightPlanTest {
 
     @Test fun anItemWithoutOutflowOrDemandStaysOut() {
         val view = fortnight(input().copy(sales = emptyList(), uses = emptyList()), asOf)
-        assertEquals(emptyList<FortnightItem>(), view.bundles + view.products + view.parts + view.subproducts + view.materials)
+        assertEquals(emptyList<FortnightItem>(), view.bundles + view.products + view.parts + view.intermediateProducts + view.materials)
     }
 
     @Test fun upToDateItemsFollowByName() {

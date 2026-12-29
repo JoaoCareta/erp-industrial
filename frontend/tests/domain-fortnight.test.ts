@@ -84,7 +84,7 @@ describe("textos das áreas", () => {
     expect(trendText({ direction: "down", change: "-0.35" })).toEqual({ arrow: "↓", word: "caindo", percent: "−35%" });
     expect(trendText({ direction: "steady", change: "0.01" })).toEqual({ arrow: "→", word: "estável", percent: "+1%" });
   });
-  test("a sugestão fala o verbo da área, com unidade só na matéria-prima e no subproduto", () => {
+  test("a sugestão fala o verbo da área, com unidade só na matéria-prima e no produto intermediário", () => {
     expect(suggestionText("materials", mdf)).toBe("Comprar 2,50 pl");
     expect(suggestionText("products", kunai)).toBe("Produzir 69");
     expect(suggestionText("bundles", fortnightItem({ suggestion: "15" }))).toBe("Montar 15");
@@ -128,13 +128,15 @@ describe("por que", () => {
     });
     const sheets = fortnightView({
       materials: [fortnightItem({ ...mdf, sources: [{ id: "preta", name: "Placa pintada preta", quantity: "15" }] })],
-      subproducts: [painted],
+      intermediateProducts: [painted],
     });
-    expect(whyLines("subproducts", painted, sheets)[2]).toBe(
+    expect(whyLines("intermediateProducts", painted, sheets)[2]).toBe(
       "Produzir 15,00 pl: faltam 14,90 pl, e a OS produz unidades inteiras. Isso pede 15,00 pl de Placa MDF 3 mm.",
     );
     const exact = { ...painted, demand: "19" };
-    expect(whyLines("subproducts", exact, sheets)[2]).toBe("Produzir 15,00 pl. Isso pede 15,00 pl de Placa MDF 3 mm.");
+    expect(whyLines("intermediateProducts", exact, sheets)[2]).toBe(
+      "Produzir 15,00 pl. Isso pede 15,00 pl de Placa MDF 3 mm.",
+    );
   });
   test("o item em dia diz por quê, e o kit fala em montagem", () => {
     const calm = {
@@ -151,7 +153,7 @@ describe("por que", () => {
       "Em dia: o livre e o que está a caminho cobrem a quinzena.",
     ]);
     const unused = { ...mdf, sources: [], suggestion: "0", inProduction: "2" };
-    expect(whyLines("subproducts", unused, view).slice(0, 3)).toEqual([
+    expect(whyLines("intermediateProducts", unused, view).slice(0, 3)).toEqual([
       "Nada do que vai ser produzido na quinzena pede Placa MDF 3 mm.",
       "Tem 6,00 pl livres e 2,00 pl em produção.",
       "Em dia: o livre cobre o que as fichas pedem.",

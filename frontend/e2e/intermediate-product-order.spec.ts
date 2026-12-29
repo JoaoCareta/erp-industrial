@@ -3,7 +3,7 @@ import { expect, test, type APIResponse, type Page } from "@playwright/test";
 import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
 
 /**
- * Composição, 6.3: a OS de 100 kits liberada com falta de Placa branca pintada, que é subproduto com ficha publicada. A peça
+ * Composição, 6.3: a OS de 100 kits liberada com falta de Placa branca pintada, que é produto intermediário com ficha publicada. A peça
  * sai 10 por placa e o corte leva 2 placas: o lote pede 10 PL, o estoque tem 6 e faltam 4.
  */
 const plant = "/api/units/eduk";
@@ -33,7 +33,7 @@ async function prepare(page: Page) {
   const painted = await add("material", "PBP", "Placa branca pintada", {
     categoryId,
     unitId: plate,
-    isSubproduct: true,
+    isIntermediateProduct: true,
   });
   const partId = await add("part", "CHA", "Chalé");
   const productId = await add("product", "KIT", "Kit pintado");
@@ -45,7 +45,7 @@ async function prepare(page: Page) {
     { materialId: raw, unitId: plate, perUnit: 1 },
     { materialId: paint, unitId: liter, perUnit: 0.15 },
   ];
-  await publish(plant + "/subproducts/" + painted, {
+  await publish(plant + "/intermediate-products/" + painted, {
     materials: lines,
     steps: ["Pintura"],
     stageMinutes: { Pintura: 10 },
@@ -77,13 +77,15 @@ async function openOrder(page: Page, number: string) {
   await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
 }
 
-test("a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto de 4 PL", async ({ page }) => {
+test("a falta de 4 PL de placa pintada cria pela OS de kits a OS de produto intermediário de 4 PL", async ({
+  page,
+}) => {
   test.slow(); // Publica três fichas e abre três saldos antes da tela.
   const { suffix, kitNumber } = await prepare(page);
   await openOrder(page, kitNumber);
   const shortage = page.getByRole("region", { name: "Faltam materiais" });
   await expect(shortage).toContainText("4 PL de Placa branca pintada " + suffix);
-  await shortage.getByRole("button", { name: "Criar OS de subproduto (4 PL)", exact: true }).click();
+  await shortage.getByRole("button", { name: "Criar OS de produto intermediário (4 PL)", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Nova ordem de produção" })).toBeVisible();
   await expect(page.getByLabel("Quantidade a produzir (PL)")).toHaveValue("4");
   await page.getByRole("button", { name: "Criar OS", exact: true }).click();
@@ -91,15 +93,17 @@ test("a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto d
   await expect(page.getByText("Placa branca pintada " + suffix).first()).toBeVisible();
 });
 
-test("as 4 PL que a OS de subproduto põe no estoque tiram o aviso de falta da OS de kits", async ({ page }) => {
-  test.slow(); // Publica três fichas, abre três saldos e produz a OS de subproduto antes da tela.
+test("as 4 PL que a OS de produto intermediário põe no estoque tiram o aviso de falta da OS de kits", async ({
+  page,
+}) => {
+  test.slow(); // Publica três fichas, abre três saldos e produz a OS de produto intermediário antes da tela.
   const { authorization, headers, painted, kitNumber } = await prepare(page);
   const id = randomUUID();
   const path = orders + "/" + id;
   await ok(page.request.put(path, { headers, data: { productId: painted, version: 1, quantity: 4 } }));
   await ok(page.request.put(path + "/release", { headers }));
   await finishRouting(page.request, authorization, path);
-  const estimate = { unitCost: "49.10", source: "Ficha do subproduto V1" };
+  const estimate = { unitCost: "49.10", source: "Ficha do produto intermediário V1" };
   await ok(page.request.put(plant + "/costs/internal-orders/" + id + "/estimate", { headers, data: estimate }));
   await ok(page.request.put(path + "/finished-receipts/" + randomUUID(), { headers, data: { quantity: 4, lost: 0 } }));
   await openOrder(page, kitNumber);

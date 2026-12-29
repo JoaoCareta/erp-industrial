@@ -1,19 +1,21 @@
 package erp.engineering.adapters.persistence
 
+import erp.engineering.adapters.FORMER_INTERMEDIATE_PRODUCT
+import erp.engineering.adapters.INTERMEDIATE_PRODUCT
 import erp.engineering.api.SheetVersion
+import erp.engineering.application.IntermediateProductSheetRepository
 import erp.engineering.application.ItemSheetRepository
 import erp.engineering.application.OpenDraft
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.PublicationRecord
 import erp.engineering.application.PublishedProductRow
 import erp.engineering.application.StoredPublication
-import erp.engineering.application.SubproductSheetRepository
+import erp.engineering.domain.IntermediateProductSheet
+import erp.engineering.domain.IntermediateProductSnapshot
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PartSnapshot
-import erp.engineering.domain.SubproductSheet
-import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import org.springframework.jdbc.core.JdbcTemplate
@@ -115,27 +117,29 @@ open class JdbcItemSheetRepository<S : Any, P : Any>(
 }
 
 /**
- * Ficha do subproduto: `body.kind = "subproduct"`, no material classificado como subproduto agora. O que voltou a matéria-prima
- * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a subproduto (lacuna
+ * Ficha do produto intermediário: `body.kind = "intermediateProduct"`, no material classificado como produto intermediário agora. O que voltou a matéria-prima
+ * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a produto intermediário (lacuna
  * inversa, Fase 4).
  */
 @Repository
-class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
-    JdbcItemSheetRepository<SubproductSheet, SubproductSnapshot>(
+class JdbcIntermediateProductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
+    JdbcItemSheetRepository<IntermediateProductSheet, IntermediateProductSnapshot>(
         db,
         json,
-        SubproductSheet::class.java,
-        SubproductSnapshot::class.java,
-        "subproduct",
+        IntermediateProductSheet::class.java,
+        IntermediateProductSnapshot::class.java,
+        INTERMEDIATE_PRODUCT,
         Kind.MATERIAL,
-        " and i.is_subproduct",
+        " and i.is_intermediate_product",
     ),
-    SubproductSheetRepository {
-    override fun publishedSubproducts(group: GroupId): List<PublishedProductRow> = db.query(
-        """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.subproduct.value.code')) as code,
-            json_unquote(json_extract(p.body,'$.subproduct.value.name')) as name,u.code as unit_code
+    IntermediateProductSheetRepository {
+    override fun publishedIntermediateProducts(group: GroupId): List<PublishedProductRow> = db.query(
+        """select p.product_id,p.version,coalesce(json_value(p.body,'$.$INTERMEDIATE_PRODUCT.value.code'),
+                json_value(p.body,'$.$FORMER_INTERMEDIATE_PRODUCT.value.code')) as code,
+            coalesce(json_value(p.body,'$.$INTERMEDIATE_PRODUCT.value.name'),
+                json_value(p.body,'$.$FORMER_INTERMEDIATE_PRODUCT.value.name')) as name,u.code as unit_code
             from current_publication p join item i on i.id=p.product_id join item u on u.id=i.unit_id
-            where i.group_id=? and i.kind='material' and i.is_subproduct order by name,code,p.product_id,p.version desc""",
+            where i.group_id=? and i.kind='material' and i.is_intermediate_product order by name,code,p.product_id,p.version desc""",
         { row, _ ->
             PublishedProductRow(
                 row.getObject("product_id", UUID::class.java),
@@ -149,17 +153,17 @@ class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
     )
 
     /**
-     * Os níveis vêm numa leitura só, recursiva: a ficha vigente de cada subproduto alcançado diz os próximos. O `union` sem
-     * repetição termina a leitura e traz cada subproduto uma vez.
+     * Os níveis vêm numa leitura só, recursiva: a ficha vigente de cada produto intermediário alcançado diz os próximos. O `union` sem
+     * repetição termina a leitura e traz cada produto intermediário uma vez.
      */
-    override fun nested(group: GroupId, owners: Collection<UUID>): List<StoredPublication<SubproductSnapshot>> = owners
+    override fun nested(group: GroupId, owners: Collection<UUID>): List<StoredPublication<IntermediateProductSnapshot>> = owners
         .chunked(IN_CHUNK)
         .flatMap { chunk ->
             db.query(
                 """with recursive reached(id) as (
                     select i.id from item i where i.group_id=? and i.id in (${chunk.joinToString(",") { "?" }})
                     union
-                    select m.id from reached r join item i on i.id=r.id and i.kind='material' and i.is_subproduct
+                    select m.id from reached r join item i on i.id=r.id and i.kind='material' and i.is_intermediate_product
                         join current_publication p on p.product_id=i.id
                             and p.version=(select max(v.version) from current_publication v where v.product_id=p.product_id)
                         cross join json_table(p.body, '$.sheet.materials[*]' columns(material char($UUID_TEXT) path '$.materialId')) used

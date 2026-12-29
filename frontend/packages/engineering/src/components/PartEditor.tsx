@@ -25,7 +25,7 @@ type LineProps = Pick<Props, "all" | "onCatalog"> & {
   remove: () => void;
 };
 
-/** Um insumo da peça: matéria-prima ou subproduto, a quantidade ou o rendimento, e a etapa que o consome. */
+/** Um insumo da peça: matéria-prima ou produto intermediário, a quantidade ou o rendimento, e a etapa que o consome. */
 function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: Readonly<LineProps>) {
   const unit = all.unit.find((u) => u.id === line.unitId)?.value.code;
   return (

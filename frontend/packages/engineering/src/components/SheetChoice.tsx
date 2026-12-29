@@ -4,7 +4,7 @@ import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Item } from "../domain/catalog";
 
 type Props = {
-  /** O nome do tipo de cadastro: "Produto", "Kit", "Subproduto" ou "Peça". */
+  /** O nome do tipo de cadastro: "Produto", "Kit", "Produto intermediário" ou "Peça". */
   label: string;
   /** O botão que cadastra outro: "Novo produto", "Nova peça". */
   create: string;

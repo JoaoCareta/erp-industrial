@@ -161,7 +161,7 @@ class PartStockTest @Autowired constructor(
         assertEquals(4, get(parts, actor = person("stock.open")).size())
     }
 
-    /** "Usada em" lê só a última versão publicada de cada produto ativo: o produto desativado e o que virou subproduto saem. */
+    /** "Usada em" lê só a última versão publicada de cada produto ativo: o produto desativado e o que virou produto intermediário saem. */
     @Test fun usedInKeepsOnlyTheLatestKitSheetOfActiveProducts() {
         val old = item(Kind.PRODUCT, "Vila Natalina 1")
         publish(village, 1)

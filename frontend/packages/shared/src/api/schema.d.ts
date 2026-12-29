@@ -2203,7 +2203,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Saldos de acabados na unidade selecionada e subprodutos da ficha vigente */
+                /** @description Saldos de acabados na unidade selecionada e produtos intermediários da ficha vigente */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2645,7 +2645,7 @@ export interface paths {
         };
         /**
          * Listar as peças com saldo e onde cada uma é usada
-         * @description As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora. O saldo e averageCost são da peça pronta; stages traz as etapas em que a peça parou (ADR 0017). O custo médio sai nulo sem stock.data.costs.
+         * @description As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (produto intermediário) fica de fora. O saldo e averageCost são da peça pronta; stages traz as etapas em que a peça parou (ADR 0017). O custo médio sai nulo sem stock.data.costs.
          */
         get: {
             parameters: {
@@ -4339,21 +4339,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/subproducts/{subproduct}/draft": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/draft": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Ler o rascunho em aberto mais recente da ficha do subproduto */
+        /** Ler o rascunho em aberto mais recente da ficha do produto intermediário */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                 };
                 cookie?: never;
             };
@@ -4366,7 +4366,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            draft: components["schemas"]["SubproductDraft"] | null;
+                            draft: components["schemas"]["IntermediateProductDraft"] | null;
                             /**
                              * Format: date-time
                              * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
@@ -4396,7 +4396,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto, rascunho ou versão ausente */
+                /** @description Produto intermediário, rascunho ou versão ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4420,7 +4420,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/subproducts/{subproduct}/drafts": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/drafts": {
         parameters: {
             query?: never;
             header?: never;
@@ -4429,20 +4429,20 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Criar rascunho da ficha do subproduto */
+        /** Criar rascunho da ficha do produto intermediário */
         post: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SubproductSheet"];
+                    "application/json": components["schemas"]["IntermediateProductSheet"];
                 };
             };
             responses: {
@@ -4452,7 +4452,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SubproductDraft"];
+                        "application/json": components["schemas"]["IntermediateProductDraft"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4476,7 +4476,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto, rascunho ou versão ausente */
+                /** @description Produto intermediário, rascunho ou versão ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4498,7 +4498,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4506,14 +4506,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Atualizar revisão do rascunho da ficha do subproduto */
+        /** Atualizar revisão do rascunho da ficha do produto intermediário */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                     id: string;
                 };
                 cookie?: never;
@@ -4522,7 +4522,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         revision: number;
-                        sheet: components["schemas"]["SubproductSheet"];
+                        sheet: components["schemas"]["IntermediateProductSheet"];
                     };
                 };
             };
@@ -4533,7 +4533,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SubproductDraft"];
+                        "application/json": components["schemas"]["IntermediateProductDraft"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4557,7 +4557,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto, rascunho ou versão ausente */
+                /** @description Produto intermediário, rascunho ou versão ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4584,7 +4584,7 @@ export interface paths {
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                     id: string;
                 };
                 cookie?: never;
@@ -4619,7 +4619,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto ou rascunho ausente */
+                /** @description Produto intermediário ou rascunho ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4640,7 +4640,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/drafts/{id}/publication": {
         parameters: {
             query?: never;
             header?: never;
@@ -4649,14 +4649,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Publicar revisão da ficha do subproduto de forma idempotente */
+        /** Publicar revisão da ficha do produto intermediário de forma idempotente */
         post: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                     id: string;
                 };
                 cookie?: never;
@@ -4699,7 +4699,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto, rascunho ou versão ausente */
+                /** @description Produto intermediário, rascunho ou versão ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4721,21 +4721,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/subproducts/{subproduct}/versions": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/versions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Listar versões da ficha do subproduto */
+        /** Listar versões da ficha do produto intermediário */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                 };
                 cookie?: never;
             };
@@ -4771,7 +4771,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto, rascunho ou versão ausente */
+                /** @description Produto intermediário, rascunho ou versão ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4795,21 +4795,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/subproducts/{subproduct}/versions/{version}": {
+    "/api/units/{plant}/intermediate-products/{intermediateProduct}/versions/{version}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Consultar a ficha histórica do subproduto */
+        /** Consultar a ficha histórica do produto intermediário */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                     version: number;
                 };
                 cookie?: never;
@@ -4822,7 +4822,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SubproductPublication"];
+                        "application/json": components["schemas"]["IntermediateProductPublication"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4846,7 +4846,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto, rascunho ou versão ausente */
+                /** @description Produto intermediário, rascunho ou versão ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4865,7 +4865,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Excluir uma versão publicada da ficha do subproduto; só o administrador do grupo
+         * Excluir uma versão publicada da ficha do produto intermediário; só o administrador do grupo
          * @description A versão sai das listas e o número dela não volta. A usada por alguma OS fica guardada para ela. Repetir a exclusão não muda nada.
          */
         delete: {
@@ -4874,7 +4874,7 @@ export interface paths {
                 header?: never;
                 path: {
                     plant: string;
-                    subproduct: string;
+                    intermediateProduct: string;
                     version: number;
                 };
                 cookie?: never;
@@ -4909,14 +4909,14 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto ou versão ausente */
+                /** @description Produto intermediário ou versão ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5560,7 +5560,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um subproduto como matéria-prima */
+                /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6668,7 +6668,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** As OS abertas (em rascunho ou liberadas) de um subproduto que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa "Faltam materiais" avisa delas e desconta o que entregam antes de oferecer outra OS de subproduto; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira. */
+        /** As OS abertas (em rascunho ou liberadas) de um produto intermediário que ainda entregam, com quanto, da mais nova para a mais antiga: a faixa "Faltam materiais" avisa delas e desconta o que entregam antes de oferecer outra OS de produto intermediário; a liberada com tudo conferido fica de fora. Exige orders.open na unidade inteira. */
         get: {
             parameters: {
                 query: {
@@ -7184,7 +7184,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Materiais para compras. Compras registra só matéria-prima: o subproduto vem com canReceive falso, e a compra dele é recusada (400). */
+        /** Materiais para compras. Compras registra só matéria-prima: o produto intermediário vem com canReceive falso, e a compra dele é recusada (400). */
         get: {
             parameters: {
                 query?: never;
@@ -7338,7 +7338,7 @@ export interface paths {
         get?: never;
         /**
          * Alterar o preço por unidade da matéria-prima
-         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O subproduto com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o subproduto ainda sem ficha publicada aceita.
+         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita.
          */
         put: {
             parameters: {
@@ -7398,7 +7398,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Subproduto com ficha publicada: o custo é calculado e não aceita preço digitado */
+                /** @description Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8595,7 +8595,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Etapas de todas as fichas vigentes (produto, peça e subproduto), para o R$/hora de cada uma */
+        /** Etapas de todas as fichas vigentes (produto, peça e produto intermediário), para o R$/hora de cada uma */
         get: {
             parameters: {
                 query?: never;
@@ -9826,7 +9826,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Custo por unidade calculado da ficha do item (subproduto), da última ficha publicada ou do rascunho salvo
+         * Custo por unidade calculado da ficha do item (produto intermediário), da última ficha publicada ou do rascunho salvo
          * @description Pede costs.open; os valores só vêm com o campo costs.data.costs, e sem ele a resposta é {"cost": null}, sem leitura de preço. As matérias-primas valem o preço em uso de Compras no método da simulação (última compra ou média) e as etapas, os minutos por unidade ao R$/hora gravado. Soma com precisão cheia e arredonda só na saída; preço ou R$/hora ausente deixa o custo indeterminado (nulo) e entra em missing, nunca vale zero. A etapa sem minutos custa zero e não pede R$/hora.
          */
         get: {
@@ -9877,7 +9877,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Item sem ficha publicada, subproduto ou rascunho ausente */
+                /** @description Item sem ficha publicada, produto intermediário ou rascunho ausente */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -12539,10 +12539,10 @@ export interface components {
              */
             partial: boolean;
             /**
-             * @description OS de subproduto: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio subproduto. Omitido nas outras OS.
+             * @description OS de produto intermediário: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio produto intermediário. Omitido nas outras OS.
              * @default false
              */
-            subproduct: boolean;
+            intermediateProduct: boolean;
         };
         ProductionProduct: {
             /** Format: uuid */
@@ -12657,12 +12657,12 @@ export interface components {
             number: number;
             /**
              * Format: int32
-             * @description O lote da OS, na unidade do subproduto.
+             * @description O lote da OS, na unidade do produto intermediário.
              */
             quantity: number;
             /**
              * Format: int32
-             * @description O que a OS ainda entrega, na unidade do subproduto: em rascunho, o lote; liberada, o que resta a conferir.
+             * @description O que a OS ainda entrega, na unidade do produto intermediário: em rascunho, o lote; liberada, o que resta a conferir.
              */
             remaining: number;
             /** @enum {string} */
@@ -12732,7 +12732,7 @@ export interface components {
             pieces: components["schemas"]["OrderPiece"][];
             /**
              * Format: int64
-             * @description Unidades do lote já conferidas (o andamento é checked de quantity); no subproduto, as aprovadas e as perdidas, que com excedente passam do lote. Só na lista das OS e só para quem vê a OS inteira; ausente nas outras respostas.
+             * @description Unidades do lote já conferidas (o andamento é checked de quantity); no produto intermediário, as aprovadas e as perdidas, que com excedente passam do lote. Só na lista das OS e só para quem vê a OS inteira; ausente nas outras respostas.
              */
             checked?: number;
             /** Format: date-time */
@@ -12787,8 +12787,8 @@ export interface components {
             /** @description Falso: o material nunca teve lançamento nesta fábrica (sem inventário inicial nem entrada), e o zero não é saldo contado. */
             opened: boolean;
             /** @enum {string} */
-            category: "raw" | "subproduct";
-            /** @description Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
+            category: "raw" | "intermediateProduct";
+            /** @description Fichas vigentes que usam o material: a do produto intermediário, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
             usedIn: components["schemas"]["UsedIn"][];
         };
         /** @description A ficha da peça que a linha com roteiro vira: o roteiro da linha e os minutos por unidade ÷ a quantidade, em seis casas */
@@ -12876,7 +12876,7 @@ export interface components {
              * @description A ficha que usa o material; bundle é a do kit de produtos.
              * @enum {string}
              */
-            kind: "subproduct" | "part" | "product" | "bundle";
+            kind: "intermediateProduct" | "part" | "product" | "bundle";
         };
         /** @description Produto da lista do estoque com o mesmo saldo de stock/products/{productId}; opened falso: sem inventário inicial nesta fábrica. */
         InventoryListedProduct: components["schemas"]["StockItemReference"] & components["schemas"]["KitBalance"] & {
@@ -12891,8 +12891,8 @@ export interface components {
             opened: boolean;
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {
-            /** @description Subprodutos utilizados na versão publicada mais recente do produto. */
-            subproducts: components["schemas"]["StockItemReference"][];
+            /** @description Produtos intermediários utilizados na versão publicada mais recente do produto. */
+            intermediateProducts: components["schemas"]["StockItemReference"][];
         };
         StockMaterial: {
             /** Format: uuid */
@@ -13007,8 +13007,8 @@ export interface components {
             photo?: components["schemas"]["ItemPhoto"];
         };
         ItemInput: {
-            /** @description Classificação explícita de um material como subproduto. Omitir o campo preserva a classificação ao editar. */
-            isSubproduct?: boolean | null;
+            /** @description Classificação explícita de um material como produto intermediário. Omitir o campo preserva a classificação ao editar. */
+            isIntermediateProduct?: boolean | null;
             /** @description Produto marcado como kit: a ficha leva produtos acabados, matérias-primas e etapas. Só para produtos; omitir o campo preserva a marca ao editar, e o produto com ficha publicada não troca entre produto e kit. Ausente na resposta dos demais cadastros. */
             isBundle?: boolean | null;
             code: string;
@@ -13163,43 +13163,43 @@ export interface components {
                 };
             }[];
         };
-        SubproductMaterial: {
+        IntermediateProductMaterial: {
             /** Format: uuid */
             materialId: string;
             /** Format: uuid */
             unitId: string;
-            /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela; vazia na matéria-prima com rendimento (unitsYielded) */
+            /** @description Quantidade da matéria-prima por unidade do produto intermediário, na unidade do cadastro dela; vazia na matéria-prima com rendimento (unitsYielded) */
             perUnit?: number | null;
-            /** @description Rendimento: quantas unidades do subproduto 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira */
+            /** @description Rendimento: quantas unidades do produto intermediário 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira */
             unitsYielded?: number | null;
             /** @description Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira */
             step?: string;
         };
-        SubproductSheet: {
-            /** @description Só matérias-primas, sem repetição; nenhum subproduto entra */
-            materials: components["schemas"]["SubproductMaterial"][];
-            /** @description Etapas que a fábrica faz para produzir o subproduto, em ordem, com setor e parâmetros de tempo e informativos (sem material) */
+        IntermediateProductSheet: {
+            /** @description Só matérias-primas, sem repetição; nenhum produto intermediário entra */
+            materials: components["schemas"]["IntermediateProductMaterial"][];
+            /** @description Etapas que a fábrica faz para produzir o produto intermediário, em ordem, com setor e parâmetros de tempo e informativos (sem material) */
             steps: components["schemas"]["RouteStep"][];
-            /** @description Minutos por unidade do subproduto em cada etapa; a etapa sem tempo conta zero */
+            /** @description Minutos por unidade do produto intermediário em cada etapa; a etapa sem tempo conta zero */
             stageMinutes?: {
                 [key: string]: number;
             };
         };
-        SubproductDraft: {
+        IntermediateProductDraft: {
             /** Format: uuid */
             id: string;
             revision: number;
-            sheet: components["schemas"]["SubproductSheet"];
+            sheet: components["schemas"]["IntermediateProductSheet"];
         };
-        SubproductPublication: {
+        IntermediateProductPublication: {
             /** @enum {string} */
-            kind: "subproduct";
+            kind: "intermediateProduct";
             version: number;
             actor?: string;
             /** Format: date-time */
             publishedAt: string;
-            subproduct: components["schemas"]["Item"];
-            sheet: components["schemas"]["SubproductSheet"];
+            intermediateProduct: components["schemas"]["Item"];
+            sheet: components["schemas"]["IntermediateProductSheet"];
             materials: {
                 material: components["schemas"]["Item"];
                 category: components["schemas"]["Item"];
@@ -13209,7 +13209,7 @@ export interface components {
         PartInput: {
             /**
              * Format: uuid
-             * @description Matéria-prima ou subproduto; peça e produto não são insumo
+             * @description Matéria-prima ou produto intermediário; peça e produto não são insumo
              */
             materialId: string;
             /** Format: uuid */
@@ -13528,7 +13528,7 @@ export interface components {
             date: string;
             supplier: string;
         };
-        /** @description Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra. O subproduto com ficha publicada tem o custo calculado em Custos (calculated, sem valor nem dia em Compras) */
+        /** @description Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra. O produto intermediário com ficha publicada tem o custo calculado em Custos (calculated, sem valor nem dia em Compras) */
         PriceInUse: {
             /** @description Reais por unidade de referência do material; nulo no custo calculado */
             unitPrice: string | null;
@@ -13784,7 +13784,7 @@ export interface components {
             unit: string;
             unitCost?: string | null;
             amount?: string | null;
-            /** @description Subproduto com ficha publicada, ou produto do kit de produtos (em un), preçado pelo custo calculado da ficha dele, nunca pelo preço de Compras */
+            /** @description Produto intermediário com ficha publicada, ou produto do kit de produtos (em un), preçado pelo custo calculado da ficha dele, nunca pelo preço de Compras */
             calculated: boolean;
         };
         StageCost: {
@@ -13803,7 +13803,7 @@ export interface components {
             labor: string | null;
             direct?: string | null;
             price?: string | null;
-            /** @description O que falta ao custo calculado dos subprodutos com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
+            /** @description O que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
             missing: components["schemas"]["MissingCost"][];
         };
         ItemCost: {
@@ -13897,7 +13897,7 @@ export interface components {
             number: number;
             productName: string;
             pieces: components["schemas"]["DispatchPiece"][];
-            /** @description A OS monta produto; a de subproduto não, e só manda peças a terceiros. */
+            /** @description A OS monta produto; a de produto intermediário não, e só manda peças a terceiros. */
             kits: boolean;
             /** @description Etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual). */
             productSteps: string[];
@@ -13958,13 +13958,13 @@ export interface components {
             remainingValue: string;
             consumptions: components["schemas"]["ValuedUse"][];
             lossValue: string;
-            /** @description Sem estimativa e com a OS aberta: o custo calculado da ficha do subproduto produzido (composição, 6.2); nulo sem ficha ou sem preço. */
+            /** @description Sem estimativa e com a OS aberta: o custo calculado da ficha do produto intermediário produzido (composição, 6.2); nulo sem ficha ou sem preço. */
             suggestion: components["schemas"]["EstimateSuggestion"] | null;
         };
         EstimateSuggestion: {
             /** @description Reais com 2 casas. */
             unitCost: string;
-            /** @description "Ficha do subproduto V<n>". */
+            /** @description "Ficha do produto intermediário V<n>". */
             source: string;
         };
         SaleDispatch: {
@@ -14035,7 +14035,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            /** @description Código da unidade da matéria-prima e do subproduto; nulo em peça, produto e kit, que se contam inteiros. */
+            /** @description Código da unidade da matéria-prima e do produto intermediário; nulo em peça, produto e kit, que se contam inteiros. */
             unit: string | null;
             /** @description Saída de cada um dos 15 dias, do mais antigo a hoje: venda no produto e no kit, uso nos demais. */
             daily: string[];
@@ -14073,7 +14073,7 @@ export interface components {
              */
             next: string;
             materials: components["schemas"]["FortnightItem"][];
-            subproducts: components["schemas"]["FortnightItem"][];
+            intermediateProducts: components["schemas"]["FortnightItem"][];
             parts: components["schemas"]["FortnightItem"][];
             products: components["schemas"]["FortnightItem"][];
             bundles: components["schemas"]["FortnightItem"][];

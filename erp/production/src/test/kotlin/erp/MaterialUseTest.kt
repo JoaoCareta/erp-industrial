@@ -82,7 +82,7 @@ class MaterialUseTest {
     }
 
     /**
-     * O rendimento sem ciclo (a tinta do subproduto: 1 GL rende 270 placas) sai na fração exata, pelas placas já apontadas: três
+     * O rendimento sem ciclo (a tinta do produto intermediário: 1 GL rende 270 placas) sai na fração exata, pelas placas já apontadas: três
      * apontamentos de 90 fecham em 1 GL, o que a OS reservou, e a perda conta como a feita.
      */
     @Test fun theYieldWithoutACycleLeavesByTheExactFraction() {

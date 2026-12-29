@@ -257,7 +257,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: comparação de linhas (row constructor) e índice - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/row-constructor-optimization> · `texto:)<(?` `texto:)>(?`
 - MariaDB: índice único longo (USING HASH) - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/create/create-table> · `texto:using hash` `texto:longtext`
 - MariaDB: tamanho máximo da chave do índice no InnoDB - <https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-limitations> · `texto:unique key`
-- MariaDB: mudar coluna e índice (ALTER TABLE) - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table> · `texto:modify column` `texto:drop index`
+- MariaDB: mudar coluna e índice (ALTER TABLE) - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table> · `texto:modify column` `texto:drop index` `texto:rename column`
 - MariaDB: sessões abertas (information_schema.processlist) - <https://mariadb.com/docs/server/reference/system-tables/information-schema/information-schema-tables/information-schema-processlist-table> · `texto:processlist`
 - MariaDB: CTE recursiva - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/common-table-expressions/recursive-common-table-expressions-overview> · `texto:with recursive`
 - MariaDB: função de janela ROW_NUMBER - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/window-functions/row_number> · `texto:row_number()`

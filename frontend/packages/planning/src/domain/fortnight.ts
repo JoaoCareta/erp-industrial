@@ -1,7 +1,7 @@
 import { itemAt } from "@erp/shared/domain/itemAt";
 import { displayRounded, signedPercent, subtract } from "@erp/shared/format/quantity";
 
-export type FortnightArea = "materials" | "subproducts" | "parts" | "products" | "bundles";
+export type FortnightArea = "materials" | "intermediateProducts" | "parts" | "products" | "bundles";
 export type Source = { id: string; name: string; quantity: string };
 export type FortnightTrend = { direction: "up" | "down" | "steady"; change: string; slope: string };
 export type FortnightItem = {
@@ -39,9 +39,9 @@ export const AREAS: Record<FortnightArea, AreaText> = {
     outflow: "Usado",
     sale: false,
   },
-  subproducts: {
-    title: "Subproduto",
-    item: "Subproduto",
+  intermediateProducts: {
+    title: "Produto intermediário",
+    item: "Produto intermediário",
     verb: "Produzir",
     pending: "a produzir",
     outflow: "Usado",
@@ -60,14 +60,14 @@ export const AREAS: Record<FortnightArea, AreaText> = {
 };
 export const AREA_ORDER = Object.keys(AREAS) as FortnightArea[];
 
-/** Casas de cada número da quinzena: a matéria-prima e o subproduto em centavos da unidade; o resto, inteiro. */
+/** Casas de cada número da quinzena: a matéria-prima e o produto intermediário em centavos da unidade; o resto, inteiro. */
 const PLACES = 2;
 /** Casas da média e do ritmo por dia na explicação. */
 const AVERAGE_PLACES = 1;
 /** Dias da quinzena, como o `FORTNIGHT_DAYS` do back. */
 export const FORTNIGHT_DAYS = 15;
 
-/** A quantidade como a área mostra: `12,00 un` na matéria-prima e no subproduto, `12` no resto. */
+/** A quantidade como a área mostra: `12,00 un` na matéria-prima e no produto intermediário, `12` no resto. */
 export function amount(item: FortnightItem, quantity: string): string {
   return item.unit === null ? displayRounded(quantity, 0) : displayRounded(quantity, PLACES) + " " + item.unit;
 }
@@ -173,7 +173,7 @@ export function kitDemand(item: FortnightItem): string {
   return item.sources.reduce((sum, s) => (BigInt(sum) + BigInt(itemAt(s.quantity.split("."), 0))).toString(), "0");
 }
 
-/** A conta de quem é pedido pelas fichas: matéria-prima, subproduto e peça. */
+/** A conta de quem é pedido pelas fichas: matéria-prima, produto intermediário e peça. */
 function sheetLines(area: FortnightArea, item: FortnightItem, view: FortnightView): string[] {
   const asked = item.sources.length
     ? "O que vai ser produzido na quinzena pede " +

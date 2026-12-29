@@ -14,13 +14,13 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
-/** Excluir uma versão publicada da ficha de um produto, subproduto ou peça (ADR 0020). */
+/** Excluir uma versão publicada da ficha de um produto, produto intermediário ou peça (ADR 0020). */
 @Service
 class SheetRemovalService(
     private val sheets: SheetRepository,
     private val removals: SheetRemovalRepository,
     private val composition: SheetComposition,
-    private val subproducts: SubproductSheetRepository,
+    private val intermediateProducts: IntermediateProductSheetRepository,
     private val catalog: CatalogService,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
@@ -51,7 +51,7 @@ class SheetRemovalService(
     private fun requireReturnable(group: GroupId, owner: UUID, version: Int, current: List<Int>) {
         val returning = Removal.returning(version, current) ?: return
         requireProduct(group, owner, version, returning)
-        requireSubproduct(group, owner, version, returning)
+        requireIntermediateProduct(group, owner, version, returning)
     }
 
     private fun requireProduct(group: GroupId, owner: UUID, version: Int, returning: Int) {
@@ -59,8 +59,8 @@ class SheetRemovalService(
         Removal.requirePublishable(version, returning) { composition.require(group, owner, sheet) }
     }
 
-    private fun requireSubproduct(group: GroupId, owner: UUID, version: Int, returning: Int) {
-        val sheet = subproducts.publication(group, owner, returning)?.snapshot?.sheet ?: return
+    private fun requireIntermediateProduct(group: GroupId, owner: UUID, version: Int, returning: Int) {
+        val sheet = intermediateProducts.publication(group, owner, returning)?.snapshot?.sheet ?: return
         Removal.requirePublishable(version, returning) { composition.require(group, owner, sheet) }
     }
 }

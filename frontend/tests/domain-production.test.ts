@@ -55,7 +55,7 @@ import {
   quantityDifference,
   lotUnit,
   publishedChoices,
-  subproductOrders,
+  intermediateProductOrders,
   releaseHeading,
   releaseText,
   statusLabels,
@@ -519,7 +519,7 @@ describe("kanban", () => {
   });
 });
 
-describe("OS de subproduto pela falta (composição, 6.3)", () => {
+describe("OS de produto intermediário pela falta (composição, 6.3)", () => {
   const published = [
     { productId: "vila", code: "VN2", name: "Vila", version: 1 },
     { productId: "pintada", code: "PBP", name: "Placa branca pintada", version: 1, outputUnitCode: "PL" },
@@ -528,10 +528,10 @@ describe("OS de subproduto pela falta (composição, 6.3)", () => {
   ];
   const line = (materialId: string, quantity: string) => ({ materialId, name: materialId, unitCode: "PL", quantity });
 
-  test("só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima", () => {
+  test("só a falta de um produto intermediário com ficha vira OS, pela quantidade inteira para cima", () => {
     const items = [line("caixa", "50"), line("pintada", "3.000001"), line("antiga", "2"), line("vila", "1")];
-    expect(subproductOrders(items, published)).toEqual([{ ...line("pintada", "3.000001"), lot: 4 }]);
-    expect(subproductOrders([line("pintada", "4")], published).map((m) => m.lot)).toEqual([4]);
+    expect(intermediateProductOrders(items, published)).toEqual([{ ...line("pintada", "3.000001"), lot: 4 }]);
+    expect(intermediateProductOrders([line("pintada", "4")], published).map((m) => m.lot)).toEqual([4]);
   });
 
   test("a Nova OS abre com a última versão e a quantidade; sem ficha, em branco", () => {

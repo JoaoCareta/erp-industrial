@@ -1,9 +1,11 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.IntermediateProductSheetService
 import erp.engineering.application.PartSheetService
 import erp.engineering.application.SheetService
-import erp.engineering.application.SubproductSheetService
+import erp.engineering.domain.IntermediateProductMaterial
+import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
@@ -13,8 +15,6 @@ import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
-import erp.engineering.domain.SubproductMaterial
-import erp.engineering.domain.SubproductSheet
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -52,7 +52,7 @@ class VersionRemovalFlowTest @Autowired constructor(
     val catalog: CatalogService,
     val sheets: SheetService,
     val parts: PartSheetService,
-    val subproducts: SubproductSheetService,
+    val intermediateProducts: IntermediateProductSheetService,
 ) {
     private val group = GroupId("mundo-eduk")
     private val issuer = System.getenv("OIDC_ISSUER")
@@ -61,15 +61,23 @@ class VersionRemovalFlowTest @Autowired constructor(
     private val code = UUID.randomUUID().toString().take(8)
     private val author = Actor("teste", "Engenharia")
 
-    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+    private fun item(kind: Kind, name: String, unit: Item? = null, intermediateProduct: Boolean = false): Item {
         val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
-        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        val input =
+            ItemInput(
+                "$name-$code",
+                name,
+                "contagem",
+                categoryId = family?.id,
+                unitId = unit?.id,
+                isIntermediateProduct = intermediateProduct,
+            )
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
     private val plate by lazy { item(Kind.UNIT, "PL") }
     private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
-    private val painted by lazy { item(Kind.MATERIAL, "Placa pintada", plate, subproduct = true) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa pintada", plate, intermediateProduct = true) }
     private val support by lazy { item(Kind.PART, "Suporte") }
     private val village by lazy { item(Kind.PRODUCT, "Vila") }
 
@@ -105,13 +113,17 @@ class VersionRemovalFlowTest @Autowired constructor(
         return parts.publish(group, support.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
-    private fun publishPainted(perUnit: String): Int = publishSubproduct(painted, raw, perUnit)
+    private fun publishPainted(perUnit: String): Int = publishIntermediateProduct(painted, raw, perUnit)
 
-    /** Publica a ficha de [subproduct], feita só de [input]. */
-    private fun publishSubproduct(subproduct: Item, input: Item, perUnit: String = "1"): Int {
-        val sheet = SubproductSheet(listOf(SubproductMaterial(input.id, plate.id, perUnit.toBigDecimal())), listOf(RouteStep("Pintura")))
-        val draft = subproducts.create(group, subproduct.id, sheet)
-        return subproducts.publish(group, subproduct.id, draft.id, draft.revision, author, PlantId("eduk"))
+    /** Publica a ficha de [intermediateProduct], feita só de [input]. */
+    private fun publishIntermediateProduct(intermediateProduct: Item, input: Item, perUnit: String = "1"): Int {
+        val sheet =
+            IntermediateProductSheet(
+                listOf(IntermediateProductMaterial(input.id, plate.id, perUnit.toBigDecimal())),
+                listOf(RouteStep("Pintura")),
+            )
+        val draft = intermediateProducts.create(group, intermediateProduct.id, sheet)
+        return intermediateProducts.publish(group, intermediateProduct.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     private fun order(version: Int): String = "production-orders/${UUID.randomUUID()}".also {
@@ -199,16 +211,16 @@ class VersionRemovalFlowTest @Autowired constructor(
         assertEquals(listOf(2, 1), frozen)
     }
 
-    /** A única versão de uma peça ou subproduto citado em outra ficha fica; a ficha que ninguém cita pode ficar sem versão. */
+    /** A única versão de uma peça ou produto intermediário citado em outra ficha fica; a ficha que ninguém cita pode ficar sem versão. */
     @Test fun theOnlyVersionUsedInAnotherSheetStays() {
         publishPainted("1")
         publishSupport("0.1")
         val only = "Esta é a única versão da ficha de ${painted.value.code}, usada em outras fichas ou em versões guardadas para as OS. " +
             "Publique outra antes de excluir esta."
-        assertEquals(only, refusal("subproducts/${painted.id}/versions/1"))
+        assertEquals(only, refusal("intermediate-products/${painted.id}/versions/1"))
         assertEquals(2, publishPainted("2"))
-        remove("subproducts/${painted.id}/versions/1")
-        assertEquals("[2]", get("subproducts/${painted.id}/versions").toString())
+        remove("intermediate-products/${painted.id}/versions/1")
+        assertEquals("[2]", get("intermediate-products/${painted.id}/versions").toString())
         assertEquals(listOf(2), offered("production-orders/products", painted))
         remove("parts/${support.id}/versions/1")
         assertEquals("[]", get("parts/${support.id}/versions").toString())
@@ -216,25 +228,25 @@ class VersionRemovalFlowTest @Autowired constructor(
     }
 
     /**
-     * ADR 0027: a V1 da placa pintada é feita da placa crua, que virou subproduto feito da pintada enquanto a V2 valia; excluir a V2
-     * traria a V1 de volta e fecharia o ciclo. O subproduto que voltou a matéria-prima guarda a ficha, e nenhuma versão dela sai.
+     * ADR 0027: a V1 da placa pintada é feita da placa crua, que virou produto intermediário feito da pintada enquanto a V2 valia; excluir a V2
+     * traria a V1 de volta e fecharia o ciclo. O produto intermediário que voltou a matéria-prima guarda a ficha, e nenhuma versão dela sai.
      */
-    @Test fun aSubproductVersionThatWouldCloseACycleDoesNotReturn() {
+    @Test fun anIntermediateProductVersionThatWouldCloseACycleDoesNotReturn() {
         publishPainted("1")
         val board = item(Kind.MATERIAL, "Chapa branca", plate)
-        publishSubproduct(painted, board)
-        catalog.save(group, Kind.MATERIAL, raw.value.copy(isSubproduct = true), raw.id)
-        publishSubproduct(raw, painted)
+        publishIntermediateProduct(painted, board)
+        catalog.save(group, Kind.MATERIAL, raw.value.copy(isIntermediateProduct = true), raw.id)
+        publishIntermediateProduct(raw, painted)
         val refusal =
             "Sem a V2 volta a valer a V1, que hoje não poderia ser publicada. A ficha forma um ciclo com outra ficha publicada. " +
                 "Publique outra versão antes de excluir a V2."
-        assertEquals(refusal, refusal("subproducts/${painted.id}/versions/2"))
-        catalog.save(group, Kind.MATERIAL, painted.value.copy(isSubproduct = false), painted.id)
-        assertEquals("Cadastro ausente: subproduto.", refusal("subproducts/${painted.id}/versions/2", 404))
+        assertEquals(refusal, refusal("intermediate-products/${painted.id}/versions/2"))
+        catalog.save(group, Kind.MATERIAL, painted.value.copy(isIntermediateProduct = false), painted.id)
+        assertEquals("Cadastro ausente: produto intermediário.", refusal("intermediate-products/${painted.id}/versions/2", 404))
         catalog.save(group, Kind.MATERIAL, painted.value, painted.id)
-        publishSubproduct(raw, board)
-        remove("subproducts/${painted.id}/versions/2")
-        assertEquals("[1]", get("subproducts/${painted.id}/versions").toString())
+        publishIntermediateProduct(raw, board)
+        remove("intermediate-products/${painted.id}/versions/2")
+        assertEquals("[1]", get("intermediate-products/${painted.id}/versions").toString())
     }
 
     /** O mesmo na ficha antiga de produto, que produz material de estoque: a V1 fecharia um ciclo com a ficha de outro produto. */

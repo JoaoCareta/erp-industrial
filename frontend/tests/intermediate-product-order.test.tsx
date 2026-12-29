@@ -5,7 +5,7 @@ import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { materialAccount, orderListPath } from "./support/production";
 import { settled } from "./support/settled";
 
-/** Composição, 6.3: a falta de um subproduto com ficha publicada abre a OS dele, já preenchida com o que falta. */
+/** Composição, 6.3: a falta de um produto intermediário com ficha publicada abre a OS dele, já preenchida com o que falta. */
 const kit = { productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 1 };
 const painted = (version: number) => ({
   productId: "pintada",
@@ -97,10 +97,10 @@ async function openShortage() {
   return notice;
 }
 
-test("a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima", async () => {
+test("a OS liberada com falta da placa pintada cria a OS de produto intermediário com a falta arredondada para cima", async () => {
   portal(order);
   const shortage = await openShortage();
-  fireEvent.click(await within(shortage).findByRole("button", { name: "Criar OS de subproduto (4 PL)" }));
+  fireEvent.click(await within(shortage).findByRole("button", { name: "Criar OS de produto intermediário (4 PL)" }));
   expect(within(shortage).queryAllByRole("button")).toHaveLength(1);
   expect(await screen.findByRole("heading", { name: "Nova ordem de produção" })).toBeTruthy();
   expect(await screen.findByRole("combobox", { name: "Produto" })).toHaveProperty("value", "pintada");
@@ -114,7 +114,7 @@ test("a OS liberada com falta da placa pintada cria a OS de subproduto com a fal
  * Com o estoque da placa em -2 PL, a entrada cobre primeiro o negativo: a falta continua a da OS (10 PL, nunca acima do
  * necessário), o aviso diz que o estoque está negativo e o atalho pede 12 PL. A OS liberada lê o disponível de agora (T2-10).
  */
-test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de subproduto", async () => {
+test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de produto intermediário", async () => {
   const negative = [{ ...availability[0], available: "-2", shortage: "10" }];
   portal({ ...order, status: "draft", releasedAt: null, shortages: undefined }, undefined, negative);
   const notice = await openShortage();
@@ -122,7 +122,7 @@ test("a OS em rascunho com o estoque negativo soma o negativo no atalho da OS de
   expect(
     within(notice).getByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
-  expect(await within(notice).findByRole("button", { name: "Criar OS de subproduto (12 PL)" })).toBeTruthy();
+  expect(await within(notice).findByRole("button", { name: "Criar OS de produto intermediário (12 PL)" })).toBeTruthy();
   await settled();
 });
 
@@ -137,14 +137,16 @@ test("a OS liberada com falta segue somando o estoque negativo no atalho, como n
   expect(
     await within(shortage).findByText(/Estoque negativo de Placa branca pintada \(-2 PL\): a entrada cobre primeiro/),
   ).toBeTruthy();
-  expect(await within(shortage).findByRole("button", { name: "Criar outra OS de subproduto (4 PL)" })).toBeTruthy();
+  expect(
+    await within(shortage).findByRole("button", { name: "Criar outra OS de produto intermediário (4 PL)" }),
+  ).toBeTruthy();
   await settled();
 });
 
-test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece", async () => {
+test("a OS em rascunho oferece a OS de produto intermediário pela falta; sem criar OS, o atalho não aparece", async () => {
   portal({ ...order, status: "draft", releasedAt: null, shortages: undefined });
   expect(
-    await within(await openShortage()).findByRole("button", { name: "Criar OS de subproduto (4 PL)" }),
+    await within(await openShortage()).findByRole("button", { name: "Criar OS de produto intermediário (4 PL)" }),
   ).toBeTruthy();
   cleanup();
   portal({ ...order, status: "draft", releasedAt: null, shortages: undefined }, ["production.read"]);
@@ -152,8 +154,8 @@ test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o at
   await settled();
 });
 
-/** Varredura V16: a OS de subproduto anda na unidade do subproduto, e não em kits: "Por PL" e "1 por PL". */
-test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não por kit", async () => {
+/** Varredura V16: a OS de produto intermediário anda na unidade do produto intermediário, e não em kits: "Por PL" e "1 por PL". */
+test("a OS de produto intermediário mostra o por unidade na unidade do produto intermediário, e não por kit", async () => {
   const output = {
     materialId: "pintada",
     materialCode: "PBP",
@@ -161,7 +163,7 @@ test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não p
     unitId: "pl",
     unitCode: "PL",
   };
-  const subproduct = {
+  const intermediateProduct = {
     ...order,
     productId: "pintada",
     productCode: "PBP",
@@ -174,7 +176,7 @@ test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não p
     materials: [{ materialId: "mdf", name: "Placa crua", unitCode: "PL", perKit: "1", required: "2" }],
     pieces: [{ name: "Placa", perKit: 1, steps: ["Pintura"] }],
   };
-  portal(subproduct);
+  portal(intermediateProduct);
   const materials = await openOrder();
   expect((await materialAccount("Placa crua", materials)).values).toEqual({ "Por PL": "1 PL" });
   const pieces = screen.getByRole("region", { name: "Peças e roteiro" });
@@ -188,7 +190,7 @@ test("a OS de subproduto mostra o por unidade na unidade do subproduto, e não p
  * ainda entrega, antes de oferecer outra; "Criar outra" sugere o que falta depois delas (4 − 1 − 2 = 1 PL). Coberta a falta
  * pelas OS abertas, o atalho some. A OS com tudo conferido o servidor já não lista.
  */
-test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de oferecer outra", async () => {
+test("a faixa de falta avisa das OS abertas do produto intermediário, com link, antes de oferecer outra", async () => {
   opened = [
     { id: "pintura-2", number: 4, quantity: 2, status: "draft", remaining: 2 },
     { id: "pintura-1", number: 3, quantity: 6, status: "released", remaining: 1 },
@@ -199,7 +201,7 @@ test("a faixa de falta avisa das OS abertas do subproduto, com link, antes de of
   expect(await within(shortage).findByRole("button", { name: running })).toBeTruthy();
   expect(within(shortage).getByRole("button", { name: "Já há OS-0004 de 2 PL em rascunho" })).toBeTruthy();
   expect(within(shortage).getByText(/3,5 PL de Placa branca pintada/)).toBeTruthy();
-  expect(within(shortage).getByRole("button", { name: "Criar outra OS de subproduto (1 PL)" })).toBeTruthy();
+  expect(within(shortage).getByRole("button", { name: "Criar outra OS de produto intermediário (1 PL)" })).toBeTruthy();
   fireEvent.click(within(shortage).getByRole("button", { name: running }));
   expect(window.location.search).toBe("?page=order&orderId=pintura-1");
   cleanup();

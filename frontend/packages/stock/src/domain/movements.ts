@@ -3,9 +3,9 @@ import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 import { formatDate } from "@erp/shared/format/dates";
 
 export type StockItem = { id: string; code: string; name: string };
-export type StockCategory = "raw" | "subproduct" | "product" | "part";
-/** A ficha vigente que usa o material: a do subproduto, a da peça ou a do produto. */
-export type UsedIn = StockItem & { kind: "subproduct" | "part" | "product" | "bundle" };
+export type StockCategory = "raw" | "intermediateProduct" | "product" | "part";
+/** A ficha vigente que usa o material: a do produto intermediário, a da peça ou a do produto. */
+export type UsedIn = StockItem & { kind: "intermediateProduct" | "part" | "product" | "bundle" };
 export type StockMaterial = StockItem & {
   unitId: string;
   unitCode: string;
@@ -15,11 +15,11 @@ export type StockMaterial = StockItem & {
   physical: string;
   reserved: string;
   available: string;
-  category: "raw" | "subproduct";
-  /** Subprodutos, peças e produtos cuja ficha vigente usa o material. */
+  category: "raw" | "intermediateProduct";
+  /** Produtos intermediários, peças e produtos cuja ficha vigente usa o material. */
   usedIn: UsedIn[];
 };
-/** Saldo de produto acabado em kits, com os subprodutos da ficha vigente. */
+/** Saldo de produto acabado em kits, com os produtos intermediários da ficha vigente. */
 export type ProductBalance = {
   physical: number;
   reserved: number;
@@ -28,7 +28,7 @@ export type ProductBalance = {
   /** Kit de produtos (ADR 0028): separados para OS de kit, fora do disponível, e usados nas conferências, fora do físico. */
   bundleSeparated?: number;
   bundleUsed?: number;
-  subproducts: StockItem[];
+  intermediateProducts: StockItem[];
 };
 export type MovementKind = "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return";
 /** A compra de uma entrada: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */

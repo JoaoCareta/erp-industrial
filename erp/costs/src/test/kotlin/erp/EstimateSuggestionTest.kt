@@ -20,8 +20,8 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Composição, 6.2: a estimativa da OS de subproduto vem preenchida com o custo calculado da ficha dele, com a precisão cheia
- * até a exibição (dinheiro com 2 casas) e a origem "Ficha do subproduto V<n>".
+ * Composição, 6.2: a estimativa da OS de produto intermediário vem preenchida com o custo calculado da ficha dele, com a precisão cheia
+ * até a exibição (dinheiro com 2 casas) e a origem "Ficha do produto intermediário V<n>".
  */
 @Tag("unit")
 class EstimateSuggestionTest {
@@ -37,7 +37,7 @@ class EstimateSuggestionTest {
         )
         assertEquals(0, BigDecimal("9.333").compareTo(cost.total))
         assertEquals(3, cost.version)
-        assertEquals(EstimateSuggestion(Money.of(BigDecimal("9.33")), "Ficha do subproduto V3"), InternalCost.suggestion(cost))
+        assertEquals(EstimateSuggestion(Money.of(BigDecimal("9.33")), "Ficha do produto intermediário V3"), InternalCost.suggestion(cost))
     }
 
     @Test fun onlyAnOpenOrderWithoutEstimateWantsTheSuggestion() {

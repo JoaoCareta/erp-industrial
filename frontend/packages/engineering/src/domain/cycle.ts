@@ -5,7 +5,7 @@ import { displayInteger } from "@erp/shared/format/quantity";
 import type { Item } from "./catalog";
 import type { StepParameter } from "./sheet";
 
-/** Por quanto valem o tempo e o material da etapa: o kit na ficha do produto, a peça ou a unidade do subproduto. */
+/** Por quanto valem o tempo e o material da etapa: o kit na ficha do produto, a peça ou a unidade do produto intermediário. */
 export type Per = "kit" | "peça" | "unidade";
 /** O [Per] na tela, no singular e no plural ("a cada N"): o kit do produto aparece como unidade. */
 export const perOne: Record<Per, string> = { kit: "unidade", peça: "peça", unidade: "unidade" };
@@ -28,7 +28,7 @@ export function sheetDecimal(value: number | null | undefined): string {
 /** O resultado da conta para uma unidade da ficha ([per], uma palavra): `0,2532 min por peça`, `0,0037 GL por placa`. */
 export const eachText = (value: number, unit: string, per: string) => `${sheetDecimal(value)} ${unit} por ${per}`;
 
-/** O que o insumo rende, no singular e no plural: as peças da ficha da peça ou a unidade do subproduto. */
+/** O que o insumo rende, no singular e no plural: as peças da ficha da peça ou a unidade do produto intermediário. */
 export type Words = readonly [one: string, many: string];
 const PIECES: Words = ["peça", "peças"];
 
@@ -53,7 +53,7 @@ export const timeText = (time: StepParameter, per: Per) =>
 
 /**
  * O rendimento do insumo, com a saída de [units] em [units]: `1 PL a cada 237 peças, de 2 em 2`; na matéria-prima do
- * subproduto, pela unidade dele ([words]): `1 GL a cada 270 placas`.
+ * produto intermediário, pela unidade dele ([words]): `1 GL a cada 270 placas`.
  */
 export function yieldText(unit: string, pieces: number, units?: number | null, words: Words = PIECES): string {
   const each = `1 ${unit} a cada ${displayInteger(pieces)} ${pluralOf(pieces, ...words)}`;

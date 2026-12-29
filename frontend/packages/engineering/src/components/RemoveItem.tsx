@@ -4,7 +4,7 @@ import type { FormKind, Item } from "../domain/catalog";
 import { RemoveButton } from "./RemoveButton";
 
 /** Os cadastros que têm ficha: excluir um deles leva as versões e os rascunhos dela (ADR 0020). */
-const withSheet = new Set<FormKind>(["product", "bundle", "subproduct", "part"]);
+const withSheet = new Set<FormKind>(["product", "bundle", "intermediateProduct", "part"]);
 
 /**
  * Excluir o cadastro em edição. Só o administrador vê o botão; os demais tiram o cadastro de uso desmarcando Ativo.

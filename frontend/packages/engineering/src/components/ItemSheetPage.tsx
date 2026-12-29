@@ -118,7 +118,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
   );
 }
 
-/** Ficha de um subproduto ou de uma peça: a escolha do cadastro e a ficha escolhida. */
+/** Ficha de um produto intermediário ou de uma peça: a escolha do cadastro e a ficha escolhida. */
 export function ItemSheetPage<E, S, V extends { version: number; sheet: S }>(props: Readonly<Props<E, S, V>>) {
   const { label, create, onNew, owners, requested, state } = props;
   const section = useRequestedSheet(requested, owners, state);

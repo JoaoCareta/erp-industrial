@@ -20,7 +20,7 @@ type Status = { ok: false; text: string } | { ok: true; text: string; about: Sav
 /**
  * Preço em uso da matéria-prima, com a origem. Quem registra compras e vê os preços digita outro, a partir do preço em uso que
  * o campo já mostra (para não parecer que o preço não foi salvo): ele vale até uma compra
- * com data do mesmo dia ou de depois (a data da compra, não a do registro); no mesmo dia, vale a compra. O subproduto com ficha publicada tem o custo calculado pela
+ * com data do mesmo dia ou de depois (a data da compra, não a do registro); no mesmo dia, vale a compra. O produto intermediário com ficha publicada tem o custo calculado pela
  * ficha e não oferece alterar o preço.
  */
 export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props>) {

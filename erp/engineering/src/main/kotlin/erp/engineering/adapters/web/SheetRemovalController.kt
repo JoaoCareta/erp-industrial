@@ -26,11 +26,11 @@ class SheetRemovalController(private val removal: SheetRemovalService) {
     fun product(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int) =
         removal.remove(access.group, access.plant, Kind.PRODUCT, product, version, access.actor)
 
-    @DeleteMapping("/subproducts/{subproduct}/versions/{version}")
+    @DeleteMapping("/intermediate-products/{intermediateProduct}/versions/{version}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresAction(Permission.ENGINEERING_EDIT, Permission.ADMIN_OPEN, group = true)
-    fun subproduct(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable version: Int) =
-        removal.remove(access.group, access.plant, Kind.MATERIAL, subproduct, version, access.actor)
+    fun intermediateProduct(access: PlantAccess, @PathVariable intermediateProduct: UUID, @PathVariable version: Int) =
+        removal.remove(access.group, access.plant, Kind.MATERIAL, intermediateProduct, version, access.actor)
 
     @DeleteMapping("/parts/{part}/versions/{version}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

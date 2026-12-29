@@ -62,7 +62,7 @@ function columns(area: FortnightArea, compact: boolean, name: Column["cell"]): C
   };
   const first: Column = { label: text.item, kind: "name", cell: name };
   if (compact) return [first, free, trend, suggestion];
-  const held = { subproducts: "Em produção", products: "Em produção", bundles: "Em montagem" } as Partial<
+  const held = { intermediateProducts: "Em produção", products: "Em produção", bundles: "Em montagem" } as Partial<
     Record<FortnightArea, string>
   >;
   const heldLabel = held[area];

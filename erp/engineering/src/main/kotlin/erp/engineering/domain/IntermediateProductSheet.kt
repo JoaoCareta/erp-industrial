@@ -20,18 +20,18 @@ import java.math.RoundingMode
 import java.util.UUID
 
 /**
- * Insumo do subproduto, matéria-prima ou outro subproduto, na unidade de referência do cadastro dele: a quantidade por unidade
- * do subproduto ou o rendimento (1 GL rende [unitsYielded] = 270 placas). O rendimento não tem "sai de": a OS leva a fração
+ * Insumo do produto intermediário, matéria-prima ou outro produto intermediário, na unidade de referência do cadastro dele: a quantidade por unidade
+ * do produto intermediário ou o rendimento (1 GL rende [unitsYielded] = 270 placas). O rendimento não tem "sai de": a OS leva a fração
  * exata, e não a unidade inteira. [step] é a etapa em que ele é consumido ("Consumido em", dia na fábrica, A2-25); sem ela, a primeira.
  */
-data class SubproductMaterial(
+data class IntermediateProductMaterial(
     val materialId: UUID,
     val unitId: UUID,
     val perUnit: BigDecimal? = null,
     val step: String? = null,
     val unitsYielded: Int? = null,
 ) {
-    /** Quanto vai numa unidade do subproduto, com a precisão cheia: só a saída arredonda. */
+    /** Quanto vai numa unidade do produto intermediário, com a precisão cheia: só a saída arredonda. */
     fun consumed(): BigDecimal = unitsYielded?.let { BigDecimal.ONE.divide(it.toBigDecimal(), MathContext.DECIMAL128) }
         ?: checkNotNull(perUnit) { "Insumo sem quantidade por unidade" }
 
@@ -46,12 +46,12 @@ data class SubproductMaterial(
 }
 
 /**
- * Ficha do subproduto: os insumos por unidade e as etapas que a fábrica faz para produzi-lo, com os minutos por unidade em cada
- * uma. O subproduto é feito de matérias-primas e de outros subprodutos, em quantos níveis forem (ADR 0027), e tem ao menos uma
+ * Ficha do produto intermediário: os insumos por unidade e as etapas que a fábrica faz para produzi-lo, com os minutos por unidade em cada
+ * uma. O produto intermediário é feito de matérias-primas e de outros produtos intermediários, em quantos níveis forem (ADR 0027), e tem ao menos uma
  * etapa.
  */
-data class SubproductSheet(
-    val materials: List<SubproductMaterial>,
+data class IntermediateProductSheet(
+    val materials: List<IntermediateProductMaterial>,
     val steps: List<RouteStep>,
     val stageMinutes: Map<String, BigDecimal> = emptyMap(),
 ) {
@@ -66,8 +66,8 @@ data class SubproductSheet(
         ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Insumo repetido" }
         materials.forEachIndexed { index, line -> line.validate("Insumo ${index + 1}") }
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
-        requireRoute("Subproduto", steps, stageMinutes)
-        requireNoStepMaterial("Subproduto", steps, "use o insumo com Consumido em")
+        requireRoute("Produto intermediário", steps, stageMinutes)
+        requireNoStepMaterial("Produto intermediário", steps, "use o insumo com Consumido em")
         materials.forEachIndexed { index, line ->
             ensure(line.step == null || steps.any { it.name == line.step }) {
                 "Insumo ${index + 1}: em Consumido em, escolha uma etapa do roteiro"
@@ -76,22 +76,26 @@ data class SubproductSheet(
     }
 }
 
-typealias SubproductDraft = ItemDraft<SubproductSheet>
+typealias IntermediateProductDraft = ItemDraft<IntermediateProductSheet>
 
-/** Só o material classificado como subproduto tem ficha de subproduto; para os demais cadastros, e sem cadastro, ela não existe. */
-fun Item?.asSubproduct(): Item =
-    this?.takeIf { it.kind == Kind.MATERIAL && it.value.isSubproduct == true } ?: notFound("Cadastro ausente: subproduto")
+/** Só o material classificado como produto intermediário tem ficha de produto intermediário; para os demais cadastros, e sem cadastro, ela não existe. */
+fun Item?.asIntermediateProduct(): Item = this?.takeIf { it.kind == Kind.MATERIAL && it.value.isIntermediateProduct == true }
+    ?: notFound("Cadastro ausente: produto intermediário")
 
-/** Cópia imutável da ficha publicada do subproduto, com os cadastros vigentes na publicação (ADR 0004). */
-data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, val materials: List<MaterialNames>) {
+/** Cópia imutável da ficha publicada do produto intermediário, com os cadastros vigentes na publicação (ADR 0004). */
+data class IntermediateProductSnapshot(
+    val intermediateProduct: Item,
+    val sheet: IntermediateProductSheet,
+    val materials: List<MaterialNames>,
+) {
     /**
-     * Composição, 6.1: a ficha como a OS de subproduto a lê, na [version] publicada, sem produto de mentira. Uma peça só, com o
-     * nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada, com cada matéria-prima baixada na etapa marcada
-     * nela ou, sem marca, na primeira (7.1; dia na fábrica, A2-25); as matérias-primas e os minutos por unidade; e o próprio subproduto como saída, na unidade dele ([unitCode], a de
+     * Composição, 6.1: a ficha como a OS de produto intermediário a lê, na [version] publicada, sem produto de mentira. Uma peça só, com o
+     * nome do produto intermediário, 1 por unidade e as etapas dele, sem peça cadastrada, com cada matéria-prima baixada na etapa marcada
+     * nela ou, sem marca, na primeira (7.1; dia na fábrica, A2-25); as matérias-primas e os minutos por unidade; e o próprio produto intermediário como saída, na unidade dele ([unitCode], a de
      * agora: a unidade de um material com estoque não muda).
      */
     fun production(version: Int, unitCode: String): ProductionSheet {
-        val (code, name) = subproduct.value.code to subproduct.value.name
+        val (code, name) = intermediateProduct.value.code to intermediateProduct.value.name
         val requirements = sheet.materials.zip(materials) { line, names ->
             val perUnit = Quantity.of(line.consumed().setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP))
             val cuts = listOfNotNull(line.unitsYielded?.let { PublishedCut(1, it) })
@@ -99,15 +103,23 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
             PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, perUnit, cuts, loose)
         }
         return ProductionSheet(
-            PublishedProduct(subproduct.id, code, name, version, unitCode),
+            PublishedProduct(intermediateProduct.id, code, name, version, unitCode),
             listOf(PublishedPiece(name, 1, sheet.steps, inputs = inputs())),
             requirements,
             sheet.minutesPerUnit().mapValues { Quantity.of(it.value) },
-            PublishedOutput(subproduct.id, code, name, checkNotNull(subproduct.value.unitId) { "Subproduto sem unidade" }, unitCode),
+            PublishedOutput(
+                intermediateProduct.id,
+                code,
+                name,
+                checkNotNull(intermediateProduct.value.unitId) {
+                    "Produto intermediário sem unidade"
+                },
+                unitCode,
+            ),
         )
     }
 
-    /** Os minutos por unidade de cada etapa, na única peça da OS do subproduto (ADR 0021). */
+    /** Os minutos por unidade de cada etapa, na única peça da OS do produto intermediário (ADR 0021). */
     fun stepMinutes(): List<List<BigDecimal>> {
         val perUnit = sheet.minutesPerUnit()
         return listOf(sheet.steps.map { perUnit.getValue(it.name) })
@@ -120,17 +132,17 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
     companion object {
         /**
          * Valida a ficha contra os cadastros já lidos ([found]) e monta a cópia. Peça e produto não são insumo, nem o próprio
-         * subproduto; o ciclo por outras fichas é conferido ao publicar ([Composition.requireAcyclic]).
+         * produto intermediário; o ciclo por outras fichas é conferido ao publicar ([Composition.requireAcyclic]).
          */
-        fun of(subproduct: Item, sheet: SubproductSheet, found: Map<UUID, Item>): SubproductSnapshot {
+        fun of(intermediateProduct: Item, sheet: IntermediateProductSheet, found: Map<UUID, Item>): IntermediateProductSnapshot {
             sheet.validate()
-            ensure(sheet.materials.none { it.materialId == subproduct.id }) { SELF_CONSUMING }
+            ensure(sheet.materials.none { it.materialId == intermediateProduct.id }) { SELF_CONSUMING }
             val materials = sheet.materials.mapIndexed { index, line ->
                 MaterialNames.of("Insumo ${index + 1}", line.materialId, line.unitId) { id, kind ->
                     CatalogRules.pick(found, id, kind)
                 }
             }
-            return SubproductSnapshot(subproduct.usable(), sheet, materials)
+            return IntermediateProductSnapshot(intermediateProduct.usable(), sheet, materials)
         }
     }
 }

@@ -82,11 +82,11 @@ function MaterialField({ step, field, set, all, onCatalog }: Readonly<FieldProps
   );
 }
 
-/** Campos Material na ficha da peça e na do subproduto: o material vem dos insumos, não da etapa (decisão D1). */
+/** Campos Material na ficha da peça e na do produto intermediário: o material vem dos insumos, não da etapa (decisão D1). */
 function MaterialInputs({ step, fields }: Readonly<{ step: RouteStep; fields: SectorParameter[] }>) {
   const inputs = useContext(PartInputs);
   const names = fields.map((field) => field.name).join(", ");
-  if (!inputs) return <p>{names} (material): informe nos insumos do subproduto.</p>;
+  if (!inputs) return <p>{names} (material): informe nos insumos do produto intermediário.</p>;
   const consumed = inputs.at(step.name);
   return (
     <div className="step-inputs">

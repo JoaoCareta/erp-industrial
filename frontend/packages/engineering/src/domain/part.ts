@@ -14,7 +14,7 @@ import { normalizeSteps, type Piece, type RouteSector, type RouteStep } from "./
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 /**
- * Insumo da peça no editor: matéria-prima ou subproduto, com a quantidade por peça em texto decimal ou, com [yields], o
+ * Insumo da peça no editor: matéria-prima ou produto intermediário, com a quantidade por peça em texto decimal ou, com [yields], o
  * rendimento: 1 unidade rende [piecesPerUnit] peças e sai de [unitsPerCycle] em [unitsPerCycle] (vazio, 1). [step] vazio é o
  * "Consumido em" padrão.
  */

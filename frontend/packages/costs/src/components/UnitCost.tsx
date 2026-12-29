@@ -11,7 +11,7 @@ import { costPaths } from "../api";
 import { missingText, type ItemCost } from "../domain/unitCost";
 import "../costs.css";
 
-/** O que a ficha descreve: uma unidade do subproduto, uma peça ou o kit do produto. */
+/** O que a ficha descreve: uma unidade do produto intermediário, uma peça ou o kit do produto. */
 type Per = "unidade" | "peça" | "kit";
 /** [bundle]: a ficha do kit de produtos (ADR 0028), com o bloco "Custo do kit". */
 type Props = { itemId: string; draft?: string; revision?: number; per?: Per; bundle?: boolean };
