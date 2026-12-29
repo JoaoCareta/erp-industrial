@@ -1,4 +1,4 @@
-"""Poll only verified production packages from the ERP workflow using Actions read access."""
+"""Poll only the verified packages of this site (ERP_SITE) from the ERP workflow using Actions read access."""
 import hashlib
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
 
-from deploy_release import check_configured_directory, promote, publish_receipt
+from deploy_release import CONFIG, SITE, STORE, check_configured_directory, promote, publish_receipt
 
 REPO = "JoaoCareta/erp-industrial"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
@@ -17,8 +17,6 @@ API = "https://api.github.com/repos/" + REPO + "/actions/"
 RUNS = "workflows/verify.yml/runs?event=push&branch=master&per_page=10"
 # Sem versão pedida, a resposta muda sozinha quando o GitHub encerra a mais antiga.
 API_VERSION = "2026-03-10"
-STORE = Path.home() / ".local/share/erp-industrial"
-CONFIG = Path.home() / ".config/erp-industrial"
 
 
 class SecureRedirect(HTTPRedirectHandler):
@@ -47,7 +45,7 @@ def eligible(run, active_run):
 
 
 def select_artifact(artifacts, attempt):
-    name = "production-directory-v1-{}".format(attempt)
+    name = "{}-{}".format(SITE.package, attempt)
     return next((a for a in artifacts if a["name"] == name and not a["expired"]), None)
 
 
@@ -87,7 +85,7 @@ def poll():
             install(run, artifact, token, config)
             active = json.loads((STORE / "active.json").read_text())
         if active != release:
-            raise RuntimeError("Production did not activate the expected merge.")
+            raise RuntimeError("The site did not activate the expected merge.")
         check_configured_directory(config)
         receipt = dict(release, attempt=run["run_attempt"], artifact=artifact["id"], directory_checked=True)
         publish_receipt(config, receipt)

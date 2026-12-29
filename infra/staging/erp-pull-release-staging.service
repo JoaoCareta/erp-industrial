@@ -1,0 +1,9 @@
+[Unit]
+Description=Buscar o pacote do staging no GitHub Actions
+ConditionPathExists=%h/.config/erp-industrial-staging/actions-token
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=ERP_SITE=staging
+ExecStart=/usr/bin/python3 %h/.local/lib/erp-industrial/pull_release.py

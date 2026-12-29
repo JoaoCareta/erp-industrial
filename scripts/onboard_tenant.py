@@ -22,7 +22,8 @@ import sys
 import uuid
 from pathlib import Path
 
-from configure_directory import PRODUCTION_BASE, Kcadm, SetupError, get_id, write_private
+from configure_directory import Kcadm, SetupError, get_id, write_private
+from deploy_release import SITES
 from rotate_secrets import API_ENV, database, read_env
 
 HERE = Path(__file__).resolve().parent
@@ -139,7 +140,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--kcadm", required=True)
     parser.add_argument("--config", type=Path, help="Sessão kcadm já autenticada no realm master")
-    parser.add_argument("--server", default=PRODUCTION_BASE, help="Base de loopback do Keycloak")
+    parser.add_argument("--server", default=SITES["production"].auth, help="Base de loopback do Keycloak")
     parser.add_argument("--issuer-base", help="Base pública do Keycloak; padrão https://<host>/auth")
     for name in ("group", "name", "plant", "plant-name", "host", "admin-login", "admin-name", "admin-email"):
         parser.add_argument("--" + name, required=True)

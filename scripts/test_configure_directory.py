@@ -357,6 +357,8 @@ class DirectorySetupTest(unittest.TestCase):
     def test_endpoint_mapping_and_commands_never_put_secret_in_argv(self):
         self.assertEqual("https://mundoeduk.lufan.com.br/auth/realms/industrial",
                          endpoints("http://127.0.0.1:38081/auth", "industrial"))
+        self.assertEqual("https://staging.mundoeduk.lufan.com.br/auth/realms/industrial",
+                         endpoints("http://127.0.0.1:38181/auth", "industrial"))
         for server in ["http://other.test/auth", "http://u:p@127.0.0.1:8080/auth", "https://example.test/auth?x=1"]:
             with self.assertRaises(SetupError):
                 endpoints(server, "industrial")
@@ -365,6 +367,8 @@ class DirectorySetupTest(unittest.TestCase):
                 endpoints("http://127.0.0.1:8080/auth", realm)
         with self.assertRaises(SetupError):
             endpoints("http://127.0.0.1:38081/auth", "other")
+        with self.assertRaises(SetupError):
+            endpoints("http://127.0.0.1:38181/auth", "other")
         with patch("configure_directory.subprocess.run") as execute:
             execute.return_value = Mock(returncode=1, stdout="", stderr="sensitive")
             with self.assertRaisesRegex(SetupError, "kcadm") as failure:

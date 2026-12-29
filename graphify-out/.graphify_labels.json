@@ -64,7 +64,6 @@
   "267": "compose.yaml: web",
   "270": "infra/themes: Cabeçote (ferramenta de corte)",
   "272": "build-logic/build.gradle.kts: build-logic/build.gradle.kts",
-  "276": ".github/workflows: name",
   "277": "gradlew: gradlew",
   "280": "erp/app: RouteSamples.kt",
   "281": "frontend/packages/app: app/src/vite-env.d.ts",

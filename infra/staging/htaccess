@@ -1,0 +1,12 @@
+# ~/public_html/staging/.htaccess. A pasta fica dentro da pública da produção: o Apache soma o .htaccess de cima, e as
+# regras de reescrita daqui substituem as de lá.
+RewriteEngine On
+# Sem esta linha, o staging também abriria em mundoeduk.lufan.com.br/staging/.
+RewriteCond %{HTTP_HOST} !=staging.mundoeduk.lufan.com.br [NC]
+RewriteRule ^ - [R=404,L]
+RewriteRule ^api/(.*)$ http://127.0.0.1:38180/api/$1 [P,L]
+RewriteRule ^auth/(realms/industrial(?:/.*)?|resources/.*)$ http://127.0.0.1:38181/auth/$1 [P,L]
+<If "%{REQUEST_URI} =~ m#^/auth/(realms/industrial|resources)/#">
+    RequestHeader set X-Forwarded-Host "staging.mundoeduk.lufan.com.br"
+</If>
+Header always set X-Robots-Tag "noindex, nofollow"

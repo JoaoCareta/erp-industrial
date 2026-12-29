@@ -6,7 +6,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
-from deploy_release import release_proof
+from deploy_release import SITES, release_proof
 from pull_release import RUNS, api, eligible, poll, select_artifact
 
 
@@ -60,13 +60,27 @@ class PullReleaseTest(unittest.TestCase):
     def test_workflow_publishes_only_the_versioned_package_for_the_current_attempt(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml").read_text(encoding="utf8")
         names = re.findall(r"^ +name: (.+)\n +path: package/release\.tar\.gz$", workflow, re.MULTILINE)
-        self.assertEqual(len(names), 1)
-        first, retry = [dict(name=names[0].replace("${{ github.run_attempt }}", str(attempt)), expired=False, id=attempt)
+        self.assertEqual(names, [SITES[site].package + "-${{ github.run_attempt }}" for site in ("staging", "production")])
+        first, retry = [dict(name=names[1].replace("${{ github.run_attempt }}", str(attempt)), expired=False, id=attempt)
                         for attempt in (1, 2)]
         legacy = dict(name="production-2", expired=False, id=81)
         self.assertNotEqual(retry["name"], legacy["name"])  # The installed legacy worker matches this exact name.
         self.assertEqual(select_artifact([legacy, first, retry], 2), retry)
         self.assertIsNone(select_artifact([legacy, first, dict(retry, expired=True)], 2))
+        # O pacote do staging existe antes da aprovação: a produção não pode aceitá-lo.
+        self.assertIsNone(select_artifact([dict(retry, name=names[0].replace("${{ github.run_attempt }}", "2"))], 2))
+
+    def test_production_waits_for_staging_and_receives_the_same_package(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml").read_text(encoding="utf8")
+        staging, production = re.split(r"^  deploy:$", workflow.split("\n  staging:\n")[1], flags=re.MULTILINE)
+        self.assertIn("name: staging\n", staging)
+        self.assertIn("ERP_SITE: staging", staging)
+        self.assertIn("needs: [merged-release, staging]", production)
+        self.assertIn("environment: production", production)
+        self.assertIn("artifact-ids: '${{ needs.staging.outputs.artifact }}'", production)
+        self.assertNotIn("build_bundle", production)
+        # A conferência do staging vem antes de existir um pacote que o servidor de produção aceite.
+        self.assertLess(production.index("ERP_STAGED_PROOF"), production.index(SITES["production"].package))
 
 
 if __name__ == "__main__":

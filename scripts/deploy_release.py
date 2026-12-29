@@ -12,12 +12,43 @@ import tarfile
 import tempfile
 import time
 from http.client import HTTPException
+from typing import NamedTuple
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-ORIGIN = "https://mundoeduk.lufan.com.br"
-ISSUER = ORIGIN + "/auth/realms/industrial"
 INDEX = "index.html"
+
+
+class Site(NamedTuple):
+    """One installation of the ERP: public address, loopback services, private folders and Actions package."""
+    origin: str
+    api: str
+    auth: str
+    folder: str
+    package: str
+
+    @property
+    def issuer(self):
+        return self.origin + "/auth/realms/industrial"
+
+    @property
+    def config(self):
+        return Path.home() / ".config" / self.folder
+
+    @property
+    def store(self):
+        return Path.home() / ".local/share" / self.folder
+
+
+SITES = {
+    "production": Site("https://mundoeduk.lufan.com.br", "http://127.0.0.1:38080", "http://127.0.0.1:38081/auth",
+                       "erp-industrial", "production-directory-v1"),
+    "staging": Site("https://staging.mundoeduk.lufan.com.br", "http://127.0.0.1:38180", "http://127.0.0.1:38181/auth",
+                    "erp-industrial-staging", "staging-directory-v1"),
+}
+# The host units and the workflow name the site. Without a name it is production, as the installed units expect.
+SITE = SITES[os.environ.get("ERP_SITE", "production")]
+ORIGIN, ISSUER, CONFIG, STORE = SITE.origin, SITE.issuer, SITE.config, SITE.store
 
 
 def unpack_release(bundle, destination):
@@ -146,8 +177,8 @@ def wait_ready(web, expected_index=None, require_directory=True):
     deadline = time.monotonic() + 120
     while True:
         try:
-            validate_readiness(fetch("http://127.0.0.1:38080/api/ready"), require_directory)
-            discovery = "http://127.0.0.1:38081/auth/realms/industrial/.well-known/openid-configuration"
+            validate_readiness(fetch(SITE.api + "/api/ready"), require_directory)
+            discovery = SITE.auth + "/realms/industrial/.well-known/openid-configuration"
             if json.loads(fetch(discovery))["issuer"] != ISSUER:
                 raise ValueError("Unexpected public OIDC issuer.")
             if expected_index is not None and (web / INDEX).read_bytes() != expected_index:
@@ -265,9 +296,8 @@ if __name__ == "__main__":
     parser.add_argument("sha")
     parser.add_argument("run_number", type=int)
     args = parser.parse_args()
-    store = Path.home() / ".local/share/erp-industrial"
-    store.mkdir(mode=0o700, parents=True, exist_ok=True)
-    config = json.loads((Path.home() / ".config/erp-industrial/deploy.json").read_text(encoding="utf8"))
-    with (store / "deploy.lock").open("a") as lock:
+    STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    config = json.loads((CONFIG / "deploy.json").read_text(encoding="utf8"))
+    with (STORE / "deploy.lock").open("a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        promote(args.sha, args.run_number, Path(__file__).resolve().with_name("release.tar.gz"), config, store)
+        promote(args.sha, args.run_number, Path(__file__).resolve().with_name("release.tar.gz"), config, STORE)

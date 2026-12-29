@@ -8,7 +8,7 @@ A transferência do PostgreSQL para o MariaDB foi feita em 26/11/2026 e está re
 
 ## Deploys seguintes pelo GitHub Actions
 
-O job **Deploy ERP** recebe os mesmos artefatos usados pela verificação do SHA integrado. A execução de `push` na `master` aguarda **Verificação final** e confirma pela API do GitHub qual PR introduziu o commit antes de acessar o ambiente `production`. Os deploys usam uma fila compartilhada. Uma execução antiga que termine depois de uma publicação mais recente não deve substituir a versão em uso. [Workflow](../.github/workflows/verify.yml)
+Cada merge vai primeiro para o [staging](#staging) e só segue para a produção com a aprovação ([ADR 0037](adr/0037-staging-antes-da-producao.md)). O job **Deploy ERP** recebe o mesmo pacote que o staging testou, montado com os artefatos da verificação do SHA integrado. A execução de `push` na `master` aguarda **Verificação final** e confirma pela API do GitHub qual PR introduziu o commit antes de acessar o ambiente `production`. Os deploys usam uma fila compartilhada. Uma execução antiga que termine depois de uma publicação mais recente não deve substituir a versão em uso. [Workflow](../.github/workflows/verify.yml)
 
 O servidor consulta o workflow por HTTPS com um token fine-grained limitado a este repositório e à permissão Actions de leitura. Guarde-o em `~/.config/erp-industrial/actions-token` com modo 600 e renove-o antes do vencimento. Instale `scripts/pull_release.py` e `scripts/deploy_release.py` em `~/.local/lib/erp-industrial/`; o deploy não troca essas cópias, e cada mudança neles pede nova instalação. A consulta lê as 10 execuções mais recentes do master e confere o estado de cada uma, sem o filtro `status` do GitHub, que em 16/12/2026 deixou de fora um deploy em andamento. Copie as unidades `infra/erp-pull-release.{service,timer}` para `~/.config/systemd/user/`, execute `systemctl --user daemon-reload` e `systemctl --user enable --now erp-pull-release.timer`.
 
@@ -25,6 +25,30 @@ Na conta SSH, instale `~/.config/erp-industrial/deploy.json` com os caminhos abs
 O pacote da API é a distribuição do `installDist` (`erp/app/build/distributions/*.tar`): o `bin/erp-industrial` e, em `lib/`, o `erp-industrial.jar`, um `erp-<módulo>.jar` por módulo do Gradle e as bibliotecas de terceiros ([ADR 0012](adr/0012-modulos-por-contexto.md)). O servidor confere o SHA-256 do arquivo baixado, ativa a distribuição e publica em `/erp-release.json` só uma prova HMAC-SHA256 do SHA, da execução, da tentativa e do ID do artefato. O site não expõe a versão. O job, com a mesma chave no segredo `ERP_RELEASE_PROOF_KEY` do ambiente **production**, calcula a prova esperada e a compara e verifica a API, o emissor e os arquivos públicos da interface. A conta precisa de Python 3 no servidor, de acesso de escrita às distribuições e ao document root, e de permissão para reiniciar a própria API. Confira o resultado em **Actions → Verificação do ERP → Deploy ERP** e no histórico do ambiente **production**. [Prontidão da API](https://mundoeduk.lufan.com.br/api/ready) · [Emissor OIDC](https://mundoeduk.lufan.com.br/auth/realms/industrial/.well-known/openid-configuration)
 
 Se alguma verificação pública falhar, o instalador restaura a API e o índice anterior da interface. As migrações SQL já aplicadas continuam no MariaDB. Antes de integrar uma alteração de esquema, verifique no ensaio que a versão anterior da API ainda consegue usar o esquema atualizado.
+
+### Staging
+
+[staging.mundoeduk.lufan.com.br](https://staging.mundoeduk.lufan.com.br/) fica na mesma hospedagem, com tudo separado da produção:
+
+| | Produção | Staging |
+|---|---|---|
+| Pasta pública | `~/public_html` | `~/public_html/staging` |
+| API | `erp-api`, porta 38080 | `erp-api-staging`, porta 38180 |
+| Keycloak | `erp-keycloak`, porta 38081 | `erp-keycloak-staging`, porta 38181 |
+| Bancos | ERP e `mundoluf_kcprod` | `mundoluf_stg` e `mundoluf_kcstg` |
+| Configuração | `~/.config/erp-industrial` e `~/erp-runtime/config` | `~/.config/erp-industrial-staging` |
+| Versões ativadas | `~/.local/share/erp-industrial` | `~/.local/share/erp-industrial-staging` |
+| Pacote no Actions | `production-directory-v1-<tentativa>` | `staging-directory-v1-<tentativa>` |
+
+**Do merge à produção.**
+
+1. O merge termina a verificação, e o job **Deploy staging** publica a versão sozinho. Ele confere a prontidão, o emissor e os arquivos públicos.
+2. A validação acontece no endereço do staging, com login e dados de lá. Prints e respostas ficam fora do GitHub, porque o repositório é público e os dados são os do cliente.
+3. O dono aprova o **Deploy ERP** na mesma execução. O job confirma que o staging ainda tem aquela versão e entrega o mesmo pacote à produção.
+
+Se houver mais de uma execução esperando, aprove só a mais recente e cancele as outras: a anterior falha, porque o staging já tem a versão seguinte. Se o **Deploy staging** falhar, a produção não é oferecida; corrija e use **Re-run failed jobs**. Para uma emergência com o staging fora do ar, resta o deploy manual (`deploy_release.py <sha> <execução>`).
+
+**Instalação.** Os arquivos do servidor estão em [`infra/staging`](../infra/staging): o `.htaccess` da pasta pública e as unidades do systemd, instaladas em `~/.config/systemd/user/`. Os scripts são os mesmos da produção, em `~/.local/lib/erp-industrial/`; a variável `ERP_SITE=staging` da unidade escolhe endereço, portas e pastas. `actions-token` é um link para o da produção, renovado num lugar só. A chave do recibo é própria e fica no segredo `ERP_RELEASE_PROOF_KEY` do ambiente **staging**. O cliente do diretório se configura com `python3 configure_directory.py --kcadm CAMINHO --server http://127.0.0.1:38181/auth`, que grava na pasta do staging.
 
 ### Contas do banco e trilha de auditoria
 
@@ -191,7 +215,7 @@ Entre por um link direto de uma tela e use o "Sair". Se a interface precisar vol
 
 ### Conferência antes de ativar uma distribuição
 
-O workflow entrega o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
+O workflow entrega à produção o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
 
 Antes da ativação, instale `deploy_release.py`, `pull_release.py`, `check_directory.py`, `rotate_secrets.py`, `configure_directory.py`, `onboard_tenant.py`, `offboard_tenant.py` e `infra/realm-template.json` em `~/.local/lib/erp-industrial/`. A troca periódica dos segredos está em [rotacao-de-segredos.md](rotacao-de-segredos.md). Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão exige `ready: true` em `/api/ready`, que só fica verdadeiro com as migrações aplicadas e o diretório configurado nas variáveis carregadas na própria JVM. A rota pública não detalha o estado; quem está autenticado vê migrações e diretório em `/api/ready/detail`. O verificador deve receber os mesmos valores carregados pela API.
 
