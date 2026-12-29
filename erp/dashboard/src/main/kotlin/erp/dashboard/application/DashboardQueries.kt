@@ -13,6 +13,8 @@ import erp.dashboard.domain.visibleKinds
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
 import erp.planning.api.AssemblyOption
+import erp.planning.api.FortnightView
+import erp.planning.api.PlanningFortnight
 import erp.planning.api.PlanningQueries
 import erp.production.api.ProductionOrders
 import erp.production.api.StageLocator
@@ -222,7 +224,11 @@ class CurrentSituation(
     private val orders: ProductionOrders,
     private val clock: Clock,
     private val gate: ReportGate,
+    private val fortnights: PlanningFortnight,
 ) {
+    /** A quinzena do Planejamento: a transação de leitura dele entra na que o [ReportGate] abre. */
+    fun fortnight(group: GroupId, plant: PlantId): FortnightView = gate.read { fortnights.fortnight(group, plant) }
+
     fun assembly(group: GroupId, plant: PlantId): CurrentRows<AssemblyOption> =
         gate.read { CurrentRows(clock.instant(), planning.assembly(group, plant)) }
 

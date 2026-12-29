@@ -6,6 +6,7 @@ import erp.dashboard.application.CurrentStages
 import erp.dashboard.application.REPORT_SLOTS
 import erp.dashboard.application.ReportGate
 import erp.outsourcing.api.PendingServices
+import erp.planning.api.PlanningFortnight
 import erp.planning.api.PlanningQueries
 import erp.production.api.ProductionOrders
 import erp.production.api.StageLocator
@@ -61,7 +62,7 @@ class ReportGateTest {
         assertEquals(TransactionDefinition.ISOLATION_REPEATABLE_READ, opened.single().isolationLevel)
     }
 
-    /** A situação atual também espera vaga: com as três ocupadas, nenhuma das quatro leituras chega a uma porta. */
+    /** A situação atual também espera vaga: com as três ocupadas, nenhuma das cinco leituras chega a uma porta. */
     @Test fun currentReadsWaitForASlot() {
         val gate = ReportGate(transactions, REPORT_SLOTS, 0)
         AnnotationConfigApplicationContext().use { context ->
@@ -80,6 +81,7 @@ class ReportGateTest {
                         assertThrows<DomainError.Unavailable> { situation.assembly(GroupId("g"), plant) }
                         assertThrows<DomainError.Unavailable> { situation.outsourcing(plant) }
                         assertThrows<DomainError.Unavailable> { situation.stockAlerts(plant) }
+                        assertThrows<DomainError.Unavailable> { situation.fortnight(GroupId("g"), plant) }
                     }
                 }
             }
@@ -91,6 +93,7 @@ class ReportGateTest {
         StageLocator::class.java,
         StageTotals::class.java,
         PlanningQueries::class.java,
+        PlanningFortnight::class.java,
         PendingServices::class.java,
         NegativeStock::class.java,
         ProductionOrders::class.java,

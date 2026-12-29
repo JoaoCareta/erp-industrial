@@ -6406,6 +6406,9 @@
           },
           "409": {
             "description": "Conflito de saldo, chave ou revisão"
+          },
+          "503": {
+            "description": "Painel ocupado; tente de novo em instantes"
           }
         }
       }
@@ -6775,6 +6778,9 @@
           },
           "403": {
             "description": "Sem concessão gerencial ou acesso à origem nesta fábrica"
+          },
+          "503": {
+            "description": "Painel ocupado; tente de novo em instantes"
           }
         }
       }
@@ -7915,6 +7921,9 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
+          },
+          "503": {
+            "description": "Painel ocupado; tente de novo em instantes"
           }
         }
       }

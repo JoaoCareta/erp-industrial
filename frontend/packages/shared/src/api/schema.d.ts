@@ -8862,6 +8862,13 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Painel ocupado; tente de novo em instantes */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         put?: never;
@@ -9803,6 +9810,13 @@ export interface paths {
                 };
                 /** @description Sem concessão gerencial ou acesso à origem nesta fábrica */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Painel ocupado; tente de novo em instantes */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11002,6 +11016,13 @@ export interface paths {
                 };
                 /** @description Sem concessão na fábrica */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Painel ocupado; tente de novo em instantes */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
