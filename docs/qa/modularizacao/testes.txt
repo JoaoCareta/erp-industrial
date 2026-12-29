@@ -20,6 +20,7 @@ architecture|erp.BoundariesTest#moneyTravelsTypedInContracts
 architecture|erp.BoundariesTest#noNotNullAssertion
 architecture|erp.BoundariesTest#noQueryInALoop
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
+architecture|erp.BoundariesTest#panelReadsWaitForASlot
 architecture|erp.BoundariesTest#plantTravelsAsPlantId
 architecture|erp.BoundariesTest#refusalsAreBornInTheDomain
 architecture|erp.BoundariesTest#routesReceiveEnumKeysAsText
@@ -72,6 +73,7 @@ architecture|erp.harness.HarnessSelfTest#noQueryInALoopInTheRepository
 architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
+architecture|erp.harness.HarnessSelfTest#panelReadsWaitForASlot
 architecture|erp.harness.HarnessSelfTest#plantTravelsAsPlantId
 architecture|erp.harness.HarnessSelfTest#platformNeverDependsOnErp
 architecture|erp.harness.HarnessSelfTest#racesCallTheirRoutes

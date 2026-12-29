@@ -7964,6 +7964,9 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
+          },
+          "503": {
+            "description": "Painel ocupado; tente de novo em instantes"
           }
         }
       }
@@ -8013,6 +8016,9 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
+          },
+          "503": {
+            "description": "Painel ocupado; tente de novo em instantes"
           }
         }
       }
@@ -8062,6 +8068,9 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
+          },
+          "503": {
+            "description": "Painel ocupado; tente de novo em instantes"
           }
         }
       }
@@ -8111,6 +8120,9 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
+          },
+          "503": {
+            "description": "Painel ocupado; tente de novo em instantes"
           }
         }
       }

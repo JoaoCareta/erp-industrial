@@ -7,6 +7,7 @@ import erp.PermissionKeysTest
 import erp.TableOwnershipTest
 import erp.access.application.AdministrationFixture
 import erp.costs.api.CycleBackFixture
+import erp.dashboard.application.UngatedPanelFixture
 import erp.stock.adapters.persistence.JdbcLoopFixture
 import erp.stock.application.CycleFixture
 import erp.stock.application.JdbcFixture
@@ -76,6 +77,9 @@ class HarnessSelfTest {
 
     @Test fun routesReceiveEnumKeysAsText() =
         assertCites("RouteFixture", BoundariesTest.routesReceiveEnumKeysAsText(classes(RouteFixture::class.java)))
+
+    @Test fun panelReadsWaitForASlot() =
+        assertCites("UngatedPanelFixture", BoundariesTest.panelReadsWaitForASlot(classes(UngatedPanelFixture::class.java)))
 
     @Test fun administrationCommandsCloseThroughTheGate() = assertCites(
         "UngatedAdministrationService",

@@ -24,6 +24,7 @@ import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
 import erp.access.domain.PermissionCatalog
+import erp.dashboard.application.ReportGate
 import erp.harness.KotlinText
 import erp.harness.LoopCalls
 import erp.harness.RepoFiles
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.annotation.AnnotatedElementUtils
+import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -86,6 +88,10 @@ class BoundariesTest {
 
     @Test fun routesReceiveEnumKeysAsText() {
         assertEquals(emptyList<String>(), routesReceiveEnumKeysAsText(classes))
+    }
+
+    @Test fun panelReadsWaitForASlot() {
+        assertEquals(emptyList<String>(), panelReadsWaitForASlot(classes))
     }
 
     @Test fun administrationCommandsCloseThroughTheGate() {
@@ -238,6 +244,14 @@ class BoundariesTest {
         fun routesReceiveEnumKeysAsText(classes: JavaClasses): List<String> =
             classes.filter { it.isAnnotatedWith(RestController::class.java) }.flatMap { it.methods }
                 .filter { method -> method.rawParameterTypes.any { it.isEnum } }.map { it.fullName }
+
+        /** O serviço do Painel que lê outro contexto passa pelo [ReportGate]: fora dele, a leitura toma conexão sem vaga. */
+        fun panelReadsWaitForASlot(classes: JavaClasses): List<String> = classes
+            .filter { it.packageName == "erp.dashboard.application" && it.isAnnotatedWith(Service::class.java) }
+            .filter { service ->
+                val targets = service.directDependenciesFromSelf.map { it.targetClass }
+                targets.any { it.context() !in setOf(null, "dashboard") } && targets.none { it.isEquivalentTo(ReportGate::class.java) }
+            }.map { it.simpleName }
 
         /**
          * Todo comando da administração termina em `AdministrationGate.done`, que audita a ação e publica o fato juntos:
