@@ -38,6 +38,8 @@ if [[ ! -e $kept ]]; then
     to "$staging" -N --raw -e "select concat('update tenant set finance_url=', quote(finance_url), ' where group_id=', quote(group_id), ';') from tenant where finance_url is not null" > "$kept.new"
   fi
   mv "$kept.new" "$kept"
+else
+  echo "Usando o endereço do Financeiro guardado em $(date -r "$kept" '+%d/%m/%Y %H:%M'), e não o do banco." >&2
 fi
 
 systemctl --user stop erp-api-staging
