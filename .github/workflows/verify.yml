@@ -319,6 +319,7 @@ jobs:
       - run: python scripts/test_configure_directory.py
       - run: python scripts/test_public_release.py
       - run: python scripts/test_pull_release.py
+      - run: python scripts/test_staging_login.py
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: upgrade-evidence, path: reports}
       - run: python scripts/acceptance.py
