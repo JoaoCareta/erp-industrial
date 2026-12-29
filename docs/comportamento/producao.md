@@ -164,7 +164,7 @@ Todos os fatos implementam `PlantEvent`; os da Produção moram em `erp.producti
 |---|---|---|---|
 | `OrderCreated(plant, orderId)` | Primeira criação da OS (repetição não publica) | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
 | `OrderReleased(plant, orderId)` | Liberação com reserva | `PlantChangeRelay` | `ProductionOrderTest#stageLossLeavesTheStepAndAppearsInTheReportHistory()`; `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()`; `dashboard-live.spec.ts › a reserva e a entrada em outro posto atualizam os materiais no painel aberto` |
-| `OrderClosed(plant, orderId)` | Encerramento efetivo (repetição com o mesmo motivo não publica) | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
+| `OrderClosed(plant, orderId)` | Encerramento efetivo (repetição com os mesmos dados não publica) | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
 | `StageReported(plant, orderId, pieceIndex, stepIndex, quantity, lost)` | Apontamento novo | `PlantChangeRelay` | `ProductionOrderTest#stageLossLeavesTheStepAndAppearsInTheReportHistory()` |
 | `StageReportReversed(plant, orderId, reportId)` | Estorno novo de um apontamento (repetição não publica) | `PlantChangeRelay` | `ProductionOrderTest#reversalReturnsConsumptionToTheReserveThenTheFree()` |
 | `StageStarted(plant, orderId, pieceIndex, stepIndex)` | Início novo de uma etapa no Kanban (a repetição da chave e o segundo início da pessoa na etapa não publicam) | `PlantChangeRelay` | `ProductionOrderTest#aStartedStageShowsOnTheBoardAndOnlyItsOwnerCancelsIt()` |
