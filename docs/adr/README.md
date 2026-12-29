@@ -40,6 +40,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0034](0034-keycloak-26-8-tema-v2-e-retorno-fixo.md) | Keycloak 26.8 com o tema sobre o `keycloak.v2`, o endereço de retorno exato e "Esqueceu sua senha?" só em versão com a correção do link |
 | [0035](0035-subproduto-vira-produto-intermediario.md) | Subproduto passa a se chamar produto intermediário, da tela ao banco; as versões publicadas não são reescritas |
 | [0036](0036-reset-das-migracoes.md) | Segunda consolidação das migrações em V1–V3 por módulo; o banco antigo é apagado depois da validação |
+| [0037](0037-staging-antes-da-producao.md) | Todo merge vai primeiro para o staging; a produção espera a aprovação, confere que o staging ainda tem a versão e recebe o mesmo pacote |
 
 ## Formato
 

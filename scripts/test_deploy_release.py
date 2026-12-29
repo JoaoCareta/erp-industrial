@@ -4,6 +4,8 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -12,7 +14,7 @@ from threading import Thread
 from urllib.parse import parse_qs
 from unittest.mock import patch
 
-from deploy_release import ISSUER, promote, publish_assets, release_proof, unpack_release, wait_ready
+from deploy_release import ISSUER, SITES, promote, publish_assets, release_proof, unpack_release, wait_ready
 
 
 class ReleaseBundleTest(unittest.TestCase):
@@ -72,8 +74,11 @@ class ReleaseBundleTest(unittest.TestCase):
             self.active = self.link.resolve
         self.key = self.root / "release-proof-key"
         self.key.write_text("k" * 64 + "\n")
-        self.config = {"api_lib": str(self.link), "web_root": str(web), "restart_api": ["restart-api-only"],
-                       "directory_check": ["directory-check"], "release_proof_key": str(self.key)}
+        for name, path in (("WEB", web), ("PROOF_KEY", self.key)):
+            replacement = patch("deploy_release." + name, path)
+            replacement.start()
+            self.addCleanup(replacement.stop)
+        self.config = {"api_lib": str(self.link), "restart_api": ["restart-api-only"], "directory_check": ["directory-check"]}
         self.store = self.root / "state"
         self.store.mkdir()
         self.archive({"web/index.html": b"new index", "web/assets/current-abcd.js": b"new bundle",
@@ -280,6 +285,32 @@ class ReleaseBundleTest(unittest.TestCase):
         restart.assert_not_called()
         self.assertEqual(self.active(), previous)
         self.assertFalse((web / "erp-release.json").exists())
+
+
+class SiteTest(unittest.TestCase):
+    def chosen(self, **variables):
+        """O ambiente é lido na carga do módulo: cada caso roda num processo próprio, como no servidor e no Actions."""
+        code = "import deploy_release as d; print(d.ORIGIN, d.ISSUER, d.STORE.name, d.CONFIG.name)"
+        environment = {name: value for name, value in os.environ.items() if name != "ERP_SITE"}
+        return subprocess.run([sys.executable, "-c", code], cwd=str(Path(__file__).parent), env=dict(environment, **variables),
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+
+    def test_staging_shares_no_address_folder_or_package_with_production(self):
+        production, staging = SITES["production"], SITES["staging"]
+        self.assertEqual([], [name for name in production._fields if getattr(production, name) == getattr(staging, name)])
+
+    def test_each_site_publishes_in_its_own_public_folder(self):
+        self.assertEqual({"production": Path.home() / "public_html", "staging": Path.home() / "public_html/staging"},
+                         {name: site.web for name, site in SITES.items()})
+
+    def test_the_environment_variable_picks_the_site_and_production_is_the_default(self):
+        self.assertEqual(self.chosen().stdout.split(), [
+            "https://mundoeduk.lufan.com.br", "https://mundoeduk.lufan.com.br/auth/realms/industrial",
+            "erp-industrial", "erp-industrial"])
+        self.assertEqual(self.chosen(ERP_SITE="staging").stdout.split(), [
+            "https://staging.mundoeduk.lufan.com.br", "https://staging.mundoeduk.lufan.com.br/auth/realms/industrial",
+            "erp-industrial-staging", "erp-industrial-staging"])
+        self.assertNotEqual(self.chosen(ERP_SITE="stagin").returncode, 0)
 
 
 class DirectoryCheckTest(unittest.TestCase):

@@ -14,6 +14,8 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
+from deploy_release import SITE, SITES
+
 CLIENT = "erp-directory"
 REPLACE_WAITS = (0.05, 0.2, 1)
 # Do Keycloak 26.8.2 em diante, a Admin API recusa com 401 o token de conta de serviço sem este escopo.
@@ -21,8 +23,7 @@ ADMIN_SCOPE = "kc-admin-api"
 # CVE-2026-18963: antes destas versões, "Esqueceu sua senha?" deixa trocar a senha de outra pessoa sem o link do e-mail.
 RESET_LINK_FIXED = (26, 7, 2)
 RESET_LINK_FIXED_IN_LINE = {(26, 4): 15, (26, 6): 6}
-PRODUCTION_BASE = "http://127.0.0.1:38081/auth"
-PRODUCTION_ISSUER = "https://mundoeduk.lufan.com.br/auth/realms/industrial"
+HOSTED = {site.auth: site for site in SITES.values()}
 HEADER = "# Managed by configure_directory.py\n"
 SETTINGS = {
     "clientId": CLIENT, "protocol": "openid-connect", "clientAuthenticatorType": "client-secret",
@@ -130,10 +131,10 @@ def endpoints(server, realm):
             or url.password is not None or url.query or url.fragment or url.path not in ("", "/auth")
             or not re.fullmatch(r"[a-zA-Z0-9_-]+", realm)):
         raise SetupError("Use uma base de loopback com porta explícita e o nome do realm de destino.")
-    if realm == "master" or (server == PRODUCTION_BASE and realm != "industrial"):
+    if realm == "master" or (server in HOSTED and realm != "industrial"):
         raise SetupError("A administração do ERP pertence ao realm industrial da hospedagem.")
-    if server == PRODUCTION_BASE:
-        return PRODUCTION_ISSUER
+    if server in HOSTED:
+        return HOSTED[server].issuer
     return server + "/realms/" + realm
 
 
@@ -443,22 +444,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kcadm", required=True, help="Executável kcadm.sh do Keycloak")
     parser.add_argument("--config", type=Path, help="Configuração de uma sessão kcadm já autenticada")
-    parser.add_argument("--server", default=PRODUCTION_BASE, help="Base de loopback do Keycloak vista pela API e pelo kcadm")
+    parser.add_argument("--server", default=SITE.auth, help="Base de loopback do Keycloak vista pela API e pelo kcadm")
     parser.add_argument("--realm", default="industrial")
-    parser.add_argument("--smtp-file", type=Path, help="Arquivo privado com a caixa que envia o link de \"Esqueceu sua senha?\"")
+    parser.add_argument("--smtp", action="store_true", help="Ligar o \"Esqueceu sua senha?\" com a caixa do smtp.env, ao lado do directory.env")
     parser.add_argument("--enable-admin-login-edit", action="store_true", help="Habilitar a edição administrativa no realm preservando a restrição do titular")
     args = parser.parse_args()
     try:
         server = args.server.rstrip("/")
         issuer = endpoints(server, args.realm)
-        folder = Path.home() / ".config" / "erp-industrial"
+        folder = HOSTED.get(server, SITE).config  # The server decides: a staging secret never lands in the production folder.
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         mode = folder.lstat()
         if not stat.S_ISDIR(mode.st_mode) or mode.st_uid != os.geteuid() or mode.st_mode & 0o022:
             raise SetupError("Diretório de configuração público para escrita ou de outro usuário.")
         smtp = None
-        if args.smtp_file:
-            text = private_file(args.smtp_file)
+        if args.smtp:
+            text = private_file(folder / "smtp.env")
             if text is None:
                 raise SetupError("Arquivo de e-mail não encontrado.")
             smtp = smtp_settings(text)

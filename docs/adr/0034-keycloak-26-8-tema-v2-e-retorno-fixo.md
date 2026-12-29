@@ -9,7 +9,7 @@ O projeto subia o Keycloak 26.6.1. Versões anteriores à 26.7.2 (ou 26.6.6 e 26
 ## Decisão
 
 - **Versão.** `compose.yaml` usa a 26.8.4, presa por digest.
-- **Trava no configurador.** `configure_directory.py --smtp-file` lê a versão do servidor antes de gravar qualquer coisa e para se ela não tiver a correção (`require_reset_link_fix`). Versão que o servidor não mostra conta como sem correção.
+- **Trava no configurador.** `configure_directory.py --smtp` lê a versão do servidor antes de gravar qualquer coisa e para se ela não tiver a correção (`require_reset_link_fix`). Versão que o servidor não mostra conta como sem correção.
 - **Escopo da Admin API.** Os dois realms do repositório (`infra/realm.json` e `infra/realm-template.json`) dão `kc-admin-api` ao `erp-directory`. O configurador acrescenta o que faltar num realm existente (`ensure_admin_scope`) e não faz nada num servidor que ainda não tem o escopo.
 - **Tema.** `estacao` parte do `keycloak.v2`, só com CSS e imagens: nenhum modelo de página copiado. É sempre escuro, qualquer que seja o tema do sistema. O botão principal é amarelo em todas as telas, também em "Enviar" e "Sair", que eram azuis.
 - **Retorno.** Os realms novos aceitam só `https://endereço/`, no login e no "Sair". A tela que volta sempre para a raiz está no [0033](0033-o-login-volta-sempre-para-a-raiz.md) e precisa estar no ar antes de o realm existente mudar.

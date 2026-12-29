@@ -1,0 +1,17 @@
+[Unit]
+Description=API do ERP no staging
+
+[Service]
+WorkingDirectory=%h/erp-staging
+UMask=0077
+EnvironmentFile=%h/.config/erp-industrial-staging/api.env
+EnvironmentFile=%h/.config/erp-industrial-staging/db.env
+EnvironmentFile=%h/.config/erp-industrial-staging/directory.env
+ExecStart=%h/erp-runtime/java/bin/java -Xms64m -Xmx384m -cp %h/erp-staging/app/lib/* erp.ApplicationKt
+Restart=on-failure
+RestartSec=5
+StandardOutput=file:%h/erp-staging/log/api.log
+StandardError=inherit
+
+[Install]
+WantedBy=default.target

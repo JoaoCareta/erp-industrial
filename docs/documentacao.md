@@ -324,6 +324,8 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Actions: artefatos - <https://docs.github.com/en/actions/tutorials/store-and-share-data> · `texto:upload-artifact` `texto:download-artifact`
 - Actions: cache de dependências - <https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching> · `texto:cache: `
 - Actions: ambiente com aprovação - <https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments> · `texto:environment: `
+- Actions: saídas entre jobs - <https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/pass-job-outputs> · `texto:outputs:` `texto:GITHUB_OUTPUT`
+- Actions: reexecução de jobs - <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs> · `texto:github.run_attempt`
 - Actions: OIDC (id-token) - <https://docs.github.com/en/actions/reference/security/oidc> · `texto:id-token:`
 - Sonar: ação de análise - <https://github.com/SonarSource/sonarqube-scan-action> · `texto:SonarSource/sonarqube-scan-action`
 - Sonar: ação de autenticação por OIDC - <https://github.com/SonarSource/sonarqube-auth-action> · `texto:SonarSource/sonarqube-auth-action`
@@ -331,6 +333,8 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - GitHub REST: versão da API - <https://docs.github.com/en/rest/about-the-rest-api/api-versions> · `texto:X-GitHub-Api-Version`
 - GitHub GraphQL: PR que introduziu o commit - <https://docs.github.com/en/graphql/reference/commits> · `texto:associatedPullRequests`
 - GitHub CLI: gh api com páginas - <https://cli.github.com/manual/gh_api> · `texto:--slurp` `texto:--paginate`
+- download-artifact: baixar pelo ID - <https://github.com/actions/download-artifact/blob/v8/README.md> · `texto:artifact-ids`
+- Apache: mod_rewrite - <https://httpd.apache.org/docs/2.4/mod/mod_rewrite.html> · `arquivo:infra/staging/htaccess`
 - systemd: serviço oneshot - <https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html> · `texto:Type=oneshot`
 - systemd: timer - <https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html> · `texto:OnStartupSec` `texto:OnUnitInactiveSec` `texto:AccuracySec`
 

@@ -2,8 +2,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 
-from public_release import verify
+from public_release import confirmed, verify
 
 
 class PublicReleaseTest(unittest.TestCase):
@@ -29,6 +30,16 @@ class PublicReleaseTest(unittest.TestCase):
             with self.subTest(readiness=readiness), self.assertRaisesRegex(ValueError, "directory|not ready"):
                 fetch.side_effect = [readiness]
                 verify(Path("."))
+
+    @patch("public_release.time.sleep")
+    @patch("public_release.fetch")
+    def test_only_the_expected_receipt_confirms_and_the_wait_has_an_end(self, fetch, sleep):
+        fetch.side_effect = [URLError("reiniciando"), b"<html>", b'{"proof":"antiga"}', b'{"proof":"esperada"}']
+        self.assertTrue(confirmed("esperada", 60))
+        self.assertEqual(fetch.call_count, 4)
+        fetch.side_effect = None
+        fetch.return_value = b'{"proof":"outra"}'
+        self.assertFalse(confirmed("esperada", 0))
 
 
 if __name__ == "__main__":

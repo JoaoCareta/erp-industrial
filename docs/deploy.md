@@ -8,16 +8,15 @@ A transferência do PostgreSQL para o MariaDB foi feita em 26/11/2026 e está re
 
 ## Deploys seguintes pelo GitHub Actions
 
-O job **Deploy ERP** recebe os mesmos artefatos usados pela verificação do SHA integrado. A execução de `push` na `master` aguarda **Verificação final** e confirma pela API do GitHub qual PR introduziu o commit antes de acessar o ambiente `production`. Os deploys usam uma fila compartilhada. Uma execução antiga que termine depois de uma publicação mais recente não deve substituir a versão em uso. [Workflow](../.github/workflows/verify.yml)
+Cada merge vai primeiro para o [staging](#staging) e só segue para a produção com a aprovação ([ADR 0037](adr/0037-staging-antes-da-producao.md)). O job **Deploy ERP** recebe o mesmo pacote que o staging testou, montado com os artefatos da verificação do SHA integrado. A execução de `push` na `master` aguarda **Verificação final** e confirma pela API do GitHub qual PR introduziu o commit antes de acessar o ambiente `production`. Os deploys usam uma fila compartilhada. Uma execução antiga que termine depois de uma publicação mais recente não deve substituir a versão em uso. [Workflow](../.github/workflows/verify.yml)
 
 O servidor consulta o workflow por HTTPS com um token fine-grained limitado a este repositório e à permissão Actions de leitura. Guarde-o em `~/.config/erp-industrial/actions-token` com modo 600 e renove-o antes do vencimento. Instale `scripts/pull_release.py` e `scripts/deploy_release.py` em `~/.local/lib/erp-industrial/`; o deploy não troca essas cópias, e cada mudança neles pede nova instalação. A consulta lê as 10 execuções mais recentes do master e confere o estado de cada uma, sem o filtro `status` do GitHub, que em 16/12/2026 deixou de fora um deploy em andamento. Copie as unidades `infra/erp-pull-release.{service,timer}` para `~/.config/systemd/user/`, execute `systemctl --user daemon-reload` e `systemctl --user enable --now erp-pull-release.timer`.
 
-Na conta SSH, instale `~/.config/erp-industrial/deploy.json` com os caminhos absolutos identificados no primeiro deploy. `api_lib` é o link de bibliotecas que a API em execução usa. `web_root` é o diretório do domínio que contém o `index.html`. `restart_api` contém o executável e seus argumentos para reiniciar somente a API com a configuração da hospedagem. Se o serviço usa o lançador do Gradle, o comando de reinício deve resolver o alvo de `api_lib` e executar o `../bin/erp-industrial` da mesma distribuição. Assim, a lista de JARs acompanha a versão publicada. O formato abaixo usa marcadores que devem ser substituídos pelos valores reais.
+Na conta SSH, instale `~/.config/erp-industrial/deploy.json` com os caminhos absolutos identificados no primeiro deploy. `api_lib` é o link de bibliotecas que a API em execução usa. `restart_api` contém o executável e seus argumentos para reiniciar somente a API com a configuração da hospedagem. Se o serviço usa o lançador do Gradle, o comando de reinício deve resolver o alvo de `api_lib` e executar o `../bin/erp-industrial` da mesma distribuição. Assim, a lista de JARs acompanha a versão publicada. O formato abaixo usa marcadores que devem ser substituídos pelos valores reais. A pasta pública e a chave do recibo não entram nele: são fixas por ambiente em `SITES`, no `deploy_release.py`, e um `web_root` ou `release_proof_key` de uma instalação antiga é ignorado.
 
 ```json
 {
   "api_lib": "/CAMINHO/DA/API/lib",
-  "web_root": "/DOCUMENT_ROOT/DO/DOMINIO",
   "restart_api": ["/CAMINHO/DO/CONTROLE-DA-API", "restart"]
 }
 ```
@@ -25,6 +24,38 @@ Na conta SSH, instale `~/.config/erp-industrial/deploy.json` com os caminhos abs
 O pacote da API é a distribuição do `installDist` (`erp/app/build/distributions/*.tar`): o `bin/erp-industrial` e, em `lib/`, o `erp-industrial.jar`, um `erp-<módulo>.jar` por módulo do Gradle e as bibliotecas de terceiros ([ADR 0012](adr/0012-modulos-por-contexto.md)). O servidor confere o SHA-256 do arquivo baixado, ativa a distribuição e publica em `/erp-release.json` só uma prova HMAC-SHA256 do SHA, da execução, da tentativa e do ID do artefato. O site não expõe a versão. O job, com a mesma chave no segredo `ERP_RELEASE_PROOF_KEY` do ambiente **production**, calcula a prova esperada e a compara e verifica a API, o emissor e os arquivos públicos da interface. A conta precisa de Python 3 no servidor, de acesso de escrita às distribuições e ao document root, e de permissão para reiniciar a própria API. Confira o resultado em **Actions → Verificação do ERP → Deploy ERP** e no histórico do ambiente **production**. [Prontidão da API](https://mundoeduk.lufan.com.br/api/ready) · [Emissor OIDC](https://mundoeduk.lufan.com.br/auth/realms/industrial/.well-known/openid-configuration)
 
 Se alguma verificação pública falhar, o instalador restaura a API e o índice anterior da interface. As migrações SQL já aplicadas continuam no MariaDB. Antes de integrar uma alteração de esquema, verifique no ensaio que a versão anterior da API ainda consegue usar o esquema atualizado.
+
+### Staging
+
+[staging.mundoeduk.lufan.com.br](https://staging.mundoeduk.lufan.com.br/) fica na mesma hospedagem, com tudo separado da produção:
+
+| | Produção | Staging |
+|---|---|---|
+| Pasta pública | `~/public_html` | `~/public_html/staging` |
+| API | `erp-api`, porta 38080 | `erp-api-staging`, porta 38180 |
+| Keycloak | `erp-keycloak`, porta 38081 | `erp-keycloak-staging`, porta 38181 |
+| Bancos | ERP e `mundoluf_kcprod` | `mundoluf_stg` e `mundoluf_kcstg` |
+| Configuração | `~/.config/erp-industrial` e `~/erp-runtime/config` | `~/.config/erp-industrial-staging` |
+| Versões ativadas | `~/.local/share/erp-industrial` | `~/.local/share/erp-industrial-staging` |
+| Pacote no Actions | `production-directory-v1-<tentativa>` | `staging-directory-v1-<tentativa>` |
+
+**Do merge à produção.**
+
+1. O merge termina a verificação, e o job **Deploy staging** publica a versão sozinho. Ele confere a prontidão, o emissor e os arquivos públicos.
+2. A validação acontece no endereço do staging, com login e dados de lá. Prints e respostas ficam fora do GitHub, porque o repositório é público e os dados são os do cliente.
+3. O dono aprova o **Deploy ERP** na mesma execução. O job confirma que o staging ainda tem aquela versão e entrega o mesmo pacote à produção.
+
+Se houver mais de uma execução esperando, aprove só a mais recente e cancele as outras: a anterior falha, porque o staging já tem a versão seguinte. Se o **Deploy staging** falhar, a produção não é oferecida; corrija e use **Re-run failed jobs**. Para uma emergência com o staging fora do ar, resta o deploy manual (`deploy_release.py <sha> <execução>`).
+
+**Instalação.** Os arquivos do servidor estão em [`infra/staging`](../infra/staging): o `.htaccess` da pasta pública e as unidades do systemd, instaladas em `~/.config/systemd/user/`. Os scripts são os mesmos da produção, numa cópia própria em `~/.local/lib/erp-industrial-staging/`, para uma mudança neles ser testada antes de ir para `~/.local/lib/erp-industrial/`; a variável `ERP_SITE=staging` da unidade escolhe endereço, portas e pastas. `actions-token` é um link para o da produção, renovado num lugar só. A chave do recibo é própria e fica no segredo `ERP_RELEASE_PROOF_KEY` do ambiente **staging**. O cliente do diretório se configura com `python3 configure_directory.py --kcadm CAMINHO --server http://127.0.0.1:38181/auth`, que grava na pasta do staging.
+
+O limite de threads (`nproc`) vale para a conta inteira, produção e staging somados, e os serviços ficam com o que valia quando o gerenciador da conta iniciou. Mudar o limite no CWP não basta. Para aplicá-lo sem root, pela própria conta, com a fábrica parada: `loginctl disable-linger`, encerre todas as sessões SSH, espere a produção sair do ar e entre de novo com `loginctl enable-linger`. Os serviços voltam sozinhos; em 29/12/2026 levou 27 segundos no total e o limite passou de 100 para 1.024. Confira em `Max processes` de `/proc/<PID>/limits`.
+
+**Dados.** `~/.local/lib/erp-industrial-staging/copy-data.sh` refaz o banco do ERP do staging com uma cópia do da produção, que só é lida. Tudo o que foi lançado no staging se perde. A cópia troca o emissor do login em todos os registros e confere a contagem de cada tabela. Ela precisa da mesma versão do ERP nos dois lados, ou de uma mais nova no staging, que migra a cópia ao iniciar.
+
+**Logins.** As senhas da produção não vão para o staging. `python3 staging_login.py <login>`, na mesma pasta, pede uma senha que só vale ali e libera a pessoa, que mantém o acesso da conta copiada. O login dos testes automáticos é `teste.staging`: repita `python3 staging_login.py teste.staging --test-admin` (a senha sai de `~/.config/erp-industrial-staging/test-login`) depois de cada cópia, porque a conta dele não existe na produção.
+
+O nginx da hospedagem entrega direto os arquivos estáticos que existem, sem passar pelo `.htaccess`. Por isso `mundoeduk.lufan.com.br/staging/index.html` abre a página, mas `/staging/`, `/staging/api` e `/staging/auth` respondem 404.
 
 ### Contas do banco e trilha de auditoria
 
@@ -132,7 +163,7 @@ Em 01/12/2026, a página de autorização de produção respondeu `Client not fo
 EnvironmentFile=%h/.config/erp-industrial/directory.env
 ```
 
-**"Esqueceu sua senha?" na tela de login.** O link só aparece depois que o realm consegue enviar e-mail. O dono da hospedagem cria uma caixa de envio (por exemplo `nao-responda@` no provedor do domínio) e grava, ele mesmo, um arquivo privado (`chmod 600`) na conta da API, uma chave por linha:
+**"Esqueceu sua senha?" na tela de login.** O link só aparece depois que o realm consegue enviar e-mail. O dono da hospedagem cria uma caixa de envio (por exemplo `nao-responda@` no provedor do domínio) e grava, ele mesmo, o arquivo privado `~/.config/erp-industrial/smtp.env` (`chmod 600`) na conta da API, uma chave por linha:
 
 ```ini
 host=smtp.hostinger.com
@@ -143,7 +174,7 @@ password=SENHA-DA-CAIXA
 name=ERP Mundo Eduk
 ```
 
-Depois, rode o configurador com `--smtp-file CAMINHO/DO/ARQUIVO`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". Ele para sem gravar nada se a versão do servidor não tiver a correção descrita em [Atualizar o Keycloak](#atualizar-o-keycloak); a sessão da CLI precisa ser do realm `master`, o único que mostra a versão. As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo.
+Depois, rode o configurador com `--smtp`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". Ele para sem gravar nada se a versão do servidor não tiver a correção descrita em [Atualizar o Keycloak](#atualizar-o-keycloak); a sessão da CLI precisa ser do realm `master`, o único que mostra a versão. As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo.
 
 **Segundo fator (OTP) para administradores.** O configurador cria o papel `erp-administrador` e os fluxos `erp-navegador` (login) e `erp-redefinir-senha` ("Esqueceu sua senha?"), e os liga ao realm. Quem tem o papel responde a um código de aplicativo autenticador (Google Authenticator, Microsoft Authenticator, FreeOTP) depois da senha, também ao redefini-la por e-mail. No primeiro login depois de virar administrador, o Keycloak mostra o QR code para cadastrar o aplicativo. Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele. **Desligado em 03/12/2026, depois de um incidente no cliente:** a API não concede o papel a ninguém, e ninguém o recebe à mão. Sem o papel, os fluxos não pedem código. Quem perder o celular pede ao suporte, que confere a identidade da pessoa e apaga a credencial `otp` dela (`kcadm.sh get users/ID/credentials` e `kcadm.sh delete users/ID/credentials/CREDENCIAL`); no login seguinte, o Keycloak pede um novo cadastro. Se um fluxo com esses nomes já existir com outra estrutura, o configurador para e não o altera. O realm de demonstração (`infra/realm.json`) traz o papel, mas não exige OTP, para os testes de ponta a ponta.
 
@@ -191,7 +222,7 @@ Entre por um link direto de uma tela e use o "Sair". Se a interface precisar vol
 
 ### Conferência antes de ativar uma distribuição
 
-O workflow entrega o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
+O workflow entrega à produção o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
 
 Antes da ativação, instale `deploy_release.py`, `pull_release.py`, `check_directory.py`, `rotate_secrets.py`, `configure_directory.py`, `onboard_tenant.py`, `offboard_tenant.py` e `infra/realm-template.json` em `~/.local/lib/erp-industrial/`. A troca periódica dos segredos está em [rotacao-de-segredos.md](rotacao-de-segredos.md). Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão exige `ready: true` em `/api/ready`, que só fica verdadeiro com as migrações aplicadas e o diretório configurado nas variáveis carregadas na própria JVM. A rota pública não detalha o estado; quem está autenticado vê migrações e diretório em `/api/ready/detail`. O verificador deve receber os mesmos valores carregados pela API.
 
@@ -206,7 +237,7 @@ exec python3 "$HOME/.local/lib/erp-industrial/check_directory.py"
 
 ### Chave do recibo de versão
 
-O publicador e o deploy manual (`deploy_release.py <sha> <execução>`) gravam o recibo depois de ativar a versão. Assim, `/erp-release.json` nunca fica com uma versão antiga. Os dois leem a chave do arquivo indicado em `"release_proof_key"` no `deploy.json`, e recusam ativar sem ela. Gere a chave no servidor e envie-a ao GitHub sem exibi-la:
+O publicador e o deploy manual (`deploy_release.py <sha> <execução>`) gravam o recibo depois de ativar a versão. Assim, `/erp-release.json` nunca fica com uma versão antiga. Os dois leem a chave de `~/.config/erp-industrial/release-proof-key`, e recusam ativar sem ela. Gere a chave no servidor e envie-a ao GitHub sem exibi-la:
 
 ```sh
 umask 077
@@ -215,7 +246,7 @@ python3 -c 'import secrets; print(secrets.token_hex(32))' > ~/.config/erp-indust
 ssh erp-servidor 'cat ~/.config/erp-industrial/release-proof-key' | gh secret set ERP_RELEASE_PROOF_KEY --env production
 ```
 
-Acrescente `"release_proof_key": "/home/mundoluf/.config/erp-industrial/release-proof-key"` ao `deploy.json`. Para trocar a chave, repita os dois passos; o próximo deploy usa a nova.
+Para trocar a chave, repita os dois passos; o próximo deploy usa a nova.
 
 Execute esse verificador e confira seu código de saída. Ele valida a autenticação do cliente e o papel necessário para administrar usuários. O aceite funcional em produção usa uma conta exclusiva de teste. Crie a conta com uma permissão de consulta, edite o nome, recarregue a ficha e confira o novo valor. Revogue a permissão, recarregue a ficha e confira que o módulo também desapareceu da sessão do titular.
 
