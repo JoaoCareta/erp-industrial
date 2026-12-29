@@ -128,6 +128,23 @@ class MachineryTest {
         assertFalse(entry.canReverse)
     }
 
+    /** Dizer quem pode estornar não muda o que a linha do histórico mostra. */
+    @Test fun thePermissionToReverseKeepsTheRestOfTheEntry() {
+        val entry = MaintenanceEntry(UUID(0, 3), today, "Laser 1", "corte", "Limpeza", 90, "Feito", reversed = false, actorName = "Ana")
+        val shown = entry.maintainedIn { true }
+        val texts = listOf(shown.machine, shown.sectorId, shown.service, shown.note, shown.actorName)
+        assertEquals(listOf("Laser 1", "corte", "Limpeza", "Feito", "Ana"), texts)
+        assertEquals(90, shown.stoppedMinutes)
+        assertEquals(listOf(false, true), listOf(shown, entry.copy(reversed = true).maintainedIn { true }).map { it.reversed })
+    }
+
+    /** O estorno confere o setor gravado e se já foi estornada; a máquina vai para a auditoria. */
+    @Test fun theRecordedMaintenanceKeepsItsSectorAndMachine() {
+        val recorded = RecordedMaintenance(maintenance(), "corte", "Laser 1", reversed = false)
+        assertEquals(listOf("corte", "Laser 1"), listOf(recorded.sectorId, recorded.machine))
+        assertEquals(listOf(false, true), listOf(recorded, recorded.copy(reversed = true)).map { it.reversed })
+    }
+
     @Test fun theAuditTellsWhichMaintenanceWasReversed() {
         val recorded = RecordedMaintenance(maintenance(day = today.minusDays(1)), "corte", "Laser 1", reversed = false)
         assertEquals("Manutenção de 2026-12-14, 90 min parada", recorded.reversalReason())
