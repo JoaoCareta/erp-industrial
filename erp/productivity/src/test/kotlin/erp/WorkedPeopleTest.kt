@@ -53,6 +53,7 @@ class WorkedPeopleTest {
         val work = days.map { done(first, 130, day = it) } + done(first, 10, 14, days.last())
         val row = rows(*work.toTypedArray(), times = mapOf(cut to minutes("2.50"))).single()
         assertEquals(PersonOutput(530, 14, 4, 133, 1325, 0), row.output)
+        assertEquals(listOf(4L, 133L), listOf(row.output.days.toLong(), row.output.averagePerDay))
     }
 
     /** O dia em que a pessoa passou por dois setores conta uma vez no total dela, e uma em cada setor. */
@@ -72,6 +73,7 @@ class WorkedPeopleTest {
         val work = arrayOf(done(first, 100), done(first, 50, stage = paint), done(first, 7, stage = cut.copy(stepIndex = 2)))
         val row = rows(*work, times = mapOf(cut to minutes("1.50"), paint to Quantity.ZERO)).single()
         assertEquals(PersonOutput(157, 0, 1, 157, 150, 57), row.output)
+        assertEquals(57L, row.output.untimed)
     }
 
     /** Os segundos de cada etapa somam antes de arredondar: 3 × 0,50 min em dois setores são 3 min, e não 2 + 2. */
