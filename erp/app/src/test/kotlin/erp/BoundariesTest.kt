@@ -94,6 +94,10 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), panelReadsWaitForASlot(classes))
     }
 
+    @Test fun panelControllersReadThroughServices() {
+        assertEquals(emptyList<String>(), panelControllersReadThroughServices(classes))
+    }
+
     @Test fun administrationCommandsCloseThroughTheGate() {
         assertEquals(emptyList<String>(), administrationCommandsCloseThroughTheGate(classes))
     }
@@ -252,6 +256,16 @@ class BoundariesTest {
                 val targets = service.directDependenciesFromSelf.map { it.targetClass }
                 targets.any { it.context() !in setOf(null, "dashboard") } && targets.none { it.isEquivalentTo(ReportGate::class.java) }
             }.map { it.simpleName }
+
+        /**
+         * O controller do Painel não chama a porta de outro contexto: quem lê é um serviço, que espera a vaga de leitura
+         * ([panelReadsWaitForASlot]).
+         */
+        fun panelControllersReadThroughServices(classes: JavaClasses): List<String> = classes
+            .filter { it.packageName == "erp.dashboard.adapters.web" && it.isAnnotatedWith(RestController::class.java) }
+            .flatMap { it.methodCallsFromSelf + it.methodReferencesFromSelf }
+            .filter { it.targetOwner.isInterface && it.targetOwner.context() !in setOf(null, "dashboard") }
+            .map { "${it.originOwner.simpleName} chama ${it.targetOwner.simpleName}" }.distinct()
 
         /**
          * Todo comando da administração termina em `AdministrationGate.done`, que audita a ação e publica o fato juntos:

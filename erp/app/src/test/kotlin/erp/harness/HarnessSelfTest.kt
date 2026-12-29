@@ -7,6 +7,7 @@ import erp.PermissionKeysTest
 import erp.TableOwnershipTest
 import erp.access.application.AdministrationFixture
 import erp.costs.api.CycleBackFixture
+import erp.dashboard.adapters.web.DirectReadFixture
 import erp.dashboard.application.UngatedPanelFixture
 import erp.stock.adapters.persistence.JdbcLoopFixture
 import erp.stock.application.CycleFixture
@@ -80,6 +81,11 @@ class HarnessSelfTest {
 
     @Test fun panelReadsWaitForASlot() =
         assertCites("UngatedPanelFixture", BoundariesTest.panelReadsWaitForASlot(classes(UngatedPanelFixture::class.java)))
+
+    @Test fun panelControllersReadThroughServices() = assertCites(
+        "DirectReadFixture chama PlanningFortnight",
+        BoundariesTest.panelControllersReadThroughServices(classes(DirectReadFixture::class.java)),
+    )
 
     @Test fun administrationCommandsCloseThroughTheGate() = assertCites(
         "UngatedAdministrationService",

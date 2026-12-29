@@ -20,6 +20,7 @@ architecture|erp.BoundariesTest#moneyTravelsTypedInContracts
 architecture|erp.BoundariesTest#noNotNullAssertion
 architecture|erp.BoundariesTest#noQueryInALoop
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
+architecture|erp.BoundariesTest#panelControllersReadThroughServices
 architecture|erp.BoundariesTest#panelReadsWaitForASlot
 architecture|erp.BoundariesTest#plantTravelsAsPlantId
 architecture|erp.BoundariesTest#refusalsAreBornInTheDomain
@@ -73,6 +74,7 @@ architecture|erp.harness.HarnessSelfTest#noQueryInALoopInTheRepository
 architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
+architecture|erp.harness.HarnessSelfTest#panelControllersReadThroughServices
 architecture|erp.harness.HarnessSelfTest#panelReadsWaitForASlot
 architecture|erp.harness.HarnessSelfTest#plantTravelsAsPlantId
 architecture|erp.harness.HarnessSelfTest#platformNeverDependsOnErp
@@ -1825,6 +1827,7 @@ ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'stock', material
 ui|tests/shared.test.tsx#rotas na URL > parâmetros inválidos caem na página-base
 ui|tests/shared.test.tsx#toda ação operacional do catálogo do banco tem rótulo
 ui|tests/shared.test.tsx#toda tabela rola na própria caixa e a célula não parte palavra
+ui|tests/shared.test.tsx#voltar à aba dispara o foco e a visibilidade, e relê uma vez só
 ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
