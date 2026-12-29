@@ -81,7 +81,8 @@ class Directory:
 
 def grant(directory, login, subject, password):
     # A importação parcial é o único caminho da API que aceita o `id` do usuário, e o ERP reconhece a pessoa por ele.
-    directory.send("POST", "partialImport", {"ifResourceExists": "SKIP", "users": [
+    # OVERWRITE refaz o usuário sem o histórico de senhas: repetir a senha do teste depois de uma cópia não é recusado.
+    directory.send("POST", "partialImport", {"ifResourceExists": "OVERWRITE", "users": [
         {"id": subject, "username": login, "firstName": login, "enabled": True}]})
     directory.send("PUT", "users/" + subject + "/reset-password", {"type": "password", "value": password, "temporary": False})
 
@@ -106,7 +107,7 @@ def main():
     try:
         grant(Directory(), args.login, subject_of(args.login, args.test_admin), password)
     except HTTPError as error:
-        parser.exit(1, "O Keycloak do staging recusou: %s. Confira a senha: ela não pode ser igual ao login nem a uma das 3 últimas.\n" % error.code)
+        parser.exit(1, "O Keycloak do staging recusou: %s. Confira a senha: ela não pode ser igual ao login.\n" % error.code)
     print("%s já entra em %s com essa senha." % (args.login, STAGING.origin))
 
 

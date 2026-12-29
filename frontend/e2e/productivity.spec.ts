@@ -66,7 +66,10 @@ test("o horário e o apontamento dão a porcentagem, e a manutenção desconta a
   await shift.getByLabel("Saída", { exact: true }).fill("16:00");
   await shift.getByLabel("Intervalo (min)", { exact: true }).fill("60");
   await shift.getByLabel("Início do intervalo", { exact: true }).fill("11:30");
+  // A ficha já mostra "56 h por semana" antes de salvar: sair da tela sem a resposta deixaria a conta sem o horário.
+  const saved = page.waitForResponse((res) => res.request().method() === "POST" && res.url().endsWith("/teams"));
   await button("Salvar equipe").click();
+  expect((await saved).ok()).toBe(true);
   await expect(page.getByText("56 h por semana", { exact: false }).first()).toBeVisible();
 
   await button("Produtividade").click();

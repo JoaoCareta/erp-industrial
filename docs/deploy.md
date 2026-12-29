@@ -67,6 +67,20 @@ Cada registro da auditoria também sai no log `erp.audit` da API, uma linha por 
 
 O administrador vê o histórico em **Pessoas e acessos → Histórico de acessos**: quem fez, o quê, quando, de qual IP e o resultado, só da fábrica dele e dos acessos sem fábrica do próprio grupo, 50 por página. Atrás do Cloudflare, o IP registrado é o da borda até o Apache repassar o IP do visitante (`mod_remoteip`), junto com os ajustes do Cloudflare.
 
+### Backup diário
+
+Todo dia às 3h15 o servidor copia o banco do ERP e o banco do login da produção para `~/erp-runtime/backup`, em `erp-<data>.sql.gz` e `login-<data>.sql.gz`, e guarda 30 dias. Os arquivos estão em [`infra/backup`](../infra/backup): `backup.sh` vai para `~/.local/lib/erp-industrial/` com modo 700, e as unidades `erp-backup`, para `~/.config/systemd/user/`. O staging não tem backup: os dados dele são refeitos com `copy-data.sh`.
+
+- **O banco sai da configuração dos serviços** (`DB_URL` e `KC_DB_URL`): trocar de banco não pede mudança no backup.
+- **A cópia do ERP usa a conta de migração.** A conta do dia a dia não tem o privilégio `TRIGGER`, e o `mariadb-dump` para no primeiro gatilho. Foi o que deixou a produção sem backup de 04/12 a 29/12/2026.
+- **Uma cópia só vale se terminou.** Se uma falha, a outra roda assim mesmo, as anteriores ficam e o serviço termina em `failed`. O motivo fica em `ultimo-erro.log`, na mesma pasta; vazio quer dizer que a última deu certo.
+
+Para rodar na hora: `systemctl --user start erp-backup.service`. Para saber se está em dia: `ls -l ~/erp-runtime/backup`.
+
+**Restauração.** Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e carregue com `zcat erp-<data>.sql.gz | mariadb --binary-mode <banco>`. Os gatilhos e as visões pertencem à conta de migração (`DEFINER`), que precisa existir no servidor de destino. Compare a contagem das tabelas antes de apontar a API para ele. A cópia de 29/12/2026 foi restaurada num MariaDB 11.8.10 descartável: 72 tabelas do ERP e 90 do login com as mesmas contagens da produção, 28 visões sem erro e os 64 gatilhos ativos.
+
+As cópias ficam no mesmo servidor que o banco. Elas cobrem erro de operação e migração ruim, mas não a perda do servidor.
+
 ### Migração que falhou no servidor
 
 O MariaDB confirma cada `alter table` e `create table` na hora em que os executa, e nenhum rollback os desfaz ([commit implícito](https://mariadb.com/docs/server/reference/sql-statements/transactions/sql-statements-that-cause-an-implicit-commit)). Por isso, uma migração que para no meio deixa no banco o que veio antes da linha com erro, e o Flyway a marca como falha no histórico do módulo. A versão nova não sobe, e o instalador devolve a anterior, que funciona com a falha registrada, desde que os comandos já aplicados sejam compatíveis com ela (regra M5 do [ADR 0011](adr/0011-migracoes-por-modulo.md)). Entregar de novo não adianta: o Flyway recusa o módulo até a falha ser retirada. O caminho é o do [Flyway](https://documentation.red-gate.com/flyway/reference/usage/frequently-asked-questions): desfazer à mão, `repair`, corrigir e entregar.

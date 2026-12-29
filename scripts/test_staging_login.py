@@ -43,6 +43,7 @@ class StagingLoginTest(unittest.TestCase):
         directory = SimpleNamespace(send=lambda *args: sent.append(args))
         staging_login.grant(directory, "eder.araujo", "s1", "uma senha longa")
         self.assertEqual("s1", sent[0][2]["users"][0]["id"])
+        self.assertEqual("OVERWRITE", sent[0][2]["ifResourceExists"])
         self.assertEqual("users/s1/reset-password", sent[1][1])
         self.assertNotIn("uma senha longa", json.dumps(sent[0][2]))
 
