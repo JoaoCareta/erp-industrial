@@ -541,6 +541,7 @@ class|erp.access.adapters.persistence.JdbcPlantSectorsKt
 class|erp.access.adapters.persistence.JdbcPlantSectorsKt$parameters$1
 class|erp.access.adapters.persistence.JdbcPoliciesKt
 class|erp.access.adapters.persistence.JdbcPolicyRepository
+class|erp.access.adapters.persistence.JdbcPolicyRepository$administrators$1
 class|erp.access.adapters.persistence.JdbcProfiles
 class|erp.access.adapters.persistence.JdbcProfilesKt
 class|erp.access.adapters.persistence.JdbcTeamSchedules
@@ -1238,6 +1239,7 @@ class|erp.production.application.StoredRecount
 class|erp.production.application.WorkedCorrections
 class|erp.production.application.WorkedFixes
 class|erp.production.domain.AssemblyQueue
+class|erp.production.domain.Closure
 class|erp.production.domain.ClosureCost
 class|erp.production.domain.ClosureEstimate
 class|erp.production.domain.ClosureMaterials
