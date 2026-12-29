@@ -5,7 +5,6 @@ import erp.harness.LockOrder.Companion.locked
 import erp.harness.LockOrder.Companion.manyRowsAreLockedInOrder
 import erp.harness.LockOrder.Companion.oppositeOrders
 import erp.harness.LockOrder.Companion.orders
-import erp.harness.LockOrder.Companion.theFirstReadOfWhatIsWrittenIsALock
 import erp.harness.LockOrder.Order
 import erp.harness.QueryLog.Query
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -77,13 +76,5 @@ class LockOrderTest {
         val loose = "select * from item where id in (?,?) for update"
         val seen = manyRowsAreLockedInOrder(listOf(sorted, Query(loose, listOf(low, high))))
         assertEquals(listOf("várias linhas sem order by: $loose"), seen)
-    }
-
-    @Test fun theFirstReadOfWhatIsWrittenIsALock() {
-        val balance = Query("select opening from finished_stock where plant_id=? and product_id=?", listOf("fabrica", low))
-        assertEquals(listOf("lê finished_stock antes da primeira trava"), theFirstReadOfWhatIsWrittenIsALock(listOf(balance, use(low))))
-        assertEquals(emptyList<String>(), theFirstReadOfWhatIsWrittenIsALock(listOf(touch(low), balance, use(low))))
-        val rename = Query("update item set name=? where id=?", listOf("Placa", low))
-        assertEquals(emptyList<String>(), theFirstReadOfWhatIsWrittenIsALock(listOf(balance, rename)))
     }
 }

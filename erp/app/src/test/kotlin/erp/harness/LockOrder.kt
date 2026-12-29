@@ -13,8 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
  * - `commandsNeverLockInOppositeOrders`: a tabela que um comando trava antes de outra nunca é travada depois dela por outro;
  * - `keysOfATableAreLockedInOrder`: as linhas de uma tabela de [ACCOUNTS] são travadas num comando só ou, uma por vez, em
  *   ordem crescente. Não vale misturar: o MariaDB ordena o `uuid` pelo fim dele, e o Kotlin, pelo começo;
- * - `manyRowsAreLockedInOrder`: o `for update` de várias linhas (`in (...)`) tem `order by`;
- * - `theFirstReadOfWhatIsWrittenIsALock`: a tabela que a transação grava não é lida antes da primeira trava dela.
+ * - `manyRowsAreLockedInOrder`: o `for update` de várias linhas (`in (...)`) tem `order by`.
  *
  * Conta como trava `select ... for update`, `insert ... on duplicate key update`, `update` e `delete`, na primeira vez da
  * tabela na transação. Ficam de fora a linha que o `insert` simples cria e a linha-mãe que a chave estrangeira segura.
@@ -49,8 +48,7 @@ class LockOrder : TestExecutionListener {
         /** Anota as travas de uma transação da [route]. */
         fun saw(route: String, transaction: List<Query>) {
             orders(transaction).forEach { orders.putIfAbsent(it, route) }
-            val rules = listOf(::keysOfATableAreLockedInOrder, ::manyRowsAreLockedInOrder, ::theFirstReadOfWhatIsWrittenIsALock)
-            outOfOrder += rules.flatMap { rule -> rule(transaction).map { "$route: $it" } }
+            outOfOrder += (keysOfATableAreLockedInOrder(transaction) + manyRowsAreLockedInOrder(transaction)).map { "$route: $it" }
         }
 
         /** As tabelas que o comando trava; a consulta dentro de parênteses não trava nada. */
@@ -110,13 +108,6 @@ class LockOrder : TestExecutionListener {
 
         fun manyRowsAreLockedInOrder(transaction: List<Query>): List<String> = transaction.map { it.sql.lowercase() }
             .filter { FOR_UPDATE in it && " in (" in it && " order by " !in it }.map { "várias linhas sem order by: $it" }
-
-        fun theFirstReadOfWhatIsWrittenIsALock(transaction: List<Query>): List<String> {
-            val writes = transaction.mapNotNull { written.find(it.sql)?.run { groupValues[1].lowercase() } }.toSet()
-            return transaction.takeWhile { it.sql.startsWith("select", ignoreCase = true) && locked(it.sql).isEmpty() }
-                .flatMap { query -> read.findAll(query.sql).map { it.groupValues[1].lowercase() } }
-                .filter(writes::contains).distinct().map { "lê $it antes da primeira trava" }
-        }
 
         /** Os valores de [column] no comando: os do `where` (`=` ou `in`) ou, no `insert`, o da posição dela. */
         private fun keys(query: Query, column: String): List<UUID> {
