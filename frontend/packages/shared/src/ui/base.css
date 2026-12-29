@@ -306,6 +306,7 @@ p:has(> output:empty) {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  min-height: var(--control-height);
   font-weight: 600;
   text-decoration: none;
 }

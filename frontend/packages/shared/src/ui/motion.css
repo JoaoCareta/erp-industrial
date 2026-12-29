@@ -89,7 +89,7 @@
       translate var(--motion-control);
   }
 
-  :where(button:enabled:not([draggable="true"]), summary):active {
+  :where(button:enabled:not([draggable="true"]), summary, .station-nav a):active {
     translate: 0 1px;
   }
 

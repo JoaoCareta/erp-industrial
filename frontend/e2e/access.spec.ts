@@ -174,7 +174,7 @@ test("o Financeiro abre em outra aba e a tela aberta continua", async ({ page, c
   await expect(finance).toHaveURL(financeUrl);
   await expect(finance).toHaveTitle("Financeiro de exemplo");
   await finance.close();
-  await expect(menu.getByRole("button", { name: "Compras", current: "page" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Compras", exact: true })).toHaveAttribute("aria-current", "page");
   // No celular, o item fica no menu recolhido, com a altura do toque e sem alargar a página.
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(link).toBeHidden();
