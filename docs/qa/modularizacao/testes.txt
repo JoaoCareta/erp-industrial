@@ -211,6 +211,7 @@ integration|erp.CommandRacesTest#partDraftsRaceWithoutLosingAnEditOrAnInput
 integration|erp.CommandRacesTest#partialChannelChangesThatRaceKeepBothValues
 integration|erp.CommandRacesTest#peopleRaceToOneLoginOneRevisionAndOneRemoval
 integration|erp.CommandRacesTest#profilesRaceToOneNameOneRevisionAndOneRemoval
+integration|erp.CommandRacesTest#rivalAdministratorsNeverDropEachOther
 integration|erp.CommandRacesTest#rivalClosuresOfOneLotWithLossHaveOneWinner
 integration|erp.CommandRacesTest#rivalExcessReportsEnterTheStockOnce
 integration|erp.CommandRacesTest#rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce
@@ -731,11 +732,15 @@ integration|erp.UserAdministrationTest#changingTeamsAndPersonalOverridesTakesEff
 integration|erp.UserAdministrationTest#competingCreationsOfOneTeamNameHaveOneWinnerAndOneConflict
 integration|erp.UserAdministrationTest#competingSavesOfATeamHaveOneWinnerAndOneStaleRevision
 integration|erp.UserAdministrationTest#directoryRejectionRollsBackTheIdentityPolicyAndPasswordAudit
+integration|erp.UserAdministrationTest#everyPlantKeepsAnAdministrator
 integration|erp.UserAdministrationTest#firstTeamMembershipContinuesTheRevisionOfASharedLegacyAccount
 integration|erp.UserAdministrationTest#historyShowsOnlyThisPlantAndTheGroupNewestFirstInPages
 integration|erp.UserAdministrationTest#legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin
 integration|erp.UserAdministrationTest#managementRequiresAnAdministratorInTheSelectedPlant
 integration|erp.UserAdministrationTest#onlyProductionSectorsAreOfferedAsRouteSteps
+integration|erp.UserAdministrationTest#onlyTheHolderChangesAnAdministratorsEmail
+integration|erp.UserAdministrationTest#onlyTheHolderDropsTheAdministratorRole
+integration|erp.UserAdministrationTest#onlyWhoStillAdministersThePlantCounts
 integration|erp.UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone
 integration|erp.UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit
 integration|erp.UserAdministrationTest#sectorParametersReachTheRouteStepsAndTheOldCuttingMarkIsIgnored
@@ -745,6 +750,7 @@ integration|erp.UserAdministrationTest#stalePasswordResetFromAnotherLegacyPlantR
 integration|erp.UserAdministrationTest#teamInheritanceIndividualDenialPromotionRevocationAndDeletionUseCurrentRules
 integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
+integration|erp.UserAdministrationTest#theLastAdministratorNeverLeaves
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
 integration|erp.VersionRemovalFlowTest#aPublishedItemNobodyUsesIsRemovedWhole
 integration|erp.VersionRemovalFlowTest#aVersionThatWouldCloseACycleDoesNotReturn
@@ -1902,6 +1908,7 @@ ui|tests/user-administration.test.tsx#a busca de pessoas vai ao servidor e avisa
 ui|tests/user-administration.test.tsx#a dica da unidade inteira cita as caixas que Corrigir conferência marca junto
 ui|tests/user-administration.test.tsx#a equipe oferece só os acessos que valem num setor
 ui|tests/user-administration.test.tsx#a equipe sem setor é recusada pela tela, e a recusa sai quando o campo é preenchido
+ui|tests/user-administration.test.tsx#a exclusão da única pessoa administradora é recusada junto do botão, e a recusa não passa para a edição
 ui|tests/user-administration.test.tsx#a lista de pessoas do filtro que falha oferece nova tentativa sem esconder o histórico
 ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
 ui|tests/user-administration.test.tsx#a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar
@@ -1911,7 +1918,11 @@ ui|tests/user-administration.test.tsx#a recusa 400 Use uma senha temporária dif
 ui|tests/user-administration.test.tsx#a recusa 409 E-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
 ui|tests/user-administration.test.tsx#a recusa 409 Login em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
 ui|tests/user-administration.test.tsx#a recusa 409 Login ou e-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de E-mail até mudar (nova@fabrica.example, Um administrador não altera o e-mail de outro administrador.)
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Esta é a única pessoa administradora. Dê o acesso a outra antes.)
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Um administrador não tira o papel de outro administrador.)
 ui|tests/user-administration.test.tsx#as abas de Permissões levam a cada cadastro e continuam à vista
+ui|tests/user-administration.test.tsx#avisa que o e-mail de um administrador é só dele
 ui|tests/user-administration.test.tsx#cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante
 ui|tests/user-administration.test.tsx#carrega a visão do operador do servidor e confirma exclusão com o nome histórico
 ui|tests/user-administration.test.tsx#cria e edita perfis com alcance, descrição e acessos
@@ -1997,6 +2008,7 @@ unit|erp.AdministrationRulesTest#directoryRefusalsHaveNames
 unit|erp.AdministrationRulesTest#directoryTravelsWithTeamsSectorsModulesAndProfiles
 unit|erp.AdministrationRulesTest#emailIsOptionalButMustLookLikeAnAddress
 unit|erp.AdministrationRulesTest#membershipChangeListsWhoLeftWhoJoinedAndWhoseRevisionAdvances
+unit|erp.AdministrationRulesTest#onlyTheOwnerChangesAnAdministratorsEmail
 unit|erp.AdministrationRulesTest#onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique
 unit|erp.AdministrationRulesTest#peopleTravelWithTheirRoleTeamsAndEffectiveAccess
 unit|erp.AdministrationRulesTest#personCreationReplaysOnlyTheSameUntouchedRecord
@@ -2015,6 +2027,9 @@ unit|erp.AdministrationRulesTest#theHistoryPeriodCoversWholePlantDays
 unit|erp.AdministrationRulesTest#theHistoryRecordsTheScopeOfAProfileRule
 unit|erp.AdministrationRulesTest#thePersonInputDoesNotShowTheTemporaryPassword
 unit|erp.AdministrationRulesTest#theTemporaryPasswordDiffersFromTheLogin
+unit|erp.AdministratorRoleTest#anEditThatKeepsOrGivesTheRoleAsksNothing
+unit|erp.AdministratorRoleTest#noPlantIsLeftWithoutAnAdministrator
+unit|erp.AdministratorRoleTest#onlyTheHolderDropsTheRoleAndOnlyWhenAnotherStays
 unit|erp.AssembledPartsTest#eachReceiptAssemblesTheRegisteredPiecesOfItsOrder
 unit|erp.AuthorityTest#aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField
 unit|erp.AuthorityTest#aSectorGrantIsTheRuleOfThatSectorNotTheWholeFactory

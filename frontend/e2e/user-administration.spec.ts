@@ -77,9 +77,17 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     const role = page.getByLabel("Tipo de acesso");
     await expect(role).toHaveValue("admin");
     await role.selectOption("custom");
-    await page.getByRole("button", { name: "Salvar alterações", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Editar usuário", exact: true })).toBeVisible();
+    await saveChanges.click();
+    await expect(error).toContainText("Um administrador não tira o papel de outro administrador.");
+    await expect(role).toHaveAttribute("aria-invalid", "true");
+    // O papel sai pela mão da própria titular.
     await other.bringToFront();
+    const people = other.getByRole("navigation", { name: "Pessoas" });
+    await people.getByRole("button").filter({ hasText: renamed }).click();
+    await expect(other.locator(".ua-detail").getByRole("heading", { name: renamed, exact: true })).toBeVisible();
+    await other.getByRole("button", { name: "Editar usuário", exact: true }).click();
+    await other.getByLabel("Tipo de acesso").selectOption("custom");
+    await other.getByRole("button", { name: "Salvar alterações", exact: true }).click();
     await expect(other.getByRole("heading", { name: "Nenhum módulo liberado" })).toBeVisible({ timeout: 20000 });
     await expect(other.getByRole("button", { name: "Permissões", exact: true })).toHaveCount(0);
     expect(await other.evaluate(() => performance.timeOrigin)).toBe(operatorSession);
