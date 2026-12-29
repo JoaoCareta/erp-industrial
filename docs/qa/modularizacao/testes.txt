@@ -1265,9 +1265,11 @@ ui|tests/engineering-editor.test.tsx#salvar o rascunho e publicar a ficha confir
 ui|tests/engineering-intermediate-product.test.tsx#a ficha aberta de um rascunho salvo avisa de quando ele é e o que já veio preenchido
 ui|tests/engineering-intermediate-product.test.tsx#a ficha do produto intermediário leva os insumos, as etapas com tempo e sem material, e grava rascunho e publicação
 ui|tests/engineering-intermediate-product.test.tsx#a ficha em branco não fala de rascunho
+ui|tests/engineering-intermediate-product.test.tsx#a ficha publicada sem etapas mostra os insumos sem a coluna da etapa e sem o roteiro
 ui|tests/engineering-intermediate-product.test.tsx#a versão publicada diz o ciclo digitado ao lado dos minutos por unidade
 ui|tests/engineering-intermediate-product.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
 ui|tests/engineering-intermediate-product.test.tsx#a versão publicada mostra o rendimento como foi digitado
+ui|tests/engineering-intermediate-product.test.tsx#com dois insumos, mudar um não mexe no outro
 ui|tests/engineering-intermediate-product.test.tsx#o insumo do produto intermediário escolhe a etapa em que é consumido
 ui|tests/engineering-intermediate-product.test.tsx#o insumo por Rendimento diz quantas placas 1 unidade rende
 ui|tests/engineering-intermediate-product.test.tsx#o insumo que falta é cadastrado no meio da ficha, que continua como estava

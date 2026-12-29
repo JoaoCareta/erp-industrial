@@ -363,3 +363,38 @@ test("o tempo cadastrado com a unidade no nome mostra a unidade uma vez só, a d
   change("Tempo a cada (unidades)", "200");
   expect(screen.getByText("= 0,15 min por unidade")).toBeTruthy();
 });
+
+/** A segunda linha tem a unidade e a quantidade dela: preencher uma não mexe na outra. */
+test("com dois insumos, mudar um não mexe no outro", async () => {
+  const { write } = await openIntermediateProduct([], ["engineering.edit"]);
+  const input = (index: number) => within(screen.getByRole("group", { name: "Insumo " + index }));
+  const fill = (index: number, option: string, quantity: string) => {
+    const fields = input(index);
+    fireEvent.change(fields.getByLabelText("Insumo do produto intermediário"), { target: { value: option } });
+    fireEvent.click(fields.getByRole("button", { name: option }));
+    fireEvent.change(fields.getByLabelText("Quantidade por unidade"), { target: { value: quantity } });
+  };
+  fill(1, "MDF · Placa crua", "1");
+  fireEvent.click(button("Adicionar insumo"));
+  fill(2, "TB · Tinta branca", "0.15");
+  expect(input(1).getByLabelText("Quantidade por unidade")).toHaveProperty("value", "1");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write.mock.lastCall?.[2]).toMatchObject({
+    materials: [
+      { materialId: "mdf", unitId: "pl", perUnit: 1 },
+      { materialId: "tinta", unitId: "l", perUnit: 0.15 },
+    ],
+  });
+});
+
+test("a ficha publicada sem etapas mostra os insumos sem a coluna da etapa e sem o roteiro", async () => {
+  await openIntermediateProduct([1], ["engineering.read"], {
+    "intermediate-products/pintada/versions/1": { ...snapshot, sheet: { ...sheet, steps: [], stageMinutes: {} } },
+  });
+  const published = await screen.findByRole("article", { name: "Composição da V1" });
+  expect(within(published).getByText("Placa crua")).toBeTruthy();
+  expect(within(published).queryByText("Consumido em")).toBeNull();
+  expect(within(published).queryByRole("table", { name: "Roteiro do produto intermediário" })).toBeNull();
+});
