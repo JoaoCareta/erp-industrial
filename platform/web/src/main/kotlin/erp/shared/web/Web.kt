@@ -7,6 +7,7 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.forbidden
 import org.springframework.dao.DuplicateKeyException
+import org.springframework.dao.PessimisticLockingFailureException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -62,9 +63,14 @@ class ErrorHandler {
     @ExceptionHandler(DuplicateKeyException::class)
     fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(refusal(DUPLICATE))
 
+    /** O banco não deu a trava e desfez a transação inteira: nada foi gravado, e repetir é seguro. */
+    @ExceptionHandler(PessimisticLockingFailureException::class)
+    fun locked(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(refusal(LOCKED))
+
     private companion object {
         const val INVALID_INPUT = "Dados inválidos"
         const val DUPLICATE = "Já existe um cadastro com esses dados"
+        const val LOCKED = "Outra pessoa está gravando os mesmos dados; tente de novo"
     }
 }
 

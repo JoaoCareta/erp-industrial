@@ -15,6 +15,7 @@ Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com o
   - catálogo do grupo, para publicar fichas: `SheetRepository.lockCatalog` (`catalog_lock`);
   - item do catálogo, ao trocar o cadastro: `CatalogRepository.lock`; a abertura de conta de estoque espera por ele pela chave estrangeira `stock_account → item`;
   - OS: `aggregate(..., lock = true)` / `ProductionOrders.lock`; conta de estoque, de peças e de acabados: o `lock` de cada uma.
+- Se o banco desfizer a transação por causa de uma trava (`PessimisticLockingFailureException`), a resposta é 503 e pede para tentar de novo: nada foi gravado, e repetir é seguro.
 - Quando a trava ainda não tem linha, ela nasce travada numa instrução só (`insert ... on duplicate key update`); incluir e depois `for update` pode travar em ciclo.
 - Saldo que só pode descer até zero usa `update ... where saldo >= ?` e confere a contagem de linhas.
 - Uma repetição idempotente responde o que já foi gravado sem auditar nem publicar de novo (`FactDiscipline`).
@@ -30,4 +31,6 @@ Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com o
 - [MariaDB: SELECT ... FOR UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update): as linhas lidas ficam travadas até o fim da transação, e as outras transações não conseguem alterá-las nem travá-las. É o que faz dois comandos do mesmo dono andarem um de cada vez.
 - [MariaDB: níveis de isolamento](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/set-commands/set-transaction): em `READ COMMITTED`, cada leitura cria o próprio retrato, mesmo dentro da transação; em `REPEATABLE READ`, todas usam o retrato da primeira. Por isso a leitura feita depois da trava enxerga o último commit.
 - [MariaDB: INSERT ... ON DUPLICATE KEY UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/inserting-loading-data/insert-on-duplicate-key-update): atualiza a linha existente quando a chave já está lá, numa instrução só; é como a trava sem linha nasce.
+- [MariaDB: deadlock (erro 1213)](https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1213): o banco desfaz a transação inteira, que pode ser repetida. É a resposta que pede para tentar de novo.
+- [Spring: PessimisticLockingFailureException](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/PessimisticLockingFailureException.html): é o que a falha de trava vira na tradução das exceções do banco, e a página recomenda tratar ela mesma, não as subclasses.
 - [Spring: JdbcOperations](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/JdbcOperations.html): `update` devolve quantas linhas mudou, e essa contagem diz se a baixa com `where saldo >= ?` aconteceu.
