@@ -20,11 +20,12 @@ INDEX = "index.html"
 
 
 class Site(NamedTuple):
-    """One installation of the ERP: public address, loopback services, private folders and Actions package."""
+    """One installation of the ERP: public address, loopback services, folders and Actions package."""
     origin: str
     api: str
     auth: str
     folder: str
+    public: str
     package: str
 
     @property
@@ -39,16 +40,22 @@ class Site(NamedTuple):
     def store(self):
         return Path.home() / ".local/share" / self.folder
 
+    @property
+    def web(self):
+        return Path.home() / self.public
+
 
 SITES = {
     "production": Site("https://mundoeduk.lufan.com.br", "http://127.0.0.1:38080", "http://127.0.0.1:38081/auth",
-                       "erp-industrial", "production-directory-v1"),
+                       "erp-industrial", "public_html", "production-directory-v1"),
     "staging": Site("https://staging.mundoeduk.lufan.com.br", "http://127.0.0.1:38180", "http://127.0.0.1:38181/auth",
-                    "erp-industrial-staging", "staging-directory-v1"),
+                    "erp-industrial-staging", "public_html/staging", "staging-directory-v1"),
 }
 # The host units and the workflow name the site. Without a name it is production, as the installed units expect.
 SITE = SITES[os.environ.get("ERP_SITE", "production")]
 ORIGIN, ISSUER, CONFIG, STORE = SITE.origin, SITE.issuer, SITE.config, SITE.store
+# Written and read by path, so they are fixed here instead of coming from deploy.json.
+WEB, PROOF_KEY = SITE.web, SITE.config / "release-proof-key"
 
 
 def unpack_release(bundle, destination):
@@ -137,17 +144,17 @@ def release_proof(key, receipt):
     return hmac.new(key, canonical, hashlib.sha256).hexdigest()
 
 
-def proof_key(config):
-    key = Path(config["release_proof_key"]).read_bytes().strip()
+def proof_key():
+    key = PROOF_KEY.read_bytes().strip()
     if len(key) < 32:
-        raise ValueError("release_proof_key must hold at least 32 bytes.")
+        raise ValueError("The release proof key must hold at least 32 bytes.")
     return key
 
 
-def publish_receipt(config, receipt):
+def publish_receipt(receipt):
     """Replace the public receipt with a proof of the active release, for automatic and manual deployments alike."""
-    proof = release_proof(proof_key(config), receipt)
-    atomic_write(Path(config["web_root"]) / "erp-release.json", json.dumps({"proof": proof}).encode())
+    proof = release_proof(proof_key(), receipt)
+    atomic_write(WEB / "erp-release.json", json.dumps({"proof": proof}).encode())
 
 
 def fetch(url):
@@ -202,7 +209,7 @@ def deployment_paths(sha, run_number, config, store):
     """The API lib link, the Apache document root and the restart command, checked before anything changes."""
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or run_number < 1:
         raise ValueError("Invalid Git SHA or Actions run number.")
-    link, web = (Path(config[key]).expanduser() for key in ("api_lib", "web_root"))
+    link, web = Path(config["api_lib"]).expanduser(), WEB
     command = config["restart_api"]
     if not isinstance(command, list) or not command or not all(isinstance(arg, str) and arg for arg in command):
         raise ValueError("restart_api must be a nonempty argument list.")
@@ -237,7 +244,7 @@ def promote(sha, run_number, bundle, config, store):
     pending = store / "pending.json"
     backup = store / "previous-index.html"
     state = json.loads(active.read_text(encoding="utf8")) if active.exists() else {"run": 0}
-    proof_key(config)
+    proof_key()
 
     def restart_api():
         subprocess.run(command, cwd=str(Path.home()), check=True, stdin=subprocess.DEVNULL, timeout=120)
@@ -285,7 +292,7 @@ def promote(sha, run_number, bundle, config, store):
         restore(attempt)
         raise
     pending.unlink()
-    publish_receipt(config, release)
+    publish_receipt(release)
     print("Published {}".format(sha))
 
 

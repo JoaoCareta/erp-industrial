@@ -88,7 +88,7 @@ def poll():
             raise RuntimeError("The site did not activate the expected merge.")
         check_configured_directory(config)
         receipt = dict(release, attempt=run["run_attempt"], artifact=artifact["id"], directory_checked=True)
-        publish_receipt(config, receipt)
+        publish_receipt(receipt)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ A cópia traz as contas do ERP, e não as senhas. Este script cria no Keycloak d
 conta copiada e grava uma senha que só vale ali:
 
     python3 staging_login.py eder.araujo                       # pede a senha, sem mostrar
-    python3 staging_login.py teste.staging --test-admin --password-file ~/.config/erp-industrial-staging/teste
+    python3 staging_login.py teste.staging --test-admin        # a senha sai do arquivo privado test-login
 
 `--test-admin` cria a conta no ERP do staging, com administração em todas as fábricas, quando ela não existe.
 """
@@ -16,7 +16,6 @@ import subprocess
 import sys
 import uuid
 from getpass import getpass
-from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -77,8 +76,7 @@ class Directory:
     def send(self, method, path, data):
         request = Request(STAGING.auth + "/admin/realms/industrial/" + path, json.dumps(data).encode(), method=method,
                           headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
-        with urlopen(request, timeout=15):
-            pass
+        urlopen(request, timeout=15).close()
 
 
 def grant(directory, login, subject, password):
@@ -88,19 +86,23 @@ def grant(directory, login, subject, password):
     directory.send("PUT", "users/" + subject + "/reset-password", {"type": "password", "value": password, "temporary": False})
 
 
+def typed_password(login):
+    password = getpass("Senha de %s no staging: " % login)
+    if password != getpass("Repita a senha: "):
+        raise SystemExit("As senhas são diferentes. Nada foi feito.")
+    return password
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("login")
     parser.add_argument("--test-admin", action="store_true")
-    parser.add_argument("--password-file", type=Path, help="Lê a senha de um arquivo privado, em vez de pedi-la")
     args = parser.parse_args()
     if not LOGIN.fullmatch(args.login):
         parser.exit(1, "Login inválido.\n")
-    password = args.password_file.read_text().strip() if args.password_file else getpass("Senha de %s no staging: " % args.login)
+    password = (STAGING.config / "test-login").read_text().strip() if args.test_admin else typed_password(args.login)
     if len(password) < PASSWORD_MIN:
         parser.exit(1, "A senha precisa de %d ou mais caracteres. Nada foi feito.\n" % PASSWORD_MIN)
-    if not args.password_file and password != getpass("Repita a senha: "):
-        parser.exit(1, "As senhas são diferentes. Nada foi feito.\n")
     try:
         grant(Directory(), args.login, subject_of(args.login, args.test_admin), password)
     except HTTPError as error:

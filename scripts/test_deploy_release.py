@@ -74,8 +74,11 @@ class ReleaseBundleTest(unittest.TestCase):
             self.active = self.link.resolve
         self.key = self.root / "release-proof-key"
         self.key.write_text("k" * 64 + "\n")
-        self.config = {"api_lib": str(self.link), "web_root": str(web), "restart_api": ["restart-api-only"],
-                       "directory_check": ["directory-check"], "release_proof_key": str(self.key)}
+        for name, path in (("WEB", web), ("PROOF_KEY", self.key)):
+            replacement = patch("deploy_release." + name, path)
+            replacement.start()
+            self.addCleanup(replacement.stop)
+        self.config = {"api_lib": str(self.link), "restart_api": ["restart-api-only"], "directory_check": ["directory-check"]}
         self.store = self.root / "state"
         self.store.mkdir()
         self.archive({"web/index.html": b"new index", "web/assets/current-abcd.js": b"new bundle",
@@ -295,6 +298,10 @@ class SiteTest(unittest.TestCase):
     def test_staging_shares_no_address_folder_or_package_with_production(self):
         production, staging = SITES["production"], SITES["staging"]
         self.assertEqual([], [name for name in production._fields if getattr(production, name) == getattr(staging, name)])
+
+    def test_each_site_publishes_in_its_own_public_folder(self):
+        self.assertEqual({"production": Path.home() / "public_html", "staging": Path.home() / "public_html/staging"},
+                         {name: site.web for name, site in SITES.items()})
 
     def test_the_environment_variable_picks_the_site_and_production_is_the_default(self):
         self.assertEqual(self.chosen().stdout.split(), [

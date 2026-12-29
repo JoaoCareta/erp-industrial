@@ -446,7 +446,7 @@ def main():
     parser.add_argument("--config", type=Path, help="Configuração de uma sessão kcadm já autenticada")
     parser.add_argument("--server", default=SITE.auth, help="Base de loopback do Keycloak vista pela API e pelo kcadm")
     parser.add_argument("--realm", default="industrial")
-    parser.add_argument("--smtp-file", type=Path, help="Arquivo privado com a caixa que envia o link de \"Esqueceu sua senha?\"")
+    parser.add_argument("--smtp", action="store_true", help="Ligar o \"Esqueceu sua senha?\" com a caixa do smtp.env, ao lado do directory.env")
     parser.add_argument("--enable-admin-login-edit", action="store_true", help="Habilitar a edição administrativa no realm preservando a restrição do titular")
     args = parser.parse_args()
     try:
@@ -458,8 +458,8 @@ def main():
         if not stat.S_ISDIR(mode.st_mode) or mode.st_uid != os.geteuid() or mode.st_mode & 0o022:
             raise SetupError("Diretório de configuração público para escrita ou de outro usuário.")
         smtp = None
-        if args.smtp_file:
-            text = private_file(args.smtp_file)
+        if args.smtp:
+            text = private_file(folder / "smtp.env")
             if text is None:
                 raise SetupError("Arquivo de e-mail não encontrado.")
             smtp = smtp_settings(text)

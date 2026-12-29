@@ -4,14 +4,14 @@
 # As senhas não vêm junto (moram no Keycloak): depois da cópia, scripts/staging_login.py libera cada pessoa.
 set -euo pipefail
 umask 077
-value() { sed -n "s/^$2=//p" "$1" | tail -1 | tr -d '"'; }
-schema() { local url; url=$(value "$1" DB_URL); url=${url%%\?*}; echo "${url##*/}"; }
+value() { local file=$1 key=$2; sed -n "s/^$key=//p" "$file" | tail -1 | tr -d '"'; }
+schema() { local file=$1 url; url=$(value "$file" DB_URL); url=${url%%\?*}; echo "${url##*/}"; }
 
 live_env=$HOME/erp-runtime/config/api.env
 config=$HOME/.config/erp-industrial-staging
 live=$(schema "$live_env")
 staging=$(schema "$config/api.env")
-[ "$staging" = mundoluf_stg ] && [ "$live" != "$staging" ] || { echo "O destino precisa ser mundoluf_stg; nada foi feito." >&2; exit 1; }
+[[ $staging = mundoluf_stg && $live != "$staging" ]] || { echo "O destino precisa ser mundoluf_stg; nada foi feito." >&2; exit 1; }
 live_user=$(value "$live_env" DB_MIGRATE_USER); live_password=$(value "$live_env" DB_MIGRATE_PASSWORD)
 user=$(value "$config/db.env" DB_MIGRATE_USER); password=$(value "$config/db.env" DB_MIGRATE_PASSWORD)
 from() { MYSQL_PWD=$live_password "$@"; }
