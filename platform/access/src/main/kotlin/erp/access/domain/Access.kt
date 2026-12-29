@@ -51,10 +51,11 @@ data class WorkUnit(
     val timeZone: String,
     val managed: Boolean,
     val accessRevision: String,
+    val financeUrl: String?,
 )
 
-/** Fábrica em que a conta participa, antes de aplicar a autoridade. */
-data class PlantUnit(val id: PlantId, val name: String, val groupName: String, val timeZone: String)
+/** Fábrica em que a conta participa, antes de aplicar a autoridade. [financeUrl] é o endereço do Financeiro do cliente dela. */
+data class PlantUnit(val id: PlantId, val name: String, val groupName: String, val timeZone: String, val financeUrl: String?)
 
 data class WorkContext(val accountId: UUID, val units: List<WorkUnit>)
 

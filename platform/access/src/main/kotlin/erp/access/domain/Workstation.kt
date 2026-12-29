@@ -12,6 +12,9 @@ fun Authority.visibleActions(legacy: List<String>): List<String> = when {
     else -> legacy
 }
 
+/** O endereço [url] do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra (ADR 0038). */
+fun Authority.financeAddress(url: String?): String? = url.takeIf { scope(Permission.FINANCE_OPEN).unrestricted }
+
 /**
  * Rota sem projeção por registro: a conta gerenciada precisa abrir o módulo na fábrica inteira e ver todos os seus campos.
  * Contas legadas e administradores seguem só a ação exigida pela rota.

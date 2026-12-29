@@ -154,13 +154,22 @@ private fun marks(values: List<*>) = values.joinToString(",") { "?" }
 @Repository
 class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {
     override fun units(account: UUID): List<PlantUnit> = db.query(
-        """select p.id,p.name,g.name as group_name,coalesce(c.time_zone,?) as zone
+        """select p.id,p.name,g.name as group_name,coalesce(c.time_zone,?) as zone,t.finance_url
             from plant p join business_group g on g.id=p.group_id left join plant_calendar c on c.plant_id=p.id
+            left join tenant t on t.group_id=p.group_id
             join account a on a.group_id=p.group_id and a.active and a.id=?
             where exists(select 1 from effective_role r where r.plant_id=p.id and r.account_id=a.id)
               or exists(select 1 from user_policy u where u.plant_id=p.id and u.account_id=a.id)
             order by p.name,p.id""",
-        { row, _ -> PlantUnit(PlantId(row.getString("id")), row.getString("name"), row.getString("group_name"), row.getString("zone")) },
+        { row, _ ->
+            PlantUnit(
+                PlantId(row.getString("id")),
+                row.getString("name"),
+                row.getString("group_name"),
+                row.getString("zone"),
+                row.getString("finance_url"),
+            )
+        },
         DEFAULT_TIME_ZONE,
         account,
     )

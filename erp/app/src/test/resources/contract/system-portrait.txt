@@ -415,6 +415,7 @@ permission|engineering.data.people
 permission|engineering.edit
 permission|engineering.open
 permission|engineering.publish
+permission|finance.open
 permission|orders.close
 permission|orders.correct
 permission|orders.create

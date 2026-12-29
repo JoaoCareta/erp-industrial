@@ -3751,6 +3751,11 @@
                             "pattern": "^[0-9a-f]{64}$",
                             "description": "Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos."
                           },
+                          "financeUrl": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Endereço do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra; nulo sem a permissão ou sem o endereço."
+                          },
                           "managed": {
                             "type": "boolean",
                             "description": "A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo."
@@ -8486,6 +8491,9 @@
           "engineering.publish",
           "engineering.read",
           "engineering.unit",
+          "finance.open",
+          "finance.read",
+          "finance.unit",
           "orders.close",
           "orders.correct",
           "orders.correct.unit",
@@ -8595,6 +8603,7 @@
           "stock.write",
           "stock.data.costs",
           "stock.data.people",
+          "finance.open",
           "admin.open"
         ]
       },

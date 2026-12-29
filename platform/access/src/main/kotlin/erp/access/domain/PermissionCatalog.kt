@@ -185,6 +185,7 @@ object PermissionCatalog {
             Permission.STOCK_OPEN to "Consultar",
             Permission.STOCK_WRITE to "Lançar estoque",
         ),
+        module("Financeiro", emptyList(), Permission.FINANCE_OPEN to "Abrir o Financeiro"),
         module(
             "Permissões",
             emptyList(),
