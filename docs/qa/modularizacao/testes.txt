@@ -20,6 +20,8 @@ architecture|erp.BoundariesTest#moneyTravelsTypedInContracts
 architecture|erp.BoundariesTest#noNotNullAssertion
 architecture|erp.BoundariesTest#noQueryInALoop
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
+architecture|erp.BoundariesTest#panelControllersReadThroughServices
+architecture|erp.BoundariesTest#panelReadsWaitForASlot
 architecture|erp.BoundariesTest#plantTravelsAsPlantId
 architecture|erp.BoundariesTest#refusalsAreBornInTheDomain
 architecture|erp.BoundariesTest#routesReceiveEnumKeysAsText
@@ -72,6 +74,8 @@ architecture|erp.harness.HarnessSelfTest#noQueryInALoopInTheRepository
 architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
+architecture|erp.harness.HarnessSelfTest#panelControllersReadThroughServices
+architecture|erp.harness.HarnessSelfTest#panelReadsWaitForASlot
 architecture|erp.harness.HarnessSelfTest#plantTravelsAsPlantId
 architecture|erp.harness.HarnessSelfTest#platformNeverDependsOnErp
 architecture|erp.harness.HarnessSelfTest#racesCallTheirRoutes
@@ -790,7 +794,9 @@ ui|tests/access-layout.test.ts#o nome longo sem espaço quebra dentro do cartão
 ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
 ui|tests/account-context.test.tsx#a renovação do login que falha por rede mantém a tela, avisa e volta sozinha; a sessão acabada tira a tela
 ui|tests/account-context.test.tsx#keeps the unit chosen in this tab when another tab chooses a different one
+ui|tests/account-context.test.tsx#keeps the unit of this tab after a reload when another tab chose a different one
 ui|tests/account-context.test.tsx#leaves the unit when the server no longer releases it
+ui|tests/account-context.test.tsx#opens the only unit left when the server revokes the others
 ui|tests/account-context.test.tsx#sem rede, a releitura do contexto mantém a unidade na tela e o primeiro acesso avisa em português
 ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (com a revisão do servidor)
 ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (sem a revisão, pelas ações)
@@ -1830,6 +1836,7 @@ ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'stock', material
 ui|tests/shared.test.tsx#rotas na URL > parâmetros inválidos caem na página-base
 ui|tests/shared.test.tsx#toda ação operacional do catálogo do banco tem rótulo
 ui|tests/shared.test.tsx#toda tabela rola na própria caixa e a célula não parte palavra
+ui|tests/shared.test.tsx#voltar à aba dispara o foco e a visibilidade, e relê uma vez só
 ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
@@ -2432,6 +2439,7 @@ unit|erp.RemovalTest#theAuditSaysWhetherTheVersionWasKeptForTheOrders
 unit|erp.RemovalTest#theOnlyVersionUsedInOtherSheetsStays
 unit|erp.RemovalTest#thePreviousVersionReturnsOnlyWhenTheNewestLeaves
 unit|erp.RemovalTest#theReturningProductSheetSaysWhyItCouldNotBePublishedToday
+unit|erp.ReportGateTest#currentReadsWaitForASlot
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
 unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
 unit|erp.ReportMaterialsTest#eachStepCarriesThePlannedOfItsAvailable

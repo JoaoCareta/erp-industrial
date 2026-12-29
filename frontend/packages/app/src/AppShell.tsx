@@ -2,7 +2,7 @@ import React, { type ReactNode, useCallback, useEffect, useMemo, useState } from
 import { ApiError, createHttpClient, Status } from "@erp/shared/api/http";
 import { withSignals } from "@erp/shared/api/signals";
 import type { Plant } from "@erp/shared/session/PlantSession";
-import { currentPlant, forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
+import { currentPlant, forgetPlant, keepPlant, rememberPlant, rememberedPlant } from "./plantPreference";
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
 import { allowedRoute } from "./menu";
 import { useRoute } from "./navigation";
@@ -80,6 +80,12 @@ function useAccountContext(token: () => Promise<string>) {
       document.removeEventListener("visibilitychange", visible);
     };
   }, [api, generation]);
+  const accountId = context?.accountId;
+  // Com uma unidade só não há o que lembrar: ela abre direto.
+  const several = context !== null && context.units.length > 1;
+  useEffect(() => {
+    if (accountId && several && selected) keepPlant(accountId, selected);
+  }, [accountId, several, selected]);
   const choose = useCallback(
     (id: string) => {
       setSelected(id);
