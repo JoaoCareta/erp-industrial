@@ -1,0 +1,8 @@
+[Unit]
+Description=Backup do banco do ERP e do login
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/erp-runtime/config/api.env
+EnvironmentFile=%h/erp-runtime/config/kc.env
+ExecStart=%h/.local/lib/erp-industrial/backup.sh
