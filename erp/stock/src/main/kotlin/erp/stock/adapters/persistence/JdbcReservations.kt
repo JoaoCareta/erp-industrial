@@ -31,7 +31,7 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
 
     override fun consume(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) = db.update(
         """update stock_reservation set consumed=consumed+?
-            where plant_id=? and material_id=? and order_id=? and quantity-consumed-relinquished >= ?""",
+            where plant_id=? and material_id=? and order_id=? and remaining>=?""",
         quantity,
         plant.value,
         material,
@@ -90,7 +90,7 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
 
     override fun relinquish(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) = db.update(
         """update stock_reservation set relinquished=relinquished+?
-            where plant_id=? and material_id=? and order_id=? and quantity-consumed-relinquished >= ?""",
+            where plant_id=? and material_id=? and order_id=? and remaining>=?""",
         quantity,
         plant.value,
         material,
@@ -103,7 +103,7 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         orders.distinct().chunked(IN_CHUNK).flatMap { owners ->
             materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
                 db.query(
-                    """select order_id,material_id,quantity-consumed-relinquished from stock_reservation
+                    """select order_id,material_id,remaining from stock_reservation
                         where plant_id=? and material_id in (${chunk.marks()}) and order_id in (${owners.marks()})""",
                     { row, _ -> Triple(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), row.getBigDecimal(3)) },
                     plant.value,
@@ -162,7 +162,7 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
         },
     )
 
-    override fun left(plant: PlantId, orders: Collection<UUID>) = byOrder(plant, orders, "quantity-consumed-relinquished")
+    override fun left(plant: PlantId, orders: Collection<UUID>) = byOrder(plant, orders, "remaining")
 
     /** Uma quantidade da reserva ([amount], uma expressão fixa das colunas) de cada material de cada OS, em lotes. */
     private fun byOrder(plant: PlantId, orders: Collection<UUID>, amount: String): Map<UUID, Map<UUID, BigDecimal>> = grouped(
