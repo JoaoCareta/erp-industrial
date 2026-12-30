@@ -2,7 +2,6 @@
 alter table internal_receipt
     add column consumed decimal(18,6) not null default 0,
     add column remaining decimal(18,6) generated always as (accepted - consumed) stored,
-    add constraint ck_internal_receipt_consumed check (consumed between 0 and accepted),
     add key ix_internal_receipt_remaining (plant_id, material_id, remaining);
 
 -- A separação cancelada devolve peças sem movimento (ADR 0044): a oferta pendente segue a conta da peça, e a chave dela é a do
@@ -50,14 +49,18 @@ end$$
 
 DELIMITER ;
 
--- Depois dos gatilhos, com a soma inteira no lugar da que eles já fizeram: uma baixa gravada no meio não fica de fora nem conta
--- duas vezes. A entrada sem baixa em pé fica em zero.
+-- Depois dos gatilhos, com a soma inteira no lugar da que eles já fizeram: a baixa ou o estorno gravado no meio não fica de fora
+-- nem conta duas vezes. Toda entrada recebe a soma, e a que não tem baixa em pé fica em zero.
 update internal_receipt r
-    join (select c.plant_id, c.receipt_movement, sum(c.quantity) as used
+    left join (select c.plant_id, c.receipt_movement, sum(c.quantity) as used
         from internal_consumption c
         join stock_movement m on m.plant_id = c.plant_id and m.request_id = c.consumption_movement
         left join stock_movement x on x.plant_id = m.plant_id and x.material_id = m.material_id and x.source_id = m.request_id
         where x.request_id is null
         group by c.plant_id, c.receipt_movement) spent
         on spent.plant_id = r.plant_id and spent.receipt_movement = r.movement_id
-    set r.consumed = spent.used;
+    set r.consumed = coalesce(spent.used, 0);
+
+-- Por último: antes do preenchimento, o estorno de uma baixa antiga deixa a conta abaixo de zero por um instante.
+alter table internal_receipt
+    add constraint ck_internal_receipt_consumed check (consumed between 0 and accepted);

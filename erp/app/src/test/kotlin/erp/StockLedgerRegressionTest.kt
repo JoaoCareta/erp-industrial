@@ -31,11 +31,13 @@ import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessException
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
@@ -163,6 +165,30 @@ class StockLedgerRegressionTest @Autowired constructor(
         ).toMap()
         assertEquals(mapOf(first to 4, second to 3), draws)
         assertEquals("18", stock.balance(GroupId(group), PlantId(plant), material).available.toString())
+    }
+
+    /** A conferência só aceita inclusão: do que está gravado, muda apenas o que as baixas usaram (ADR 0052). */
+    @Test fun anInternalReceiptOnlyChangesWhatItsConsumptionsUsed() {
+        val order = producer(unit)
+        put("production-orders/$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4))
+        fun set(assignment: String) = db.update("update internal_receipt set $assignment where plant_id=? and order_id=?", plant, order)
+        val columns = db.queryForList(
+            """select column_name,data_type from information_schema.columns where table_schema=database()
+            and table_name='internal_receipt' and column_name not in ('consumed','remaining')""",
+        ).associate { it["column_name"].toString() to it["data_type"].toString() }
+        assertTrue(columns.keys.containsAll(listOf("accepted", "movement_id", "actor_name")), "$columns")
+        for ((column, type) in columns) {
+            val other = when (type) {
+                "uuid" -> "uuid()"
+                "int" -> "$column+1"
+                "datetime" -> "$column+interval 1 second"
+                else -> "concat($column,'x')"
+            }
+            val refused = assertThrows(DataAccessException::class.java, { set("$column=$other") }, column)
+            assertTrue(refused.message.orEmpty().contains("Lançamento só aceita inclusão"), "$column: ${refused.message}")
+        }
+        assertEquals(1, set("consumed=consumed+1"))
+        assertEquals(1, set("consumed=consumed-1"))
     }
 
     @Test fun mismatchedOutputUnitRollsBackTheEntireInternalReceipt() {

@@ -11,7 +11,7 @@ A baixa de um produto intermediário usa as entradas dele na ordem em que chegar
 - `internal_receipt.consumed` guarda quanto as baixas em pé usaram da entrada. `internal_receipt.remaining` (`accepted - consumed`) é calculada pelo banco, com o índice `(plant_id, material_id, remaining)`. A leitura (`JdbcInternalLots.remaining`) busca só as que têm sobra, na ordem do extrato, e indica o índice com `force index`.
 - **Quem soma é o banco**, na mesma instrução e na mesma transação. `internal_consumption_uses_lot` soma cada baixa na entrada; `stock_movement_returns_lots` devolve a cada entrada o que a baixa estornada tinha dado.
 - A restrição `ck_internal_receipt_consumed` mantém o usado entre zero e o aceito.
-- A conferência continua só com inclusão: `internal_receipt_append_only_update` recusa a mudança de qualquer outra coluna.
+- A conferência continua só com inclusão: `internal_receipt_append_only_update` recusa a mudança de qualquer outra coluna (`StockLedgerRegressionTest.anInternalReceiptOnlyChangesWhatItsConsumptionsUsed`).
 - A ordem das travas não muda. Quem baixa ou estorna já travou a conta do material (ADR 0010), e as entradas são dela.
 
 ### Alternativas recusadas
@@ -21,7 +21,7 @@ A baixa de um produto intermediário usa as entradas dele na ordem em que chegar
 
 ## Migração e volta
 
-A `V10` do ERP cria as colunas com zero, cria os gatilhos e depois grava em cada entrada a soma inteira das baixas sem estorno. A versão anterior roda sobre o esquema novo: não conhece as colunas, segue lendo a história, e os gatilhos mantêm a sobra em dia.
+A `V10` do ERP cria as colunas com zero, cria os gatilhos, grava em toda entrada a soma inteira das baixas sem estorno e só então cria a restrição. Se a versão anterior atende durante a migração, a baixa ou o estorno que ela grava no meio não é recusado, e a soma inteira o inclui. A versão anterior roda sobre o esquema novo: não conhece as colunas, segue lendo a história, e os gatilhos mantêm a sobra em dia.
 
 A consulta que compara o gravado com as baixas está em [deploy.md](../deploy.md#conferir-a-sobra-das-entradas-do-intermediário).
 
