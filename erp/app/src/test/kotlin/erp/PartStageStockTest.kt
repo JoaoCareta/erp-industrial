@@ -314,23 +314,25 @@ class PartStageStockTest @Autowired constructor(
         assertEquals(0, pending())
     }
 
-    /**
-     * A primeira OS perde as peças dela no corte e separa as do estoque; a segunda, liberada depois, espera. As que o cancelamento
-     * da separação solta vão para ela, e a oferta que falha fica gravada como a de qualquer entrada. Repetir o cancelamento não
-     * oferece de novo.
-     */
-    @Test fun aCancelledSeparationOffersItsPartsToTheOrdersThatWait() {
+    /** A OS que perdeu as peças no corte e separou as 2 do estoque, com outra liberada depois, à espera de 2; devolve ela e a separação. */
+    private fun separatedWhileAnotherWaits(): Pair<String, String> {
         val first = waitingOrder(2)
+        val order = "/api/units/$plant/production-orders/$first"
         val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 2, TOOK)
-        put("/api/units/$plant/production-orders/$first/reports/${UUID.randomUUID()}", lost)
+        put("$order/reports/${UUID.randomUUID()}", lost)
         move("opening", 2)
         val separation = "/api/units/$plant/planning/orders/$first/separations/${UUID.randomUUID()}"
         put(separation, mapOf("quantity" to 2))
         waitingOrder(2)
         assertEquals(0, allocated())
+        return order to separation
+    }
+
+    /** As 2 peças que [free] solta vão para a OS que espera; a oferta que falha fica gravada, e repetir o comando não oferece de novo. */
+    private fun offersOnce(free: () -> Unit) {
         demand.failing += part
         repeat(2) {
-            put("$separation/cancellation")
+            free()
             assertEquals(1, pending())
         }
         assertEquals(0, allocated())
@@ -339,6 +341,17 @@ class PartStageStockTest @Autowired constructor(
         assertEquals(2, allocated())
         assertEquals(0, pending())
         assertEquals(listOf(2L, 2L, 0L), counts(row()))
+    }
+
+    @Test fun aCancelledSeparationOffersItsPartsToTheOrdersThatWait() {
+        val (_, separation) = separatedWhileAnotherWaits()
+        offersOnce { put("$separation/cancellation") }
+    }
+
+    /** O encerramento cancela a separação em aberto, e as peças dela vão para a OS que espera, como as do cancelamento. */
+    @Test fun aClosedOrderOffersTheSeparatedPartsToTheOrdersThatWait() {
+        val (order) = separatedWhileAnotherWaits()
+        offersOnce { put("$order/closure", mapOf("reason" to "Lote encerrado")) }
     }
 
     /** ADR 0044: a entrada estornada antes da oferta não tem o que reservar, e a pendência sai. */
