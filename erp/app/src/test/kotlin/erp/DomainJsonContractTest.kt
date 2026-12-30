@@ -100,7 +100,8 @@ class DomainJsonContractTest {
         private val scalars: Map<KClass<*>, (String) -> Pair<Any, Any>> = mapOf(
             String::class to { name -> "$name-a" to "$name-b" },
             Int::class to { _ -> 7 to 3 },
-            Long::class to { _ -> 7L to 3L },
+            // O atual de um ajuste nunca é igual ao valor para onde ele vai.
+            Long::class to { name -> if (name == "current") 40L to 12L else 7L to 3L },
             Double::class to { _ -> 7.5 to 3.5 },
             Boolean::class to { _ -> true to false },
             BigDecimal::class to { _ -> BigDecimal("7.25") to BigDecimal("3.50") },

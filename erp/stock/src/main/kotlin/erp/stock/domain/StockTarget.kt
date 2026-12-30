@@ -19,6 +19,15 @@ data class StockTarget<T : Any>(val current: T, val target: T) {
     fun requireSeen(physical: T) = ensureNoConflict(physical == current) { "O estoque atual mudou: confira o valor e ajuste de novo" }
 }
 
+/** O físico do razão, com sinal e até seis casas. */
+private val SHOWN_BALANCE = Regex("""-?\d{1,12}(\.\d{1,6})?""")
+
+/** O estoque atual do material como o servidor o mostrou, que pode ser negativo e ter mais casas que um lançamento. */
+fun shownBalance(text: String): Quantity {
+    ensure(SHOWN_BALANCE.matches(text)) { "Informe o estoque atual como a tela o mostra" }
+    return Quantity.of(text.toBigDecimal())
+}
+
 /** Quanto o ajuste do material lança: positivo entra, negativo sai. */
 fun StockTarget<Quantity>.change(): Quantity = target - current
 

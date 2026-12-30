@@ -50,12 +50,7 @@ sealed interface Posting {
     /** O que o Estoque registra no histórico de acessos por este lançamento; nulo na entrada e no estorno que outro registra. */
     fun audited(account: StockAccount, delta: Quantity): AuditedPosting? = null
 
-    data class Incoming(
-        override val request: UUID,
-        override val kind: MovementKind,
-        val quantity: Quantity,
-        val unit: UUID,
-    ) : Posting {
+    data class Incoming(override val request: UUID, override val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
         init {
             require(kind == MovementKind.OPENING || kind == MovementKind.RECEIPT)
         }

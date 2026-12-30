@@ -110,6 +110,7 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
             setOf("cost_stage_rate.stage", "part_offer.stage", "piece_movement.stage", "piece_movement_total.stage"),
             setOf(
                 "IntermediateProductMaterial.step",
+                "PartAdjustmentInput.stage",
                 "PartInput.step",
                 "PartMoveInput.stage",
                 "RouteStep.name",

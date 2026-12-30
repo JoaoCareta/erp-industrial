@@ -975,7 +975,8 @@ class CommandRacesTest @Autowired constructor(
         put("$base/$id/release")
         val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
         put("$base/$id/reports/${UUID.randomUUID()}", lost)
-        put(found(), mapOf("current" to 0, "target" to 1), 204)
+        val physical = get(part)["physical"].intValue()
+        put(found(), mapOf("current" to physical, "target" to physical + 1), 204)
         assertEquals(1, get(part)["free"].intValue())
         val body = json.writeValueAsString(mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
         val assembly = Command(HttpMethod.PUT, "$part/movements/${UUID.randomUUID()}", body, stockKeeper)
@@ -1278,7 +1279,7 @@ class CommandRacesTest @Autowired constructor(
     @Test
     @Tag("concurrency")
     @Races(
-        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+        "PUT /api/units/{plant}/stock/parts/{partId}/adjustments/{key}",
         "PUT /api/units/{plant}/production-orders/{id}/closure",
     )
     fun aReadyPartAndClosuresOfTheSameMaterialsNeverDeadlock() {

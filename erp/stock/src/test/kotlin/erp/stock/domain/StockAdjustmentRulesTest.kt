@@ -87,7 +87,8 @@ class StockAdjustmentRulesTest {
         val (down, isNew) = ledger.adjust(adjustment(40, 25), emptyList(), 40)
         assertTrue(isNew)
         assertEquals(listOf(15, -15, 0), listOf(down.quantity, down.physical, down.reserved))
-        assertEquals(listOf(PartMoveKind.ADJUST, "De 40 para 25", null, cost("2.5")), listOf(down.kind, down.reason, down.stage, down.average))
+        assertEquals(listOf(PartMoveKind.ADJUST, "De 40 para 25"), listOf(down.kind, down.reason))
+        assertEquals(listOf(null, cost("2.5")), listOf(down.stage, down.average))
         val up = ledger.adjust(adjustment(40, 41), emptyList(), 40).first
         assertEquals(listOf(1, 1), listOf(up.quantity, up.physical))
         assertEquals(cost("2.5"), up.average)
@@ -121,6 +122,15 @@ class StockAdjustmentRulesTest {
         val undo = PartMove(UUID(4, 4), part, PartMoveKind.REVERSAL, 2, "Engano", stored.id)
         conflict("O ajuste do estoque se corrige com outro ajuste") { parts(stored).move(undo, PartBalance(12)) }
         assertFalse(PartMoveKind.ADJUST.manual || PartMoveKind.ADJUST.counting)
+    }
+
+    /** O físico negativo e o de seis casas voltam como a tela os mostrou; outro texto é recusado. */
+    @Test fun theShownBalanceKeepsItsSignAndItsPlaces() {
+        assertEquals(listOf(q("-12"), q("0.333333")), listOf(shownBalance("-12"), shownBalance("0.333333")))
+        for (text in listOf("", "1,5", "1.", "1.1234567", "--1", "1e3", "1234567890123")) {
+            val refusal = assertThrows<DomainError.Invalid>(text) { shownBalance(text) }
+            assertEquals("Informe o estoque atual como a tela o mostra", refusal.message)
+        }
     }
 
     @Test fun thePartAdjustmentNamesThePartAndTheStage() {
