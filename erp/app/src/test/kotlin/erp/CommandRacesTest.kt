@@ -208,6 +208,36 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
     }
 
+    /**
+     * O rascunho do produto, novo ou editado, contra excluir o material que ele cita: a trava do catálogo põe um antes do outro. Ou
+     * os rascunhos ficam com o material e a exclusão recusa (409), ou ele sai antes e nenhum rascunho o encontra (404).
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/products/{product}/drafts",
+        "PUT /api/units/{plant}/products/{product}/drafts/{id}",
+        "DELETE /api/units/{plant}/catalog/{kind}/{id}",
+    )
+    fun aProductDraftRacesWithARemovedMaterialWithoutCitingIt() {
+        val drafts = "$unitPath/products/$product/drafts"
+        val family = item(Kind.CATEGORY, "Madeira")
+        val pieces = listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte"))))
+        repeat(ROUNDS) { round ->
+            val board = item(Kind.MATERIAL, "Placa de MDF", family, unit)
+            val open = sheets.create(GroupId(group), product, Sheet(pieces, emptyList()))
+            val citing = Sheet(pieces, listOf(MaterialLine(board, unit, BigDecimal.ONE)))
+            val outcome = race(
+                posting(drafts, citing),
+                putting("$drafts/${open.id}", mapOf("revision" to open.revision, "sheet" to citing)),
+                deleting("$unitPath/catalog/material/$board"),
+            )
+            val kept = count("select count(*) from item where id=?", board)
+            assertEquals(if (kept == 1) listOf(200, 200, 409) else listOf(204, 404, 404), outcome, "rodada $round")
+            assertEquals(2 * kept, count("select count(*) from draft where product_id=? and body like ?", product, "%$board%"))
+        }
+    }
+
     /** Composição, 2.2: a ficha do produto intermediário corre como a do produto, e a trava do catálogo barra excluir o insumo citado. */
     @Test
     @Tag("concurrency")
