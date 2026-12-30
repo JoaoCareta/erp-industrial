@@ -24,11 +24,11 @@ O exemplo é o **cadastro de máquinas**, da Produtividade: uma tela, uma tabela
 | 6 | A rota e os esquemas, em `docs/openapi.json` | em `frontend/`: `npm run api:types` | `packages/shared/src/api/schema.d.ts` muda |
 | 7 | O teste de integração, com a corrida de cada rota de comando, em `erp/app/src/test/kotlin/erp/<Nome>FlowTest.kt` | `python scripts/test_inventory.py` | Passa: toda rota de comando tem corrida |
 | 8 | A tela, em `frontend/packages/<contexto>/src/`, e o teste dela, em `frontend/tests/` | em `frontend/`: `npm run lint`, `npm run typecheck` e `npx vitest run tests/<arquivo>.test.tsx` | Passam |
-| 9 | O termo em `docs/glossario.md` e as linhas em `docs/comportamento/<contexto>.md` | `python scripts/documentation.py --base origin/master` | A lista dos tópicos que o PR precisa anotar |
+| 9 | O termo em `docs/glossario.md` e as linhas em `docs/comportamento/<contexto>.md` | `python scripts/documentation.py --base <base>` ([qual base](#8-documentação-e-retratos)) | A lista dos tópicos que o PR precisa anotar |
 | 10 | — | `./scripts/verify.ps1 -Stage Fast` | Passa. É o que o gancho do push roda |
 | 11 | Os retratos | `./scripts/verify.ps1 -Stage Integration` e depois `./scripts/verify.ps1 -Stage Portraits -Update` (os dois com Docker) | A diferença no git mostra só o que você criou |
 
-Sem Docker, pare no 10 e veja [Sem Docker](#sem-docker).
+Sem Docker, pare no 10 e veja [Sem Docker](#sem-docker). Se o Gradle também não pode rodar na sua máquina, veja [Sem Gradle](#sem-gradle).
 
 **Mudanças menores usam parte dos passos:**
 
@@ -43,9 +43,9 @@ Sem Docker, pare no 10 e veja [Sem Docker](#sem-docker).
 
 1. **Branch:** saia da `master` atualizada, numa branch sua. O PR volta para a `master`.
 2. **Ferramentas:** PowerShell 7, JDK 25, Node 24, Python 3 e Docker. A lista completa está no [README](../README.md#executar-a-partir-de-um-checkout-limpo).
-3. **Preparo da pasta:** `./scripts/setup.ps1`, com o Docker ligado. Sem Docker: `npm ci` em `frontend/`, `./gradlew testClasses` e `git config core.hooksPath .githooks`. Um worktree novo também precisa disso.
-4. **Contexto dono:** é quem decide a regra. Procure o termo no [glossário](glossario.md), coluna "Contexto dono". A pasta é `erp/<contexto>`; o Acesso e a Fábrica ficam em `platform/access` e `platform/plant`.
-5. **Documentação oficial:** ache no [sumário](documentacao.md) os tópicos que vai usar e leia a página de cada um antes de escrever ([ADR 0030](adr/0030-documentacao-oficial-em-cada-mudanca.md)).
+3. **Preparo da pasta:** `./scripts/setup.ps1`, com o Docker ligado. Sem Docker: `npm ci` em `frontend/`, `./gradlew testClasses` e `git config core.hooksPath .githooks`. O `git config` vale para o clone e todos os worktrees: rode uma vez. Os outros dois rodam em cada worktree novo.
+4. **Contexto dono:** é quem decide a regra. Procure o termo no [glossário](glossario.md), coluna "Contexto dono". **Termo que ainda não existe:** ache o termo mais próximo e pergunte quem decide a regra do novo. Uma ferramenta de setor fica com a Máquina, na Produtividade. Se dois contextos servem, pergunte a quem pediu a feature antes de criar arquivo, e escreva a escolha no PR. Se um decide e outro guarda, o termo tem dois donos e entra no mapa do [ADR 0050](adr/0050-mapa-de-contextos.md). A pasta é `erp/<contexto>`; o Acesso e a Fábrica ficam em `platform/access` e `platform/plant`.
+5. **Documentação oficial:** antes de escrever, leia a página de cada recurso que vai usar ([ADR 0030](adr/0030-documentacao-oficial-em-cada-mudanca.md)). Para saber quais são, abra os arquivos do exemplo que vai copiar e procure no [sumário](documentacao.md) os `import` e as anotações deles. O script do passo 9 só lista os tópicos depois do código escrito: use-o para conferir se faltou algum.
 6. **Teste primeiro:** cada passo começa pelo teste que mostra o comportamento.
 
 O código é em inglês. A tela, as mensagens, os comentários e a documentação são em português.
@@ -71,9 +71,18 @@ O código é em inglês. A tela, as mensagens, os comentários e a documentaçã
 
 - `Machine.of(...)` recebe o que foi digitado, confere e devolve o objeto válido. É o único jeito de criar um a partir da tela.
 - A recusa usa as funções do kernel: `ensure` (400), `ensureNoConflict` (409), `notFound` (404), `forbidden` (403). A mensagem é a que a tela mostra.
-- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`.
+- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`. Nome de cadastro usa `Limits.NAME` (160), se ninguém pediu outro tamanho. Se pediram, crie em `Limits` uma constante com o nome do conceito e um comentário, como `SALE_CHANNEL`. Não use a de outro conceito só porque o número é igual. A coluna do banco tem o mesmo tamanho.
 - Fábrica é `PlantId` e grupo é `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Reais são `Money`, com duas casas; dinheiro digitado passa por `moneyText` ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Quantidade decimal é `Quantity`. Valor de lista fechada é um enum com chave (`Keyed`).
 - **Cadastro que se edita tem `revision`** ([ADR 0043](adr/0043-edicao-pela-revisao-da-tela.md)). Copie `Machine.over(before, read)`. Ela faz três coisas, nesta ordem: devolve nulo se nada mudou (é uma repetição), recusa com `requireUnchanged` se a revisão lida pela tela não é a gravada, e avança a revisão.
+
+**Excluir ou desativar?** Não há um padrão único. Pergunte a quem pediu: o cadastro volta a ser usado?
+
+| Resposta | Faça | Exemplo |
+|---|---|---|
+| Não volta | `DELETE` que marca `removed_at`. Sai das listas, o histórico fica, o nome fica livre e o id não volta (404) | Máquinas |
+| Volta | Campo `active` no corpo do mesmo `PUT`, sem rota própria. O inativo continua na lista, com a situação, e o domínio recusa o uso novo. O código continua ocupado | Itens da Engenharia: `Item.usable()`, em `Catalog.kt`, e `CatalogList.tsx` |
+
+Ainda não há exemplo de cadastro por fábrica que se desativa por `PUT` (os canais de venda usam `PATCH`, campo a campo). Para um novo, copie das máquinas a estrutura e dos itens só o `active`. A `revision` vale nos dois casos.
 
 | Regra | O que reprova | Se reprovar, faça isto |
 |---|---|---|
@@ -117,7 +126,7 @@ O comando leva `@Transactional(isolation = Isolation.READ_COMMITTED)`. A leitura
 
 Mais de uma trava segue sempre a ordem **OS, peças, materiais, acabados**.
 
-**Onde fica o fato.** É uma classe que implementa `PlantEvent`. Se outro contexto o usa, fica no `-api`. Senão, na `application` do contexto ([ADR 0025](adr/0025-fato-sem-consumidor-fica-na-aplicacao.md)). O Painel ouve todo `PlantEvent` e não conta como consumidor.
+**Onde fica o fato.** É uma classe que implementa `PlantEvent`. Se outro contexto o usa, fica no `-api`. Senão, na `application` do contexto ([ADR 0025](adr/0025-fato-sem-consumidor-fica-na-aplicacao.md)). O Painel ouve todo `PlantEvent` e não conta como consumidor. Copie `ProductionFacts.kt`, da Produção. Não copie o lugar de `MachineChanged`: ele está no `-api` e é anterior a esse ADR.
 
 **Auditoria.** A operação que vai para a auditoria do Acesso é um valor de um enum `AuditedOperation` do contexto, como `ProductivityOperation`.
 
@@ -205,6 +214,7 @@ A tela não pode ficar mais lenta porque a fábrica trabalhou mais. Para uma tab
 | Quem pode chamar | Como declarar |
 |---|---|
 | Quem tem a permissão na fábrica inteira | `@RequiresAction(Permission.X)` na rota |
+| Só quem administra a fábrica | `@RequiresAction(Permission.ADMIN_OPEN)` na rota. O `@UnitRoutes` continua com o módulo da tela, não `ADMINISTRATION`. Exemplo: `StageTimeControllers.kt`, da Produção |
 | Quem tem a permissão num setor, ou vê só parte dos campos | `@ScopedProjection` na rota, e o serviço chama o `Authorizer` e filtra |
 | Qualquer conta, sobre ela mesma | `@SignedInRoute` |
 | Qualquer um, sem login | `@PublicRoute`, com o caminho em `PUBLIC_ROUTES` |
@@ -238,7 +248,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 |---|---|---|
 | `git diff` do `schema.d.ts` (Fast) | Contrato mudado sem gerar os tipos | `npm run api:types` e commit |
 | `openApiMatchesHandlers`, `declaredResponsesAreTheOnesTheRoutesProduce` (`ContractTest`, integração) | Rota do código fora do contrato, ou o contrário; resposta que a rota não dá | Acerte o `openapi.json` |
-| `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` cujo caminho também tem `DELETE` e não leva `revision` no corpo | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
+| `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active` | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
 | `test_every_command_of_the_repository_races` (`scripts/test_inventory.py`) | Rota `POST`, `PUT`, `PATCH` ou `DELETE` sem corrida | Escreva a corrida ([passo 7](#7-testes-de-integração)) |
 | `everyRouteIsSweptOrExplicitlySkipped` (`HttpPortraitTest`) | Variável de caminho sem valor em `RouteSamples` | Acrescente o valor |
 
@@ -253,7 +263,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 | `components/ProductivityPage.tsx`, `Machines.tsx`, `MachineForm.tsx` | A página, a leitura e o formulário |
 | `index.ts` | Só o que outro pacote usa: a página |
 
-**Testes:** `frontend/tests/productivity.test.tsx` (tela, com `support/renderWithPlant`), `frontend/tests/domain-productivity.test.ts` (regras) e `frontend/e2e/productivity.spec.ts` (jornada no navegador).
+**Testes:** `frontend/tests/productivity.test.tsx` (tela, com `support/renderWithPlant`), `frontend/tests/domain-productivity.test.ts` (regras) e `frontend/e2e/productivity.spec.ts` (jornada no navegador). Nenhuma regra exige jornada para tela nova. Escreva uma quando o fluxo passa por mais de uma tela ou depende do servidor de verdade; senão, o teste da tela basta.
 
 **Página nova** entra em três lugares: a rota em `frontend/packages/shared/src/navigation/routes.ts`, a página em `frontend/packages/app/src/pages.tsx` e o item em `frontend/packages/app/src/menu.ts`. Uma aba ou um bloco numa página que já existe dispensa os três.
 
@@ -266,11 +276,16 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 
 - a recusa do servidor deixa o formulário aberto, com os valores e o motivo;
 - o envio que ficou sem resposta fica guardado, e a pessoa o reenvia com o mesmo id;
-- na edição, `capture` manda a `revision` de quando ela abriu o cadastro, mesmo que a lista tenha sido relida. Copie `Registered`, em `MachineForm.tsx`;
+- na edição, `capture` manda a `revision` de quando ela abriu o cadastro, mesmo que a lista tenha sido relida. `Registered`, em `MachineForm.tsx`, faz isso, mas não é exportado. Copie dele `opened`, `saved`, `toggle`, o botão Editar e o `EntryForm` inteiro (`capture`, `submit`, `done`). Sem exclusão, tire o `ConfirmedAction` e as propriedades `remove`, `excluded` e `children`;
+- `EntryForm` não tem caixa de marcar. Para `active`, use um campo com `options` (Ativo e Inativo) e converta o texto em `api.ts`;
 - no conflito (`isConflict`), releia a lista e deixe o formulário aberto;
 - trocar de tela com algo digitado pergunta antes. Isso vale sozinho para todo `<form>`. O formulário que só calcula leva `data-calculates`.
 
-**Botão e permissão.** Mostre a ação só para quem pode. O servidor diz isso na leitura (`canEdit`) ou nas ações da unidade (`plant.actions`).
+**Botão e permissão.** Mostre a ação só para quem pode. O servidor continua conferindo na rota.
+
+- Permissão da fábrica inteira: `usePermission("engineering.edit")`, de `@erp/shared/session/PlantSession`. Se a ação tem também a chave que termina em `.unit`, use `useAllowed`, como em `MaterialStock.tsx`.
+- Só administrador: `usePermission("admin.open")`, como em `RemoveItem.tsx`, da Engenharia. O bloco inteiro devolve `null` sem ela, como `EstimateCorrection`, em `IntermediateCost.tsx`. A aba sai da lista `tabs` passada ao `Tabs`.
+- Permissão que depende do setor ou do registro: `canEdit`, que vem na leitura.
 
 | Regra | O que reprova | Se reprovar, faça isto |
 |---|---|---|
@@ -327,10 +342,10 @@ fun rivalEditsOfTheSameRevisionHaveOneWinner() {
 ## 8. Documentação e retratos
 
 1. **Glossário:** termo novo em `docs/glossario.md`, com as quatro colunas. Termo com mais de um dono também entra no mapa do [ADR 0050](adr/0050-mapa-de-contextos.md).
-2. **Mapa de comportamento:** em `docs/comportamento/<contexto>.md`, uma linha por ação de tela, por rota, por recusa e por fato publicado. A coluna "Prova" cita o teste: `` `MachineMaintenanceFlowTest#eachChangePublishesItsFactOnce()` `` ou `` `productivity.test.tsx › nome do teste` ``. Formato no [README do mapa](comportamento/README.md).
+2. **Mapa de comportamento:** em `docs/comportamento/<contexto>.md`, uma linha por ação de tela, por rota, por recusa e por fato publicado. A coluna "Prova" cita o teste: `` `MachineMaintenanceFlowTest#eachChangePublishesItsFactOnce()` `` ou `` `productivity.test.tsx › nome do teste` ``. Formato no [README do mapa](comportamento/README.md). Tabela, visão ou gatilho novo entra em "Dados"; porta de outro contexto, operação auditada e permissão usada, em "Integrações e configuração". Essas duas são listas sem "Prova", e nenhum script as confere.
 3. **ADR:** só se a feature tomou uma decisão de arquitetura. Use o próximo número livre de `docs/adr/`, a linha no índice e a seção "Justificativa na documentação" ([formato](adr/README.md#formato)).
 4. **Dependência nova:** versão no `gradle/libs.versions.toml` ou no `package.json`, linha em `docs/versoes.md` e tópico em `docs/documentacao.md`.
-5. **Descrição do PR:** siga o [template](../.github/pull_request_template.md). Em "Documentação consultada" vai uma linha por tópico que `python scripts/documentation.py --base origin/master` listar, com o que a página confirmou.
+5. **Descrição do PR:** siga o [template](../.github/pull_request_template.md). Em "Documentação consultada" vai uma linha por tópico que `python scripts/documentation.py --base <base>` listar, com o que a página confirmou. A base é de onde a sua branch saiu: `origin/master` ou, se saiu de outra branch, essa branch. Aceita também um commit ou `HEAD~1`.
 6. **Retratos:** `./scripts/verify.ps1 -Stage Portraits -Update` grava os três retratos (sistema, HTTP e telas), o inventário, o mapa e o grafo. O inventário sai dos relatórios que estiverem na pasta: rode antes os estágios em que os seus testes estão. No mapa, a rota e o fato novos entram com `**a descrever**` e `**sem prova**`: preencha.
 7. **Revise a diferença dos retratos linha a linha.** No retrato HTTP, `q=` é quantos comandos SQL a rota executa. Se subiu numa rota que você não queria mudar, há uma consulta a mais.
 
@@ -349,6 +364,11 @@ O Fast roda sem Docker. O resto roda no CI do PR ([verify.yml](../.github/workfl
 - **Inventário:** acrescente à mão, em ordem alfabética, uma linha por teste em `docs/qa/modularizacao/testes.txt`: `integration|erp.MachineMaintenanceFlowTest#theHistoryIsPaged`. O começo da linha é `unit`, `architecture`, `portrait`, `integration`, `ui` ou `e2e`.
 - **Retratos do sistema e HTTP:** o CI reprova e publica o retrato atual no artefato `portrait-evidence`. Baixe os dois `.txt`, revise a diferença e grave em `erp/app/src/test/resources/contract/`.
 - **Retrato das telas:** `frontend/e2e/portrait/ui-portrait.json` muda à mão. A falha do job `E2E` mostra a diferença.
+- **Grafo:** não precisa de Docker. Rode `python -m graphify update .` e faça commit de `graphify-out/`. Nenhum job do CI o confere.
+
+### Sem Gradle
+
+O CI do PR em rascunho roda os mesmos passos: `Back-end unit tests` (passos 1 e 2) e `Back-end quality gate` (compilação, formatação, detekt e arquitetura, passos 3 a 5). A integração vem depois deles. Aqui, rode o que não usa Gradle: os scripts Python e os comandos de `frontend/`. Espere os jobs passarem antes de pedir revisão. O gancho do push roda o Fast, que usa Gradle. Não há regra escrita para pular o gancho: pergunte antes a quem cuida do repositório.
 
 No PR, diga o que não rodou.
 
