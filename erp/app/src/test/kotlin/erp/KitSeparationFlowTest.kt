@@ -150,16 +150,17 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(Text.sentence(message), send(path, body, 409)["error"].stringValue())
 
     /**
-     * R2-07: a OS recebeu do Estoque as 8 Paredes prontas de 2 kits e os montou e embalou; outra OS cortou 4 Paredes, livres. A
-     * separação de 1 kit tira as 4 livres (a OS não guarda mais nenhuma) e o kit entra na Montagem "do estoque". Conferir os 2
-     * kits da OS não confere a separação; cancelar depois que a Montagem tomou o kit dela é recusado; o kit dela embalado e
+     * R2-07: a OS de 3 kits recebeu do Estoque as 8 Paredes prontas de 2 e os montou e embalou; as 4 do 3º se perderam no Corte,
+     * e a contagem achou outras 4, livres. A separação de 1 kit tira as 4 livres (a OS não guarda mais nenhuma) e o
+     * kit entra na Montagem "do estoque". Conferir os 2 kits da OS não confere a separação; cancelar depois que a Montagem tomou o kit dela é recusado; o kit dela embalado e
      * conferido a confere. Em nenhum passo o Estoque mostra mais Paredes do que existem.
      */
     @Test fun aSeparationAfterTheOrdersOwnKitsTakesTheFreePartsAndReachesTheAssembly() {
         publish()
         opening(8)
-        val order = released(5)
-        report(released(1), 0, 0, 4)
+        val order = released(3)
+        report(order, 0, 0, 0, lost = 4)
+        send("$units/stock/parts/$wall/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 4, "reason" to "Achadas"))
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
         report(order, 1, 0, 2)
         report(order, 1, 1, 2)

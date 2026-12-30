@@ -327,7 +327,7 @@ interface FinishedStock {
  * Separação de peças para [quantity] kits de uma OS, com os [consumed] que saíram dela: os que as conferências levaram e os
  * [lost], perdidos no roteiro do produto (R2-03, decisão de 11/12/2026). Ela grava o que a OS tinha quando foi feita (R2-07,
  * fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha tomado, e [held], por
- * peça, as prontas que ela tirou das que a OS guardava; o resto saiu do livre.
+ * peça, as que ela tirou das que a OS guardava; o resto saiu do livre.
  */
 data class Separation(
     val id: UUID,

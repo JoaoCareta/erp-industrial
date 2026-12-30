@@ -24,17 +24,21 @@ import java.util.UUID
 object PartBalances {
     /**
      * Peças concluídas no roteiro ([completed]), mais os movimentos manuais ([manual]), menos o que as separações já
-     * montaram ([used]); a reserva soma a manual e a das separações em aberto ([separating]). O que falta conta zero.
+     * montaram ([used]); a reserva soma a manual, a das separações em aberto ([separating]) e as que as OS abertas guardam
+     * ([held]), estas até o que resta no estoque ([PartBalance.unbacked]). O que falta conta zero.
      */
-    fun of(completed: Long?, manual: PartBalance?, used: Long?, separating: Long?): PartBalance {
+    fun of(completed: Long?, manual: PartBalance?, used: Long?, separating: Long?, held: Long = 0): PartBalance {
         val moved = manual ?: PartBalance()
-        return PartBalance((completed ?: 0) + moved.physical - (used ?: 0), moved.reserved + (separating ?: 0))
+        val physical = (completed ?: 0) + moved.physical - (used ?: 0)
+        val reserved = moved.reserved + (separating ?: 0)
+        val backed = minOf(held, maxOf(0, physical - reserved))
+        return PartBalance(physical, reserved + backed, held - backed)
     }
 
     /**
      * O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. As montadas pelos kits das OS
-     * ([OrderParts.assembled]) saem como as das separações, e as prontas que as OS abertas guardam ([OrderParts.held]) ficam
-     * reservadas como as delas (A2-26). As dos kits separados que o roteiro do produto tomou ([OrderParts.separated]) saem da
+     * ([OrderParts.assembled]) saem como as das separações, e as que as OS abertas guardam ([OrderParts.held]) ficam
+     * reservadas como as delas. As dos kits separados que o roteiro do produto tomou ([OrderParts.separated]) saem da
      * reserva das separações para as usadas (R2-07).
      */
     fun all(
@@ -46,7 +50,7 @@ object PartBalances {
         .associateWith {
             val taken = completed[it]?.separated ?: 0
             val used = (separations[it]?.used ?: 0) + (completed[it]?.assembled ?: 0) + taken
-            of(completed[it]?.completed, manual[it], used, (separations[it]?.reserved ?: 0) + (completed[it]?.held ?: 0) - taken)
+            of(completed[it]?.completed, manual[it], used, (separations[it]?.reserved ?: 0) - taken, completed[it]?.held ?: 0)
         }
 }
 
@@ -150,7 +154,7 @@ data class PartDetail(
          * Montadas = usadas pelas separações (com as dos kits separados que o roteiro do produto tomou) + as que os kits das OS
          * levaram + o que os lançamentos de montagem tiraram, líquido dos estornos deles; os demais lançamentos são inventário e
          * ajustes. Assim, físico = produzidas + ajustes - montadas, tudo da pronta. Reservadas = as manuais, as das separações
-         * em aberto e as prontas que as OS abertas guardam. O custo do histórico só aparece para quem vê custos
+         * em aberto e as que as OS abertas guardam. O custo do histórico só aparece para quem vê custos
          * ([StagedStock.costs]).
          */
         fun of(
@@ -165,7 +169,7 @@ data class PartDetail(
             val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved })
             val taken = orders?.separated ?: 0
             val used = (effect?.used ?: 0) + (orders?.assembled ?: 0) + taken
-            val balance = PartBalances.of(orders?.completed, moved, used, (effect?.reserved ?: 0) + (orders?.held ?: 0) - taken)
+            val balance = PartBalances.of(orders?.completed, moved, used, (effect?.reserved ?: 0) - taken, orders?.held ?: 0)
             val (assembly, others) = manual.partition { (it.reverses ?: it.kind) in ASSEMBLING }
             val (excess, adjustments) = others.partition { (it.reverses ?: it.kind) == PartMoveKind.EXCESS }
             val produced = (orders?.completed ?: 0) + excess.sumOf { it.physical }

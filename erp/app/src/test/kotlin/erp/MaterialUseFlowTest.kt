@@ -655,7 +655,7 @@ class MaterialUseFlowTest @Autowired constructor(
     /**
      * A2-31 (dia na fábrica): com roteiro do produto, os kits separados entram na Montagem (o Kanban os mostra "do estoque"), a
      * conferência espera a Embalagem, e os apontamentos baixam a cola da Montagem e a caixa e o manual dos kits embalados. As
-     * peças separadas são as que sobraram do lote de outra OS; cancelar a separação depois que a Montagem as usou é recusado.
+     * peças separadas são as que sobraram do lote de outra OS, encerrada; cancelar a separação depois que a Montagem as usou é recusado.
      */
     @Test fun separatedKitsGoThroughTheProductRouteAndTakeItsMaterials() {
         db.update("insert into sector(plant_id,id,name) values('eduk','embalagem','Embalagem')")
@@ -675,6 +675,7 @@ class MaterialUseFlowTest @Autowired constructor(
         val first = create(2).also { ok(put("$it/release")) }
         ok(report(first, 0, 0, 2))
         ok(report(first, 1, 0, 4))
+        ok(put("$first/closure", mapOf("reason" to "Lote encerrado")))
         val order = create(10).also { ok(put("$it/release")) }
         val separation = "$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}"
         ok(put(separation, mapOf("quantity" to 2)))

@@ -104,14 +104,22 @@ object PartStages {
 
     /**
      * O estorno de um apontamento tira das prontas as [completed] (peça → quantidade) e desfaz o [excess] que ele pôs no
-     * estoque: o livre da pronta ([ready]) cobre as concluídas mais o excedente pronto, contado uma vez, senão as peças já
-     * seguiram (separadas ou montadas); o livre da peça·etapa ([staged]) cobre o excedente de fora da pronta.
+     * estoque: o livre da pronta ([ready]), com as que a OS do apontamento guarda ([held]), cobre as concluídas mais o excedente
+     * pronto, contado uma vez, senão as peças já seguiram (separadas ou montadas); o livre da
+     * peça·etapa ([staged]) cobre o excedente de fora da pronta.
      */
-    fun requireReversible(completed: Map<UUID, Long>, excess: StockedParts?, ready: Map<UUID, PartBalance>, staged: List<PartStageTotal>) {
+    fun requireReversible(
+        completed: Map<UUID, Long>,
+        excess: StockedParts?,
+        ready: Map<UUID, PartBalance>,
+        staged: List<PartStageTotal>,
+        held: Map<UUID, Long> = emptyMap(),
+    ) {
         requireNotGiven(excess, staged)
         val readyExcess = excess?.takeIf { it.stage == null }?.let { mapOf(it.partId to (completed[it.partId] ?: 0) + it.quantity) }
         (completed + readyExcess.orEmpty()).forEach { (part, quantity) ->
-            ensureNoConflict((ready[part]?.free ?: 0) >= quantity) { "As peças deste apontamento já seguiram no roteiro" }
+            val left = ready[part]?.let { it.free + it.backed(held[part] ?: 0) } ?: 0
+            ensureNoConflict(left >= quantity) { "As peças deste apontamento já seguiram no roteiro" }
         }
         val stagedExcess = excess?.takeIf { it.stage != null } ?: return
         ensureNoConflict(current(stagedExcess.partId, stagedExcess.stage, null, staged).free >= stagedExcess.quantity) {

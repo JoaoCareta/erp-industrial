@@ -246,7 +246,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val fields = listOf("produced", "adjusted", "assembled", "physical", "free")
         fun detail() = read("$parts/${part.id}").let { detail -> fields.map { detail[it].longValue() } }
         send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 40))
-        assertEquals(listOf(105L, 0L, 40L, 65L, 65L), detail())
+        assertEquals(listOf(105L, 0L, 40L, 65L, 5L), detail())
         send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 60))
         assertEquals(listOf(105L, 0L, 100L, 5L, 5L), detail())
         assertEquals(5L, read(capacity)["parts"].single()["ready"].longValue())
@@ -285,7 +285,7 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(listOf("reversal", order.substringAfterLast('/')), listOf("kind", "orderId").map { undone[it].stringValue() })
     }
 
-    /** 100 + 5 prontas: com 104 livres o estorno é recusado; com 105, aceito, e a pronta volta a zero. */
+    /** 100 que a OS guarda + 5 prontas: com 4 livres o estorno é recusado; com 5, aceito, e a pronta volta a zero. */
     @Test fun reversingTheLastStepCountsReadyOnce() {
         val order = releasedOrder()
         report(order, 0, "next")
@@ -632,7 +632,7 @@ class ExcessStockFlowTest @Autowired constructor(
         cut(first)
         send("$first/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 100, TOOK))
         val second = anotherOrder()
-        assertEquals(100L, row()["free"].longValue())
+        assertEquals(0L, row()["free"].longValue())
         assertEquals(emptyList<Any>(), allocated())
         assertEquals(listOf("0", "0"), fromStock(second))
     }
@@ -656,7 +656,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val painted = paint(excess = 0)
         anotherOrder()
         assertEquals(emptyList<Any>(), allocated())
-        assertEquals(listOf(102L, 2L, 100L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
+        assertEquals(listOf(102L, 102L, 0L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
         reverse(first, painted)
         reverse(first, cut)
         assertEquals(listOf(2L, 2L, 0L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
@@ -713,8 +713,8 @@ class ExcessStockFlowTest @Autowired constructor(
     }
 
     /**
-     * A2-26 (dia na fábrica): as 5 A prontas que a OS recebeu do estoque ficam reservadas para ela, no Estoque e na capacidade
-     * do Planejamento, até os kits dela as levarem (depois das 95 que ela pintou); o encerramento devolve ao livre as que
+     * A2-26 e decisão de 30/12/2026: as 5 A prontas que a OS recebeu do estoque e as 95 que ela pintou ficam reservadas
+     * para ela, no Estoque e na capacidade do Planejamento, até os kits dela as levarem; o encerramento devolve ao livre as que
      * sobraram, e a "Sobra da OS" (A2-26 (2), decisão de 11/12) as devolve à oferta da reserva automática.
      */
     @Test fun readyPartsGivenToAnOrderStayReservedUntilItsKitsTakeThem() {
@@ -726,7 +726,7 @@ class ExcessStockFlowTest @Autowired constructor(
         assertEquals(listOf(5L, 5L, 0L, 0L), balance())
         cut(order, 95)
         send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 95, TOOK))
-        assertEquals(listOf(100L, 5L, 95L, 95L), balance())
+        assertEquals(listOf(100L, 100L, 0L, 0L), balance())
         send("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 97))
         assertEquals(listOf(3L, 3L, 0L, 0L), balance())
         send("$order/closure", mapOf("reason" to "Lote encerrado"))
@@ -746,7 +746,7 @@ class ExcessStockFlowTest @Autowired constructor(
         send("$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 97))
         val second = anotherOrder()
         assertEquals(emptyList<Any>(), allocated())
-        assertEquals(listOf(3L, 0L), listOf("free", "offered").map { read("$parts/${part.id}")[it].longValue() })
+        assertEquals(listOf(0L, 0L), listOf("free", "offered").map { read("$parts/${part.id}")[it].longValue() })
         send("$first/closure", mapOf("reason" to "Lote encerrado"))
         val leftover = history().single { it["kind"].stringValue() == "leftover" }
         assertEquals(listOf(key(first), "3", "0"), listOf("orderId", "quantity", "physical").map { leftover[it].asString() })

@@ -80,16 +80,18 @@ object RoutingProgress {
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
      * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro; na OS de kit de produtos,
-     * nenhum: as unidades vêm só das separações (ADR 0028). As prontas que as separações tiraram da OS ([SeparatedKits.held],
-     * A2-26 e R2-07) não fecham kits por aqui (A2-31).
+     * nenhum: as unidades vêm só das separações (ADR 0028). As peças que as separações tiraram da OS ([SeparatedKits.held],
+     * A2-26 e R2-07), prontas do estoque ou concluídas nela, não fecham kits por aqui (A2-31); só a caixa ([boxed]) conta as
+     * concluídas, porque sai uma vez, com o apontamento que as completou.
      */
-    private fun kits(work: OrderInWork, balances: List<List<StepBalance>>): Long = if (work.order.bundle) {
+    private fun kits(work: OrderInWork, balances: List<List<StepBalance>>, boxes: Boolean = false): Long = if (work.order.bundle) {
         0
     } else {
         work.order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
             .minOfOrNull { (index, it) ->
                 val ready = StockParts.ready(work.order, index) - SeparatedKits.held(work, index)
-                (it.second.last().done + maxOf(0, ready)) / it.first.perKit
+                val done = it.second.last().done
+                (if (boxes) done + maxOf(0, ready) else maxOf(0, done + ready)) / it.first.perKit
             }
             ?: work.order.quantity.toLong()
     }
@@ -107,9 +109,12 @@ object RoutingProgress {
      * Dos kits [finished], os que levam a caixa da fábrica: todos, menos os que o terceiro devolveu da última etapa do roteiro do
      * produto, cujo material é dele (decisão de 22/12/2026).
      */
-    internal fun boxed(work: OrderInWork, reports: List<StageReport>): Long = finished(work, reports) -
-        work.partner.steps.filter { PartnerWork.inProduct(work.order, it) && it.stepIndex == work.order.productSteps.lastIndex }
+    internal fun boxed(work: OrderInWork, reports: List<StageReport>): Long {
+        val route = work.order.productSteps
+        val made = if (route.isEmpty()) kits(work, balances(work, reports), boxes = true) else finished(work, reports)
+        return made - work.partner.steps.filter { PartnerWork.inProduct(work.order, it) && it.stepIndex == route.lastIndex }
             .sumOf { it.returned }
+    }
 
     /**
      * O excedente pronto do produto intermediário, em unidades: o concluído na última etapa das peças, que entra pela conferência além

@@ -588,7 +588,7 @@ class CommandRacesTest @Autowired constructor(
         publish()
         val planning = "$unitPath/planning"
         val moves = "$unitPath/stock/parts/$wheel/movements"
-        finishedOrder(10)
+        put("${finishedOrder(10)}/closure", mapOf("reason" to "Lote encerrado"))
         val assembly = mapOf("kind" to "assembly", "quantity" to 40, "reason" to "Dez kits montados")
         assertEquals(listOf(200, 409), race(*List(2) { putting("$moves/${UUID.randomUUID()}", assembly) }.toTypedArray()))
         put("$moves/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 4, "reason" to "Inventário"))
@@ -834,7 +834,8 @@ class CommandRacesTest @Autowired constructor(
 
     /**
      * O lançamento de quem cuida do estoque e a separação travam a mesma conta da peça: só um leva a última peça livre. A OS de
-     * 2 kits guarda a pronta do inventário (A2-26) e corta a outra, que fica livre; a separação dos 2 kits precisa das duas.
+     * 2 kits guarda a pronta do inventário (A2-26) e perde a outra no corte, e a achada fica livre;
+     * a separação dos 2 kits precisa das duas.
      */
     @Test
     @Tag("concurrency")
@@ -850,7 +851,9 @@ class CommandRacesTest @Autowired constructor(
         val id = UUID.randomUUID()
         put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 2))
         put("$base/$id/release")
-        put("$base/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, TOOK))
+        val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
+        put("$base/$id/reports/${UUID.randomUUID()}", lost)
+        put("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada"))
         assertEquals(1, get(part)["free"].intValue())
         val body = json.writeValueAsString(mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
         val assembly = Command(HttpMethod.PUT, "$part/movements/${UUID.randomUUID()}", body, stockKeeper)

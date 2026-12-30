@@ -7,9 +7,15 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.UnitCost
 import java.util.UUID
 
-/** Saldo de uma peça na fábrica: físico e a parte reservada (manual mais separações em aberto). */
-data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
+/**
+ * Saldo de uma peça na fábrica: físico e a parte reservada (manual, separações em aberto e as que as OS abertas guardam). Das
+ * guardadas, as [unbacked] já tinham saído do estoque, separadas ou montadas antes de a OS as guardar: não contam na reserva.
+ */
+data class PartBalance(val physical: Long = 0, val reserved: Long = 0, val unbacked: Long = 0) {
     val free: Long get() = physical - reserved
+
+    /** Das [held] que uma OS guarda, as que seguem no estoque. */
+    fun backed(held: Long): Long = maxOf(0, held - unbacked)
 }
 
 /** Implementado pela Produção: por peça cadastrada, as que as OS concluíram e as que os kits delas já levaram. */
@@ -19,8 +25,9 @@ fun interface CompletedParts {
 
 /**
  * As peças de uma peça cadastrada nas OS: as [completed] na última etapa do roteiro e as [assembled] nos kits do roteiro da
- * própria OS, conferidos ou, com roteiro do produto, embalados, que saem do estoque de peças; as [held], prontas do estoque
- * que as OS abertas receberam e os kits delas ainda não levaram, reservadas para elas; e as [separated], dos kits separados que
+ * própria OS, conferidos ou, com roteiro do produto, embalados, que saem do estoque de peças; as [held], que as OS abertas
+ * concluíram ou receberam prontas do estoque e os kits delas ainda não levaram, reservadas para elas; e as [separated], dos
+ * kits separados que
  * a 1ª etapa do roteiro do produto tomou sem conferência nem perda: saem da reserva da separação para as usadas na montagem,
  * como as do kit mandado ao terceiro (R2-07, decisão de 11/12/2026).
  */
@@ -70,9 +77,18 @@ interface PartStockEntries {
 
     /**
      * Estorna o apontamento: tira das prontas as [completed] (peça → quantidade concluídas na última etapa) e desfaz a entrada
-     * do [excess], com o movimento [reversal]. Recusa quando o livre não cobre o que sai.
+     * do [excess], com o movimento [reversal]. Recusa quando o livre, com as que a OS do apontamento guarda ([held]), não cobre
+     * o que sai.
      */
-    fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor)
+    fun reverse(
+        group: GroupId,
+        plant: PlantId,
+        completed: Map<UUID, Long>,
+        excess: StockedParts?,
+        reversal: UUID,
+        actor: Actor,
+        held: Map<UUID, Long> = emptyMap(),
+    )
 
     /**
      * No encerramento da OS, devolve as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva) e lança a sobra

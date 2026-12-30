@@ -72,7 +72,7 @@ class PlanningRulesTest {
                 AssemblyRules.requireFree(1, listOf(KitPart(id(), "Eixo", 1)), balances, emptyMap())
             }.message,
         )
-        // A2-26: as prontas que a própria OS guarda somam ao livre na separação dela.
+        // A2-26: as que a própria OS guarda somam ao livre na separação dela.
         AssemblyRules.requireFree(5, parts, balances, mapOf(part to 4L, other to 2L))
         val short = conflict { AssemblyRules.requireFree(6, parts, balances, mapOf(part to 6L)) }
         assertEquals("Saldo livre insuficiente para Base", short.message)

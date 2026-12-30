@@ -47,7 +47,7 @@ class ReportReversals(
         val recorded = reports.forOrder(plant, id)
         val parts = guard.accepts(group, plant, work, recorded, reports.reversals(plant, id), request, report)
             ?: return progress.of(plant, work, recorded)
-        guard.unstock(group, plant, parts, request, actor)
+        guard.unstock(group, plant, id, parts, request, actor)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         guard.restore(plant, id, report, actor, occurredAt)
         reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
@@ -80,6 +80,7 @@ class ReversalGuard(
     private val catalog: ProductionCatalog,
     private val receipts: ReceiptQuery,
     private val entries: PartStockEntries,
+    private val completed: CompletedOrderParts,
     private val reservations: StockReservations,
 ) {
     /**
@@ -106,9 +107,13 @@ class ReversalGuard(
         return ReversedParts(order.completedBy(target, sheet), excess)
     }
 
-    /** O Estoque trava as peças, confere o livre e desfaz a entrada do excedente com o movimento [request] do estorno. */
-    fun unstock(group: GroupId, plant: PlantId, parts: ReversedParts, request: UUID, actor: Actor) {
-        entries.reverse(group, plant, parts.completed, parts.excess, request, actor)
+    /**
+     * O Estoque trava as peças, confere o livre mais as que a OS [id] guarda e desfaz a entrada do excedente com o movimento
+     * [request] do estorno.
+     */
+    fun unstock(group: GroupId, plant: PlantId, id: UUID, parts: ReversedParts, request: UUID, actor: Actor) {
+        val held = if (parts.completed.isEmpty()) emptyMap() else completed.held(group, plant, id)
+        entries.reverse(group, plant, parts.completed, parts.excess, request, actor, held)
     }
 
     /** Depois das peças ([unstock]), o consumo do apontamento [report] volta aos materiais. */

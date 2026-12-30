@@ -69,13 +69,21 @@ class PartEntryService(
      * no `EXCESS` e a OS dele. Sem peças a tirar, nada a fazer.
      */
     @Transactional(propagation = MANDATORY)
-    override fun reverse(group: GroupId, plant: PlantId, completed: Map<UUID, Long>, excess: StockedParts?, reversal: UUID, actor: Actor) {
+    override fun reverse(
+        group: GroupId,
+        plant: PlantId,
+        completed: Map<UUID, Long>,
+        excess: StockedParts?,
+        reversal: UUID,
+        actor: Actor,
+        held: Map<UUID, Long>,
+    ) {
         val parts = PartStages.reversed(completed, excess)
         if (parts.isEmpty()) return
         assembly.lockParts(plant, parts)
         val ready = stock.balances(group, plant, parts)
         val staged = movements.stages(plant, parts)
-        PartStages.requireReversible(completed, excess, ready, staged)
+        PartStages.requireReversible(completed, excess, ready, staged, held)
         val current = PartStages.current((excess ?: return).partId, excess.stage, ready[excess.partId], staged)
         record(group, plant, undoing(excess, reversal), current, actor)
     }

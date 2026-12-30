@@ -64,7 +64,7 @@ class CompletedOrderParts(
     /**
      * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que os kits montaram
      * ([ProductionOrder.assembledParts]), com os kits do roteiro de cada OS, conferidos ou, com roteiro do produto, tomados pela
-     * 1ª etapa dele ([ReceiptPolicy.routed]), e as prontas do estoque que as OS abertas guardam ([ProductionOrder.heldParts]).
+     * 1ª etapa dele ([ReceiptPolicy.routed]), e as que as OS abertas guardam ([ProductionOrder.heldParts]).
      * Uma peça de montagem entra na última etapa; a OS de intermediário abastece só o material na conferência.
      */
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
@@ -78,7 +78,7 @@ class CompletedOrderParts(
     }
 
     /**
-     * As prontas que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
+     * As peças que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
      * etapas feitas por terceiros (R1-07).
      */
     fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> {
@@ -91,6 +91,9 @@ class CompletedOrderParts(
             id to SeparableOrder(parts, SeparatedKits.room(work, reported[id].orEmpty(), parts))
         }
     }
+
+    /** As peças que a OS [id] guarda, por peça cadastrada: o estorno do apontamento dela as conta com as livres. */
+    fun held(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).held()[id].orEmpty()
 
     /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */
     fun leftovers(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).leftovers(id)

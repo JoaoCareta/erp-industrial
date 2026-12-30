@@ -128,7 +128,19 @@ class PartStockRulesTest {
     }
 
     /**
-     * A2-26 (dia na fábrica): as prontas que as OS abertas guardam ficam reservadas, no saldo e no detalhe; o detalhe diz quantas
+     * As que as OS abertas guardam só reservam o que resta no estoque: das 8 guardadas, 6 já saíram antes da regra de 30/12/2026
+     * (separadas para outra OS), e as 2 que restam ficam reservadas. O livre nunca fica negativo por elas.
+     */
+    @Test fun heldPartsAlreadyTakenReserveOnlyWhatIsLeft() {
+        val balance = PartBalances.of(completed = 8, manual = null, used = 0, separating = 6, held = 8)
+        assertEquals(PartBalance(8, 8, unbacked = 6), balance)
+        assertEquals(listOf(0L, 2L, 0L), listOf(balance.free, balance.backed(8), balance.backed(5)))
+        assertEquals(PartBalance(0, 0, unbacked = 8), PartBalances.of(8, null, 8, null, held = 8))
+        assertEquals(PartBalance(8, 8), PartBalances.of(8, null, null, null, held = 8))
+    }
+
+    /**
+     * A2-26 (dia na fábrica): as que as OS abertas guardam ficam reservadas, no saldo e no detalhe; o detalhe diz quantas
      * livres a reserva automática oferece: as que os movimentos de pronta trouxeram menos as da reserva manual e as já dadas, nunca as do lote de uma
      * OS, e nunca menos de zero.
      */

@@ -264,8 +264,9 @@ data class StageTotal(
 data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean)
 
 /**
- * A OS na separação do Planejamento: as prontas do estoque que ela guarda, por peça cadastrada ([held], A2-26), que a separação
- * usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação ([room], R2-02); sem ele, o lote.
+ * A OS na separação do Planejamento: as peças que ela guarda, por peça cadastrada ([held]: as prontas do estoque, A2-26, e as que
+ * ela concluiu), que a separação usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação
+ * ([room], R2-02); sem ele, o lote.
  */
 data class SeparableOrder(val held: Map<UUID, Long>, val room: Int)
 

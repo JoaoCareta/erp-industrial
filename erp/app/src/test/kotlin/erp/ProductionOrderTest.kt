@@ -2290,17 +2290,14 @@ class ProductionOrderTest @Autowired constructor(
     fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
         publish()
         val planning = "/api/units/$plant/planning"
-        // As 4 rodas livres são do lote de outra OS: a reserva automática não as dá às duas que disputam (ADR 0017, A2-26).
-        val lot = "$base/${UUID.randomUUID()}"
-        put(lot, command(1))
-        put("$lot/release")
-        put("$lot/reports/${UUID.randomUUID()}", work(quantity = 4))
-        put("$lot/reports/${UUID.randomUUID()}", work(step = 1, quantity = 4))
         val orders = List(2) { UUID.randomUUID() }
         orders.forEach {
             put("$base/$it", command(1))
             put("$base/$it/release")
+            put("$base/$it/reports/${UUID.randomUUID()}", work(quantity = 4))
         }
+        // As duas já cortaram o lote e não precisam de peça: a reserva automática deixa livres as 4 rodas contadas (ADR 0017).
+        movePart(wheel, "opening", 4)
         val barrier = CyclicBarrier(2)
         val results = Executors.newFixedThreadPool(2).use { pool ->
             pool.invokeAll(
@@ -2407,6 +2404,9 @@ class ProductionOrderTest @Autowired constructor(
         put("$order/reports/${UUID.randomUUID()}", work(step = 1, quantity = 40))
         val planning = "/api/units/$plant/planning"
         val capacity = "$planning/products/$product/versions/1/capacity"
+        // As 40 ficam com a OS enquanto ela está aberta; o encerramento as deixa livres.
+        assertEquals(0, get(capacity)["kits"].intValue())
+        put("$order/closure", mapOf("reason" to "Lote encerrado"))
         assertEquals(10, get(capacity)["kits"].intValue())
         val command = mapOf("kind" to "assembly", "quantity" to 20, "reason" to "Cinco kits montados")
         val consume = "${parts(wheel)}/movements/${UUID.randomUUID()}"
@@ -4009,17 +4009,17 @@ class ProductionOrderTest @Autowired constructor(
         db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where plant_id=? and id=?", plant, id)
         put("$path/reports/${UUID.randomUUID()}", work(quantity = 8))
         put("$path/reports/${UUID.randomUUID()}", work(step = 1, quantity = 8))
-        assertEquals(8, get(parts(wheel))["produced"].intValue())
-        assertEquals(2, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
+        fun wheels() = get(parts(wheel)).let { detail -> listOf("produced", "reserved", "free").map { detail[it].intValue() } }
+        assertEquals(listOf(8, 8, 0), wheels())
         val second = "$base/${UUID.randomUUID()}"
         put(second, command())
         put("$second/release")
         put("$second/reports/${UUID.randomUUID()}", work(quantity = 4))
         put("$second/reports/${UUID.randomUUID()}", work(step = 1, quantity = 4))
-        assertEquals(12, get(parts(wheel))["produced"].intValue())
-        assertEquals(3, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
+        assertEquals(listOf(12, 12, 0), wheels())
+        // A OS antiga separa as rodas que ela mesma cortou; as da outra ficam com a outra.
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
-        assertEquals(2, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
+        assertEquals(listOf(12, 12, 0), wheels())
     }
 
     @Test fun replenishmentCountsActualConsumptionInTheSelectedInterval() {
