@@ -40,8 +40,13 @@ HASH_FILES = {".py", ".ps1", ".sh", ".yml", ".yaml", ".toml", ".properties"}
 # `V9` é migração, e só conta como achado escrito `V09` ou depois de "varredura". ADR, OS e regra do Sonar têm outra forma.
 FINDING = re.compile(r"\b(?:RAN|[A-UW-Z])\d{1,2}(?:-\d{1,3})?\b|\bV0\d\b|\bR\d[A-Z]+\d*\b|(?i:varredura)[\s*/#]+V\d|"
                      r"(?i:\bachado|\bdecisão|\bdecisões|\bcomposição,|\bauditoria)[\s*/#]+\d")
-# Data de decisão, de pedido ou de validação: a história fica no ADR. "Até 28/12/2026" e "medido em 17/12/2026" dizem outra coisa.
-DECIDED = re.compile(r"(?i:\bdecis(?:ão|ões)|\bpedidos?|\bvalidaç(?:ão|ões))\b[^.;:()]{0,60}?\b[0-3]\d/[01]\d\b(?:/\d{4})?")
+# Data de decisão, de pedido ou de validação: a história fica no ADR. "Até 28/12/2026", "medido em 17/12/2026" e "os pedidos com
+# data de 05/12/2026" dizem outra coisa. Entre as palavras pode haver a quebra de linha do comentário.
+WHO = r"(?:cliente|usuári[oa]|don[oa])"
+GAP = r"[\s*/#]+"
+DECIDED = re.compile(r"(?i:\b(?:decis(?:ão|ões)|validaç(?:ão|ões)|decidid[oa]s?|aprovad[oa]s?|pedid[oa]s?" + GAP + r"(?:d[aeo]|pel[ao])"
+                     + GAP + WHO + "|" + WHO + GAP + r"pediu)\b)"
+                     r"[^.;:()]{0,60}?\(?\b(?:[0-3]\d/[01]\d(?:/\d{4})?|\d{4}-\d\d-\d\d)\b")
 # Comentário de documentação seguido de linha em branco ou de outro: não descreve nada. No Kotlin, é o `docsSitOnTheirDeclaration`.
 LOOSE_DOC = re.compile(r"/\*\*(?:(?!\*/)[\s\S])*\*/[ \t]*\n[ \t]*(?=\n|/\*\*)")
 # Teste cita o achado que ele prova; o código de produção explica a regra.
@@ -227,7 +232,8 @@ class Rules(unittest.TestCase):
                     "/**\n * O que cobre o lote (pedido do\n * cliente, 22/12).\n */", "// Vale um (decisão do\n// usuário em 10/12)"],
             ".tsx": ["{/* Não pisca (validação de 11/12/2026). */}"],
             ".css": ["/* Sem divisória (validação de 11/12/2026). */"],
-            ".py": ["# Só o staging (pedido do\n# usuário, 28/12)"],
+            ".py": ["# Só o staging (pedido do\n# usuário, 28/12)", "# O cliente pediu em 22/12", "# Decidido em 30/12/2026",
+                    "# Aprovado pelo usuário em 28/12", "# Vale um (decisão de 2026-12-30)", "# O pedido do cliente (22/12)"],
         }
         for suffix, sources in wrong.items():
             for source in sources:
@@ -236,7 +242,8 @@ class Rules(unittest.TestCase):
         right = {
             ".kt": ["/** As fichas gravadas até 28/12/2026. */", "// Medido em 17/12/2026: 40 ms",
                     'val text = "pedido de 15/12/2026"',
-                    "/** O pedido do cliente. O dia sai como 05/12/2026. */", "/** A decisão do ADR 0017. */"],
+                    "/** O pedido do cliente. O dia sai como 05/12/2026. */", "/** A decisão do ADR 0017 (medido em 17/12/2026). */",
+                    "/** Os pedidos com data de 05/12/2026 entram na semana. */", "/** O filtro do pedido, de 01/12 a 31/12. */"],
             ".tsx": ["// dd/mm/aaaa, como 05/12/2026"],
         }
         for suffix, sources in right.items():
