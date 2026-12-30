@@ -84,7 +84,7 @@ object MaterialUse {
 
     /**
      * O material com baixa automática: qualquer material da OS do formato novo; na OS do formato antigo (a peça com roteiro na
-     * linha), só o que as etapas cobrem inteiro (decisão A do merge do #44 no #45). O resto da OS antiga, a placa e os itens
+     * linha), só o que as etapas cobrem inteiro. O resto da OS antiga, a placa e os itens
      * diretos, segue com o consumo informado pelo operador, sem baixa no fim e sem virar perda.
      */
     fun isAutomatic(order: ProductionOrder, material: OrderMaterial): Boolean {
@@ -100,7 +100,7 @@ object MaterialUse {
     /**
      * Os itens diretos do produto (a caixa), pelo total do lote: o necessário da OS menos o que sai nas etapas, os insumos das
      * peças e o material da etapa. O material que é insumo de uma peça e também item direto sai nas duas contas, cada parte
-     * na sua. A OS do formato antigo não tem: o item direto dela segue informado (decisão A).
+     * na sua. A OS do formato antigo não tem: o item direto dela segue informado.
      */
     private fun ProductionOrder.direct(): Map<UUID, BigDecimal> {
         if (!partSheets()) return emptyMap()

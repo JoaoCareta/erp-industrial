@@ -128,7 +128,7 @@ function fraction(digits: string): string {
   return end > 1 ? "," + digits.slice(1, end) : "";
 }
 
-/** O registro antigo grava "{n} kits"; a tela de hoje diz "unidades" (PR 1 do kit). */
+/** O registro antigo grava "{n} kits"; a tela de hoje diz "unidades". */
 const OLD_UNITS = /(\d) kits\b/g;
 /** Uma unidade no singular: a venda e a separação canceladas gravam "{n} unidades". */
 const ONE_UNIT = /(?<!\d)1 unidades\b/g;

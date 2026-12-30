@@ -322,8 +322,11 @@ class HarnessSelfTest {
     @Test fun docsDescribeTheirDeclaration() {
         val strayed = file(
             "StrayFixture.kt",
-            "/** Tamanho em texto de [MAX_BYTES]. */\nconst val INVALID = \"\"\nconst val TEXT_LIMIT = MAX_BYTES * 2\n\n" +
-                """
+            """
+            /** Tamanho em texto de [MAX_BYTES]. */
+            const val INVALID = 1
+            const val TEXT_LIMIT = MAX_BYTES * 2
+
             /** As correções do tempo pelo administrador. */
             interface Starts {
                 /** Os inícios abertos. */
