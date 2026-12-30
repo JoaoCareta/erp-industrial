@@ -107,6 +107,11 @@ class OrderFlowTest : OrderScenario() {
         // A OS antiga separa as rodas que ela mesma cortou; as da outra ficam com a outra.
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         assertEquals(listOf(12, 12, 0, 0), wheels())
+        // Encerrada, as 8 rodas dela sobram do lote, com as da separação que se cancela, e vão para a outra OS, que espera.
+        put("$path/closure", mapOf("reason" to "Lote encerrado"))
+        val left = get(parts(wheel))["history"]["items"].single { it["kind"].stringValue() == "leftover" }
+        assertEquals(listOf("$id", "8"), listOf("orderId", "quantity").map { left[it].asString() })
+        assertEquals(listOf(12, 12, 0, 0), wheels())
     }
 
     @Test fun releasesOneHundredKitsReservingThirtyOfOneHundredPlates() {
