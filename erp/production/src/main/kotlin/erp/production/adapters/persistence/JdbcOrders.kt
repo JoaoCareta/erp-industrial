@@ -109,8 +109,7 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
     override fun insertIfAbsent(order: NewOrder) = with(order) {
         db.update(
             """insert into production_order(plant_id,id,product_id,version,quantity,product_code,product_name,
-            materials,pieces,created_by,created_issuer,stock_output,product_steps,bundle_lines) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            on duplicate key update id=values(id)""",
+            materials,pieces,created_by,created_issuer,stock_output,product_steps,bundle_lines) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, id, productId, version, quantity, productCode, productName,
             json.writeValueAsString(materials), json.writeValueAsString(pieces), actor.subject, actor.issuer,
             output?.let(json::writeValueAsString), productSteps.takeIf { it.isNotEmpty() }?.let(json::writeValueAsString),

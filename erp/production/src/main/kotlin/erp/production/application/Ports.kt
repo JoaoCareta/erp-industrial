@@ -12,6 +12,7 @@ import erp.production.api.OrderPiece
 import erp.production.api.StageRef
 import erp.production.api.StageReport
 import erp.production.domain.KitRecount
+import erp.production.domain.LostPart
 import erp.production.domain.OrderFilter
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
@@ -77,7 +78,7 @@ interface OrderRepository {
     fun required(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder =
         find(plant, id, lock) ?: notFound("OS ausente nesta unidade")
 
-    /** Insere a OS ou mantém a existente com a mesma chave. */
+    /** Insere a OS, que quem chama já conferiu, com a fábrica travada, que ainda não existe. */
     fun insertIfAbsent(order: NewOrder)
 
     /** Marca a OS liberada com a falta que a liberação "mesmo assim" deixou ([shortages]; vazia, nada é gravado). */
@@ -99,6 +100,9 @@ interface StockPartOrders {
 
     /** Trava as OS entre [ids] ainda liberadas e abertas, numa consulta, e as devolve em ordem de liberação e de número. */
     fun lockReleased(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
+
+    /** Grava em cada OS (OS → peças) as que quebraram enquanto ela as guardava, ou a volta delas; a mesma linha do mesmo movimento, uma vez. */
+    fun lose(plant: PlantId, parts: Map<UUID, List<LostPart>>)
 }
 
 /** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
@@ -193,6 +197,9 @@ interface KitReceiptRepository {
 
     /** A soma conferida de cada OS de [orders] que tem conferência. */
     fun received(plant: PlantId, orders: Collection<UUID>): Map<UUID, Int>
+
+    /** Cada conferência das [orders], com a quantidade efetiva de agora. */
+    fun receivedAt(plant: PlantId, orders: Collection<UUID>): List<ReceivedAt>
 
     /** O conferido ([received]) de cada OS de kits da fábrica que tem conferência. */
     fun received(plant: PlantId): Map<UUID, Int>
