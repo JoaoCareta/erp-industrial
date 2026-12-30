@@ -311,6 +311,55 @@ test("Avançar ou Voltar de novo com a pergunta aberta não desalinham o histór
   await settled();
 });
 
+/** O link de âncora da própria tela ("Origem" no razão do estoque): o navegador cria uma entrada sem estado. */
+const anchor = (hash: string) =>
+  act(async () => {
+    const popped = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+    window.location.hash = hash;
+    await popped;
+  });
+/** O mesmo link outra vez: o navegador troca a entrada por outra sem estado, o que o jsdom não imita. */
+const sameAnchor = () =>
+  act(async () => {
+    window.history.replaceState(null, "");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+
+test("a âncora da própria tela não pergunta, e o digitado fica", async () => {
+  serve();
+  await typeInEngineering();
+  await anchor("movement-1");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect([window.location.search, window.location.hash, typed()]).toEqual(["?page=engineering", "#movement-1", "MP-1"]);
+  await settled();
+});
+
+test("depois de uma âncora, o Voltar continua alinhado com a tela mostrada", async () => {
+  serve();
+  await typeInEngineering();
+  await click("Equipe");
+  await click("Sair e descartar");
+  await click("Engenharia");
+  await anchor("movement-1");
+  const stamped = window.history.state;
+  await sameAnchor();
+  expect(window.history.state).toEqual(stamped);
+  await click("Novo produto");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-4" } });
+  // Da âncora para a mesma tela sem ela: nada a perguntar.
+  await back();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect([window.location.hash, typed()]).toEqual(["", "MP-4"]);
+  await back();
+  await click("Continuar editando");
+  await shows("?page=engineering");
+  expect(typed()).toBe("MP-4");
+  await back();
+  await click("Sair e descartar");
+  await shows("?page=team");
+  await settled();
+});
+
 test("a pergunta aberta é descartada quando a unidade sai da tela", async () => {
   const units = [plant];
   serve(units);

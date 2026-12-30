@@ -1745,6 +1745,8 @@ ui|tests/read-failures.test.tsx#negociação > sem as taxas do servidor, avisa e
 ui|tests/read-failures.test.tsx#releitura do R$/hora > a releitura que falha não apaga o campo nem o digitado
 ui|tests/read-failures.test.tsx#terceiros > a remessa avisa quando a lista de terceiros não veio
 ui|tests/read-failures.test.tsx#venda > sem as taxas, avisa, não calcula o resumo e mantém o digitado ao tentar de novo
+ui|tests/reload-tab.test.tsx#a âncora da própria tela não pergunta, e o digitado fica
+ui|tests/reload-tab.test.tsx#depois de uma âncora, o Voltar continua alinhado com a tela mostrada
 ui|tests/reload-tab.test.tsx#Avançar ou Voltar de novo com a pergunta aberta não desalinham o histórico
 ui|tests/reload-tab.test.tsx#a pergunta aberta é descartada quando a unidade sai da tela
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado

@@ -76,6 +76,9 @@ type Visit = { route: Route; previous?: Route; denied?: Route };
 /** A posição da entrada atual no histórico desta aba, guardada nela mesma. */
 const position = () => (window.history.state as { at?: number } | null)?.at ?? 0;
 
+/** O endereço sem a âncora: entradas com o mesmo são a mesma tela. */
+const screenOf = (href: string) => href.split("#")[0];
+
 /** Estado da rota sincronizado com o histórico do navegador, inclusive o botão Voltar. */
 export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => void) => void }) {
   const { pending, ask } = edits ?? {};
@@ -85,17 +88,28 @@ export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => vo
   const setRoute = useCallback((next: Route) => setVisit((now) => ({ route: next, previous: now.route })), []);
   /** A posição da tela mostrada: com ela, o Voltar e o Avançar desfeitos voltam exatamente à entrada dela. */
   const shown = useRef(position());
+  /** O endereço da entrada mostrada. */
+  const seen = useRef(window.location.href);
   useEffect(() => {
     window.history.replaceState({ at: shown.current }, "");
     const restore = () => {
-      const at = position();
-      if (!pending?.()) {
-        shown.current = at;
-        return setRoute(fromSearch(window.location.search));
+      const { href } = window.location;
+      // Sem posição gravada, é uma âncora da própria tela. O mesmo link outra vez troca a entrada em vez de criar outra.
+      if (!window.history.state) {
+        if (href !== seen.current) shown.current++;
+        seen.current = href;
+        window.history.replaceState({ at: shown.current }, "");
+        return;
       }
+      const at = position();
       const back = shown.current - at;
-      // Zero é o retorno à tela mostrada, pedido logo abaixo.
-      if (back === 0) return;
+      const stays = back === 0 || screenOf(href) === screenOf(seen.current);
+      if (!pending?.() || stays) {
+        shown.current = at;
+        seen.current = href;
+        // Com algo digitado, o que fica na mesma tela (a âncora, ou o retorno pedido logo abaixo) não relê a rota.
+        return pending?.() ? undefined : setRoute(fromSearch(window.location.search));
+      }
       // O navegador já trocou de entrada: volta à da tela mostrada, e a saída confirmada repete o passo.
       window.history.go(back);
       ask?.(() => window.history.go(-back));
@@ -106,7 +120,10 @@ export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => vo
   const navigate = useCallback(
     (next: Route) => {
       const search = toSearch(next);
-      if (search !== window.location.search) window.history.pushState({ at: ++shown.current }, "", search);
+      if (search !== window.location.search) {
+        window.history.pushState({ at: ++shown.current }, "", search);
+        seen.current = window.location.href;
+      }
       setRoute(next);
     },
     [setRoute],
@@ -120,6 +137,7 @@ export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => vo
     // Só a tela pedida pelo endereço merece o aviso; a entrada sem página abre a primeira liberada, sem dizer nada.
     const asked = new URLSearchParams(window.location.search).has("page");
     window.history.replaceState({ at: shown.current }, "", toSearch(next));
+    seen.current = window.location.href;
     setVisit({ route: next, denied: asked ? from : undefined });
   }, []);
   return { route, previous, denied, navigate, replace };
