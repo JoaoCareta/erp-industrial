@@ -56,6 +56,7 @@ architecture|erp.harness.HarnessSelfTest#apiModulesStayPlain
 architecture|erp.harness.HarnessSelfTest#auditedKeysBelongToOneContext
 architecture|erp.harness.HarnessSelfTest#balancesAreCountedInTheDomain
 architecture|erp.harness.HarnessSelfTest#batchesUseInChunk
+architecture|erp.harness.HarnessSelfTest#contextsComeFromTheModules
 architecture|erp.harness.HarnessSelfTest#contextsHaveNoCycles
 architecture|erp.harness.HarnessSelfTest#contextsMeetOnlyThroughTheirApi
 architecture|erp.harness.HarnessSelfTest#contextsSeeEachOtherOnlyThroughTheirApi
@@ -1345,6 +1346,7 @@ ui|tests/domain-sales-refusals.test.ts#a inspeção cabe nos kits estornados ain
 ui|tests/domain-sales-refusals.test.ts#a inspeção pede ao menos um kit, e a primeira recusa da lista vale
 ui|tests/domain-sales-refusals.test.ts#a quantidade acima do limite diz quanto cabe; no limite, segue
 ui|tests/domain-schedule.test.ts#a primeira linha nova vem de segunda a sexta, e a segunda sem dia
+ui|tests/domain-schedule.test.ts#a tela aceita os horários que o servidor aceita
 ui|tests/domain-schedule.test.ts#as horas saem como a fábrica fala
 ui|tests/domain-schedule.test.ts#das 7h às 17h com 90 minutos, de segunda a sexta, dá 42 h 30 por semana
 ui|tests/domain-schedule.test.ts#dois horários na semana somam, e o encerrado não conta
@@ -2851,6 +2853,7 @@ unit|erp.TeamScheduleTest#stationsMultiplyTheHoursOfTheDayInItsOwnRow
 unit|erp.TeamScheduleTest#theBreakNeedsItsStartAndFitsTheShift
 unit|erp.TeamScheduleTest#theBreakStartSplitsTheShiftInTwoWindows
 unit|erp.TeamScheduleTest#theScheduleIsAcceptedUpToItsLimits
+unit|erp.TeamScheduleTest#theServerAcceptsWhatTheScreenAccepts
 unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
 unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm

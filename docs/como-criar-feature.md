@@ -71,9 +71,9 @@ O código é em inglês. A tela, as mensagens, os comentários e a documentaçã
 
 - `Machine.of(...)` recebe o que foi digitado, confere e devolve o objeto válido. É o único jeito de criar um a partir da tela.
 - A recusa usa as funções do kernel: `ensure` (400), `ensureNoConflict` (409), `notFound` (404), `forbidden` (403). A mensagem é a que a tela mostra.
-- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`. Nome de cadastro usa `Limits.NAME` (160), se ninguém pediu outro tamanho. Se pediram, crie em `Limits` uma constante com o nome do conceito e um comentário, como `SALE_CHANNEL`. Não use a de outro conceito só porque o número é igual. A coluna do banco e o `maxLength` do contrato têm o mesmo tamanho, e a tabela do `TextLimitsTest` ganha a coluna e o campo.
+- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`. Nome de cadastro usa `Limits.NAME` (160), se ninguém pediu outro tamanho. Se pediram, crie em `Limits` uma constante com o nome do conceito e um comentário, como `SALE_CHANNEL`. Não use a de outro conceito só porque o número é igual. A coluna do banco e o `maxLength` do contrato têm o mesmo tamanho, e a tabela do `TextLimitsTest` ganha a coluna e o campo. O teto de um inteiro digitado segue o mesmo caminho, com o `maximum` do contrato no lugar da coluna.
 - Fábrica é `PlantId` e grupo é `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Reais são `Money`, com duas casas; dinheiro digitado passa por `moneyText` ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Quantidade decimal é `Quantity`. Valor de lista fechada é um enum com chave (`Keyed`).
-- **Cadastro que se edita tem `revision`** ([ADR 0043](adr/0043-edicao-pela-revisao-da-tela.md)). Copie `Machine.over(before, read)`. Ela faz três coisas, nesta ordem: devolve nulo se nada mudou (é uma repetição), recusa com `requireUnchanged` se a revisão lida pela tela não é a gravada, e avança a revisão.
+- **Cadastro que se edita tem `revision`** ([ADR 0043](adr/0043-edicao-pela-revisao-da-tela.md)). Implemente `Revised`, do kernel, como `Machine`. O `over(before, read)` dela faz três coisas, nesta ordem: devolve nulo se nada mudou (é uma repetição), recusa com `requireUnchanged` se a revisão lida pela tela não é a gravada, e avança a revisão.
 
 **Excluir ou desativar?** Não há um padrão único. Pergunte a quem pediu: o cadastro volta a ser usado?
 
@@ -134,8 +134,8 @@ Mais de uma trava segue sempre a ordem **OS, peças, materiais, acabados**.
 |---|---|---|
 | `transactionsBelongToUseCases` | `@Transactional` fora de `application` | Mova-o para o serviço |
 | `detektLayers` (segunda passada do detekt) | Fora do domínio, método com complexidade acima de 3 ou condição com mais de 2 termos | Leve a decisão para o domínio. Se for só tamanho, separe um método privado com nome |
-| `noQueryInALoop` | Leitura dentro de `for`, `forEach` ou `map`. O nome da porta diz se é leitura: `save`, `lock` e `remove` gravam ou travam | Crie na porta uma leitura que recebe a lista inteira e devolve um mapa |
-| `FactDiscipline` (integração) | Fato publicado antes de gravar, ou sem gravar; gravação depois do fato | Publique na última linha, e saia antes dela quando nada mudou |
+| `noQueryInALoop` | Leitura por uma porta ou por outro serviço dentro de `for`, `forEach` ou `map`. O nome do método diz se é leitura: `save`, `lock` e `remove` gravam ou travam, e o `require` de um serviço confere permissão | Crie na porta uma leitura que recebe a lista inteira e devolve um mapa |
+| `FactDiscipline` (integração) | Fato publicado antes de gravar, ou sem gravar; gravação depois do fato; gravação sem fato nenhum | Publique na última linha, e saia antes dela quando nada mudou. O que não publica de propósito, como o rascunho, entra em `SILENT`, no `FactDiscipline.kt`, com o motivo |
 | `LockOrder` (integração) | Dois comandos que travam as mesmas tabelas em ordens opostas, ou várias linhas travadas sem `order by` | Siga a ordem acima e trave as linhas numa chamada só |
 | `nobodyLocksThePlantRow` (`TableOwnershipTest`) | `select ... for update` ou `update` na tabela `plant` ([ADR 0042](adr/0042-trava-da-fabrica-em-linha-propria.md)) | Use `PlantLock` |
 | `plantTravelsAsPlantId` | Fábrica como `String`, ou `actor: String` | Receba `PlantId` e `Actor` |
@@ -153,6 +153,7 @@ Mais de uma trava segue sempre a ordem **OS, peças, materiais, acabados**.
 - **Tabela da fábrica:** a chave primária é `(plant_id, id)`. Copie do exemplo a última linha (`engine`, `charset` e `collate`) e o nome da chave estrangeira, `fk_<tabela>_<coluna>`. Dinheiro é `decimal(18,2)` e quantidade é `decimal(18,6)`.
 - **Cadastro que se edita:** `revision int not null default 1`.
 - **Só para frente.** A versão anterior da API ainda roda por instantes com o banco novo. Coluna nova aceita nulo ou tem valor padrão. Tirar ou renomear coluna pede dois releases.
+- **Campo novo na edição.** A aba aberta antes da troca relê o cadastro, recebe a `revision` atual e salva sem o campo. O que não vem no corpo mantém o gravado; o vazio enviado (`""` ou `null`) apaga ([ADR 0043](adr/0043-edicao-pela-revisao-da-tela.md)).
 - Depois do merge, a migração não muda mais. A correção é outra migração.
 
 As regras inteiras estão no [ADR 0011](adr/0011-migracoes-por-modulo.md), M1 a M10.
@@ -193,7 +194,7 @@ A tela não pode ficar mais lenta porque a fábrica trabalhou mais. Para uma tab
 | `MagicNumber` (`detektLayers`) | Número solto no repositório, fora os índices de coluna de 1 a 9 | Dê nome ao número, ou use `Page.SIZE` ou `IN_CHUNK` |
 | `batchesUseInChunk` | `.chunked(500)`, ou uma constante `...CHUNK` sua | Use `IN_CHUNK`, do kernel, dividido pelos valores de cada item |
 | `noQueryInALoop` | Leitura do banco dentro de laço, também no repositório. O laço sobre os lotes de um `chunked` pode | Leia tudo num `select` com `in (...)` |
-| `debitsHaveACeiling` | Baixa sem `where saldo >= ?`, sem conferir a contagem, ou soma de um valor com sinal | Separe entrada e baixa, e confira a contagem de linhas |
+| `debitsHaveACeiling` | Baixa sem `where saldo >= ?` (ou `>=` a coluna que sai), sem conferir a contagem, ou soma de um valor com sinal | Separe entrada e baixa, e confira a contagem de linhas |
 | `onlyTheLedgerMovesTheBalance`, `partTotalsHaveOneWriter`, `SettledPartsCheck` (integração) | Saldo de material ou total de peças mudado por outro caminho | Grave pelo lançamento que já existe; ele move o total |
 | `noQueryPerRow` (`QueryChecks`, integração) | A mesma leitura mais de duas vezes numa requisição, com parâmetros diferentes | Troque por uma leitura em lote |
 | `readsUseAKey` (`QueryChecks`, integração) | Tabela de `grows` lida inteira. Vale a chave **usada**: só até a fábrica ou o grupo é a tabela inteira da fábrica | Filtre por data, OS ou id. Se nenhum índice atende o filtro, crie-o na migração |
@@ -216,7 +217,7 @@ A tela não pode ficar mais lenta porque a fábrica trabalhou mais. Para uma tab
 |---|---|
 | Quem tem a permissão na fábrica inteira | `@RequiresAction(Permission.X)` na rota |
 | Só quem administra a fábrica | `@RequiresAction(Permission.ADMIN_OPEN)` na rota. O `@UnitRoutes` continua com o módulo da tela, não `ADMINISTRATION`. Exemplo: `StageTimeControllers.kt`, da Produção |
-| Quem tem a permissão num setor, ou vê só parte dos campos | `@ScopedProjection` na rota, e o serviço chama o `Authorizer` e filtra |
+| Quem tem a permissão num setor, ou vê só parte dos campos | `@ScopedProjection` na rota, e o serviço chama o método do `Authorizer` que nega (`require`, `scope`, `unitScope`...) e filtra |
 | Qualquer conta, sobre ela mesma | `@SignedInRoute` |
 | Qualquer um, sem login | `@PublicRoute`, com o caminho em `PUBLIC_ROUTES` |
 
@@ -224,9 +225,9 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 
 | Regra | O que reprova | Se reprovar, faça isto |
 |---|---|---|
-| `everyRouteDeclaresItsAuthorization` | Rota sem nenhuma das quatro formas | Declare uma |
+| `everyRouteDeclaresItsAuthorization` | Rota sem nenhuma dessas formas. O método que só informa, como o `availableScope`, não nega e não conta | Declare uma |
 | `unitRoutesDeclareTheirModule` | Controller de unidade sem `@UnitRoutes` | Ponha a marca com o módulo da tela |
-| `controllersOnlyConvert` | Comparação, conta ou `if` no controller, além de tratar nulo | Leve para o domínio, chamado pelo serviço |
+| `controllersOnlyConvert` | `if`, `when`, `takeIf`, comparação de ordem (`<`, `>=`), faixa, `in` de uma lista ou conta no controller, além de tratar nulo. `==`, `&&` e `filter` ficam com a revisão | Leve para o domínio, chamado pelo serviço |
 | `routesReceiveEnumKeysAsText` | Parâmetro de rota com o tipo do enum | Receba `String` e chame o `parse` |
 | `httpStaysInWebAdapters` | HTTP fora de `adapters/web` | Mova para o controller |
 | `panelReadsWaitForASlot`, `panelControllersReadThroughServices` | Leitura do Painel sem esperar vaga, ou controller do Painel que lê direto da porta | Leia por um serviço de `erp/dashboard` que passa pelo `ReportGate` |
@@ -249,9 +250,9 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 |---|---|---|
 | `git diff` do `schema.d.ts` (Fast) | Contrato mudado sem gerar os tipos | `npm run api:types` e commit |
 | `openApiMatchesHandlers`, `declaredResponsesAreTheOnesTheRoutesProduce` (`ContractTest`, integração) | Rota do código fora do contrato, ou o contrário; resposta que a rota não dá | Acerte o `openapi.json` |
-| `TextLimitsTest` (integração) | Coluna de texto ou texto de pedido fora da tabela do teste; limite diferente entre o domínio, a coluna e o `maxLength` | Ponha o campo na tabela com a constante do domínio. Se não é texto livre, ponha `tabela.coluna` ou `Esquema.campo` no grupo do motivo |
+| `TextLimitsTest` (integração) | Coluna de texto, ou texto ou inteiro de pedido, fora da tabela do teste; limite diferente entre o domínio, a coluna e o `maxLength` ou o `maximum` | Ponha o campo na tabela com a constante do domínio. Se não é texto livre, ponha `tabela.coluna` ou `Esquema.campo` no grupo do motivo |
 | `test_the_contract_writes_null_as_nullable` (`scripts/test_code_rules.py`) | `"type": ["string", "null"]` no contrato, a forma do OpenAPI 3.1 | Escreva `"nullable": true` |
-| `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active` | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
+| `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active`; `PATCH` sem ela, se o corpo tem campo obrigatório (é o formulário inteiro, e não só o que mudou) | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
 | `test_every_command_of_the_repository_races` (`scripts/test_inventory.py`) | Rota `POST`, `PUT`, `PATCH` ou `DELETE` sem corrida | Escreva a corrida ([passo 7](#7-testes-de-integração)) |
 | `everyRouteIsSweptOrExplicitlySkipped` (`HttpPortraitTest`) | Variável de caminho sem valor em `RouteSamples` | Acrescente o valor |
 
@@ -293,14 +294,14 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 
 | Regra | O que reprova | Se reprovar, faça isto |
 |---|---|---|
-| ESLint, "A falha de leitura não vira lista vazia" | `x === "error" ? [] : x` e formas parecidas | Use `useRows` |
+| ESLint, "A falha de leitura não vira lista vazia nem zero" | `x === "error" ? [] : x`, com o zero ou uma constante (`NONE`) no lugar da lista, e formas parecidas | Use `useRows`; se o aviso da falha já está na tela, `loaded(x) ?? NONE` |
 | `read-failures.test.tsx`, `reload-tab.test.tsx`, `entry-form.test.tsx` | Tela que esconde a falha ou perde o digitado, nos casos já cobertos | Acrescente nesses testes, ou no da sua tela, a falha e a recusa |
 | ESLint, tamanho | Arquivo acima de 200 linhas, função acima de 120, mais de 4 parâmetros, complexidade acima de 12 | Separe um componente, ou leve a conta para `domain/` |
 | ESLint, número solto | Número fora 0, 1, -1 e 100 | Dê nome numa constante |
 | ESLint, dinheiro | Formatar ou calcular reais e percentual fora de `@erp/shared` | Use as funções de `@erp/shared` |
 | ESLint, acesso direto | `fetch`, `sessionStorage` ou `localStorage` | Use `useApi` e `EntryForm` |
 | ESLint, não nulo | `!` depois de um valor | Trate o nulo |
-| ESLint, limite de texto; `text-limits.test.ts` | `maxLength` escrito na tela; limite de `textLimits` diferente do contrato | Use `textLimits`, de `@erp/shared/domain/textLimits` |
+| ESLint, limite escrito na tela; `text-limits.test.ts`, `number-limits.test.ts` | `maxLength` ou `max` escrito na tela, ou constante `..._MAX` dela; limite de `textLimits` ou `numberLimits` diferente do contrato | Use `textLimits` ou `numberLimits`, de `@erp/shared/domain` |
 | ESLint, tipo da resposta (`contract/types`) | Tipo escrito à mão no que `useRead`, `usePagedRead` ou `useApi` devolvem, leitura sem o tipo, ou `as` sobre a chamada | Use `components["schemas"]`; o tipo mais estreito deriva dele |
 | `package-graph.test.ts` | Import de outro pacote fora do `index.ts`; dependência diferente no `package.json` ou no `tsconfig.json`; arquivo do `shared` usado por um pacote só | Importe de `@erp/<contexto>`, declare nos dois arquivos, ou traga o arquivo para o seu pacote |
 | Prettier (`npm run lint`) | Formatação | `npm run format` |
@@ -338,7 +339,7 @@ fun rivalEditsOfTheSameRevisionHaveOneWinner() {
 | Regra | O que reprova | Se reprovar, faça isto |
 |---|---|---|
 | `racesCallTheirRoutes` (`RaceRoutes`, integração) | Rota no `@Races` que o teste não chama | Chame-a na corrida ou tire-a da anotação |
-| `racesCountOnlyOtherThreads` (`RaceRoutes`, integração) | Rota chamada só no preparo, pela thread do teste | Ponha a chamada dentro de `mvc.race(...)` |
+| `racesCountOnlyOtherThreads` (`RaceRoutes`, integração) | Rota chamada só no preparo, pela thread do teste, ou numa corrida de um comando só | Ponha a chamada dentro de `mvc.race(...)`, com outro comando (vale o mesmo, repetido) |
 | `ReadsStayFlatTest`, `HistoryReadsTest` | Leitura que lê mais linhas quando há mais OS encerradas ou lotes liberados | Veja [Leitura que não cresce com a história](#leitura-que-não-cresce-com-a-história) |
 | `ResponseContract` (toda a integração, ao fim de cada classe) | Resposta que o `openapi.json` não descreve: status que a rota não documenta, campo obrigatório ausente, tipo ou enum diferente, nulo onde não aceita, campo a mais | Acerte o esquema, se o servidor está certo; senão, a resposta |
 | `PortContractTest` | Porta do `-api` que muda a resposta para dado ausente | Porta nova ganha um caso aqui: o que devolve sem dado e qual erro dá |
