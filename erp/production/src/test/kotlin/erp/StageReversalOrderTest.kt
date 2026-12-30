@@ -101,7 +101,8 @@ class StageReversalOrderTest {
         }
         assertEquals(
             "As peças prontas do estoque já completaram unidades com este apontamento, e essa entrada não se estorna: " +
-                "informe a diferença como perda de material ao encerrar a OS",
+                "lance as peças que faltam em Estoque › Peças como Perda confirmada, " +
+                "e a diferença de material como perda ao encerrar a OS",
             refusal.message,
         )
         val paid = unpaid.copy(consumption = listOf(Consumption(box.materialId, q(10))))

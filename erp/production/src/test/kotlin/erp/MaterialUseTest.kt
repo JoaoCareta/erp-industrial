@@ -351,7 +351,8 @@ class MaterialUseTest {
         val refusal = assertThrows<DomainError.Conflict> { reverses(report(0, 1, 10)) }
         assertEquals(
             "As peças devolvidas pelo terceiro já completaram unidades com este apontamento, e essa entrada não se estorna: " +
-                "informe a diferença como perda de material ao encerrar a OS",
+                "lance as peças que faltam em Estoque › Peças como Perda confirmada, " +
+                "e a diferença de material como perda ao encerrar a OS",
             refusal.message,
         )
         assertTrue(reverses(report(0, 1, 10, used = arrayOf(Consumption(carton.materialId, q("10"))))))
