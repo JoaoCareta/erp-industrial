@@ -47,11 +47,11 @@ class TableOwnershipTest {
         private val owners = mapOf(
             "access" to setOf(
                 "access_audit", "account", "assignment", "business_group", "effective_action", "effective_role", "job_role",
-                "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action", "sector",
+                "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action",
                 "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
-                "access_profile", "access_profile_right", "account_display", "removed_record", "tenant", "team_schedule",
-                "plant_lock",
+                "access_profile", "access_profile_right", "account_display", "removed_record", "tenant", "plant_lock",
             ),
+            "plant" to setOf("sector", "team_schedule"),
             "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price"),
             "dashboard" to setOf("management_posting", "shift_event"),
             "engineering" to
@@ -127,6 +127,9 @@ class TableOwnershipTest {
             "purchasing_shift_event", "sales_management_posting", "outsourcing_management_posting",
         )
 
+        /** Os contextos com tabela em `db/platform`: a Fábrica saiu do Acesso sem mudar as migrações (ADR 0049). */
+        private val platform = listOf("access", "plant").flatMap(owners::getValue)
+
         private val SQL = RepoFiles.resources("db").flatMap { db -> db.walk().filter { it.extension == "sql" } }
         private val MODULES = listOf("db/platform", "db/erp").map(RepoFiles::resource)
         private val schema by lazy { schema(SQL) }
@@ -171,19 +174,19 @@ class TableOwnershipTest {
             }
 
         /**
-         * ADR 0011 (M1): cada módulo cria só as tabelas do seu dono — o acesso em `db/platform`, o resto em `db/erp` — e a
-         * plataforma nunca aponta FK para uma tabela do ERP. O módulo de cada arquivo é a pasta onde ele está.
+         * ADR 0011 (M1): cada módulo cria só as tabelas do seu dono — o Acesso e a Fábrica em `db/platform`, o resto em `db/erp` —
+         * e a plataforma nunca aponta FK para uma tabela do ERP. O módulo de cada arquivo é a pasta onde ele está.
          */
         fun eachModuleCreatesOnlyItsOwnTables(files: List<File>): List<String> {
             val created = Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+`?(\w+)`?""", RegexOption.IGNORE_CASE)
             val violations = files.filter { it.extension == "sql" }.flatMap { file ->
                 created.findAll(file.readText()).map { it.groupValues[1].lowercase() }
-                    .filter { (it in owners.getValue("access")) != (file.parentFile.name == "platform") }
+                    .filter { (it in platform) != (file.parentFile.name == "platform") }
                     .map { "${file.name} cria $it" }
             }
             val platformReferences = files.filter { it.parentFile.name == "platform" }.flatMap { file ->
                 Regex("""(?i)references\s+`?(\w+)`?""").findAll(file.readText()).map { it.groupValues[1].lowercase() }
-                    .filter { it !in owners.getValue("access") }.map { "${file.name} aponta FK para $it" }
+                    .filter { it !in platform }.map { "${file.name} aponta FK para $it" }
             }
             return violations + platformReferences
         }

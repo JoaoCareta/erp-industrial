@@ -124,20 +124,9 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
         return records.toMap() + removedSectors(plant, sectors)
     }
 
-    /**
-     * O setor excluído não deixa arquivo: o nome vem da linha `sector.create` do histórico, a mais recente. Só o código que
-     * já não está na fábrica é procurado, então a página que não cita setor excluído não varre o histórico.
-     */
-    private fun removedSectors(plant: PlantId, sectors: Set<String>): Map<String, String> {
-        val live = sectors.chunked(IN_CHUNK).flatMap { chunk ->
-            db.queryForList(
-                "select id from sector where plant_id=? and id in (${marks(chunk)})",
-                String::class.java,
-                plant.value,
-                *chunk.toTypedArray(),
-            )
-        }
-        return (sectors - live.toSet()).map { "$plant/$it" }.chunked(IN_CHUNK).flatMap { targets ->
+    /** O setor excluído não deixa arquivo: o nome vem da linha `sector.create` do histórico, a mais recente. */
+    private fun removedSectors(plant: PlantId, sectors: Set<String>): Map<String, String> =
+        sectors.map { "$plant/$it" }.chunked(IN_CHUNK).flatMap { targets ->
             db.query(
                 "select target,reason from access_audit where plant_id=? and action=? and target in (${marks(targets)}) order by id",
                 { row, _ -> row.getString(1).substringAfter('/') to row.getString(2) },
@@ -146,7 +135,6 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
                 *targets.toTypedArray(),
             )
         }.toMap()
-    }
 }
 
 private fun marks(values: List<*>) = values.joinToString(",") { "?" }

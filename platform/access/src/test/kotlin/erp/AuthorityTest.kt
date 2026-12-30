@@ -7,13 +7,13 @@ import erp.access.domain.Decision
 import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
-import erp.access.domain.Sector
 import erp.access.domain.WorkUnit
 import erp.access.domain.financeAddress
 import erp.access.domain.groupWideOnly
 import erp.access.domain.opensUnprojected
 import erp.access.domain.visibleActions
 import erp.access.domain.wholeRecordsDenial
+import erp.plant.api.Sector
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId

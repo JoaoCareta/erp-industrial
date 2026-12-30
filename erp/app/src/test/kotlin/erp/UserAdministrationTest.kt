@@ -6,9 +6,9 @@ import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
 import erp.access.application.PolicyRepository
 import erp.access.application.TeamAdministrationService
-import erp.access.domain.SectorInput
 import erp.access.domain.personId
 import erp.harness.Races
+import erp.plant.api.SectorInput
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError

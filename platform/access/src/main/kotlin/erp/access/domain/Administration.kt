@@ -1,7 +1,9 @@
 package erp.access.domain
 
+import erp.plant.api.TeamSchedule
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Login
 import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
@@ -9,8 +11,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.keyed
-import java.text.Normalizer
-import java.util.Locale
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -47,7 +48,7 @@ data class PersonInput(
             "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
         }
         requirePasswordApartFrom(trimmedLogin, temporaryPassword)
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Nome inválido" }
+        ensure(trimmedName.length in 1..Limits.RECORD_NAME) { "Nome inválido" }
         ensure(trimmedLogin.isEmpty() || Login.valid(trimmedLogin)) {
             "Use no login de ${Login.MIN} a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
         }
@@ -92,7 +93,6 @@ data class AdminPerson(
         rules.toSet() == input.rules.toSet() && profileId == input.profileId && email == input.trimmedEmail.orEmpty()
 }
 
-private const val RECORD_NAME_MAX = 128
 private const val EMAIL_MAX = 254
 private val EMAIL = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 private const val PASSWORD_MIN = 12
@@ -125,7 +125,7 @@ data class ProfileInput(
     val trimmedDescription get() = description.trim()
 
     fun validate() {
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
+        ensure(trimmedName.length in 1..Limits.RECORD_NAME && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
         // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
@@ -179,7 +179,7 @@ data class TeamInput(
     val trimmedName get() = name.trim()
 
     fun validate(sectors: Set<String>) {
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
+        ensure(trimmedName.length in 1..Limits.RECORD_NAME && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
         validateSectorRights(rights)
         validateRequirements(rights)
@@ -193,6 +193,10 @@ data class TeamInput(
         }
     }
 }
+
+/** O horário a gravar ao salvar a equipe: o informado ou, na troca de setor sem mexer nele, o atual, no setor novo desde hoje. */
+fun TeamInput.scheduleToSave(existing: AdminTeam?, today: LocalDate): TeamSchedule? =
+    schedule ?: existing?.takeIf { it.sectorId != sectorId }?.schedule?.copy(since = today)
 
 /**
  * Quem entra numa equipe. Com política na fábrica ([managed]) já é conta gerenciada; sem ela, a primeira equipe a torna
@@ -294,34 +298,6 @@ fun <T : Any> replayedCreation(existing: T?, taken: Boolean, replays: (T) -> Boo
     if (existing != null && replays(existing)) return existing
     if (taken) staleRecord()
     return null
-}
-
-/**
- * Setor novo da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. O [id] enviado é
- * só a chave de reenvio; o setor ganha o [code] tirado do nome.
- */
-data class SectorInput(val name: String, val productionStep: Boolean = true, val id: UUID? = null) {
-    val trimmedName get() = name.trim()
-
-    /** Código estável: o nome sem acentos, em minúsculas e com hífens. */
-    val code get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-        .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
-
-    fun validate() {
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Informe o nome do setor" }
-        ensure(code.isNotEmpty()) { "Use letras ou números no nome do setor" }
-    }
-
-    /**
-     * Varredura V18: outro setor com o mesmo código ou o mesmo nome, sem contar caixa nem acento, é conflito; só o reenvio
-     * do pedido que gravou o setor ([savedBy] é a chave guardada no setor de mesmo código) devolve o já criado (ADR 0010).
-     */
-    fun isNewAmong(sectors: List<Sector>, savedBy: UUID?): Boolean {
-        if (id != null && id == savedBy) return false
-        val key = Text.key(trimmedName)
-        ensureNoConflict(sectors.none { it.id == code || Text.key(it.name) == key }) { "Já existe um setor com esse nome" }
-        return true
-    }
 }
 
 /** Diferença entre dois conjuntos de integrantes (contas de uma equipe ou equipes de uma conta), dos dois lados da relação. */

@@ -2,8 +2,8 @@ package erp.production.application
 
 import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
-import erp.access.api.PlantSectors
-import erp.access.api.SectorShifts
+import erp.plant.api.PlantSectors
+import erp.plant.api.SectorShifts
 import erp.production.api.Execution
 import erp.production.api.MaterialCosts
 import erp.production.api.StageReport

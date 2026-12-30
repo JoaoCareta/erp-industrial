@@ -1,8 +1,8 @@
 package erp.engineering.application
 
-import erp.access.api.PlantSectors
 import erp.engineering.api.RouteSector
 import erp.engineering.domain.Routing
+import erp.plant.api.PlantSectors
 import erp.shared.kernel.PlantId
 import org.springframework.stereotype.Service
 

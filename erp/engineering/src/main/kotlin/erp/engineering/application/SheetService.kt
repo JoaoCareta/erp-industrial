@@ -1,7 +1,6 @@
 package erp.engineering.application
 
 import erp.access.api.AccountNames
-import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Draft
@@ -12,6 +11,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Removal
 import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
+import erp.plant.api.PlantSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId

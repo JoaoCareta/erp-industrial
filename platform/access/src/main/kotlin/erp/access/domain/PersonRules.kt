@@ -1,5 +1,6 @@
 package erp.access.domain
 
+import erp.plant.api.TeamSchedule
 import erp.shared.kernel.ensure
 import java.util.UUID
 
@@ -121,9 +122,17 @@ fun teamChanges(prior: AdminTeam?, input: TeamInput): String = prior?.let {
         Triple("name", it.name, input.trimmedName),
         Triple("sector", it.sectorId, input.sectorId),
         Triple("members", ids(it.memberIds), ids(input.memberIds)),
-        Triple("schedule", it.schedule?.text().orEmpty(), (input.schedule ?: it.schedule)?.text().orEmpty()),
+        Triple("schedule", scheduleText(it.schedule), scheduleText(input.schedule ?: it.schedule)),
     )
 }.orEmpty()
+
+/** O horário na trilha de auditoria; o Histórico de acessos o escreve por extenso. */
+private fun scheduleText(schedule: TeamSchedule?): String {
+    val shifts = schedule?.shifts.orEmpty().joinToString(",") {
+        "${it.days.sorted().joinToString("")} ${it.start} ${it.end} ${it.breakMinutes}" + it.breakStart?.let { at -> " $at" }.orEmpty()
+    }
+    return schedule?.let { "${it.since}|${it.stations}|$shifts" }.orEmpty()
+}
 
 private fun ids(ids: Set<UUID>) = ids.sorted().joinToString(",")
 

@@ -1,10 +1,9 @@
-package erp.access.adapters.persistence
+package erp.plant.adapters.persistence
 
-import erp.access.application.TeamScheduleRepository
-import erp.access.domain.AdminTeam
-import erp.access.domain.SectorSchedule
-import erp.access.domain.Shift
-import erp.access.domain.TeamSchedule
+import erp.plant.api.SectorSchedule
+import erp.plant.api.Shift
+import erp.plant.api.TeamSchedule
+import erp.plant.application.TeamScheduleRepository
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -19,13 +18,7 @@ private const val COLUMNS = "select s.team_id,s.sector_id,s.since,s.stations,s.s
 
 @Repository
 class JdbcTeamSchedules(private val db: JdbcTemplate, private val json: ObjectMapper) : TeamScheduleRepository {
-    /** As [teams] da fábrica, ou só a [team], com o último horário gravado de cada uma. */
-    fun attach(plant: PlantId, team: UUID?, teams: List<AdminTeam>): List<AdminTeam> {
-        val current = current(plant, team)
-        return teams.map { it.copy(schedule = current[it.id]) }
-    }
-
-    private fun current(plant: PlantId, team: UUID?): Map<UUID, TeamSchedule> {
+    override fun current(plant: PlantId, team: UUID?): Map<UUID, TeamSchedule> {
         val only = if (team == null) "" else " and s.team_id=?"
         return db.query(
             "$COLUMNS$only and s.since=(select max(l.since) from team_schedule l where l.team_id=s.team_id)",

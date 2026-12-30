@@ -58,33 +58,15 @@ erp.access.domain.PlantUnit
 erp.access.domain.ProfileInput
   {"name":"name-a","description":"description-a","scope":"scope-a","rights":["rights-a"],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","trimmedDescription":"description-a","trimmedName":"name-a"}
   {"name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","trimmedDescription":"description-b","trimmedName":"name-b"}
-erp.access.domain.Sector
-  {"id":"id-a","name":"name-a","productionStep":true}
-  {"id":"id-b","name":"name-b","productionStep":false}
-erp.access.domain.SectorChange
-  {"productionStep":true,"parameters":[{"kind":"time","name":"name-a"}],"revision":7}
-  {"productionStep":false,"parameters":[{"kind":"number","name":"name-b"}],"revision":3}
-erp.access.domain.SectorInput
-  {"name":"name-a","productionStep":true,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","code":"name-a","trimmedName":"name-a"}
-  {"name":"name-b","productionStep":false,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","code":"name-b","trimmedName":"name-b"}
-erp.access.domain.SectorSchedule
-  {"team":"e5a9d843-162a-3d62-ba58-cbe102861c26","sectorId":"sectorId-a","schedule":{"since":"2026-11-20","stations":7,"shifts":[{"days":[7],"start":"07:00:00","end":"07:00:00","breakMinutes":7,"breakStart":"07:00:00"}]}}
-  {"team":"84e9939c-c38a-3f66-aeb2-e4717242f4b7","sectorId":"sectorId-b","schedule":{"since":"2026-11-21","stations":3,"shifts":[{"days":[3],"start":"16:30:00","end":"16:30:00","breakMinutes":3,"breakStart":"16:30:00"}]}}
 erp.access.domain.SectorUsage
   {"teams":7,"people":7,"links":7,"inUse":true}
   {"teams":3,"people":3,"links":3,"inUse":true}
-erp.access.domain.Shift
-  {"days":[7],"start":"07:00:00","end":"07:00:00","breakMinutes":7,"breakStart":"07:00:00"}
-  {"days":[3],"start":"16:30:00","end":"16:30:00","breakMinutes":3,"breakStart":"16:30:00"}
 erp.access.domain.TeamInput
   {"name":"name-a","sectorId":"sectorId-a","rights":["rights-a"],"memberIds":["e65ef46d-2ec5-39ed-a3f7-804a81d1fe50"],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","schedule":{"since":"2026-11-20","stations":7,"shifts":[{"days":[7],"start":"07:00:00","end":"07:00:00","breakMinutes":7,"breakStart":"07:00:00"}]},"trimmedName":"name-a"}
   {"name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","schedule":{"since":"2026-11-21","stations":3,"shifts":[{"days":[3],"start":"16:30:00","end":"16:30:00","breakMinutes":3,"breakStart":"16:30:00"}]},"trimmedName":"name-b"}
 erp.access.domain.TeamMember
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","role":"role-a"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","role":"role-b"}
-erp.access.domain.TeamSchedule
-  {"since":"2026-11-20","stations":7,"shifts":[{"days":[7],"start":"07:00:00","end":"07:00:00","breakMinutes":7,"breakStart":"07:00:00"}]}
-  {"since":"2026-11-21","stations":3,"shifts":[{"days":[3],"start":"16:30:00","end":"16:30:00","breakMinutes":3,"breakStart":"16:30:00"}]}
 erp.access.domain.TenantAddress
   {"host":"host-a","login":{"name":"name-a","realm":"realm-a","clientId":"clientId-a"}}
   {"host":"host-b","login":{"name":"name-b","realm":"realm-b","clientId":"clientId-b"}}

@@ -1,11 +1,6 @@
 package erp
 
 import erp.access.api.AccountNames
-import erp.access.api.PlantSector
-import erp.access.api.PlantSectors
-import erp.access.api.SectorHours
-import erp.access.api.SectorShifts
-import erp.access.api.WorkWindow
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.PricedMaterials
@@ -16,6 +11,18 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.outsourcing.api.PendingServices
 import erp.planning.api.SalesHistory
+import erp.plant.api.PlantSector
+import erp.plant.api.PlantSectors
+import erp.plant.api.ScheduleRegistry
+import erp.plant.api.SectorChange
+import erp.plant.api.SectorHours
+import erp.plant.api.SectorInput
+import erp.plant.api.SectorNames
+import erp.plant.api.SectorRegistry
+import erp.plant.api.SectorSchedule
+import erp.plant.api.SectorShifts
+import erp.plant.api.TeamSchedule
+import erp.plant.api.WorkWindow
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
@@ -119,6 +126,9 @@ class PortContractTest @Autowired constructor(
     private val demand: PartDemand,
     private val hours: SectorHours,
     private val shifts: SectorShifts,
+    private val sectorNames: SectorNames,
+    private val registry: SectorRegistry,
+    private val schedules: ScheduleRegistry,
     private val output: StageOutput,
     private val times: StageTimes,
     private val sales: SalesHistory,
@@ -344,6 +354,31 @@ class PortContractTest @Autowired constructor(
     @Test fun aSectorWithoutScheduleHasNoWindows() {
         val day = LocalDate.of(2026, 12, 7)
         assertEquals(emptyMap<LocalDate, List<WorkWindow>>(), shifts.windows(plant, "corte", day, day))
+    }
+
+    /** A autorização lê os setores da Fábrica: a unidade sem setor responde vazio e fica fora do mapa, e a equipe nova não tem horário. */
+    @Test fun aNewPlantHasNoSectorNamesNorSchedules() {
+        assertTrue(sectorNames.names(plant).isEmpty())
+        assertTrue(sectorNames.names(listOf(plant)).isEmpty())
+        assertTrue(schedules.current(plant, null).isEmpty())
+    }
+
+    /** A administração troca o setor pela Fábrica: o código que a unidade não tem é 404. */
+    @Test fun anUnknownSectorIsNotFound() {
+        assertThrows<DomainError.NotFound> { registry.update(plant, "corte", SectorChange()) }
+    }
+
+    /** O cadastro da Fábrica grava na transação de quem administra (ADR 0049): fora de uma, recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun changingTheFactoryOutsideATransactionIsRefused() {
+        val day = LocalDate.of(2026, 12, 7)
+        val schedule = SectorSchedule(UUID.randomUUID(), "corte", TeamSchedule(day, 1, emptyList()))
+        assertThrows<IllegalTransactionStateException> { registry.create(plant, SectorInput("Corte")) }
+        assertThrows<IllegalTransactionStateException> { registry.update(plant, "corte", SectorChange()) }
+        assertThrows<IllegalTransactionStateException> { registry.remove(plant, "corte") }
+        assertThrows<IllegalTransactionStateException> { schedules.save(plant, schedule, false, day) }
+        assertThrows<IllegalTransactionStateException> { schedules.end(plant, schedule, day) }
     }
 
     /** Sem apontamento, a Produtividade não tem produção, nem dia de trabalho, que sai das mesmas linhas. */

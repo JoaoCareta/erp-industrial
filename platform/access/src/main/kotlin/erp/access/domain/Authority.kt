@@ -2,6 +2,7 @@ package erp.access.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.plant.api.Sector
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantId

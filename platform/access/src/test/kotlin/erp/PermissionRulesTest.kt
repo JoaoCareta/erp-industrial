@@ -8,10 +8,10 @@ import erp.access.domain.JoiningMember
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
-import erp.access.domain.Sector
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
+import erp.plant.api.Sector
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Shown

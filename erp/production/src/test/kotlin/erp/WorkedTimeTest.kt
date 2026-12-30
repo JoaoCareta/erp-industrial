@@ -1,6 +1,6 @@
 package erp
 
-import erp.access.api.WorkWindow
+import erp.plant.api.WorkWindow
 import erp.production.api.OrderPiece
 import erp.production.api.StageReport
 import erp.production.api.StageSectors

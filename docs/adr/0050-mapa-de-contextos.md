@@ -30,15 +30,15 @@ Cada termo do [glossário](../glossario.md) tem um contexto dono, mas alguns con
 | OS de produto intermediário | Engenharia, o que ela produz e leva; Produção, a OS | Produção (`production_order`) | Custos (estimativa e custo final) e Planejamento (em produção) |
 | Ficha técnica / versão publicada | Engenharia | Engenharia (`publication`); a OS copia a versão | Produção, Planejamento, Custos e Estoque (`ProductionCatalog`) e Produtividade (`StageTimes`) |
 | Etapa do roteiro | Engenharia | Engenharia (`publication`); a OS copia (`production_order`) | Produção (Kanban e apontamento), Terceiros (etapa mandada) e Painel (`StageLocator`) |
-| Setor da etapa | Engenharia escolhe entre os setores do Acesso; Produção resolve a etapa sem setor (`StageSectors`) | Engenharia (`publication`); a OS copia (`production_order`) | Produção, Painel (`StageLocator`) e Produtividade (`StageOutput`) |
+| Setor da etapa | Engenharia escolhe entre os setores da Fábrica; Produção resolve a etapa sem setor (`StageSectors`) | Engenharia (`publication`); a OS copia (`production_order`) | Produção, Painel (`StageLocator`) e Produtividade (`StageOutput`) |
 | Parâmetro da etapa | Engenharia | Engenharia (`publication`); a OS copia (`production_order`) | Produção (previsão do cartão) e, pelos minutos e materiais, Custos (`CompositionCatalog`) e Produtividade (`StageTimes`) |
-| Parâmetro do setor | Acesso | Acesso (`sector.parameters`) | Engenharia (`PlantSectors`) |
+| Parâmetro do setor | Fábrica | Fábrica (`sector.parameters`) | Engenharia (`PlantSectors`) |
 | A cada / ciclo | Kernel (`minutesEach`) | Engenharia (`publication`) | Custos (`CompositionCatalog`) e Produtividade (`StageTimes`) |
 | Roteiro do produto | Engenharia | Engenharia (`publication`); a OS copia (`production_order.product_steps`) | Produção, Planejamento (`SeparationRoute`) e Terceiros (`ProductionOrders`) |
 | Produto do kit | Engenharia | Engenharia (`publication`); a OS copia (`production_order.bundle_lines`) | Produção, Planejamento (separação e quinzena) e Custos (`CompositionCatalog`) |
 | Usado em (material) | Engenharia (fichas em vigor) | Engenharia (`publication`) | Estoque (`StockCatalog.materialUses`) |
 | Etapa feita por terceiro / no terceiro | Terceiros (remessa, devolução e perda) | Terceiros (`external_shipment`, `external_return`) | Produção (`ExternalKitBacklog.partnerSteps`) |
-| Tempo medido | Produção, com os trechos de trabalho do Acesso (`SectorShifts`) | Produção (`production_stage_report.worked_minutes`) | Produtividade (`StageOutput`) |
+| Tempo medido | Produção, com os trechos de trabalho da Fábrica (`SectorShifts`) | Produção (`production_stage_report.worked_minutes`) | Produtividade (`StageOutput`) |
 | Condições de venda do canal | Custos | Custos (`sales_channel`, `product_channel_price`, `product_base_price`) | Vendas (`SalesChannelDirectory`) |
 | Preço em uso | Compras | Compras (`material_purchase`, `material_price`) | Custos (`PurchasePrices`) e Estoque (`PricesInUse`) |
 | Venda, expedição, devolução | Vendas | Vendas (`product_sale`, `sale_dispatch`, `sale_return_event`); o saldo fica no Estoque (`finished_stock`) | Planejamento (`SalesHistory`) e Painel (`sales_management_posting`, `sales_shift_event`) |
