@@ -50,8 +50,8 @@ private val SILENT = mapOf(
     "ItemSheetService.removeDraft" to DRAFT,
     "ConversionService.convert" to DRAFT,
     "DenialAudit.record" to "a negativa fica na auditoria, e nada da fábrica mudou",
-    "PartOfferService.offer" to "a oferta sai da fila sem OS à espera da peça; com OS, ela publica",
-    "SalesService.correctOpening" to "corrigir para o mesmo valor não muda o saldo; com outro valor, ela publica",
+    "PartOfferService.offer" to "a oferta sai da fila sem OS à espera da peça; com OS, ela publica (ExcessStockFlowTest confere)",
+    "SalesService.correctOpening" to "corrigir para o mesmo valor não muda o saldo; com outro, ela publica (EntryIntegrityTest confere)",
 )
 
 private class UseCase(val start: Long) {
@@ -116,17 +116,29 @@ class FactDiscipline {
     )
 }
 
-/**
- * O `insert` que só toma a trava da linha (`... on duplicate key update plant_id=values(plant_id)`): o banco conta a linha, mas
- * nenhum dado da fábrica mudou.
- */
-private val rowLock = Regex("""\bon duplicate key update (\w+_id)=(?:values\(\1\)|\1)\s*$""", RegexOption.IGNORE_CASE)
+/** A repetição não troca nada: `... on duplicate key update plant_id=values(plant_id)`. O banco conta a linha mesmo assim. */
+private const val SAME_KEY = """[\s\S]*\bon duplicate key update (\w+_id)=(?:values\(\1\)|\1)\s*$"""
 
-private fun locksOnly(sql: String?) = sql != null && rowLock.containsMatchIn(sql)
+/** As tabelas em que a linha é a trava: o `insert` só leva a chave, e nenhum dado da fábrica muda. */
+private val rowLock = Regex(
+    """^\s*insert into (?:catalog_lock|plant_lock|finished_stock|piece_account)\((?:\w+_id,?)+\)$SAME_KEY""",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
+ * A conta do material se abre e se trava no mesmo comando. A conta nova grava dado, a cópia do cadastro, mas nasce sem saldo, e
+ * quem a abre lança o movimento, que conta. A repetição passa pelo mesmo comando sem mudar nada, e o banco conta as duas igual.
+ */
+private val openedAccount = Regex(
+    """^\s*insert into stock_account\(plant_id,material_id,material_code,material_name,unit_id,unit_code\)$SAME_KEY""",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun locksOnly(sql: String?) = sql != null && (rowLock.containsMatchIn(sql) || openedAccount.containsMatchIn(sql))
 
 /**
  * Conta as linhas que cada `executeUpdate` e `executeBatch` alteram, embrulhando as conexões do `DataSource`. A trava
- * ([locksOnly]) não conta.
+ * da linha e a conta do material aberta ([locksOnly]) não contam.
  */
 @Component
 class WriteCounter : BeanPostProcessor {
