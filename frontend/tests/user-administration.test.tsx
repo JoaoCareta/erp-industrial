@@ -533,6 +533,60 @@ test("edita o e-mail de recuperação e avisa que a senha de um administrador é
   expect(api.mock.calls.find(([, method]) => method === "PUT")?.[2]).toMatchObject({ email: "nova@fabrica.example" });
 });
 
+/** A recusa do servidor fica junto do campo que a causou, com a frase dele, até o campo mudar. */
+test.each([
+  ["Tipo de acesso", "custom", "Um administrador não tira o papel de outro administrador."],
+  ["Tipo de acesso", "custom", "Esta é a única pessoa administradora. Dê o acesso a outra antes."],
+  ["E-mail", "nova@fabrica.example", "Um administrador não altera o e-mail de outro administrador."],
+])("a recusa sobre um administrador fica junto de %s até mudar (%s, %s)", async (label, value, reason) => {
+  const admin = { ...directory.people[0], administrator: true, email: "maria@fabrica.example" };
+  const api = server((_path, method) => {
+    if (method === "PUT") throw new ApiError(409, reason);
+    return { ...directory, people: [admin] };
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  const field = screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(label);
+  fireEvent.change(field, { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(reason);
+  const near = () => field.closest("form")?.querySelector(".ua-field-error");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  expect(near()?.textContent).toBe(reason);
+  expect(field.getAttribute("aria-describedby")).toContain(checkNotNull(near()?.closest("[id]")?.id, "id da recusa"));
+  expect(field.closest("form")?.querySelectorAll("[aria-invalid]")).toHaveLength(1);
+  if (label === "E-mail") fireEvent.input(field, { target: { value: "" } });
+  else fireEvent.change(field, { target: { value: "admin" } });
+  expect(field.getAttribute("aria-invalid")).toBeNull();
+  expect(near()).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a exclusão da única pessoa administradora é recusada junto do botão, e a recusa não passa para a edição", async () => {
+  const reason = "Esta é a única pessoa administradora. Dê o acesso a outra antes.";
+  const api = server((_path, method) => {
+    if (method === "DELETE") throw new ApiError(409, reason);
+    return { ...directory, people: [{ ...directory.people[0], administrator: true }] };
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Excluir usuário" }));
+  confirmDeletion();
+  expect((await screen.findByRole("alert")).textContent).toBe(reason);
+  const button = screen.getByRole("button", { name: "Excluir usuário", description: reason });
+  expect(button.closest("section")?.querySelector(".ua-field-error")?.textContent).toBe(reason);
+  fireEvent.click(screen.getByRole("button", { name: "Editar usuário" }));
+  expect(screen.getByLabelText("Tipo de acesso").getAttribute("aria-invalid")).toBeNull();
+});
+
+test("avisa que o e-mail de um administrador é só dele", async () => {
+  const api = server(() => ({ ...directory, people: [{ ...directory.people[0], administrator: true }] }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  expect(
+    screen.getByRole("textbox", { name: "E-mail", description: /só pode ser trocado por ele mesmo/ }),
+  ).toBeDefined();
+});
+
 test("respeita as capacidades recebidas, exibe o resumo e usa o estado negativo da prévia", async () => {
   const snapshot = {
     ...directory,

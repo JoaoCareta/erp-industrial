@@ -1224,9 +1224,10 @@ class ProductionOrderTest @Autowired constructor(
             put(path, mapOf("productId" to producer, "quantity" to 10, "version" to revision))
             val estimate = "/api/units/$plant/costs/internal-orders/$id/estimate"
             val body = mapOf("unitCost" to "0.03", "source" to "Ensaio")
-            put("$path/closure", mapOf("reason" to "Sem estimativa", "totalCost" to "0"), 409)
-            put(estimate, body)
             put("$path/release")
+            val refused = put("$path/closure", mapOf("reason" to "Sem estimativa", "totalCost" to "0"), 409)
+            assertEquals("Registre a estimativa antes de encerrar esta OS.", refused["error"].stringValue())
+            put(estimate, body)
             finishRouting(path)
             return path
         }
@@ -4387,6 +4388,78 @@ class ProductionOrderTest @Autowired constructor(
         ).associate { row -> row["material_id"].toString() to listOf("planned", "actual").map { row[it].toString() } }
         assertEquals(mapOf(plates.toString() to listOf("0.000000", "1.000000"), glue.toString() to listOf("0.000000", "7.000000")), stored)
         assertEquals(1, events.stream(OrderClosed::class.java).filter { it.orderId == id }.count())
+    }
+
+    /** A repetição do encerramento só vale com os mesmos dados: outra perda é recusada, e o estoque fica como estava. */
+    @Test fun repeatingAClosureWithOtherLossesIsRefused() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
+        val path = releasedPath()
+        fun closure(vararg lost: String) =
+            mapOf("reason" to "Fim do lote", "materials" to lost.map { mapOf("materialId" to plates, "quantity" to it) })
+        put("$path/closure", closure())
+        val before = get(stock(plates))
+        assertEquals("Esta OS já foi encerrada com outros dados.", put("$path/closure", closure("2"), 409)["error"].stringValue())
+        assertEquals(before, get(stock(plates)))
+        balances(plates, "100", "0", "100")
+    }
+
+    /** No intermediário, a repetição que informa outro custo total também é recusada, e o custo gravado fica. */
+    @Test fun repeatingAClosureWithAnotherTotalIsRefused() {
+        val plates = plate()
+        open(plates)
+        val path = releasedIntermediate(plates)
+        val closure = mapOf("reason" to "Fim do lote", "totalCost" to "300.00")
+        put("$path/closure", closure)
+        val refused = put("$path/closure", closure + ("totalCost" to "299.00"), 409)
+        assertEquals("Esta OS já foi encerrada com outros dados.", refused["error"].stringValue())
+        assertEquals("300.00", get(costsOf(path))["finalTotal"].stringValue())
+    }
+
+    /** A repetição com o mesmo motivo, as mesmas perdas e o mesmo custo, ou sem informar o custo, devolve a OS sem gravar nada. */
+    @Test fun repeatingTheSameClosureChangesNothing(events: ApplicationEvents) {
+        val plates = plate()
+        open(plates)
+        val path = releasedIntermediate(plates)
+        val lost = listOf(mapOf("materialId" to plates, "quantity" to "2"))
+        val closure = mapOf("reason" to "Fim do lote", "materials" to lost, "totalCost" to "300.00")
+        val closed = put("$path/closure", closure)
+        val before = get(stock(plates)) to get(costsOf(path))
+        assertEquals(closed, put("$path/closure", closure))
+        assertEquals(closed, put("$path/closure", closure - "totalCost"))
+        assertEquals(before, get(stock(plates)) to get(costsOf(path)))
+        balances(plates, "98", "0", "98")
+        val id = path.substringAfterLast('/')
+        val audited = db.queryForObject(
+            "select count(*) from access_audit where action='production.close' and target=?",
+            Int::class.java,
+            "$plant/$id",
+        )
+        assertEquals(1, audited)
+        assertEquals(1, events.stream(OrderClosed::class.java).filter { it.orderId.toString() == id }.count())
+    }
+
+    private fun costsOf(order: String) = "/api/units/$plant/costs/internal-orders/${order.substringAfterLast('/')}"
+
+    private fun releasedPath(body: Map<String, Any> = command()): String = "$base/${UUID.randomUUID()}".also {
+        put(it, body)
+        put("$it/release")
+    }
+
+    /** Uma OS liberada e já estimada de um produto que abastece um intermediário e leva 1 [material] por unidade. */
+    private fun releasedIntermediate(material: UUID): String {
+        val producer = item(Kind.PRODUCT, "Placa interna")
+        val sheet = Sheet(
+            listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))),
+            listOf(MaterialLine(material, unit, java.math.BigDecimal.ONE)),
+            StockOutput(plate(), unit),
+        )
+        val draft = sheets.create(GroupId(group), producer, sheet)
+        sheets.publishIn(db, plant, GroupId(group), producer, draft, draft.revision, Actor("teste", "Engenharia"))
+        return releasedPath(mapOf("productId" to producer, "version" to 1, "quantity" to 10)).also {
+            put("${costsOf(it)}/estimate", mapOf("unitCost" to "4.00", "source" to "Ficha de custo do ensaio"))
+        }
     }
 
     /** Sem perdas, o encerramento só devolve a reserva restante, como antes da conferência. */

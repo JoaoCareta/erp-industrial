@@ -2,6 +2,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../packages/app/src/AppShell";
+import { keepPlant } from "../packages/app/src/plantPreference";
 import { ApiError } from "../packages/shared/src/api/http";
 import { settled } from "./support/settled";
 
@@ -151,5 +152,85 @@ test("a renovação do login que falha por rede mantém a tela, avisa e volta so
   await focus();
   expect(await screen.findByRole("heading", { name: "Entre novamente." })).toBeTruthy();
   expect(screen.queryByLabelText("Setor")).toBeNull();
+  await settled();
+});
+
+/** Unidades com a tela de Equipe, para a escolha do setor valer como o que a pessoa preencheu (ADR 0040). */
+const unitsWithSectors = () =>
+  ["a", "b", "c"].map((id) => ({
+    ...plant,
+    id,
+    name: "Unidade " + id,
+    actions: ["team.read"],
+    sectors: [
+      { id: "corte", name: "Corte" },
+      { id: "pintura", name: "Pintura" },
+    ],
+  }));
+
+async function openUnit(units: () => unknown[]) {
+  localStorage.clear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path === "/api/me/context" ? Response.json({ accountId: "a", units: units() }) : Response.json([]),
+    ),
+  );
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Unidade a" }));
+  fireEvent.change(await screen.findByLabelText("Setor"), { target: { value: "pintura" } });
+}
+
+test("keeps the unit chosen in this tab when another tab chooses a different one", async () => {
+  const units = unitsWithSectors();
+  await openUnit(() => units);
+  localStorage.setItem("erp.plant.a", "b");
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect((screen.getByLabelText("Trocar unidade") as HTMLSelectElement).value).toBe("a");
+  expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("pintura");
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});
+
+test("keeps the unit of this tab after a reload when another tab chose a different one", async () => {
+  const units = unitsWithSectors();
+  await openUnit(() => units);
+  localStorage.setItem("erp.plant.a", "b");
+  await settled();
+  cleanup();
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  expect(((await screen.findByLabelText("Trocar unidade")) as HTMLSelectElement).value).toBe("a");
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});
+
+test("does not keep in the tab a unit outside the released list", () => {
+  keepPlant("a", [{ id: "a" }, { id: "b" }], "c");
+  expect(sessionStorage.getItem("erp.plant.a")).toBeNull();
+});
+
+test("opens the only unit left when the server revokes the others", async () => {
+  let units = unitsWithSectors();
+  await openUnit(() => units);
+  units = units.slice(2);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(await screen.findByText("Unidade c")).toBeTruthy();
+  expect(screen.queryByLabelText("Trocar unidade")).toBeNull();
+  cleanup();
+  vi.unstubAllGlobals();
+  await settled();
+});
+
+test("leaves the unit when the server no longer releases it", async () => {
+  let units = unitsWithSectors();
+  await openUnit(() => units);
+  units = units.slice(1);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(await screen.findByRole("heading", { name: "Escolha uma unidade" })).toBeTruthy();
+  expect(screen.queryByLabelText("Setor")).toBeNull();
+  cleanup();
+  vi.unstubAllGlobals();
   await settled();
 });

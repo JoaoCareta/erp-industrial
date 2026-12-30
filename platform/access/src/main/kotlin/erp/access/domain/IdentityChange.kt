@@ -24,12 +24,17 @@ class IdentityChange(prior: AdminPerson, input: PersonInput) {
     val storedEmail = (newEmail ?: prior.email).ifEmpty { null }
 
     /**
-     * Quem define a senha temporária entra como o dono da conta. Entre administradores isso seria tomar a conta do outro,
-     * então só o próprio titular ([own]) troca a senha de um administrador. Vale para quem é administrador em qualquer
-     * fábrica ([administrator]), mesmo que a ficha enviada tire o papel: a ficha gravada ainda o tem.
+     * A senha e o e-mail de um administrador são só do próprio titular ([own]): o e-mail recebe o link de "Esqueceu sua
+     * senha?". Vale para quem é administrador em qualquer fábrica ([administrator]), pela ficha gravada, e não pela enviada.
      */
-    fun requirePasswordReset(own: () -> Boolean, administrator: () -> Boolean) =
-        ensureNoConflict(password == null || own() || !administrator()) { "Um administrador não redefine a senha de outro administrador" }
+    fun requireOwnCredentials(own: () -> Boolean, administrator: () -> Boolean) {
+        val act = when {
+            password != null -> "redefine a senha"
+            newEmail != null -> "altera o e-mail"
+            else -> return
+        }
+        ensureNoConflict(own() || !administrator()) { "Um administrador não $act de outro administrador" }
+    }
 }
 
 fun requireFreeLogin(taken: Boolean) = ensureNoConflict(!taken) { "Login já cadastrado" }

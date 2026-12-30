@@ -20,6 +20,8 @@ architecture|erp.BoundariesTest#moneyTravelsTypedInContracts
 architecture|erp.BoundariesTest#noNotNullAssertion
 architecture|erp.BoundariesTest#noQueryInALoop
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
+architecture|erp.BoundariesTest#panelControllersReadThroughServices
+architecture|erp.BoundariesTest#panelReadsWaitForASlot
 architecture|erp.BoundariesTest#plantTravelsAsPlantId
 architecture|erp.BoundariesTest#refusalsAreBornInTheDomain
 architecture|erp.BoundariesTest#routesReceiveEnumKeysAsText
@@ -72,6 +74,8 @@ architecture|erp.harness.HarnessSelfTest#noQueryInALoopInTheRepository
 architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
+architecture|erp.harness.HarnessSelfTest#panelControllersReadThroughServices
+architecture|erp.harness.HarnessSelfTest#panelReadsWaitForASlot
 architecture|erp.harness.HarnessSelfTest#plantTravelsAsPlantId
 architecture|erp.harness.HarnessSelfTest#platformNeverDependsOnErp
 architecture|erp.harness.HarnessSelfTest#racesCallTheirRoutes
@@ -173,6 +177,7 @@ integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACou
 integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
 integration|erp.BundleOrderFlowTest#aBundleLostAfterThePackingGivesItsProductsBackAndLetsTheOrderClose
 integration|erp.BundleOrderFlowTest#aBundleLostInThePackingGivesItsProductsBackAndTheClosureTheRest
+integration|erp.BundleOrderFlowTest#aBundleOrderSendsItsSeparatedKitsToAPartner
 integration|erp.BundleOrderFlowTest#aBundleSeparationTakesTheProductsOutOfTheAvailable
 integration|erp.BundleOrderFlowTest#aCheckedBundleLeavesTheProductsAndEntersItsOwnStock
 integration|erp.BundleOrderFlowTest#aRecountDownAfterTheClosureGivesTheProductsBackToTheAvailable
@@ -193,6 +198,8 @@ integration|erp.CommandRacesTest#aConversionRacingTheRemovalOfAnInputKeepsTheInp
 integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
 integration|erp.CommandRacesTest#aPendingRecountIsResolvedOnce
 integration|erp.CommandRacesTest#aPublishedProductLeavesWholeOrStaysForTheNewOrder
+integration|erp.CommandRacesTest#aReadyPartAndClosuresOfTheSameMaterialsNeverDeadlock
+integration|erp.CommandRacesTest#aRecountAndACheckOfABundleNeverDeadlock
 integration|erp.CommandRacesTest#aRepeatedPurchaseIsRecordedAndReversedOnce
 integration|erp.CommandRacesTest#aRepeatedReceiptEntersTheStockOnce
 integration|erp.CommandRacesTest#aReversalAndAStockLossNeverTakeTheSameExcess
@@ -202,6 +209,7 @@ integration|erp.CommandRacesTest#anInternalOrderTakesOneEstimateAndOneEqualCorre
 integration|erp.CommandRacesTest#anItemEditedTwiceKeepsOneWholeEditAndIsRemovedOnce
 integration|erp.CommandRacesTest#anOrderIsCreatedOnceAndItsKitsAreReceivedAndRecountedOnce
 integration|erp.CommandRacesTest#closingAndAReportOnTheSameOrderGiveBackOnce
+integration|erp.CommandRacesTest#closuresWithCrossedLossesNeverDeadlock
 integration|erp.CommandRacesTest#draftsRaceWithoutLosingAnEditOrPublishingTwice
 integration|erp.CommandRacesTest#equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree
 integration|erp.CommandRacesTest#intermediateProductDraftsRaceWithoutLosingAnEditOrARawMaterial
@@ -210,6 +218,7 @@ integration|erp.CommandRacesTest#partDraftsRaceWithoutLosingAnEditOrAnInput
 integration|erp.CommandRacesTest#partialChannelChangesThatRaceKeepBothValues
 integration|erp.CommandRacesTest#peopleRaceToOneLoginOneRevisionAndOneRemoval
 integration|erp.CommandRacesTest#profilesRaceToOneNameOneRevisionAndOneRemoval
+integration|erp.CommandRacesTest#rivalAdministratorsNeverDropEachOther
 integration|erp.CommandRacesTest#rivalClosuresOfOneLotWithLossHaveOneWinner
 integration|erp.CommandRacesTest#rivalExcessReportsEnterTheStockOnce
 integration|erp.CommandRacesTest#rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce
@@ -355,9 +364,11 @@ integration|erp.KitSeparationFlowTest#aSeparatedKitLostInTheRouteIsConsumedAndIt
 integration|erp.KitSeparationFlowTest#aSeparatedKitTheAssemblyTookCannotBeCancelled
 integration|erp.KitSeparationFlowTest#aSeparationAfterTheOrdersOwnKitsTakesTheFreePartsAndReachesTheAssembly
 integration|erp.KitSeparationFlowTest#aSeparationOfTheOrdersOwnPartsDoesNotAddAUnitToCheck
+integration|erp.KitSeparationFlowTest#aSupplementTakesTheSeparatedKitsThatWaitInTheStep
 integration|erp.KitSeparationFlowTest#aWrongRecountIsRedoneWhileTheDivergenceIsOpen
 integration|erp.KitSeparationFlowTest#anUncheckedSeparatedKitInTheRouteHoldsTheClosure
 integration|erp.KitSeparationFlowTest#kitsSentToAPartnerTakeTheOrdersReadyParts
+integration|erp.KitSeparationFlowTest#partsSeparatedFromFreeStockGoToAPartner
 integration|erp.KitSeparationFlowTest#separatedKitsMountedByAPartnerCountOnce
 integration|erp.KitSeparationFlowTest#theKitsToSeparateAreTheOnesTheSeparationAccepts
 integration|erp.KitSeparationFlowTest#thePartnerDoesOneStepOfTheProductAndTheFactoryTheNext
@@ -594,6 +605,9 @@ integration|erp.ProductionOrderTest#releasesOneHundredKitsReservingThirtyOfOneHu
 integration|erp.ProductionOrderTest#releasingAnywayRacesAPlainReleaseWithoutOverReserving
 integration|erp.ProductionOrderTest#removingAnAuthorMarksOnlyTheirOwnHistoricalReports
 integration|erp.ProductionOrderTest#repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory
+integration|erp.ProductionOrderTest#repeatingAClosureWithAnotherTotalIsRefused
+integration|erp.ProductionOrderTest#repeatingAClosureWithOtherLossesIsRefused
+integration|erp.ProductionOrderTest#repeatingTheSameClosureChangesNothing
 integration|erp.ProductionOrderTest#replenishmentCountsActualConsumptionInTheSelectedInterval
 integration|erp.ProductionOrderTest#replenishmentWithoutOffsetUsesTheFactoryCalendar
 integration|erp.ProductionOrderTest#reportHistoryNamesProductSteps
@@ -725,11 +739,15 @@ integration|erp.UserAdministrationTest#changingTeamsAndPersonalOverridesTakesEff
 integration|erp.UserAdministrationTest#competingCreationsOfOneTeamNameHaveOneWinnerAndOneConflict
 integration|erp.UserAdministrationTest#competingSavesOfATeamHaveOneWinnerAndOneStaleRevision
 integration|erp.UserAdministrationTest#directoryRejectionRollsBackTheIdentityPolicyAndPasswordAudit
+integration|erp.UserAdministrationTest#everyPlantKeepsAnAdministrator
 integration|erp.UserAdministrationTest#firstTeamMembershipContinuesTheRevisionOfASharedLegacyAccount
 integration|erp.UserAdministrationTest#historyShowsOnlyThisPlantAndTheGroupNewestFirstInPages
 integration|erp.UserAdministrationTest#legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin
 integration|erp.UserAdministrationTest#managementRequiresAnAdministratorInTheSelectedPlant
 integration|erp.UserAdministrationTest#onlyProductionSectorsAreOfferedAsRouteSteps
+integration|erp.UserAdministrationTest#onlyTheHolderChangesAnAdministratorsEmail
+integration|erp.UserAdministrationTest#onlyTheHolderDropsTheAdministratorRole
+integration|erp.UserAdministrationTest#onlyWhoStillAdministersThePlantCounts
 integration|erp.UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone
 integration|erp.UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit
 integration|erp.UserAdministrationTest#sectorParametersReachTheRouteStepsAndTheOldCuttingMarkIsIgnored
@@ -737,8 +755,10 @@ integration|erp.UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTea
 integration|erp.UserAdministrationTest#staleDirectoryRequestsCannotOverwriteOrRecreateRecords
 integration|erp.UserAdministrationTest#stalePasswordResetFromAnotherLegacyPlantRequiresReloadingThePerson
 integration|erp.UserAdministrationTest#teamInheritanceIndividualDenialPromotionRevocationAndDeletionUseCurrentRules
+integration|erp.UserAdministrationTest#theAdministratorCountAgreesWithEachAccountsAuthority
 integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
+integration|erp.UserAdministrationTest#theLastAdministratorNeverLeaves
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
 integration|erp.VersionRemovalFlowTest#aPublishedItemNobodyUsesIsRemovedWhole
 integration|erp.VersionRemovalFlowTest#aVersionThatWouldCloseACycleDoesNotReturn
@@ -772,6 +792,11 @@ ui|tests/access-layout.test.ts#a lista Pessoas não parte palavra curta
 ui|tests/access-layout.test.ts#o nome longo sem espaço quebra dentro do cartão e do formulário, sem esticar a página
 ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
 ui|tests/account-context.test.tsx#a renovação do login que falha por rede mantém a tela, avisa e volta sozinha; a sessão acabada tira a tela
+ui|tests/account-context.test.tsx#does not keep in the tab a unit outside the released list
+ui|tests/account-context.test.tsx#keeps the unit chosen in this tab when another tab chooses a different one
+ui|tests/account-context.test.tsx#keeps the unit of this tab after a reload when another tab chose a different one
+ui|tests/account-context.test.tsx#leaves the unit when the server no longer releases it
+ui|tests/account-context.test.tsx#opens the only unit left when the server revokes the others
 ui|tests/account-context.test.tsx#sem rede, a releitura do contexto mantém a unidade na tela e o primeiro acesso avisa em português
 ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (com a revisão do servidor)
 ui|tests/account-context.test.tsx#um setor novo chega à tela sem remontar a unidade (sem a revisão, pelas ações)
@@ -1806,6 +1831,7 @@ ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'stock', material
 ui|tests/shared.test.tsx#rotas na URL > parâmetros inválidos caem na página-base
 ui|tests/shared.test.tsx#toda ação operacional do catálogo do banco tem rótulo
 ui|tests/shared.test.tsx#toda tabela rola na própria caixa e a célula não parte palavra
+ui|tests/shared.test.tsx#voltar à aba dispara o foco e a visibilidade, e relê uma vez só
 ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
@@ -1896,6 +1922,7 @@ ui|tests/user-administration.test.tsx#a busca de pessoas vai ao servidor e avisa
 ui|tests/user-administration.test.tsx#a dica da unidade inteira cita as caixas que Corrigir conferência marca junto
 ui|tests/user-administration.test.tsx#a equipe oferece só os acessos que valem num setor
 ui|tests/user-administration.test.tsx#a equipe sem setor é recusada pela tela, e a recusa sai quando o campo é preenchido
+ui|tests/user-administration.test.tsx#a exclusão da única pessoa administradora é recusada junto do botão, e a recusa não passa para a edição
 ui|tests/user-administration.test.tsx#a lista de pessoas do filtro que falha oferece nova tentativa sem esconder o histórico
 ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
 ui|tests/user-administration.test.tsx#a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar
@@ -1905,7 +1932,11 @@ ui|tests/user-administration.test.tsx#a recusa 400 Use uma senha temporária dif
 ui|tests/user-administration.test.tsx#a recusa 409 E-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
 ui|tests/user-administration.test.tsx#a recusa 409 Login em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
 ui|tests/user-administration.test.tsx#a recusa 409 Login ou e-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de E-mail até mudar (nova@fabrica.example, Um administrador não altera o e-mail de outro administrador.)
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Esta é a única pessoa administradora. Dê o acesso a outra antes.)
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Um administrador não tira o papel de outro administrador.)
 ui|tests/user-administration.test.tsx#as abas de Permissões levam a cada cadastro e continuam à vista
+ui|tests/user-administration.test.tsx#avisa que o e-mail de um administrador é só dele
 ui|tests/user-administration.test.tsx#cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante
 ui|tests/user-administration.test.tsx#carrega a visão do operador do servidor e confirma exclusão com o nome histórico
 ui|tests/user-administration.test.tsx#cria e edita perfis com alcance, descrição e acessos
@@ -1991,6 +2022,7 @@ unit|erp.AdministrationRulesTest#directoryRefusalsHaveNames
 unit|erp.AdministrationRulesTest#directoryTravelsWithTeamsSectorsModulesAndProfiles
 unit|erp.AdministrationRulesTest#emailIsOptionalButMustLookLikeAnAddress
 unit|erp.AdministrationRulesTest#membershipChangeListsWhoLeftWhoJoinedAndWhoseRevisionAdvances
+unit|erp.AdministrationRulesTest#onlyTheOwnerChangesAnAdministratorsEmail
 unit|erp.AdministrationRulesTest#onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique
 unit|erp.AdministrationRulesTest#peopleTravelWithTheirRoleTeamsAndEffectiveAccess
 unit|erp.AdministrationRulesTest#personCreationReplaysOnlyTheSameUntouchedRecord
@@ -2009,6 +2041,9 @@ unit|erp.AdministrationRulesTest#theHistoryPeriodCoversWholePlantDays
 unit|erp.AdministrationRulesTest#theHistoryRecordsTheScopeOfAProfileRule
 unit|erp.AdministrationRulesTest#thePersonInputDoesNotShowTheTemporaryPassword
 unit|erp.AdministrationRulesTest#theTemporaryPasswordDiffersFromTheLogin
+unit|erp.AdministratorRoleTest#anEditThatKeepsOrGivesTheRoleAsksNothing
+unit|erp.AdministratorRoleTest#noPlantIsLeftWithoutAnAdministrator
+unit|erp.AdministratorRoleTest#onlyTheHolderDropsTheRoleAndOnlyWhenAnotherStays
 unit|erp.AssembledPartsTest#eachReceiptAssemblesTheRegisteredPiecesOfItsOrder
 unit|erp.AuthorityTest#aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField
 unit|erp.AuthorityTest#aSectorGrantIsTheRuleOfThatSectorNotTheWholeFactory
@@ -2343,6 +2378,7 @@ unit|erp.ProductOfPartsTest#theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet
 unit|erp.ProductOfPartsTest#thePieceRouteCarriesTheTimePerKit
 unit|erp.ProductOfPartsTest#thePublicationFreezesThePartSheetsAndCalculatesTheKit
 unit|erp.ProductionRulesTest#aKitReceiptHasNoLossesAndAtLeastOneKit
+unit|erp.ProductionRulesTest#aRepeatedClosureMustCarryTheSameData
 unit|erp.ProductionRulesTest#aReplacedRecountNeitherWaitsNorIsReconciled
 unit|erp.ProductionRulesTest#aSeparatedKitLostInTheRouteIsConsumedByTheSeparation
 unit|erp.ProductionRulesTest#aSeparationOfTheOrdersOwnPartsCountsOnce
@@ -2397,6 +2433,7 @@ unit|erp.RemovalTest#theAuditSaysWhetherTheVersionWasKeptForTheOrders
 unit|erp.RemovalTest#theOnlyVersionUsedInOtherSheetsStays
 unit|erp.RemovalTest#thePreviousVersionReturnsOnlyWhenTheNewestLeaves
 unit|erp.RemovalTest#theReturningProductSheetSaysWhyItCouldNotBePublishedToday
+unit|erp.ReportGateTest#currentReadsWaitForASlot
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
 unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
 unit|erp.ReportMaterialsTest#eachStepCarriesThePlannedOfItsAvailable
@@ -2557,6 +2594,7 @@ unit|erp.UnitProjectionGuardTest#explicitProjectionsOwnTheirChecksAndMissingReso
 unit|erp.UnitProjectionGuardTest#missingAuthenticationAndUnboundPlantFailBeforeDispatch
 unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
+unit|erp.WebErrorsTest#aLockFailureAsksToTryAgain
 unit|erp.WebErrorsTest#everyRefusalEndsWithAFullStop
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
 unit|erp.WorkedPeopleTest#aDayInTwoSectorsCountsOnce
@@ -2616,6 +2654,12 @@ unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrAL
 unit|erp.dashboard.domain.DashboardRulesTest#stagesShowOnlyWhereTheDashboardAndTheBoardReach
 unit|erp.dashboard.domain.PanelWaitsTest#eachPersonKeepsAtMostTenWaitsAndTheFactoryTwoHundred
 unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWhoIsUpToDateWaitsForTheNext
+unit|erp.harness.LockOrderTest#aCircleOfThreeCommandsIsCaught
+unit|erp.harness.LockOrderTest#keysOfATableAreLockedInOrder
+unit|erp.harness.LockOrderTest#manyRowsAreLockedInOrder
+unit|erp.harness.LockOrderTest#onlyLockingCommandsCount
+unit|erp.harness.LockOrderTest#oppositeOrdersAreCaught
+unit|erp.harness.LockOrderTest#rowsOfALockedOwnerMakeNobodyWait
 unit|erp.planning.domain.BundleCapacityTest#aBundleCapacityComesFromTheAvailableOfEachProduct
 unit|erp.planning.domain.CascadeRulesTest#aCycleIsRefused
 unit|erp.planning.domain.CascadeRulesTest#cascadeFromBundleToMaterial

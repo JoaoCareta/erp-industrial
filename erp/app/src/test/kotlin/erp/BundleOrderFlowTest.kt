@@ -284,6 +284,22 @@ class BundleOrderFlowTest @Autowired constructor(
         assertEquals(50, cartons())
     }
 
+    /** O terceiro recebe os kits separados que esperam na etapa dele, e não mais que eles. */
+    @Test fun aBundleOrderSendsItsSeparatedKitsToAPartner() {
+        factory()
+        val order = released(5)
+        separate(order, 5)
+        val lot = mapOf("orderId" to order, "contractUnit" to "kit", "stepIndex" to 0, "quantity" to 3)
+        val body = lot + mapOf("partner" to "Montagem externa", "unitPrice" to "2", "date" to "2026-12-21")
+        send("$units/outsourcing/${UUID.randomUUID()}", body)
+        assertEquals(listOf("2", "2"), packing(order))
+        refused(
+            "$units/outsourcing/${UUID.randomUUID()}",
+            "Quantidade acima do que espera na etapa Embalagem desta OS: até 2 produtos",
+            body,
+        )
+    }
+
     /** Cada conta de kit tem o seu teto no `update`: o movimento que passa dele é recusado e não grava nada. */
     @Test fun eachBundleAccountRefusesWhatPassesItsCeiling() {
         factory()

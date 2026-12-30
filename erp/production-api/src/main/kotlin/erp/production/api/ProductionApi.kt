@@ -434,4 +434,7 @@ interface InternalCostGate {
     fun hasEstimate(plant: PlantId, order: UUID): Boolean
 
     fun finalize(plant: PlantId, order: UUID, total: Money)
+
+    /** O custo total que o encerramento gravou; nulo antes dele e na OS sem estimativa. */
+    fun finalTotal(plant: PlantId, order: UUID): Money?
 }

@@ -61,6 +61,9 @@ interface PolicyRepository {
 
     /** Fábricas em que a conta participa. */
     fun plantsOf(account: UUID): List<PlantId>
+
+    /** As contas ativas que administram cada uma das [plants], geridas ou legadas; a fábrica sem nenhuma não está no mapa. */
+    fun administrators(plants: Collection<PlantId>): Map<PlantId, Set<UUID>>
 }
 
 interface AccountReader {

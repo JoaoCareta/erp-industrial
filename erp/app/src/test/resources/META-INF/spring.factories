@@ -1,4 +1,4 @@
-# A integração confere as leituras de cada requisição (erp.harness.QueryChecks, ADR 0013) e as rotas que
-# cada @Races diz fazer correr (erp.harness.RaceRoutes).
+# A integração confere as leituras de cada requisição (erp.harness.QueryChecks, ADR 0013), as rotas que
+# cada @Races diz fazer correr (erp.harness.RaceRoutes) e a ordem das travas de cada comando (erp.harness.LockOrder).
 org.springframework.test.context.ContextCustomizerFactory=erp.harness.QueryChecks,erp.harness.RaceRoutes
-org.springframework.test.context.TestExecutionListener=erp.harness.QueryChecks,erp.harness.RaceRoutes
+org.springframework.test.context.TestExecutionListener=erp.harness.QueryChecks,erp.harness.RaceRoutes,erp.harness.LockOrder

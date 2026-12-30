@@ -38,6 +38,16 @@ data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount:
 data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus, val remaining: Int)
 
 /**
+ * Os dados do encerramento, os digitados e os gravados: o motivo, a perda de cada material e, no intermediário, o custo total
+ * (nulo quando quem encerra não o informa).
+ */
+data class Closure(val reason: String, val losses: Map<UUID, Quantity>, val totalCost: Money?) {
+    /** Os mesmos dados que [recorded]; sem o custo informado, só o motivo e as perdas se comparam. */
+    fun repeats(recorded: Closure) =
+        reason == recorded.reason && losses == recorded.losses && (totalCost == null || totalCost == recorded.totalCost)
+}
+
+/**
  * Ordem de produção. Fixa o roteiro e os materiais da ficha publicada; a liberação reserva os materiais e o encerramento
  * devolve a reserva restante. Uma OS com `output` abastece um intermediário no estoque em vez de kits acabados.
  */
@@ -102,9 +112,6 @@ data class ProductionOrder(
         }
 
     val producesIntermediate get() = output != null
-
-    /** O encerramento que vai acontecer agora grava o custo final: o intermediário ainda liberado, não a repetição. */
-    val closesWithCost get() = producesIntermediate && status == OrderStatus.RELEASED
 
     /**
      * OS de produto intermediário: produz o próprio produto intermediário, numa peça sem cadastro. O produto com saída também é de intermediário,
@@ -178,13 +185,15 @@ data class ProductionOrder(
     ) { "Esta chave de OS já foi usada com outros dados" }
 
     /**
-     * Decide o encerramento. Devolve falso quando a OS já foi encerrada com o mesmo motivo (repetição idempotente).
-     * O custo total só existe para intermediários, e kits ou peças ainda com terceiros ([PartnerWork.pending]) impedem o
+     * Decide o encerramento. Devolve falso quando a OS já foi encerrada com os mesmos dados ([recorded], os gravados; nulo na OS
+     * aberta): a repetição com outros é recusada. Kits ou peças ainda com terceiros ([PartnerWork.pending]) impedem o
      * encerramento.
      */
-    fun close(reason: String, totalCost: String?, externalKits: Long): Boolean {
-        if (!producesIntermediate) ensure(totalCost == null) { "O custo final informado exige uma OS de intermediário" }
-        if (closureReason == reason) return false
+    fun close(closure: Closure, recorded: Closure?, externalKits: Long): Boolean {
+        if (recorded != null) {
+            ensureNoConflict(closure.repeats(recorded)) { "Esta OS já foi encerrada com outros dados" }
+            return false
+        }
         ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
         ensureNoConflict(externalKits <= 0) { "Há produtos desta OS aguardando entrega de terceiros" }
         val away = PartnerWork.pending(this)
@@ -195,12 +204,13 @@ data class ProductionOrder(
     }
 
     /**
-     * O custo final informado ao encerrar o intermediário, em reais até [Caps.DOCUMENT]; nulo para os demais produtos e sem o
-     * valor, quando o ERP grava o que calcula ([ClosureCost], dia na fábrica, A2-23). Só quem vê o custo das OS ([reading]) o
-     * informa.
+     * O custo final informado ao encerrar o intermediário, em reais até [Caps.DOCUMENT]; nulo sem o valor, quando o ERP
+     * grava o que calcula ([ClosureCost], dia na fábrica, A2-23). Os demais produtos não o aceitam, e só quem vê o custo das OS
+     * ([reading]) o informa.
      */
     fun finalCost(reading: RecordScope, totalCost: String?): Money? {
-        if (!producesIntermediate || totalCost == null) return null
+        if (totalCost == null) return null
+        ensure(producesIntermediate) { "O custo final informado exige uma OS de intermediário" }
         if (!reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
         val text = ensureNotNull(totalCost.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
             "Informe o custo total apurado da OS em reais, até ${Caps.text(Caps.DOCUMENT)}"

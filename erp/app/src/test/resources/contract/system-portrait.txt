@@ -541,6 +541,7 @@ class|erp.access.adapters.persistence.JdbcPlantSectorsKt
 class|erp.access.adapters.persistence.JdbcPlantSectorsKt$parameters$1
 class|erp.access.adapters.persistence.JdbcPoliciesKt
 class|erp.access.adapters.persistence.JdbcPolicyRepository
+class|erp.access.adapters.persistence.JdbcPolicyRepository$administrators$1
 class|erp.access.adapters.persistence.JdbcProfiles
 class|erp.access.adapters.persistence.JdbcProfilesKt
 class|erp.access.adapters.persistence.JdbcTeamSchedules
@@ -631,6 +632,7 @@ class|erp.access.domain.AdminSector
 class|erp.access.domain.AdminSector$Companion
 class|erp.access.domain.AdminTeam
 class|erp.access.domain.AdministrationKt
+class|erp.access.domain.AdministratorRoleKt
 class|erp.access.domain.AuditAction
 class|erp.access.domain.AuditActionKt
 class|erp.access.domain.AuditEntry
@@ -1238,6 +1240,7 @@ class|erp.production.application.StoredRecount
 class|erp.production.application.WorkedCorrections
 class|erp.production.application.WorkedFixes
 class|erp.production.domain.AssemblyQueue
+class|erp.production.domain.Closure
 class|erp.production.domain.ClosureCost
 class|erp.production.domain.ClosureEstimate
 class|erp.production.domain.ClosureMaterials
@@ -1708,7 +1711,7 @@ class|erp.stock.domain.StagedStock
 class|erp.stock.domain.StagedStock$rows$$inlined$compareBy$1
 class|erp.stock.domain.StockAccount
 class|erp.stock.domain.StockValue
-resource|application.properties|7c88da545dd3ab28c67c93c1847c686597699b8d667659e2dfae6ca541e65699
+resource|application.properties|4834c6b4720be3f13f27fac5d3653a43cc8ef7d42797c8e91846125ee8874f3d
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
 resource|db/erp/V1__erp_baseline_tables.sql|f377a34af6a29b36de600c4194545daf678f6fbdc736f44e602bd2be371549af
 resource|db/erp/V2__erp_baseline_views.sql|23879f08cbd1d5db259e9ccb07bc2a9e82a24c0dcd763858c59d3a03c0e0cb19

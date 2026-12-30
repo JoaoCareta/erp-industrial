@@ -87,6 +87,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Java: MemoryCacheImageInputStream - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/stream/MemoryCacheImageInputStream.html> · `javax.imageio.stream`
 - Gradle: Plugins de convenção (scripts pré-compilados) - <https://docs.gradle.org/9.1.0/userguide/implementing_gradle_plugins_precompiled.html> · `texto:kotlin-dsl` `texto:erp.kotlin` `texto:erp.spring` `texto:erp.app`
 - Gradle: Composite build (includeBuild) - <https://docs.gradle.org/9.1.0/userguide/composite_builds.html> · `texto:includeBuild`
+- Gradle: --continue (seguir as demais tarefas depois de uma falha) - <https://docs.gradle.org/9.1.0/userguide/command_line_interface.html#sec:continue_build_on_failure> · `texto:pitest --continue`
 - Gradle: Version catalog - <https://docs.gradle.org/9.1.0/userguide/version_catalogs.html> · `arquivo:gradle/libs.versions.toml` `texto:VersionCatalogsExtension`
 - Gradle: Dependency locking - <https://docs.gradle.org/9.1.0/userguide/dependency_locking.html> · `texto:dependencyLocking` `texto:lockAllConfigurations` `arquivo:*gradle.lockfile`
 - Gradle: Configuração lazy - <https://docs.gradle.org/9.1.0/userguide/lazy_configuration.html> · `texto:providers.gradleProperty`
@@ -172,7 +173,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Spring MVC: ResponseEntity - <https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-controller/ann-methods/responseentity.html> · `org.springframework.http.ResponseEntity`
 - Spring MVC: @ResponseStatus - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/web/bind/annotation/ResponseStatus.html> · `org.springframework.web.bind.annotation.ResponseStatus`
 - Spring MVC: @RestControllerAdvice - <https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-controller/ann-advice.html> · `org.springframework.web.bind.annotation.RestControllerAdvice`
-- Spring MVC: @ExceptionHandler - <https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-controller/ann-exceptionhandler.html> · `org.springframework.web.bind.annotation.ExceptionHandler` `org.springframework.http.converter.HttpMessageNotReadableException` `org.springframework.web.method.annotation.MethodArgumentTypeMismatchException`
+- Spring MVC: @ExceptionHandler - <https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-controller/ann-exceptionhandler.html> · `org.springframework.web.bind.annotation.ExceptionHandler` `org.springframework.web.method.annotation.ExceptionHandlerMethodResolver` `org.springframework.http.converter.HttpMessageNotReadableException` `org.springframework.web.method.annotation.MethodArgumentTypeMismatchException`
 - Spring MVC: corpo de erro e ProblemDetail (RFC 9457) - <https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-ann-rest-exceptions.html>
 - Spring MVC: HandlerInterceptor - <https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-servlet/handlermapping-interceptor.html> · `org.springframework.web.servlet.HandlerInterceptor` `org.springframework.web.method.HandlerMethod`
 - Spring MVC: registro de interceptors (WebMvcConfigurer) - <https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-config/interceptors.html> · `org.springframework.web.servlet.config.annotation.WebMvcConfigurer` `org.springframework.web.servlet.config.annotation.InterceptorRegistry`
@@ -205,6 +206,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - JDBC: batchUpdate - <https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/advanced.html> · `texto:batchUpdate`
 - JDBC: RowMapper - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/RowMapper.html> · `org.springframework.jdbc.core.RowMapper`
 - DAO: tradução de exceções (@Repository) - <https://docs.spring.io/spring-framework/reference/7.0/data-access/dao.html> · `org.springframework.stereotype.Repository` `org.springframework.dao.DataIntegrityViolationException`
+- DAO: PessimisticLockingFailureException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/PessimisticLockingFailureException.html> · `org.springframework.dao.PessimisticLockingFailureException` `org.springframework.dao.CannotAcquireLockException`
 - DAO: DuplicateKeyException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/DuplicateKeyException.html> · `org.springframework.dao.DuplicateKeyException`
 - Container: estereótipos e varredura - <https://docs.spring.io/spring-framework/reference/7.0/core/beans/classpath-scanning.html> · `org.springframework.stereotype.Service` `org.springframework.stereotype.Component`
 - Container: @Configuration e @Bean - <https://docs.spring.io/spring-framework/reference/7.0/core/beans/java/bean-annotation.html> · `org.springframework.context.annotation.Bean` `org.springframework.context.annotation.Configuration`
@@ -500,6 +502,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Gradle: tarefa test - <https://docs.gradle.org/9.1.0/dsl/org.gradle.api.tasks.testing.Test.html>
 - Gradle: failOnNoDiscoveredTests - <https://docs.gradle.org/9.1.0/javadoc/org/gradle/api/tasks/testing/AbstractTestTask.html> · `texto:failOnNoDiscoveredTests`
 - Gradle: entradas de tarefa e UP-TO-DATE - <https://docs.gradle.org/9.1.0/userguide/incremental_build.html> · `arquivo:*RepoFiles.kt` `texto:inputs.files` `texto:CommandLineArgumentProvider`
+- Spring: contêiner montado no teste (AnnotationConfigApplicationContext) - <https://docs.spring.io/spring-framework/reference/7.0/core/beans/java/instantiating-container.html> · `org.springframework.context.annotation.AnnotationConfigApplicationContext`
 - Spring: cache de contexto - <https://docs.spring.io/spring-framework/reference/7.0/testing/testcontext-framework/ctx-management/caching.html> · `org.springframework.test.context`
 - Spring: ContextCustomizer - <https://docs.spring.io/spring-framework/reference/7.0/testing/testcontext-framework/ctx-management/context-customizers.html> · `org.springframework.test.context.ContextCustomizer` `org.springframework.test.context.ContextCustomizerFactory`
 - Spring: TestExecutionListener - <https://docs.spring.io/spring-framework/reference/7.0/testing/testcontext-framework/tel-config.html> · `org.springframework.test.context.TestExecutionListener`

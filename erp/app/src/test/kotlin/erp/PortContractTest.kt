@@ -242,6 +242,7 @@ class PortContractTest @Autowired constructor(
     @Test fun internalCostGateRefusesOrdersWithoutEstimate() {
         assertThrows<DomainError.Conflict> { costGate.requireEstimate(plant, order) }
         assertThrows<DomainError.Conflict> { costGate.finalize(plant, order, Money.of("10.00".toBigDecimal())) }
+        assertNull(costGate.finalTotal(plant, order))
     }
 
     /** O Painel recorta apontamentos por setor; etapa sem setor cadastrado não casa com nenhum. */

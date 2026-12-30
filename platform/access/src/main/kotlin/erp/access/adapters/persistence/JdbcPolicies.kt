@@ -48,6 +48,16 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
         account,
     ).filterNotNull().map(::PlantId)
 
+    /** A política gerenciada decide; sem ela, o papel legado, como em [authorities]. As fábricas são as de um grupo, poucas. */
+    override fun administrators(plants: Collection<PlantId>): Map<PlantId, Set<UUID>> = db.query(
+        """select p.id,a.id from plant p join account a on a.group_id=p.group_id and a.active
+            left join user_policy u on u.plant_id=p.id and u.account_id=a.id
+            where p.id in (${plants.joinToString(",") { "?" }}) and coalesce(u.administrator,exists(select 1 from effective_role r
+                where r.account_id=a.id and r.plant_id=p.id and r.role_id='admin' and r.sector_id is null))""",
+        { row, _ -> PlantId(row.getString(1)) to row.getObject(2, UUID::class.java) },
+        *plants.map { it.value }.toTypedArray(),
+    ).groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+
     override fun load(account: UUID, plant: PlantId, knownSectors: List<Sector>?): Authority? =
         db.authorities(account, listOf(plant), knownSectors)[plant]
 

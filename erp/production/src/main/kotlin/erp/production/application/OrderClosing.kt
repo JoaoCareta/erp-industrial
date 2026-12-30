@@ -6,6 +6,7 @@ import erp.access.api.RecordScope
 import erp.production.api.Consumption
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderView
+import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
 import erp.production.domain.ProductionOrder
@@ -17,6 +18,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.stock.api.AssemblyStock
+import erp.stock.api.OrderDebit
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
@@ -44,8 +46,8 @@ class OrderClosing(
      * sobraram e lança a sobra do lote, baixa a perda de cada material conferido ([losses], Economia) com o custo médio do
      * momento, grava as perdas e devolve a reserva restante ([ClosureStock.giveBack]), e cancela separações abertas. Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost], dia na fábrica,
-     * A2-23 e R1-07). Os inícios abertos da OS somem, sem fato: ninguém mais aponta nela. A repetição (o mesmo motivo) não baixa
-     * de novo.
+     * A2-23 e R1-07). Os inícios abertos da OS somem, sem fato: ninguém mais aponta nela. A repetição só vale com os
+     * mesmos dados ([ClosureCosts.recorded]) e não grava de novo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(
@@ -60,8 +62,9 @@ class OrderClosing(
         val order = external.routed(plant, orders.required(plant, id, lock = true))
         val typed = order.finalCost(reading, totalCost)
         val lost = costs.priced(reading.group, plant, ClosureMaterials.of(order, losses))
+        val closure = Closure(reason.text, lost.associate { it.materialId to it.actual }, typed)
+        if (!order.close(closure, costs.recorded(plant, order), external.outstandingKits(plant, id))) return order.view()
         costs.settle(plant, order, typed, lost)
-        if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
         work.requireClosable(plant, order)
         stock.giveBack(reading.group, plant, order, lost, actor)
         work.cancel(plant, id)
@@ -93,12 +96,13 @@ class ClosureStock(
 
     /**
      * A perda já com o custo ([ClosureCosts.priced]) sai do estoque com o id da OS como chave do apontamento; sem perda, nada
-     * muda.
+     * muda. A perda é de alguns materiais e a devolução, de todos: as contas de todos travam antes das duas.
      */
     private fun writeOff(group: GroupId, plant: PlantId, order: ProductionOrder, lines: List<ReportMaterial>, actor: Actor) {
         if (lines.isEmpty()) return
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        reservations.consume(group, plant, order.id, order.id, ReportMaterials.debit(order, lines), actor, occurredAt)
+        reservations.lock(plant, order.materials.map { it.materialId })
+        reservations.consume(group, plant, listOf(OrderDebit(order.id, order.id, ReportMaterials.debit(order, lines))), actor, occurredAt)
         orders.insertClosure(plant, order.id, lines)
     }
 }

@@ -11,6 +11,7 @@ import erp.shared.kernel.Quantity
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.MaterialPosted
 import erp.stock.api.NegativeStock
+import erp.stock.api.OrderDebit
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import erp.stock.api.StockWentNegative
@@ -182,9 +183,7 @@ class StockTest @Autowired constructor(
                 reservations.consume(
                     group,
                     PlantId(plant),
-                    owner,
-                    key,
-                    listOf(plateLine(plate, unit, amount)),
+                    listOf(OrderDebit(owner, key, listOf(plateLine(plate, unit, amount)))),
                     erp.shared.kernel.Actor("local", "operator"),
                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                 )
@@ -240,7 +239,10 @@ class StockTest @Autowired constructor(
         fun balances() = get(path(plate)).let { balance -> listOf("physical", "reserved", "available").map { balance[it].stringValue() } }
         fun alert() = negative.alerts(plant).singleOrNull { it.materialId == plate }
         inTransaction { reservations.reserve(plant, order, listOf(plateLine(plate, unit, "6"))) }
-        inTransaction { reservations.consume(group, plant, order, report, listOf(plateLine(plate, unit, "13")), actor, now) }
+        fun consume(owner: UUID, key: UUID, amount: String) = inTransaction {
+            reservations.consume(group, plant, listOf(OrderDebit(owner, key, listOf(plateLine(plate, unit, amount)))), actor, now)
+        }
+        consume(order, report, "13")
         assertEquals(listOf("-3", "0", "-3"), balances())
         assertEquals(listOf(StockWentNegative(plant, plate, order, Quantity.of("3".toBigDecimal()))), events.negative(plate))
         assertEquals(listOf("-3", order.toString()), alert()?.let { listOf("${it.free}", "${it.orderId}") })
@@ -249,7 +251,7 @@ class StockTest @Autowired constructor(
         }
         assertEquals("Estoque negativo de Placa (-3 PL): dê entrada do material antes de reservar", refused.message)
         // A OS sem reserva do material também baixa, e o alerta aponta a baixa mais recente.
-        inTransaction { reservations.consume(group, plant, stranger, strangerReport, listOf(plateLine(plate, unit, "1")), actor, now) }
+        consume(stranger, strangerReport, "1")
         assertEquals(stranger, alert()?.orderId)
         assertEquals("-2", put("${path(plate)}/receipts/${UUID.randomUUID()}", incoming(unit, "2"))["available"].stringValue())
         // A baixa já devolvida não aponta mais a OS do alerta: ele volta à baixa anterior ainda não devolvida.
@@ -286,8 +288,9 @@ class StockTest @Autowired constructor(
         val now = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC)
         fun inTransaction(block: () -> Unit) = releaseTransaction.executeWithoutResult { block() }
         fun balances() = get(path(plate)).let { balance -> listOf("physical", "reserved", "available").map { balance[it].stringValue() } }
-        fun consume(owner: UUID, report: UUID, amount: String) =
-            inTransaction { reservations.consume(group, plant, owner, report, listOf(plateLine(plate, unit, amount)), actor, now) }
+        fun consume(owner: UUID, report: UUID, amount: String) = inTransaction {
+            reservations.consume(group, plant, listOf(OrderDebit(owner, report, listOf(plateLine(plate, unit, amount)))), actor, now)
+        }
         fun restore(owner: UUID, report: UUID) = inTransaction { reservations.restore(plant, owner, report, actor, now) }
         inTransaction { reservations.reserve(plant, order, listOf(plateLine(plate, unit, "6"))) }
         consume(order, first, "4")
@@ -316,9 +319,7 @@ class StockTest @Autowired constructor(
             reservations.consume(
                 group,
                 plant,
-                order,
-                UUID.randomUUID(),
-                listOf(plateLine(plate, unit, "5")),
+                listOf(OrderDebit(order, UUID.randomUUID(), listOf(plateLine(plate, unit, "5")))),
                 erp.shared.kernel.Actor("local", "operator"),
                 java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
             )
@@ -351,9 +352,7 @@ class StockTest @Autowired constructor(
                                 reservations.consume(
                                     group,
                                     PlantId("eduk"),
-                                    order,
-                                    UUID.randomUUID(),
-                                    listOf(plateLine(plate, unit, "60")),
+                                    listOf(OrderDebit(order, UUID.randomUUID(), listOf(plateLine(plate, unit, "60")))),
                                     erp.shared.kernel.Actor("local", "operator"),
                                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                                 )

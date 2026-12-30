@@ -6,6 +6,7 @@ import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
 import erp.production.api.StageHourlyRates
+import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureEstimate
 import erp.production.domain.ProductionOrder
@@ -44,16 +45,14 @@ class ClosureCosts(
         return ClosureEstimate(calculated(plant, routed, emptyList()), prices, ClosureCost.service(routed))
     }
 
-    /**
-     * O custo informado ou, sem ele e com a OS liberada, o calculado com a perda do encerramento. Na OS já encerrada só o
-     * informado conta, para a repetição com outro valor ser recusada.
-     */
-    private fun finalCost(plant: PlantId, order: ProductionOrder, typed: Money?, lost: List<ReportMaterial>) =
-        typed ?: lost.takeIf { order.closesWithCost }?.let { calculated(plant, order, it) }
+    /** O que o encerramento da OS gravou, para a repetição se comparar com ele; nulo na OS aberta. */
+    fun recorded(plant: PlantId, order: ProductionOrder): Closure? = order.closureReason?.let { reason ->
+        Closure(reason, orders.closure(plant, order.id).associate { it.materialId to it.actual }, gate.finalTotal(plant, order.id))
+    }
 
-    /** Grava em Custos o custo final ([finalCost]), quando há um. */
+    /** Grava em Custos o custo final do intermediário: o informado ([typed]) ou, sem ele, o calculado com a perda do encerramento. */
     fun settle(plant: PlantId, order: ProductionOrder, typed: Money?, lost: List<ReportMaterial>) {
-        finalCost(plant, order, typed, lost)?.let { gate.finalize(plant, order.id, it) }
+        if (order.producesIntermediate) gate.finalize(plant, order.id, typed ?: calculated(plant, order, lost))
     }
 
     /** A perda do encerramento com o custo médio daquele momento. */

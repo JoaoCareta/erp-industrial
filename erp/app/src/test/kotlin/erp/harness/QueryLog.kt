@@ -19,7 +19,8 @@ import javax.sql.DataSource
 /**
  * Os comandos SQL de cada requisição da integração (ADR 0013, item 7). O `DataSource` dos testes do Spring passa por
  * este proxy ([QueryChecks]), que anota cada execução na requisição que o `DispatcherServlet` atende, achada pelo
- * `RequestContextHolder`. Fora dela (semente, filtro, asserção do próprio teste) nada é anotado.
+ * `RequestContextHolder`. Fora dela (semente, filtro, asserção do próprio teste) nada é anotado. O que rodou em cada
+ * transação da requisição vai ao [LockOrder].
  */
 object QueryLog {
     private const val ATTRIBUTE = "erp.harness.queries"
@@ -32,6 +33,7 @@ object QueryLog {
     const val REPEAT_MAX = 2
     private const val SHOWN = 160
     private val whitespace = Regex("""\s+""")
+    private val ENDS = setOf("commit", "rollback")
 
     /** Cada `select` distinto feito numa requisição, com os parâmetros da última execução, para o `EXPLAIN`. */
     val selects = ConcurrentHashMap<String, List<Any?>>()
@@ -47,19 +49,28 @@ object QueryLog {
         if (result is Connection) connection(result) else result
     }
 
-    private fun connection(target: Connection): Connection = proxy(target, Connection::class.java) { method, args ->
-        val result = method.invoke(target, *args)
-        val sql = args.firstOrNull() as? String
-        when (result) {
-            is CallableStatement -> statement(result, CallableStatement::class.java, sql)
-            is PreparedStatement -> statement(result, PreparedStatement::class.java, sql)
-            is Statement -> statement(result, Statement::class.java, null)
-            else -> result
+    private fun connection(target: Connection): Connection {
+        var current = Any()
+        // Fora de uma transação (`autoCommit`), a trava do comando se solta com ele.
+        val transaction = { current.takeUnless { target.autoCommit } }
+        return proxy(target, Connection::class.java) { method, args ->
+            val result = method.invoke(target, *args)
+            if (method.name in ENDS) current = Any()
+            val sql = args.firstOrNull() as? String
+            when (result) {
+                is CallableStatement -> statement(result, CallableStatement::class.java, sql, transaction)
+                is PreparedStatement -> statement(result, PreparedStatement::class.java, sql, transaction)
+                is Statement -> statement(result, Statement::class.java, null, transaction)
+                else -> result
+            }
         }
     }
 
-    /** [prepared] é o SQL do `prepareStatement`; sem ele, o SQL vem no próprio `execute`. */
-    private fun <T : Statement> statement(target: T, type: Class<T>, prepared: String?): T {
+    /**
+     * [prepared] é o SQL do `prepareStatement`; sem ele, o SQL vem no próprio `execute`. [transaction] diz a transação aberta
+     * na conexão na hora de executar.
+     */
+    private fun <T : Statement> statement(target: T, type: Class<T>, prepared: String?, transaction: () -> Any?): T {
         val parameters = sortedMapOf<Int, Any?>()
         return proxy(target, type) { method, args ->
             val index = args.firstOrNull() as? Int
@@ -67,13 +78,14 @@ object QueryLog {
                 method.name == "clearParameters" -> parameters.clear()
                 method.name == "setNull" && index != null -> parameters[index] = null
                 method.name.startsWith("set") && index != null && args.size >= 2 -> parameters[index] = args[1]
-                method.name.startsWith("execute") -> record(prepared ?: args.firstOrNull() as? String, parameters.values.toList())
+                method.name.startsWith("execute") ->
+                    record(prepared ?: args.firstOrNull() as? String, parameters.values.toList(), transaction())
             }
             method.invoke(target, *args)
         }
     }
 
-    private fun record(sql: String?, parameters: List<Any?>) {
+    private fun record(sql: String?, parameters: List<Any?>, transaction: Any?) {
         // O Spring põe uma requisição de mentira no `RequestContextHolder` de todo teste web; só conta a que o
         // `DispatcherServlet` atende.
         val attributes = RequestContextHolder.getRequestAttributes()
@@ -84,7 +96,9 @@ object QueryLog {
             attributes.setAttribute(ATTRIBUTE, queries, RequestAttributes.SCOPE_REQUEST)
             attributes.registerDestructionCallback(ATTRIBUTE, { finished(attributes, queries) }, RequestAttributes.SCOPE_REQUEST)
         }
-        queries += Query(text, parameters)
+        val query = Query(text, parameters)
+        queries += query
+        transaction?.let { queries.transactions.getOrPut(it, ::mutableListOf) += query }
         if (reads(text)) selects[text] = parameters
     }
 
@@ -92,6 +106,7 @@ object QueryLog {
         val request = (attributes as? ServletRequestAttributes)?.request ?: return
         val route = "${request.method} ${request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) ?: request.requestURI}"
         repeated += repeatedReads(route, queries)
+        queries.transactions.values.forEach { LockOrder.saw(route, it) }
     }
 
     fun repeatedReads(route: String, queries: List<Query>): List<String> = queries.filter { reads(it.sql) }.groupBy(Query::sql)
@@ -115,5 +130,8 @@ object QueryLog {
         },
     )
 
-    private class Queries : ArrayList<Query>()
+    private class Queries : ArrayList<Query>() {
+        /** Os comandos de cada transação da requisição, na ordem. */
+        val transactions = mutableMapOf<Any, MutableList<Query>>()
+    }
 }

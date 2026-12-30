@@ -69,7 +69,7 @@ class OrderService(
     private val reports: StageReports,
     private val receipts: KitReceiptRepository,
     private val reservations: StockReservations,
-    private val external: ExternalKitBacklog,
+    private val progress: OrderProgress,
     private val internal: InternalProductionStock,
     private val parts: CompletedOrderParts,
 ) : ProductionOrders {
@@ -113,7 +113,7 @@ class OrderService(
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
     override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int?): Long =
-        PartnerWork.waiting(external.routed(plant, aggregate(plant, id)), reports.forOrder(plant, id), pieceIndex, stepIndex)
+        PartnerWork.waiting(progress.order(plant, id), reports.forOrder(plant, id), pieceIndex, stepIndex)
 }
 
 /** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação (composição, 5.7). */

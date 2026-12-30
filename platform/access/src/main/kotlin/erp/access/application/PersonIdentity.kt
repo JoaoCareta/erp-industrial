@@ -4,6 +4,7 @@ import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
 import erp.access.domain.IdentityChange
 import erp.access.domain.PersonInput
+import erp.access.domain.requireAnotherAdministrator
 import erp.access.domain.requireFreeLogin
 import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
@@ -45,8 +46,8 @@ class PersonIdentity(
         val id = prior.id
         val change = IdentityChange(prior, input)
         if (change.none) return noDirectoryChange
-        ensureAdminEverywhere(actor, id)
-        change.requirePasswordReset({ policies.account(actor) == id }) { administratorAnywhere(id) }
+        administered(actor, id)
+        change.requireOwnCredentials({ owns(actor, id) }) { administratorAnywhere(id) }
         val bound = accounts.identity(id)
         rename(bound.issuer, id, change)
         personPolicies.advanceOtherPolicies(id, plant)
@@ -54,11 +55,14 @@ class PersonIdentity(
         return { identity.update(bound.issuer, bound.subject, change.newLogin, change.newName, change.password, change.newEmail) }
     }
 
+    /** Se a conta de quem chama é a da própria pessoa. */
+    fun owns(actor: Actor, id: UUID) = policies.account(actor) == id
+
     fun administratorAnywhere(id: UUID) = policies.authorities(id, policies.plantsOf(id)).values.any { it.administrator }
 
-    /** Remove a conta de todas as fábricas; a mudança devolvida desativa o login. */
+    /** Remove a conta de todas as fábricas, se cada uma mantém outro administrador; a mudança devolvida desativa o login. */
     fun remove(actor: Actor, id: UUID): DirectoryChange {
-        ensureAdminEverywhere(actor, id)
+        requireAnotherAdministrator(id, policies.administrators(administered(actor, id)))
         val bound = accounts.identity(id)
         accounts.removeAccount(id)
         return { identity.disable(bound.issuer, bound.subject) }
@@ -69,5 +73,6 @@ class PersonIdentity(
         if (change.renamed) accounts.renameAccount(id, change.name, change.storedLogin, change.storedEmail)
     }
 
-    private fun ensureAdminEverywhere(actor: Actor, id: UUID) = authorization.requireAdmin(actor, policies.plantsOf(id))
+    /** As fábricas da pessoa, quando quem chama administra todas; senão, a negativa. */
+    private fun administered(actor: Actor, id: UUID) = policies.plantsOf(id).also { authorization.requireAdmin(actor, it) }
 }

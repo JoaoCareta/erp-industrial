@@ -23,8 +23,9 @@ val AUTO_RESERVATION_ACTOR = Actor("reserva-automatica", "sistema")
  * cada OS ([PartDemand.receive]), que corta e reserva menos: OS → peças → materiais. Sem livre ou sem necessidade, não faz
  * nada, e nunca recusa a entrada, que já foi gravada.
  *
- * ponytail: uma queda entre o commit da entrada e esta oferta deixa a peça livre até a próxima entrada da mesma peça·etapa ou
- * a próxima liberação; uma fila persistente de ofertas resolve, se isso pesar.
+ * ponytail: a oferta que falha depois do commit da entrada, por uma queda do sistema ou por um impasse que o banco desfaz (só o
+ * log o mostra), deixa a peça livre até a próxima entrada da mesma peça·etapa ou a próxima liberação; uma fila persistente de
+ * ofertas resolve, se isso pesar.
  */
 @Component
 class PartAutoReservation(
