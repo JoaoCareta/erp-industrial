@@ -644,19 +644,23 @@ class HarnessSelfTest {
 
     /**
      * As tabelas que o [ReadPlan] acusa em [query], com o plano e o rastro como o MariaDB os escreve: [reads] traz o acesso de cada
-     * apelido, [ranges], a faixa do índice `(plant_id, at)` dele, e [equals], a coluna dele que um índice compara e com o quê.
+     * apelido, [ranges], a faixa do índice de colunas [key] dele, e [equals], a coluna dele que um índice compara e com o quê. O texto
+     * de uma visão juntada, [view], o rastro traz à parte.
      */
     private fun growing(
         query: String,
         reads: Map<String, String>,
         ranges: Map<String, String> = emptyMap(),
         equals: Map<String, String> = emptyMap(),
+        key: String = "plant_id,at",
+        view: String = "select 1 from dual",
     ): List<String> {
         val json = ObjectMapper()
         val tables = reads.map { (alias, access) -> """{"table":{"table_name":"$alias",$access}}""" }
         val uses = equals.map { (alias, value) -> """{"table":"$alias","index":"k","field":"id","equals":"$value"}""" }
+        val columns = key.split(',').map { "\"$it\"" }
         val estimates = ranges.map { (alias, range) ->
-            """{"table":"$alias","range_analysis":{"potential_range_indexes":[{"index":"k","key_parts":["plant_id","at"]}],
+            """{"table":"$alias","range_analysis":{"potential_range_indexes":[{"index":"k","key_parts":$columns}],
             "analyzing_range_alternatives":{"range_scan_alternatives":[{"index":"k","ranges":["$range"]}]}}}"""
         }
         val steps = """{"table_dependencies":${reads.keys.map { """{"table":"$it"}""" }}},{"ref_optimizer_key_uses":$uses},
@@ -665,6 +669,7 @@ class HarnessSelfTest {
             json.readTree("""{"query_block":{"select_id":1,"nested_loop":$tables}}"""),
             json.readTree(
                 """{"steps":[{"join_preparation":{"select_id":1,"steps":[{"expanded_query":"$query"}]}},
+                {"join_preparation":{"select_id":2,"steps":[{"expanded_query":"$view"}]}},
                 {"join_optimization":{"select_id":1,"steps":[$steps]}}]}""",
             ),
         ).growing()
@@ -690,6 +695,37 @@ class HarnessSelfTest {
         assertEquals(caught, growing("$sql order by m.at limit 50", scan))
         assertEquals(caught, growing("select (select 1 from item i limit 1) AS one from stock_movement m", plant))
         assertEquals(emptyList<String>(), growing("select 1 from item m", scan))
+    }
+
+    /** O grupo é tão largo quanto a fábrica: a leitura só por ele, ou pelos dois, traz a história inteira. */
+    @Test fun theGroupIsAsWideAsThePlant() {
+        val sql = "select m.id AS id from stock_movement m where m.group_id = 'g'"
+        val key = "group_id,plant_id,at"
+        fun read(columns: String) = mapOf("m" to """"access_type":"ref","key":"k","used_key_parts":[$columns]""")
+        val caught = listOf("stock_movement")
+        assertEquals(caught, growing(sql, read(""""group_id""""), mapOf("m" to "(g) <= (group_id) <= (g)"), key = key))
+        val both = read(""""group_id","plant_id"""")
+        assertEquals(caught, growing(sql, both, mapOf("m" to "(g,eduk) <= (group_id,plant_id) <= (g,eduk)"), key = key))
+        val byDate = mapOf("m" to "(g,eduk,2026-12-16) < (group_id,plant_id,at) <= (g,eduk)")
+        assertEquals(emptyList<String>(), growing(sql, both, byDate, key = key))
+    }
+
+    /** A leitura larga de um apelido que o rastro não liga a uma tabela reprova, e não desculpa a tabela juntada com ele. */
+    @Test fun anAliasWithoutATableIsCaught() {
+        val scan = """"access_type":"ALL""""
+        val plan = """{"query_block":{"select_id":1,"nested_loop":[{"table":{"table_name":"m",$scan}}]}}"""
+        val json = ObjectMapper()
+        assertEquals(listOf("apelido sem tabela (m)"), ReadPlan(json.readTree(plan), json.readTree("""{"steps":[]}""")).growing())
+        assertEquals(listOf("apelido sem tabela (m)"), growing("texto que a regra não reconhece", mapOf("m" to scan)))
+        val joined = mapOf("m" to "x.id")
+        val sql = "select 1 from stock_movement m"
+        assertEquals(listOf("apelido sem tabela (x)", "stock_movement"), growing(sql, mapOf("m" to scan, "x" to scan), equals = joined))
+        // Derivado é só o que o plano mostra como tal: o resultado de outro `select` e a função que faz as vezes de tabela.
+        assertEquals(emptyList<String>(), growing(sql, mapOf("m" to scan, "<derived2>" to scan), equals = mapOf("m" to "`<derived2>`.id")))
+        val function = """$scan,"table_function":"json_table""""
+        assertEquals(emptyList<String>(), growing(sql, mapOf("m" to scan, "x" to function), equals = joined))
+        // O apelido de dentro de uma visão juntada está no texto dela, fora do `select` que a lê.
+        assertEquals(listOf("stock_movement"), growing("select 1 from part_view v", mapOf("m" to scan), view = sql))
     }
 
     @Test fun joinedReadsNeedAKeyOfTheirOwn() {
