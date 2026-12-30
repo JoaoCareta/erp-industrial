@@ -749,6 +749,8 @@ class BoundariesTest {
                 """|\bupdate\b[^;]*\bstock_account\b[^;]*\bset\b[^;]*\bphysical\s*=""",
             RegexOption.IGNORE_CASE,
         )
+
+        /**
          * ADR 0045: o total dos movimentos de peças (`piece_movement_total`) só muda pelo gatilho do movimento, e nenhum comando do
          * código o grava; o das OS encerradas (`production_settled_part` e a marca `parts_settled_at`), só no `JdbcSettledParts`,
          * atrás do `SettledParts`, que soma e tira a mesma conta; e a marca das separações que ele já inclui
