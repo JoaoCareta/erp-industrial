@@ -16,11 +16,14 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import java.io.File
+import java.util.UUID
 
 /**
  * Ensaio de upgrade.ps1: `install` cria o banco com as migrações da versão em produção e anota quantos registros há
  * em cada tabela; `check` sobe a versão atual sobre o mesmo banco (ou, no corte do ADR 0011, sobre o banco novo para
  * onde os dados foram copiados) e confere esquema, registros e leituras. Os históricos do Flyway ficam fora da contagem.
+ * O `install` também grava um razão de material, só com colunas que as duas versões têm, para o `check` conferir o físico que a
+ * migração preencheu (ADR 0046): a demonstração não traz nenhum.
  * Nas tabelas de direitos só contam as chaves do catálogo: a chave que sai dele sai também do banco, numa correção de
  * dados própria (ADR 0011, M6), e as demais linhas não podem mudar.
  */
@@ -50,9 +53,68 @@ class RecentUpgradeTest @Autowired constructor(
     @Test
     @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install")
     fun recordsTheRecentInstallation() {
+        recordALedger()
         val counts = counts()
         assertTrue(counts.values.sum() > 0, "A instalação recente precisa de registros para o ensaio")
         file.writeText(counts.entries.joinToString("\n") { (table, rows) -> "$table=$rows" })
+    }
+
+    /** Uma conta com os seis tipos de lançamento e uma reserva em parte baixada; a outra, sem lançamento nenhum. */
+    private fun recordALedger() {
+        val plant = db.queryForMap("select id,group_id from plant order by id limit 1")
+        val unit = UUID.randomUUID()
+        val item = "insert into item(id,group_id,kind,code,name,dimension,active,unit_id) values(?,?,?,?,?,'contagem',true,?)"
+        db.update(item, unit, plant["group_id"], "unit", "ENSAIO", "Unidade do ensaio", null)
+        val (moved, unmoved) = List(2) { UUID.randomUUID() }
+        for ((material, code) in listOf(moved to "ENSAIO-1", unmoved to "ENSAIO-2")) {
+            db.update(item, material, plant["group_id"], "material", code, code, unit)
+            db.update(
+                "insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code) values(?,?,?,?,?,'ENSAIO')",
+                plant["id"],
+                material,
+                code,
+                code,
+                unit,
+            )
+        }
+        val (receipt, use, order) = List(3) { UUID.randomUUID() }
+        fun move(kind: String, quantity: String, key: UUID = UUID.randomUUID(), source: UUID? = null, of: UUID? = null) = db.update(
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,actor_issuer,
+            actor_subject) values(?,?,?,?,?,?,?,?,'ensaio','upgrade')""",
+            plant["id"],
+            moved,
+            key,
+            kind,
+            quantity.toBigDecimal(),
+            source,
+            of,
+            of,
+        )
+        move("opening", "100.000001")
+        move("receipt", "7", receipt)
+        move("reversal", "-7", source = receipt)
+        move("internal", "0.5")
+        move("consumption", "-30.25", use, of = order)
+        move("return", "30.25", source = use, of = order)
+        move("consumption", "-40", of = UUID.randomUUID())
+        db.update(
+            "insert into stock_reservation(plant_id,material_id,order_id,quantity,consumed,relinquished) values(?,?,?,9,2,3.5)",
+            plant["id"],
+            moved,
+            order,
+        )
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "check")
+    fun theStoredBalanceMatchesTheLedgerAfterTheUpgrade() {
+        val wrong = db.queryForList(
+            """select a.plant_id,a.material_id,a.physical from stock_account a where a.physical<>(select coalesce(sum(m.quantity),0)
+            from stock_movement m where m.plant_id=a.plant_id and m.material_id=a.material_id)""",
+        )
+        assertEquals(emptyList<Map<String, Any?>>(), wrong)
+        val off = "select count(*) from stock_reservation where remaining<>quantity-consumed-relinquished"
+        assertEquals(0, db.one(off, Int::class.javaObjectType))
     }
 
     @Test

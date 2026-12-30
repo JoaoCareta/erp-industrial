@@ -71,7 +71,7 @@ suites = {
         "costsUsePublishedTimesAndRoundAfterSumming()"]),
     "atualizacao-recente": ("reports/upgrade-recent.xml", [
         "migratesTheRecentInstallationToTheCurrentSchema()", "keepsEveryRecordOfTheRecentInstallation()",
-        "readsEveryPlantAfterTheUpgrade()"]),
+        "readsEveryPlantAfterTheUpgrade()", "theStoredBalanceMatchesTheLedgerAfterTheUpgrade()"]),
     "integracao": (JUNIT, [
         "closingDuringConsumptionReleasesOnlyTheUnspentReservation()",
         "mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce()",

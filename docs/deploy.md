@@ -85,7 +85,7 @@ Todo dia às 3h15 o servidor copia o banco do ERP e o banco do login da produç�
 
 Para rodar na hora: `systemctl --user start erp-backup.service`. Para saber se está em dia: `ls -l ~/erp-runtime/backup`.
 
-**Restauração.** Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e carregue com `zcat erp-<data>.sql.gz | mariadb --binary-mode <banco>`. Os gatilhos e as visões pertencem à conta de migração (`DEFINER`), que precisa existir no servidor de destino. Compare a contagem das tabelas antes de apontar a API para ele. A cópia de 29/12/2026 foi restaurada num MariaDB 11.8.10 descartável: 72 tabelas do ERP e 90 do login com as mesmas contagens da produção, 28 visões sem erro e os 64 gatilhos ativos.
+**Restauração.** Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e carregue com `zcat erp-<data>.sql.gz | mariadb --binary-mode <banco>`. Os gatilhos e as visões pertencem à conta de migração (`DEFINER`), que precisa existir no servidor de destino. Compare a contagem das tabelas antes de apontar a API para ele. A cópia de 29/12/2026 foi restaurada num MariaDB 11.8.10 descartável: 72 tabelas do ERP e 90 do login com as mesmas contagens da produção, 28 visões sem erro e os 64 gatilhos ativos. Depois da carga, [confira o físico contra o razão](#conferir-o-físico-dos-materiais).
 
 As cópias ficam no mesmo servidor que o banco. Elas cobrem erro de operação e migração ruim, mas não a perda do servidor.
 
@@ -106,6 +106,18 @@ O MariaDB confirma cada `alter table` e `create table` na hora em que os executa
    Depois, `info` com os mesmos parâmetros não mostra mais a falha.
 6. Corrija a causa. Se foi um dado do servidor, corrija o dado e repita a entrega. Se foi o SQL, mude o próprio arquivo: ele nunca terminou no servidor, e uma migração nova viria depois dele e não seria alcançada. O banco de teste em que a versão antiga do arquivo passou precisa ser recriado, porque o checksum muda.
 7. Ensaie numa cópia dos dados do servidor e faça a nova entrega. `/api/ready` só responde pronto quando o histórico de todos os módulos termina sem falha.
+
+### Conferir o físico dos materiais
+
+O físico de cada material fica gravado na conta, somado por um gatilho a cada lançamento ([ADR 0046](adr/0046-saldo-de-material-gravado-na-conta.md)). Rode a consulta no banco do ERP depois da entrega que leva a migração `V8` (no staging antes de aprovar a produção, e na produção em seguida), depois de restaurar uma cópia e depois de carregar um arquivo de saída de cliente. Ela só lê, e tem de voltar vazia:
+
+```sql
+select a.plant_id, a.material_id, a.physical from stock_account a
+where a.physical <> (select coalesce(sum(m.quantity), 0) from stock_movement m
+                     where m.plant_id = a.plant_id and m.material_id = a.material_id);
+```
+
+Cada linha é uma conta cujo saldo não bate com os lançamentos. O razão é que vale: descubra o que gravou a diferença antes de corrigir a conta.
 
 ## Corte das migrações (ADR 0011 e 0036)
 
@@ -166,7 +178,7 @@ Se o cliente também tem staging, instale antes o `copy-data.sh` deste repositó
 
 O banco recusa o que não começa por `https://`. As telas abertas recebem o item na próxima leitura do contexto, em até 10 segundos; `finance_url=null` o tira do mesmo jeito.
 
-**Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
+**Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). A conta de material vai no arquivo já somada, e na carga o gatilho soma de novo cada lançamento; por isso o arquivo termina com um `update` que refaz o físico pela soma do razão nas fábricas do grupo. Carregue-o inteiro, até a última linha, e [confira o físico](#conferir-o-físico-dos-materiais). Isso vale só para o físico: num banco que já tem os gatilhos, os gatilhos de numeração dão às OS e às remessas um número novo. `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
 
 ## Registro de validação em 26/11/2026
 

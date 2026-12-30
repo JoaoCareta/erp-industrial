@@ -78,6 +78,7 @@ interface MaterialAccounts {
     /** O que cada OS ainda prende do material (o reservado menos o baixado e o devolvido); a soma é o reservado da conta. */
     fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal>
 
+    /** O físico gravado na conta; zero no material sem conta. */
     fun physical(plant: PlantId, material: UUID): BigDecimal
 
     fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID): Boolean
@@ -96,22 +97,22 @@ data class ReportConsumption(val movement: UUID, val material: UUID, val quantit
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal)
 
 interface MaterialWindows {
-    /** Com [material], só o extrato dele. */
+    /** O físico e o consumo no intervalo (start, end] de cada conta; com [material], só os da conta dele. */
     fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID? = null): Map<UUID, LedgerTotals>
 
     /** Com [material], só as reservas dele. */
     fun reservedByMaterial(plant: PlantId, material: UUID? = null): Map<UUID, BigDecimal>
 
-    /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm movimento ou reserva na fábrica. */
+    /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm conta na fábrica. */
     fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
 
     /** Os materiais da fábrica com o saldo livre negativo, numa consulta só, com a OS da baixa mais recente de cada um. */
     fun negative(plant: PlantId): List<StockAlert>
 
-    /** O saldo de hoje de cada material com movimento ou reserva na fábrica, numa consulta só. */
+    /** O saldo de hoje de cada material com conta na fábrica, numa consulta só. */
     fun current(plant: PlantId): Map<UUID, MaterialTotals>
 
-    /** Uma linha por baixa e por devolução no intervalo (start, end], esta no instante da baixa que desfaz. */
+    /** Uma linha por baixa no intervalo (start, end], já sem o que a devolução dela desfez, mesmo depois do intervalo. */
     fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse>
 }
 

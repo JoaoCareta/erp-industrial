@@ -161,10 +161,10 @@ data class ItemUse(val itemId: UUID, val at: Instant, val quantity: Quantity)
 
 /** Saldos de todos os materiais com o consumo real no intervalo (início, fim]. */
 interface MaterialBalances {
-    /** Com [material], só a linha dele, lida só do extrato e das reservas dele. */
+    /** Com [material], só a linha dele, lida só da conta, das baixas da janela e das reservas dele. */
     fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): List<MaterialBalance>
 
-    /** Cada baixa do intervalo e, com sinal trocado, cada devolução, no instante da baixa que ela desfaz (como [between]). */
+    /** Cada baixa do intervalo, no instante dela, já sem o que a devolução desfez (como [between]); a estornada inteira vem zerada. */
     fun uses(plant: PlantId, start: Instant, end: Instant): List<ItemUse>
 }
 
