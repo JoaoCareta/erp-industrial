@@ -21,6 +21,20 @@ Quanto cada tela lê do banco depois de um ano de fábrica, antes e depois de a 
 
 O que sobra na quinzena é a própria janela: o consumo e as conferências dos últimos 15 dias, que não crescem com a história.
 
+## Movimentos do período no Painel
+
+Medida de antes e depois da `V11` ([ADR 0053](../adr/0053-movimentos-do-periodo-pela-data.md)), no mesmo volume, com 2.000 vendas expedidas, 2.000 abatimentos e 4.000 compras a mais, metade delas estornada (antes: run 52764789123; depois: run 52768138960). O período de 30 dias tem cerca de 15 mil movimentos.
+
+| Leitura | Linhas, antes | Linhas, depois | ms, antes | ms, depois |
+|---|---:|---:|---:|---:|
+| Movimentos do dia | 235.623 | 6.635 | 74 | 24 |
+| Movimentos de 30 dias | 520.018 | 292.290 | 469 | 485 |
+| Gestão: vendas do dia | 695 | 695 | 9 | 11 |
+| Gestão: terceiros do dia | 694 | 694 | 8 | 11 |
+| Gestão: vendas de 30 dias | 2.869 | 2.869 | 15 | 24 |
+
+As duas execuções são de máquinas diferentes: as linhas se comparam à risca, e os tempos, com folga. A consulta da Gestão não mudou e serve de régua para o tempo. No período de 30 dias, as linhas caem e o tempo fica igual: quase todo ele é montar e mandar cada movimento.
+
 ## Como repetir
 
 Num ramo de prova, ponha `ERP_YEAR_VOLUME: measure` no `env` do passo que roda `scripts/verify.ps1 -Stage Integration`, no job `integration` do `verify.yml`. A tabela sai na saída de `aYearOfOrdersIsMeasured`, em `TEST-erp.ReadsStayFlatTest.xml`, no artefato `backend-evidence`. Sem a variável, o teste é pulado. Use só banco descartável.
