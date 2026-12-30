@@ -918,6 +918,22 @@ class HarnessSelfTest {
         return ModuleGraphTest.graph(dir)
     }
 
+    /** O contexto novo entra nas regras só por ter módulo; a plataforma, as ferramentas e o `erp:app` não são contextos. */
+    @Test fun contextsComeFromTheModules() = assertEquals(
+        setOf("stock", "quality", "plant"),
+        ModuleGraphTest.contexts(
+            graph(
+                ":erp:app" to "",
+                ":platform:kernel" to "",
+                ":platform:web" to "",
+                ":platform:plant-api" to "",
+                ":erp:stock-production-api" to "",
+                ":erp:quality" to "",
+                ":tools:mutation-filter" to "",
+            ),
+        ),
+    )
+
     @Test fun platformNeverDependsOnErp() = assertCites(
         ":platform:x depende de :erp:stock",
         ModuleGraphTest.platformNeverDependsOnErp(

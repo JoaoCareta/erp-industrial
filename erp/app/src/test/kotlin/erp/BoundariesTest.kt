@@ -31,6 +31,7 @@ import erp.access.domain.PermissionCatalog
 import erp.dashboard.application.ReportGate
 import erp.harness.KotlinText
 import erp.harness.LoopCalls
+import erp.harness.ModuleGraphTest
 import erp.harness.RepoFiles
 import erp.harness.StrayDocs
 import erp.plant.api.ScheduleRegistry
@@ -203,11 +204,8 @@ class BoundariesTest {
     @Test fun theOrderHasOnlyWhatItsRowKeeps() = assertEquals(emptyList<String>(), theOrderHasOnlyWhatItsRowKeeps(RepoFiles.kotlinMain()))
 
     companion object {
-        private val contexts =
-            setOf(
-                "access", "costs", "dashboard", "engineering", "outsourcing", "planning", "plant", "production", "productivity",
-                "purchasing", "sales", "stock",
-            )
+        /** Saem dos módulos do `settings.gradle.kts`: o contexto novo entra nas regras sem passar por uma lista. */
+        private val contexts = ModuleGraphTest.contexts(ModuleGraphTest.graph(RepoFiles.root))
 
         private fun JavaClass.context() = packageName.split('.').getOrNull(1)?.takeIf { it in contexts }
 
@@ -363,8 +361,8 @@ class BoundariesTest {
             .filter { method -> routeAnnotations.any { method.isAnnotatedWith(it) } }
 
         /**
-         * Toda rota declara a autorização: `@RequiresAction`, uma chamada ao `Authorizer` alcançável a partir do handler
-         * (no controller ou no serviço), `@SignedInRoute` (só a própria conta) ou `@PublicRoute`. Sem nada disso, o
+         * Toda rota declara a autorização: `@RequiresAction`, uma verificação que nega ([refusing]) alcançável a partir do
+         * handler (no controller ou no serviço), `@SignedInRoute` (só a própria conta) ou `@PublicRoute`. Sem nada disso, o
          * interceptador deixa passar qualquer token válido. As rotas públicas são exatamente as do `permitAll`.
          */
         fun everyRouteDeclaresItsAuthorization(classes: JavaClasses): List<String> {
@@ -417,12 +415,26 @@ class BoundariesTest {
 
         private val authorizers = listOf(Authorizer::class.java, PersonScopes::class.java, AuthorizationService::class.java)
 
+        /** As verificações que negam a ação. `managed`, `availableScope` e `scopeOf` só informam o alcance, que pode ser nenhum. */
+        private val refusing = setOf(
+            "require",
+            "scope",
+            "unitScope",
+            "requireAdministrator",
+            "requireAdmin",
+            "requireGroup",
+            "requireWholeRecords",
+        )
+
         /** Segue também as referências: o corpo de uma lambda do Kotlin é um método à parte, que a chamada só referencia. */
         private fun authorizes(method: JavaCodeUnit, seen: MutableSet<JavaCodeUnit> = mutableSetOf()): Boolean = seen.add(method) &&
             (method.methodCallsFromSelf + method.methodReferencesFromSelf).any { access ->
                 val owner = access.targetOwner
-                authorizers.any { owner.isAssignableTo(it) } ||
+                if (authorizers.any { owner.isAssignableTo(it) }) {
+                    access.name.substringBefore('-') in refusing // `PlantId` é value class: o nome JVM leva um sufixo.
+                } else {
                     owner.packageName.startsWith("erp.") && access.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
+                }
             }
 
         private fun lines(files: List<File>, pattern: Regex) = files.flatMap { file ->
@@ -605,10 +617,11 @@ class BoundariesTest {
 
         /**
          * Leitura dentro de laço é N+1: a consulta roda uma vez por elemento. Reprova, em `application`, a chamada a uma
-         * porta (interface de `application` ou da `api` de um contexto) e, nos `adapters`, a leitura do `JdbcTemplate` ou o
-         * `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro método da classe ([LoopCalls]). Vale com uma linha
-         * só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em laço não são leituras, e o laço sobre os lotes
-         * de um `chunked` lê um lote inteiro por volta: ficam fora.
+         * porta (interface de `application` ou da `api` de um contexto) ou a outro serviço (`@Service`) e, nos `adapters`, a
+         * leitura do `JdbcTemplate` ou o `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro método da classe
+         * ([LoopCalls]). Vale com uma linha só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em laço não são
+         * leituras, o `require` de um serviço confere uma permissão por vez, e o laço sobre os lotes de um `chunked` lê um lote
+         * inteiro por volta: ficam fora.
          */
         fun noQueryInALoop(classes: JavaClasses): List<String> = classes
             .filter { type -> listOf(useCases, adapters).any { it.matches(type.packageName) } }
@@ -776,8 +789,9 @@ class BoundariesTest {
         )
 
         /**
-         * ADR 0010: saldo baixa com teto. Todo `update ... set x = x - ?` tem `x >= ?` no mesmo comando, e a chamada que o
-         * executa confere a contagem (`db.update(...) == 1`): sem a conferência, a baixa recusada pelo teto passaria calada.
+         * ADR 0010: saldo baixa com teto. Todo `update ... set x = x - ?` tem `x >= ?` no mesmo comando, com ou sem apelido da
+         * tabela e também quando o que sai é outra coluna (`x = x - y` pede `x >= y`), e a chamada que o executa confere a
+         * contagem (`db.update(...) == 1`): sem a conferência, a baixa recusada pelo teto passaria calada.
          * Nem baixa disfarçada de soma: a função do adaptador não recebe delta com sinal (`delta`, `…Change`), que somado
          * (`x = x + ?`) tiraria saldo sem teto; quem tira chama a baixa.
          */
@@ -785,8 +799,10 @@ class BoundariesTest {
             .flatMap { file ->
                 val text = file.readText().replace("\r\n", "\n")
                 KotlinText.literals(text).filter { "update" in it.value.lowercase() }.flatMap { sql ->
-                    debit.findAll(sql.value).map { it.groupValues[1] }.filter { column ->
-                        !Regex("""\b$column\s*>=\s*\?""").containsMatchIn(sql.value) || !counted(text, sql.range.first)
+                    debit.findAll(sql.value).filter { match ->
+                        val (column, taken) = match.destructured
+                        val ceiling = Regex("""\b$column\s*>=\s*(?:\w+\.)?${Regex.escape(taken)}""")
+                        !ceiling.containsMatchIn(sql.value) || !counted(text, sql.range.first)
                     }.map { "${file.name}: ${sql.value.lines().first().trim()}" }
                 }.distinct() + signedDelta.findAll(text).map { "${file.name}: ${it.groupValues[1]} recebe delta com sinal" }
             }
@@ -832,7 +848,8 @@ class BoundariesTest {
             "internal_receipt\\b[^;]*\\bconsumed\\b" to null,
         ).mapKeys { (table, _) -> Regex(WRITE + table, RegexOption.IGNORE_CASE) }
 
-        private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")
+        /** A coluna, com ou sem o apelido da tabela, e o que se tira dela: o parâmetro, outra coluna ou uma conta. */
+        private val debit = Regex("""\b(\w+)\s*=\s*(?:\w+\.)?\1\s*-\s*(?:\w+\.)?([\w?(]+)""")
         private val signedDelta = Regex("""fun (\w+)\([^)]*\b(?:delta|\w+Change)\s*:\s*(?:Int|Long|BigDecimal)\b""")
 
         /** A chamada `.update(` que contém a posição [at] é comparada com 1 logo depois de fechar. */
@@ -856,12 +873,14 @@ class BoundariesTest {
                 """release|relinquish|consume|register|close|cancel|link|assign|advance|changed|notify)(?![a-z])""",
         )
 
-        /** Leitura é a chamada a uma porta que devolve algo e cujo nome não é de gravação nem de trava. */
+        /** Leitura é a chamada a uma porta, ou a outro serviço, que devolve algo e cujo nome não é de gravação nem de trava. */
         private fun isRead(owner: String, name: String, descriptor: String) = isReadPort(owner, name, descriptor) ||
             owner.startsWith("org/springframework/jdbc/core/") && name.startsWith("query") ||
             owner == "erp/shared/adapters/persistence/JdbcKt" && name == "one"
 
         private fun isReadPort(owner: String, name: String, descriptor: String) = port.matches(owner) && !descriptor.endsWith(")V") &&
-            !writes.containsMatchIn(name) && runCatching { Class.forName(owner.replace('/', '.')).isInterface }.getOrDefault(false)
+            !writes.containsMatchIn(name) &&
+            runCatching { Class.forName(owner.replace('/', '.')) }.getOrNull()
+                ?.let { it.isInterface || it.isAnnotationPresent(Service::class.java) && !name.startsWith("require") } == true
     }
 }
