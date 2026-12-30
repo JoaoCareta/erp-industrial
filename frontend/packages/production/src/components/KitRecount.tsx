@@ -9,22 +9,15 @@ import { DataTable, type TableColumn } from "@erp/shared/ui/DataTable";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
-import {
-  productionPaths,
-  recount,
-  resolveCorrection,
-  type Adjustment,
-  type FinishedBalance,
-  type ReceiptLine,
-} from "../api";
-import { lacking, pendingText, retained } from "../domain/corrections";
+import { productionPaths, recount, resolveCorrection, type FinishedBalance, type ReceiptLine } from "../api";
+import { lacking, pendingText, retained, type Correction } from "../domain/corrections";
 import { ProductionError } from "./common";
 
 /** A recontagem digitada: a conferência escolhida ("id|revisão") e o total contado. */
 type Recounted = { receipt: string; counted: string };
 
 /** A divergência aberta da conferência escolhida ([receipt], "id|revisão"), que a recontagem refeita substitui. */
-export const openDivergence = (history: Adjustment[], receipt: string) =>
+export const openDivergence = (history: Correction[], receipt: string) =>
   history.find((a) => a.state === "pending" && receipt === a.receiptId + "|" + a.revision);
 
 /**
@@ -35,7 +28,7 @@ export function recountPreview(
   receipts: ReceiptLine[],
   available: number,
   { receipt, counted }: Recounted,
-  open?: Adjustment,
+  open?: Correction,
 ): string {
   const line = receipts.find((r) => receipt === r.id + "|" + r.revision);
   if (!line || !counted) return "";
@@ -69,7 +62,7 @@ export function recountRefusal(
   receipts: ReceiptLine[],
   { lot, checkable }: { lot: number; checkable?: number },
   { receipt, counted }: Recounted,
-  open?: Adjustment,
+  open?: Correction,
 ): string {
   const line = receipts.find((r) => receipt === r.id + "|" + r.revision);
   if (!line || !counted) return "";
@@ -85,7 +78,7 @@ export function recountRefusal(
 }
 
 /** A situação da correção na tabela: a refeita leva o motivo da recontagem que a substituiu. */
-function stateText({ state, resolution }: Adjustment) {
+function stateText({ state, resolution }: Correction) {
   if (state === "pending") return "Divergência aberta";
   return state === "replaced" ? "Refeita: " + resolution : "Aplicada";
 }
@@ -106,7 +99,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   const api = useApi();
   const timeZone = useTimeZone();
   const lines = useRead<ReceiptLine[]>(api, productionPaths.receiptLines(orderId));
-  const history = usePagedRead<Adjustment>(api, productionPaths.corrections + "?order=" + encodeURIComponent(orderId));
+  const history = usePagedRead<Correction>(api, productionPaths.corrections + "?order=" + encodeURIComponent(orderId));
   const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
   const reload = () => {
     lines.refresh();
@@ -137,7 +130,9 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
             label: "Conferência original",
             options: receipts.map((l) => ({
               value: l.id + "|" + l.revision,
-              label: [formatDateTime(l.receivedAt, timeZone), l.actor, kits(l.effective)].filter(Boolean).join(" · "),
+              label: [l.receivedAt && formatDateTime(l.receivedAt, timeZone), l.actor, kits(l.effective)]
+                .filter(Boolean)
+                .join(" · "),
             })),
           },
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },

@@ -1,17 +1,8 @@
+import type { components } from "@erp/shared/api/schema";
 import { kits } from "@erp/shared/format/quantity";
 
 /** Uma recontagem com a OS e o produto; [missing] são os kits que a divergência aberta ainda espera no saldo. */
-export type Correction = {
-  id: string;
-  orderId: string;
-  orderNumber: number;
-  productName: string;
-  prior: number;
-  counted: number;
-  missing: number;
-  state: string;
-  reason: string;
-};
+export type Correction = components["schemas"]["Correction"];
 
 /** "Falta 1 unidade" ou "Faltam N unidades". */
 export const lacking = (count: number) => (count === 1 ? "Falta " : "Faltam ") + kits(count);

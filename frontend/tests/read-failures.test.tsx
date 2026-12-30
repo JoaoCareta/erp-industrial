@@ -266,7 +266,7 @@ describe("venda", () => {
   });
 });
 
-const product = { productId: "p", name: "Vila", version: 1 };
+const product = { productId: "p", code: "P", name: "Vila", version: 1 };
 
 describe("custo por unidade", () => {
   test("sem o R$/hora da fábrica, avisa e a nova tentativa não apaga o digitado", async () => {

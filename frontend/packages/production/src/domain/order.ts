@@ -4,10 +4,6 @@ import { orderNumber } from "@erp/shared/format/order";
 import { displayQuantity, entryCovering, integerFormat } from "@erp/shared/format/quantity";
 import type { Consumption, MaterialUse } from "./execution";
 
-/** A etapa gravada antes do setor e dos parâmetros era só o nome, em texto. */
-export type OrderStep = string | components["schemas"]["RouteStep"];
-export const stepName = (step: OrderStep) => (typeof step === "string" ? step : step.name);
-
 export type OutputMaterial = {
   materialId: string;
   materialCode: string;
@@ -15,56 +11,20 @@ export type OutputMaterial = {
   unitId: string;
   unitCode: string;
 };
-export type PublishedProduct = {
-  productId: string;
-  code: string;
-  name: string;
-  version: number;
-  outputUnitCode?: string | null;
-};
+export type PublishedProduct = components["schemas"]["ProductionProduct"];
 export type CreateOrder = { productId: string; version: number; quantity: number };
 /** O maior lote de uma OS, o `Caps.KITS` do back: o campo da Nova OS para nele. */
 export const LOT_MAX = 1_000_000;
 /** O lote digitado como a OS o aceita: inteiro de 1 a [LOT_MAX], só algarismos; "1e3" e "2.5", que o campo numérico aceita, não. */
 export const validLot = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= LOT_MAX;
-export type OrderStatus = "draft" | "released" | "closed";
-export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
-export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
+export type OrderStatus = Order["status"];
+export type OrderMaterial = components["schemas"]["OrderMaterial"];
+export type MaterialShortage = components["schemas"]["MaterialShortage"];
 /** O material diante do livre; [spared] é o que as peças livres do estoque que a OS receberia na liberação poupam. */
-export type MaterialAvailability = Omit<OrderMaterial, "perKit"> & {
-  available: string;
-  shortage: string;
-  spared?: string;
-};
+export type MaterialAvailability = components["schemas"]["MaterialAvailability"];
 /** A falta com o disponível do material (só a da OS em rascunho o traz): o negativo, que a entrada cobre antes da OS. */
 export type DraftShortage = MaterialShortage & { available?: string };
-export type Order = CreateOrder & {
-  /** Visão do setor: só o roteiro autorizado, sem materiais, conferência, custos nem encerramento. */
-  partial?: boolean;
-  /** Decisão do servidor sobre os custos internos; ausente, vale a concessão de custos da unidade. */
-  canSeeInternalCosts?: boolean;
-  id: string;
-  number: number;
-  productCode: string;
-  productName: string;
-  status: OrderStatus;
-  closureReason?: string;
-  closedAt?: string;
-  createdAt: string;
-  releasedAt: string | null;
-  materials: OrderMaterial[];
-  /** [inputs]: os insumos da ficha da peça; a placa do corte traz as placas por corte. */
-  pieces: { name: string; perKit: number; steps: OrderStep[]; inputs?: components["schemas"]["PieceInput"][] }[];
-  /** Kit de produtos (ADR 0028): os produtos acabados por unidade do kit, no lugar das peças. */
-  bundleLines?: components["schemas"]["OrderBundleLine"][];
-  /** Roteiro do produto, depois das peças; ausente quando a OS não tem. */
-  productSteps?: OrderStep[];
-  output?: OutputMaterial | null;
-  /** Liberada com falta: o que a liberação "mesmo assim" não reservou. Ausente sem falta. */
-  shortages?: MaterialShortage[];
-  /** Unidades do lote já conferidas; só na lista das ordens, e ausente na visão do setor. */
-  checked?: number;
-};
+export type Order = components["schemas"]["ProductionOrder"];
 export const statusLabels: Record<OrderStatus, string> = {
   draft: "Rascunho",
   released: "Liberada",
@@ -165,7 +125,7 @@ export function releaseHeading(order: Order, started: boolean): string {
 
 export function releaseText(order: Order): string | undefined {
   if (order.partial) return "Roteiro do setor autorizado para esta ordem.";
-  if (order.status === "closed") return order.closureReason;
+  if (order.status === "closed") return order.closureReason ?? undefined;
   if (!order.materials.length) return "A liberação desta OS mantém os saldos de estoque.";
   if (order.status === "released" && order.shortages?.length)
     return "Liberada com falta: " + shortageText(order.shortages) + ".";

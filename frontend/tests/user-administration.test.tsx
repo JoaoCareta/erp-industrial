@@ -922,7 +922,7 @@ test("num setor a ação que só vale na unidade inteira não aparece", async ()
 test("os setores da sessão mudam e Permissões relê o diretório mantendo o rascunho", async () => {
   let sectors = directory.sectors;
   const api = server(() => ({ ...directory, sectors }));
-  const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", actions: [] };
+  const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", managed: false, accessRevision: "1", actions: [] };
   const screenWith = (list: Sector[]) => (
     <PlantSessionContext
       value={{ plant: { ...plant, sectors: list }, accountId: "a", api: api as ApiClient, navigate: vi.fn() }}
@@ -1691,7 +1691,7 @@ test.each([
         })
       : { ...directory, sectors },
   );
-  const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", actions: [] };
+  const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", managed: false, accessRevision: "1", actions: [] };
   const screenWith = (list: Sector[]) => (
     <PlantSessionContext
       value={{ plant: { ...plant, sectors: list }, accountId: "a", api: api as ApiClient, navigate: vi.fn() }}

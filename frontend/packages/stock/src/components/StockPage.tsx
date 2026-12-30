@@ -25,7 +25,7 @@ const registrationKinds = {
   part: "part",
 } as const;
 
-type Registered = { id: string; kind: string; value: { isIntermediateProduct?: boolean } };
+type Registered = { id: string; kind: string; value: { isIntermediateProduct?: boolean | null } };
 
 /** Aba do item recém-cadastrado; outros tipos de cadastro não aparecem no Estoque. */
 export function registeredTab(item: Registered): StockCategory | null {

@@ -8,7 +8,7 @@ import {
   typedDecimal,
 } from "@erp/shared/domain/decimal";
 import { moneyValue } from "@erp/shared/format/money";
-import type { Catalog, Item } from "./catalog";
+import type { Catalog } from "./catalog";
 import { eachText, yieldText } from "./cycle";
 import { normalizeSteps, type Piece, type RouteSector, type RouteStep } from "./sheet";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
@@ -32,12 +32,7 @@ export type PartLine = {
 export type EditablePart = { route: Piece; lines: PartLine[] };
 /** Ficha da peça como o contrato a grava. */
 export type PublishedPart = components["schemas"]["PartSheet"];
-export type PartSnapshot = {
-  version: number;
-  part: Item;
-  sheet: PublishedPart;
-  materials: { material: Item; unit: Item }[];
-};
+export type PartSnapshot = components["schemas"]["PartPublication"];
 
 const onePiece = (steps: RouteStep[]): Piece => ({ partId: "", quantity: 1, steps });
 export const blankPartLine = (key: number): PartLine => ({

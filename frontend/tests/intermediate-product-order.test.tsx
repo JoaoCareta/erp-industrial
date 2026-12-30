@@ -29,7 +29,7 @@ const order = {
     { materialId: "pintada", name: "Placa branca pintada", unitCode: "PL", perKit: "0.071119", required: "10" },
     { materialId: "caixa", name: "Caixa", unitCode: "CX", perKit: "1", required: "100" },
   ],
-  pieces: [{ name: "Chalé", perKit: 1, steps: ["Corte"] }],
+  pieces: [{ name: "Chalé", perKit: 1, steps: [{ name: "Corte" }] }],
   shortages: [
     { materialId: "caixa", name: "Caixa", unitCode: "CX", quantity: "50" },
     { materialId: "pintada", name: "Placa branca pintada", unitCode: "PL", quantity: "3.5" },
@@ -174,7 +174,7 @@ test("a OS de produto intermediário mostra o por unidade na unidade do produto 
     releasedAt: null,
     shortages: undefined,
     materials: [{ materialId: "mdf", name: "Placa crua", unitCode: "PL", perKit: "1", required: "2" }],
-    pieces: [{ name: "Placa", perKit: 1, steps: ["Pintura"] }],
+    pieces: [{ name: "Placa", perKit: 1, steps: [{ name: "Pintura" }] }],
   };
   portal(intermediateProduct);
   const materials = await openOrder();
@@ -222,7 +222,7 @@ test("a OS de kit lista os produtos do kit e o roteiro do kit", async () => {
     ...order,
     pieces: [],
     shortages: [],
-    productSteps: ["Embalagem"],
+    productSteps: [{ name: "Embalagem" }],
     bundleLines: [{ productId: "shuriken", code: "SHU", name: "Shuriken", perBundle: 2 }],
   });
   await openOrder();

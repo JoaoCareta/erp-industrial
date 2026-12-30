@@ -377,7 +377,7 @@
           {"name":"after","in":"query","required":false,"schema":{"type":"string","format":"uuid"}}
         ],
         "responses": {
-          "200":{"description":"Revisão atual da fábrica","content":{"application/json":{"schema":{"type":"object","required":["revision"],"properties":{"revision":{"type":"string","format":"uuid"}}}}}},
+          "200":{"description":"Revisão atual da fábrica","content":{"application/json":{"schema":{"$ref": "#/components/schemas/DashboardRevision"}}}},
           "400":{"description":"Cursor inválido", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401":{"description":"Autenticação necessária"},
           "403":{"description":"Painel indisponível nesta fábrica"},
@@ -1762,28 +1762,7 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "role": {
-                        "type": "string",
-                        "nullable": true,
-                        "description": "Funções atribuídas neste setor."
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "name",
-                      "role"
-                    ]
-                  }
+                  "items": {"$ref": "#/components/schemas/TeamMember"}
                 }
               }
             }
@@ -2031,14 +2010,7 @@
             "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["draft", "savedAt"],
-                  "properties": {
-                    "draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true},
-                    "savedAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"}
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/OpenDraft"}
               }
             }
           },
@@ -2792,29 +2764,7 @@
             "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "draft",
-                    "savedAt"
-                  ],
-                  "properties": {
-                    "draft": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/IntermediateProductDraft"
-                        }
-                      ],
-                      "nullable": true
-                    },
-                    "savedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/OpenIntermediateProductDraft"}
               }
             }
           },
@@ -3286,29 +3236,7 @@
             "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "draft",
-                    "savedAt"
-                  ],
-                  "properties": {
-                    "draft": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/PartDraft"
-                        }
-                      ],
-                      "nullable": true
-                    },
-                    "savedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/OpenPartDraft"}
               }
             }
           },
@@ -3806,91 +3734,7 @@
             "description": "Grupo, unidades, ações e setores liberados",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "accountId",
-                    "units"
-                  ],
-                  "properties": {
-                    "accountId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "units": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "name",
-                          "groupName",
-                          "actions",
-                          "sectors",
-                          "managed",
-                          "accessRevision"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "groupName": {
-                            "type": "string"
-                          },
-                          "actions": {
-                            "type": "array",
-                            "items": {
-                              "$ref": "#/components/schemas/WorkAction"
-                            }
-                          },
-                          "sectors": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "id",
-                                "name",
-                                "productionStep"
-                              ],
-                              "properties": {
-                                "id": {
-                                  "type": "string"
-                                },
-                                "name": {
-                                  "type": "string"
-                                },
-                                "productionStep": {
-                                  "type": "boolean"
-                                }
-                              }
-                            }
-                          },
-                          "timeZone": {
-                            "type": "string",
-                            "description": "Fuso IANA do calendário operacional da fábrica."
-                          },
-                          "accessRevision": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{64}$",
-                            "description": "Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos."
-                          },
-                          "financeUrl": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "Endereço do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra; nulo sem a permissão ou sem o endereço."
-                          },
-                          "managed": {
-                            "type": "boolean",
-                            "description": "A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/AccountContext"}
               }
             }
           },
@@ -3930,65 +3774,7 @@
             "description": "Consulta ou apontamento confirmado",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "received",
-                    "remaining",
-                    "stock"
-                  ],
-                  "properties": {
-                    "received": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "remaining": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "stock": {
-                      "type": "number"
-                    },
-                    "lost": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "missing": {
-                      "type": "integer",
-                      "format": "int64",
-                      "nullable": true,
-                      "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
-                    },
-                    "estimateMissing": {
-                      "type": "boolean",
-                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
-                    },
-                    "produced": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
-                    },
-                    "checkable": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
-                    },
-                    "finishedLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
-                    },
-                    "finishedLossAllowed": {
-                      "type": "boolean",
-                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
-                    },
-                    "partnerLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ReceiptBalance"}
               }
             }
           },
@@ -4069,65 +3855,7 @@
             "description": "Consulta ou apontamento confirmado",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "received",
-                    "remaining",
-                    "stock"
-                  ],
-                  "properties": {
-                    "received": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "remaining": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "stock": {
-                      "type": "number"
-                    },
-                    "lost": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "missing": {
-                      "type": "integer",
-                      "format": "int64",
-                      "nullable": true,
-                      "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
-                    },
-                    "estimateMissing": {
-                      "type": "boolean",
-                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
-                    },
-                    "produced": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
-                    },
-                    "checkable": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
-                    },
-                    "finishedLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
-                    },
-                    "finishedLossAllowed": {
-                      "type": "boolean",
-                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
-                    },
-                    "partnerLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ReceiptBalance"}
               }
             }
           },
@@ -4504,29 +4232,7 @@
             "description": "Material baixado ao custo gravado, minutos × R$/hora das etapas e serviço reconhecido dos terceiros; só para quem vê o custo das OS",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "total",
-                    "unitCosts",
-                    "service"
-                  ],
-                  "properties": {
-                    "total": {
-                      "type": "string"
-                    },
-                    "unitCosts": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      }
-                    },
-                    "service": {
-                      "type": "string",
-                      "description": "Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total"
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ClosureCost"}
               }
             }
           },
@@ -7076,22 +6782,7 @@
             "description": "Custo calculado, ou nulo para quem não vê custos",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "cost"
-                  ],
-                  "properties": {
-                    "cost": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/ItemCost"
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ItemCostReading"}
               }
             }
           },
@@ -7130,13 +6821,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "R$/hora por nome de etapa, com até duas casas decimais",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/StageRates"}
               }
             }
           },
@@ -8223,25 +7908,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/StageTotal"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/StageSnapshot"}
               }
             }
           },
@@ -8276,25 +7943,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AssemblyOption"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/AssemblySnapshot"}
               }
             }
           },
@@ -8329,25 +7978,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ServiceGroup"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ServiceSnapshot"}
               }
             }
           },
@@ -8382,25 +8013,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/StockAlertRow"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/StockAlertSnapshot"}
               }
             }
           },
@@ -8660,6 +8273,357 @@
       }
     },
     "schemas": {
+      "StageRates": {
+        "type": "object",
+        "description": "R$/hora por nome de etapa, com até duas casas decimais",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "ReceiptBalance": {
+        "type": "object",
+        "required": [
+          "received",
+          "remaining",
+          "stock",
+          "lost",
+          "missing",
+          "estimateMissing",
+          "produced",
+          "checkable",
+          "finishedLost",
+          "finishedLossAllowed",
+          "partnerLost"
+        ],
+        "properties": {
+          "received": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stock": {
+            "type": "number"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
+          },
+          "estimateMissing": {
+            "type": "boolean",
+            "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
+          },
+          "produced": {
+            "type": "integer",
+            "format": "int64",
+            "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
+          },
+          "checkable": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
+          },
+          "finishedLost": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
+          },
+          "finishedLossAllowed": {
+            "type": "boolean",
+            "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
+          },
+          "partnerLost": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
+          }
+        }
+      },
+      "TeamMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "description": "Funções atribuídas neste setor."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "StockAlertSnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockAlertRow"
+            }
+          }
+        }
+      },
+      "ServiceSnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceGroup"
+            }
+          }
+        }
+      },
+      "AssemblySnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssemblyOption"
+            }
+          }
+        }
+      },
+      "StageSnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageTotal"
+            }
+          }
+        }
+      },
+      "DashboardRevision": {"type":"object","required":["revision"],"properties":{"revision":{"type":"string","format":"uuid"}}},
+      "ItemCostReading": {
+        "type": "object",
+        "required": [
+          "cost"
+        ],
+        "properties": {
+          "cost": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCost"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "ClosureCost": {
+        "type": "object",
+        "required": [
+          "total",
+          "unitCosts",
+          "service"
+        ],
+        "properties": {
+          "total": {
+            "type": "string"
+          },
+          "unitCosts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "service": {
+            "type": "string",
+            "description": "Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total"
+          }
+        }
+      },
+      "AccountContext": {
+        "type": "object",
+        "required": [
+          "accountId",
+          "units"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "groupName",
+                "actions",
+                "sectors",
+                "managed",
+                "accessRevision"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkAction"
+                  }
+                },
+                "sectors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name",
+                      "productionStep"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "productionStep": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Fuso IANA do calendário operacional da fábrica."
+                },
+                "accessRevision": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos."
+                },
+                "financeUrl": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Endereço do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra; nulo sem a permissão ou sem o endereço."
+                },
+                "managed": {
+                  "type": "boolean",
+                  "description": "A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo."
+                }
+              }
+            }
+          }
+        }
+      },
+      "OpenPartDraft": {
+        "type": "object",
+        "required": [
+          "draft",
+          "savedAt"
+        ],
+        "properties": {
+          "draft": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartDraft"
+              }
+            ],
+            "nullable": true
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
+          }
+        }
+      },
+      "OpenIntermediateProductDraft": {
+        "type": "object",
+        "required": [
+          "draft",
+          "savedAt"
+        ],
+        "properties": {
+          "draft": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntermediateProductDraft"
+              }
+            ],
+            "nullable": true
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
+          }
+        }
+      },
+      "OpenDraft": {
+        "type": "object",
+        "required": ["draft", "savedAt"],
+        "properties": {
+          "draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true},
+          "savedAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"}
+        }
+      },
       "BasePrice": {
         "type": "object",
         "required": [
@@ -11573,6 +11537,12 @@
           "part"
         ]
       },
+      "ItemValue": {
+        "description": "O cadastro como o servidor o devolve: a dimensão (vazia fora das unidades) e a situação vêm sempre",
+        "allOf": [{"$ref": "#/components/schemas/ItemInput"}],
+        "type": "object",
+        "required": ["dimension", "active"]
+      },
       "Item": {
         "type": "object",
         "properties": {
@@ -11584,7 +11554,7 @@
             "$ref": "#/components/schemas/Kind"
           },
           "value": {
-            "$ref": "#/components/schemas/ItemInput"
+            "$ref": "#/components/schemas/ItemValue"
           },
           "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava. Ausente na cópia de uma ficha."}
         },
@@ -12392,7 +12362,14 @@
           "produced",
           "sold",
           "disputed",
-          "available"
+          "available",
+          "reserved",
+          "returned",
+          "opened",
+          "physical",
+          "unreserved",
+          "bundleSeparated",
+          "bundleUsed"
         ]
       },
       "SalesChannelOption": {
@@ -12715,7 +12692,11 @@
           "channel",
           "quantity",
           "unitPrice",
-          "total"
+          "total",
+          "status",
+          "shipped",
+          "adjusted",
+          "inspected"
         ]
       },
       "SaleInput": {
@@ -12832,7 +12813,10 @@
           "id",
           "quantity",
           "effective",
-          "revision"
+          "revision",
+          "lost",
+          "actor",
+          "receivedAt"
         ]
       },
       "Correction": {
@@ -13063,7 +13047,10 @@
         },
         "required": [
           "quantity",
-          "amount"
+          "amount",
+          "average",
+          "last",
+          "priceInUse"
         ]
       },
       "ShipmentInput": {
@@ -13277,7 +13264,15 @@
           "unitPrice",
           "deliveries",
           "serviceOnReturned",
-          "state"
+          "state",
+          "contractUnit",
+          "withPartner",
+          "delivered",
+          "pending",
+          "lotNumber",
+          "supplements",
+          "releasedOn",
+          "releaseOnCompletion"
         ]
       },
       "PartMoveInput": {
@@ -13682,7 +13677,9 @@
           "name",
           "quantity",
           "unit",
-          "calculated"
+          "calculated",
+          "unitCost",
+          "amount"
         ]
       },
       "StageCost": {
@@ -13766,7 +13763,10 @@
           "external",
           "channel",
           "labor",
-          "missing"
+          "missing",
+          "materialTotal",
+          "direct",
+          "price"
         ]
       },
       "ItemCost": {
@@ -14087,7 +14087,8 @@
             "format": "uuid"
           },
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": ["shipment", "adjustment", "release"]
           },
           "date": {
             "type": "string",
@@ -14775,7 +14776,8 @@
           "materialId",
           "name",
           "unitCode",
-          "free"
+          "free",
+          "orderNumber"
         ],
         "properties": {
           "materialId": {

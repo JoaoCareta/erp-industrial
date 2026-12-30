@@ -59,11 +59,11 @@ describe("montagem", () => {
     free,
     kits,
   });
-  const capacity = { kits: 2, parts: [part("A", 2, 4, 2), part("B", 1, 5, 5), part("C", 3, 6, 2)] };
+  const capacity = { kits: 2, bundle: false, parts: [part("A", 2, 4, 2), part("B", 1, 5, 5), part("C", 3, 6, 2)] };
 
   test("componentes que limitam a capacidade", () => {
     expect(limitingParts(capacity)).toEqual(["A", "C"]);
-    expect(limitingParts({ kits: 9, parts: capacity.parts })).toEqual([]);
+    expect(limitingParts({ ...capacity, kits: 9 })).toEqual([]);
   });
 
   test("faltas para separar kits", () => {
@@ -240,7 +240,7 @@ describe("movimentos de peças", () => {
 
 describe("remessas", () => {
   const lot = (patch: Partial<Shipment>): Shipment => ({
-    id: "l",
+    ...{ id: "l", orderId: "o", pieceIndex: 0 },
     state: "open",
     number: 1,
     lotNumber: 1,
@@ -358,9 +358,7 @@ describe("estoque", () => {
 
   test("só inventário inicial e entradas são estornáveis, uma vez", () => {
     const movement = (requestId: string, kind: Movement["kind"]): Movement => ({
-      requestId,
-      kind,
-      sourceId: null,
+      ...{ requestId, kind, sourceId: null, orderId: null, reportId: null },
       quantity: "1",
       occurredAt: "",
     });
@@ -379,7 +377,7 @@ describe("estoque", () => {
     const labels = stockOriginLabels(
       [
         {
-          requestId: "e",
+          ...{ requestId: "e", orderId: null, reportId: null },
           kind: "reversal",
           sourceId: "o",
           sourceKind: "receipt",
@@ -387,9 +385,17 @@ describe("estoque", () => {
           quantity: "-1",
           occurredAt: "t1",
         },
-        { requestId: "r", kind: "receipt", sourceId: null, quantity: "1", occurredAt: "t2" },
         {
-          requestId: "x",
+          requestId: "r",
+          kind: "receipt",
+          sourceId: null,
+          orderId: null,
+          reportId: null,
+          quantity: "1",
+          occurredAt: "t2",
+        },
+        {
+          ...{ requestId: "x", orderId: null, reportId: null },
           kind: "reversal",
           sourceId: "r",
           sourceKind: "receipt",
@@ -412,7 +418,7 @@ describe("estoque", () => {
     const labels = stockOriginLabels(
       [
         {
-          requestId: "e",
+          ...{ requestId: "e", orderId: null, reportId: null },
           kind: "reversal",
           sourceId: "r",
           sourceKind: "receipt",
@@ -420,9 +426,18 @@ describe("estoque", () => {
           quantity: "-1",
           occurredAt: "t1",
         },
-        { requestId: "r", kind: "receipt", sourceId: null, purchase, quantity: "1", occurredAt: "t0" },
         {
-          requestId: "x",
+          requestId: "r",
+          kind: "receipt",
+          sourceId: null,
+          orderId: null,
+          reportId: null,
+          purchase,
+          quantity: "1",
+          occurredAt: "t0",
+        },
+        {
+          ...{ requestId: "x", orderId: null, reportId: null },
           kind: "reversal",
           sourceId: "o",
           sourceKind: "receipt",

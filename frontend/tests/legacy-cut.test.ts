@@ -21,7 +21,7 @@ const line = (quantity: number, steps: unknown[], cut: object) =>
   currentProduct({
     sheet: { pieces: [{ partId: "p", quantity, steps, ...cut }], materials: [] },
   } as unknown as Snapshot).sheet.pieces[0];
-const parameters = (route: { steps: PublishedPiece["steps"] }) => (route.steps as RouteStep[]).map((s) => s.parameters);
+const parameters = (route: Pick<PublishedPiece, "steps">) => (route.steps as RouteStep[]).map((s) => s.parameters);
 
 describe("o corte a laser das fichas antigas", () => {
   test("a peça publicada vira os campos do cliente", () => {

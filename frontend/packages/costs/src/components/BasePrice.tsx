@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { centsDecimal, moneyText, moneyValue } from "@erp/shared/format/money";
+import type { components } from "@erp/shared/api/schema";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -16,7 +17,7 @@ type Status = { ok: boolean; text: string } | null;
  */
 export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
   const api = useApi();
-  const read = useRead<{ price: number | null }>(api, costPaths.basePrice(product.productId));
+  const read = useRead<components["schemas"]["BasePrice"]>(api, costPaths.basePrice(product.productId));
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
   if (read.value === "error")

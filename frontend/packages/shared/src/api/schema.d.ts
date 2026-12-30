@@ -1258,10 +1258,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            revision: string;
-                        };
+                        "application/json": components["schemas"]["DashboardRevision"];
                     };
                 };
                 /** @description Cursor inválido */
@@ -3222,13 +3219,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            name: string;
-                            /** @description Funções atribuídas neste setor. */
-                            role: string | null;
-                        }[];
+                        "application/json": components["schemas"]["TeamMember"][];
                     };
                 };
                 /** @description Credencial inválida */
@@ -3649,14 +3640,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            draft: components["schemas"]["Draft"] | null;
-                            /**
-                             * Format: date-time
-                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
-                             */
-                            savedAt: string | null;
-                        };
+                        "application/json": components["schemas"]["OpenDraft"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -4668,14 +4652,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            draft: components["schemas"]["IntermediateProductDraft"] | null;
-                            /**
-                             * Format: date-time
-                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
-                             */
-                            savedAt: string | null;
-                        };
+                        "application/json": components["schemas"]["OpenIntermediateProductDraft"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -5307,14 +5284,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            draft: components["schemas"]["PartDraft"] | null;
-                            /**
-                             * Format: date-time
-                             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
-                             */
-                            savedAt: string | null;
-                        };
+                        "application/json": components["schemas"]["OpenPartDraft"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -5996,29 +5966,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            accountId: string;
-                            units: {
-                                id: string;
-                                name: string;
-                                groupName: string;
-                                actions: components["schemas"]["WorkAction"][];
-                                sectors: {
-                                    id: string;
-                                    name: string;
-                                    productionStep: boolean;
-                                }[];
-                                /** @description Fuso IANA do calendário operacional da fábrica. */
-                                timeZone?: string;
-                                /** @description Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos. */
-                                accessRevision: string;
-                                /** @description Endereço do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra; nulo sem a permissão ou sem o endereço. */
-                                financeUrl?: string | null;
-                                /** @description A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo. */
-                                managed: boolean;
-                            }[];
-                        };
+                        "application/json": components["schemas"]["AccountContext"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -6071,44 +6019,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: int32 */
-                            received: number;
-                            /** Format: int32 */
-                            remaining: number;
-                            stock: number;
-                            /** Format: int32 */
-                            lost?: number;
-                            /**
-                             * Format: int64
-                             * @description Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
-                             */
-                            missing?: number | null;
-                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso. */
-                            estimateMissing?: boolean;
-                            /**
-                             * Format: int64
-                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido
-                             */
-                            produced?: number;
-                            /**
-                             * Format: int64
-                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote
-                             */
-                            checkable?: number;
-                            /**
-                             * Format: int64
-                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
-                             */
-                            finishedLost?: number;
-                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha */
-                            finishedLossAllowed?: boolean;
-                            /**
-                             * Format: int64
-                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
-                             */
-                            partnerLost?: number;
-                        };
+                        "application/json": components["schemas"]["ReceiptBalance"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -6185,44 +6096,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: int32 */
-                            received: number;
-                            /** Format: int32 */
-                            remaining: number;
-                            stock: number;
-                            /** Format: int32 */
-                            lost?: number;
-                            /**
-                             * Format: int64
-                             * @description Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
-                             */
-                            missing?: number | null;
-                            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso. */
-                            estimateMissing?: boolean;
-                            /**
-                             * Format: int64
-                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido
-                             */
-                            produced?: number;
-                            /**
-                             * Format: int64
-                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote
-                             */
-                            checkable?: number;
-                            /**
-                             * Format: int64
-                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
-                             */
-                            finishedLost?: number;
-                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha */
-                            finishedLossAllowed?: boolean;
-                            /**
-                             * Format: int64
-                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
-                             */
-                            partnerLost?: number;
-                        };
+                        "application/json": components["schemas"]["ReceiptBalance"];
                     };
                 };
                 /** @description Posição do roteiro ou quantidade inválida */
@@ -6766,14 +6640,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            total: string;
-                            unitCosts: {
-                                [key: string]: string;
-                            };
-                            /** @description Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total */
-                            service: string;
-                        };
+                        "application/json": components["schemas"]["ClosureCost"];
                     };
                 };
                 /** @description Identidade inválida */
@@ -10525,9 +10392,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            cost: components["schemas"]["ItemCost"] | null;
-                        };
+                        "application/json": components["schemas"]["ItemCostReading"];
                     };
                 };
                 /** @description Método de preço inválido */
@@ -10597,9 +10462,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            [key: string]: string;
-                        };
+                        "application/json": components["schemas"]["StageRates"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -11809,11 +11672,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: date-time */
-                            asOf: string;
-                            rows: components["schemas"]["StageTotal"][];
-                        };
+                        "application/json": components["schemas"]["StageSnapshot"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -11874,11 +11733,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: date-time */
-                            asOf: string;
-                            rows: components["schemas"]["AssemblyOption"][];
-                        };
+                        "application/json": components["schemas"]["AssemblySnapshot"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -11939,11 +11794,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: date-time */
-                            asOf: string;
-                            rows: components["schemas"]["ServiceGroup"][];
-                        };
+                        "application/json": components["schemas"]["ServiceSnapshot"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -12004,11 +11855,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: date-time */
-                            asOf: string;
-                            rows: components["schemas"]["StockAlertRow"][];
-                        };
+                        "application/json": components["schemas"]["StockAlertSnapshot"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -12323,6 +12170,137 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description R$/hora por nome de etapa, com até duas casas decimais */
+        StageRates: {
+            [key: string]: string;
+        };
+        ReceiptBalance: {
+            /** Format: int32 */
+            received: number;
+            /** Format: int32 */
+            remaining: number;
+            stock: number;
+            /** Format: int32 */
+            lost: number;
+            /**
+             * Format: int64
+             * @description Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta
+             */
+            missing: number | null;
+            /** @description A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso. */
+            estimateMissing: boolean;
+            /**
+             * Format: int64
+             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido
+             */
+            produced: number;
+            /**
+             * Format: int64
+             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote
+             */
+            checkable: number;
+            /**
+             * Format: int64
+             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
+             */
+            finishedLost: number;
+            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha */
+            finishedLossAllowed: boolean;
+            /**
+             * Format: int64
+             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
+             */
+            partnerLost: number;
+        };
+        TeamMember: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Funções atribuídas neste setor. */
+            role: string | null;
+        };
+        StockAlertSnapshot: {
+            /** Format: date-time */
+            asOf: string;
+            rows: components["schemas"]["StockAlertRow"][];
+        };
+        ServiceSnapshot: {
+            /** Format: date-time */
+            asOf: string;
+            rows: components["schemas"]["ServiceGroup"][];
+        };
+        AssemblySnapshot: {
+            /** Format: date-time */
+            asOf: string;
+            rows: components["schemas"]["AssemblyOption"][];
+        };
+        StageSnapshot: {
+            /** Format: date-time */
+            asOf: string;
+            rows: components["schemas"]["StageTotal"][];
+        };
+        DashboardRevision: {
+            /** Format: uuid */
+            revision: string;
+        };
+        ItemCostReading: {
+            cost: components["schemas"]["ItemCost"] | null;
+        };
+        ClosureCost: {
+            total: string;
+            unitCosts: {
+                [key: string]: string;
+            };
+            /** @description Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total */
+            service: string;
+        };
+        AccountContext: {
+            /** Format: uuid */
+            accountId: string;
+            units: {
+                id: string;
+                name: string;
+                groupName: string;
+                actions: components["schemas"]["WorkAction"][];
+                sectors: {
+                    id: string;
+                    name: string;
+                    productionStep: boolean;
+                }[];
+                /** @description Fuso IANA do calendário operacional da fábrica. */
+                timeZone?: string;
+                /** @description Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos. */
+                accessRevision: string;
+                /** @description Endereço do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra; nulo sem a permissão ou sem o endereço. */
+                financeUrl?: string | null;
+                /** @description A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo. */
+                managed: boolean;
+            }[];
+        };
+        OpenPartDraft: {
+            draft: components["schemas"]["PartDraft"] | null;
+            /**
+             * Format: date-time
+             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+             */
+            savedAt: string | null;
+        };
+        OpenIntermediateProductDraft: {
+            draft: components["schemas"]["IntermediateProductDraft"] | null;
+            /**
+             * Format: date-time
+             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+             */
+            savedAt: string | null;
+        };
+        OpenDraft: {
+            draft: components["schemas"]["Draft"] | null;
+            /**
+             * Format: date-time
+             * @description Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto
+             */
+            savedAt: string | null;
+        };
         BasePrice: {
             /** Format: int64 */
             price: number | null;
@@ -13377,12 +13355,12 @@ export interface components {
              * @description Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais.
              * @default false
              */
-            partial: boolean;
+            partial?: boolean;
             /**
              * @description OS de produto intermediário: no meio do roteiro o excedente só segue para a próxima etapa (o estoque é recusado); pronto, entra pela conferência no estoque do próprio produto intermediário. Omitido nas outras OS.
              * @default false
              */
-            intermediateProduct: boolean;
+            intermediateProduct?: boolean;
         };
         ProductionProduct: {
             /** Format: uuid */
@@ -13416,7 +13394,7 @@ export interface components {
              * @description Liberar mesmo assim: reserva o disponível de cada material e grava a falta na OS.
              * @default false
              */
-            withShortage: boolean;
+            withShortage?: boolean;
         };
         MaterialShortage: {
             /** Format: uuid */
@@ -13591,7 +13569,7 @@ export interface components {
              * @description Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais.
              * @default false
              */
-            partial: boolean;
+            partial?: boolean;
             /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
             canSeeInternalCosts?: boolean;
             /** @description Liberada com falta: o que ainda falta reservar de cada material que faltou na liberação "mesmo assim" (o necessário menos o que já o cobre: o reservado e o que a OS baixou além do livre; a OS reserva sozinha quando o material chega). Só na OS liberada; ausente sem falta. */
@@ -13867,11 +13845,13 @@ export interface components {
         };
         /** @enum {string} */
         Kind: "category" | "unit" | "material" | "product" | "part";
+        /** @description O cadastro como o servidor o devolve: a dimensão (vazia fora das unidades) e a situação vêm sempre */
+        ItemValue: WithRequired<components["schemas"]["ItemInput"], "dimension" | "active">;
         Item: {
             /** Format: uuid */
             id: string;
             kind: components["schemas"]["Kind"];
-            value: components["schemas"]["ItemInput"];
+            value: components["schemas"]["ItemValue"];
             /**
              * Format: int32
              * @description Avança a cada alteração; a edição manda a que a tela mostrava. Ausente na cópia de uma ficha.
@@ -14130,27 +14110,27 @@ export interface components {
             /** Format: int64 */
             available: number;
             /** Format: int64 */
-            reserved?: number;
+            reserved: number;
             /** Format: int64 */
-            returned?: number;
-            opened?: boolean;
+            returned: number;
+            opened: boolean;
             /** Format: int64 */
-            physical?: number;
+            physical: number;
             /**
              * Format: int64
              * @description O físico que nenhuma venda reservou nem um kit separou
              */
-            unreserved?: number;
+            unreserved: number;
             /**
              * Format: int64
              * @description Kit de produtos (ADR 0028): separados para OS de kit e ainda não conferidos; saem do disponível, não do físico
              */
-            bundleSeparated?: number;
+            bundleSeparated: number;
             /**
              * Format: int64
              * @description Kit de produtos (ADR 0028): usados nas conferências de OS de kit; saem do físico
              */
-            bundleUsed?: number;
+            bundleUsed: number;
         };
         SalesChannelOption: {
             id: string;
@@ -14282,15 +14262,15 @@ export interface components {
             unitPrice: string | null;
             total: string | null;
             /** @enum {string} */
-            status?: "confirmed" | "shipped" | "cancelled" | "legacy";
+            status: "confirmed" | "shipped" | "cancelled" | "legacy";
             /** @description Quem registrou; nulo sem sales.data.people e no registro sem conta */
             actorName?: string | null;
             /** Format: int32 */
-            shipped?: number;
+            shipped: number;
             /** Format: int32 */
-            adjusted?: number;
+            adjusted: number;
             /** Format: int32 */
-            inspected?: number;
+            inspected: number;
         };
         SaleInput: {
             /** @description Canal cadastrado em Custos, obrigatório: precisa estar habilitado para uma nova venda. Reenvios preservam a venda original. */
@@ -14325,10 +14305,10 @@ export interface components {
             /** Format: int32 */
             revision: number;
             /** Format: int32 */
-            lost?: number;
-            actor?: string | null;
+            lost: number;
+            actor: string | null;
             /** Format: date-time */
-            receivedAt?: string | null;
+            receivedAt: string | null;
         };
         /** @description Uma recontagem com a OS e o produto dela; missing são as unidades que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo) */
         Correction: {
@@ -14414,10 +14394,10 @@ export interface components {
         PurchaseSummary: {
             quantity: string;
             amount: string | null;
-            average?: string | null;
-            last?: string | null;
+            average: string | null;
+            last: string | null;
             /** @description Preço em uso, independente do período; nulo sem compra nem preço digitado ou para quem não vê purchases.data.prices */
-            priceInUse?: components["schemas"]["PriceInUse"] | null;
+            priceInUse: components["schemas"]["PriceInUse"] | null;
         };
         ShipmentInput: {
             /** Format: uuid */
@@ -14434,7 +14414,7 @@ export interface components {
              * @default piece
              * @enum {string}
              */
-            contractUnit: "kit" | "piece";
+            contractUnit?: "kit" | "piece";
         };
         ReturnInput: {
             /** Format: date */
@@ -14475,21 +14455,21 @@ export interface components {
             deliveries: components["schemas"]["Delivery"][];
             serviceOnReturned: string | null;
             /** @enum {string} */
-            contractUnit?: "kit" | "piece";
+            contractUnit: "kit" | "piece";
             /** @description Quem mandou o lote; nulo sem orders.data.people e no registro sem conta */
             actorName?: string | null;
             /** Format: int64 */
-            withPartner?: number;
+            withPartner: number;
             /** Format: int32 */
-            delivered?: number;
+            delivered: number;
             /** Format: int64 */
-            pending?: number;
+            pending: number;
             /** Format: int64 */
-            lotNumber?: number;
-            supplements?: components["schemas"]["Supplement"][];
+            lotNumber: number;
+            supplements: components["schemas"]["Supplement"][];
             /** Format: date */
-            releasedOn?: string | null;
-            releaseOnCompletion?: boolean;
+            releasedOn: string | null;
+            releaseOnCompletion: boolean;
             /**
              * @description closed: sem pendente; partial: voltou parte e ainda há pendente; open: nada voltou
              * @enum {string}
@@ -14672,8 +14652,8 @@ export interface components {
             name: string;
             quantity: string;
             unit: string;
-            unitCost?: string | null;
-            amount?: string | null;
+            unitCost: string | null;
+            amount: string | null;
             /** @description Produto intermediário com ficha publicada, ou produto do kit de produtos (em un), preçado pelo custo calculado da ficha dele, nunca pelo preço de Compras */
             calculated: boolean;
         };
@@ -14689,10 +14669,10 @@ export interface components {
             method: string;
             external: string | null;
             channel: string;
-            materialTotal?: string | null;
+            materialTotal: string | null;
             labor: string | null;
-            direct?: string | null;
-            price?: string | null;
+            direct: string | null;
+            price: string | null;
             /** @description O material com preço em unidade diferente da ficha e o que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
             missing: components["schemas"]["MissingCost"][];
         };
@@ -14800,7 +14780,8 @@ export interface components {
             id: string;
             /** Format: uuid */
             sourceId: string;
-            kind: string;
+            /** @enum {string} */
+            kind: "shipment" | "adjustment" | "release";
             /** Format: date */
             date: string;
             label: string;
@@ -15036,7 +15017,7 @@ export interface components {
             unitCode: string;
             free: components["schemas"]["StockQuantity"];
             /** Format: int64 */
-            orderNumber?: number | null;
+            orderNumber: number | null;
         };
         Separation: {
             /** Format: uuid */
@@ -15076,4 +15057,7 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};
 export type operations = Record<string, never>;

@@ -42,10 +42,10 @@ function Missing({ quote }: Readonly<{ quote: Quote }>) {
   );
 }
 
-/** Sem o preço em uso de algum material o servidor não fecha o total: mostra o que já se sabe. */
+/** Sem o preço em uso de algum material o servidor não fecha o total: mostra o que já se sabe. Sem acesso aos custos, nada. */
 function directCost(quote: Quote | null) {
-  if (!quote) return "—";
-  const known = totalCents([quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")]);
+  if (quote?.labor == null) return "—";
+  const known = totalCents([quote.labor, quote.external ?? "0", ...quote.materials.map((m) => m.amount ?? "0")]);
   return currency(quote.direct === null ? known : minorUnits(quote.direct));
 }
 
@@ -93,7 +93,12 @@ export function QuoteLines({ quote }: Readonly<{ quote: Quote }>) {
   }));
   const stages = quote.stages.map((s) => ({
     id: "stage|" + s.name,
-    cells: [stageName(s.name), amount(s.minutes) + " min", money(s.rate) + "/h", money(s.amount)],
+    cells: [
+      stageName(s.name),
+      amount(s.minutes) + " min",
+      s.rate === null ? "—" : money(s.rate) + "/h",
+      s.amount === null ? "—" : money(s.amount),
+    ],
   }));
   return (
     <section className="quote-lines">

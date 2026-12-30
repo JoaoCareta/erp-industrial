@@ -1,4 +1,5 @@
 import React from "react";
+import type { components } from "@erp/shared/api/schema";
 import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { routes } from "@erp/shared/navigation/routes";
@@ -7,23 +8,14 @@ import { useApi, useNavigate } from "@erp/shared/session/PlantSession";
 import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { ReadError } from "@erp/shared/ui/ReadError";
 
-type Posting = {
-  id: string;
-  sourceId: string;
-  dispatchId: string | null;
-  kind: "shipment" | "adjustment" | "release";
-  date: string;
-  label: string;
-  quantity: number;
-  unitPrice: string;
-  amount: string;
-};
+type Period = components["schemas"]["ManagementPeriod"];
+type Posting = Period["entries"][number];
 const kinds = { shipment: "Expedição", adjustment: "Estorno comercial", release: "Liberação do lote" };
 
 type Props = { metric: "sales" | "outsourcing"; query: string; refresh: number };
 
 type PostingsProps = {
-  value: { total: string; entries: Posting[] } | "error" | null;
+  value: Period | "error" | null;
   sales: boolean;
   open: (e: Posting) => void;
   reload: () => void;
@@ -72,12 +64,7 @@ function Postings({ value, sales, open, reload }: Readonly<PostingsProps>) {
 export function ManagementIndicator({ metric, query, refresh }: Readonly<Props>) {
   const api = useApi();
   const navigate = useNavigate();
-  const result = useRead<{ total: string; entries: Posting[] }>(
-    api,
-    "dashboard/management/" + metric + "?" + query,
-    refresh,
-    true,
-  );
+  const result = useRead<Period>(api, "dashboard/management/" + metric + "?" + query, refresh, true);
   const sales = metric === "sales";
   const title = sales ? "Valor das vendas expedidas" : "Valor liberado a terceiros";
   const open = (e: Posting) =>

@@ -1,14 +1,9 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
 
 const sheet = (productId: string, version: string) => urlPath("planning", "products", productId, "versions", version);
 
-export type ReplenishmentResult = {
-  consumed: string;
-  physical: string;
-  available: string;
-  unit: string;
-  reorder: boolean;
-};
+export type ReplenishmentResult = components["schemas"]["Restock"];
 
 export const planningPaths = {
   products: "planning/products",

@@ -1,75 +1,19 @@
+import type { components } from "@erp/shared/api/schema";
 import { isDecimal, isKey, isRecord } from "@erp/shared/commands/intent";
-import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 import { formatDate } from "@erp/shared/format/dates";
 
-export type StockItem = { id: string; code: string; name: string };
+export type StockItem = components["schemas"]["StockItemReference"];
 export type StockCategory = "raw" | "intermediateProduct" | "product" | "part";
 /** A ficha vigente que usa o material: a do produto intermediário, a da peça ou a do produto. */
-export type UsedIn = StockItem & { kind: "intermediateProduct" | "part" | "product" | "bundle" };
-export type StockMaterial = StockItem & {
-  unitId: string;
-  unitCode: string;
-  canReceive: boolean;
-  /** Falso: nunca teve lançamento nesta fábrica, e o zero não é um saldo contado. */
-  opened: boolean;
-  physical: string;
-  reserved: string;
-  available: string;
-  category: "raw" | "intermediateProduct";
-  /** Produtos intermediários, peças e produtos cuja ficha vigente usa o material. */
-  usedIn: UsedIn[];
-};
+export type UsedIn = components["schemas"]["UsedIn"];
+export type StockMaterial = components["schemas"]["InventoryMaterial"];
 /** Saldo de produto acabado em kits, com os produtos intermediários da ficha vigente. */
-export type ProductBalance = {
-  physical: number;
-  reserved: number;
-  available: number;
-  disputed: number;
-  /** Kit de produtos (ADR 0028): separados para OS de kit, fora do disponível, e usados nas conferências, fora do físico. */
-  bundleSeparated?: number;
-  bundleUsed?: number;
-  intermediateProducts: StockItem[];
-};
-export type MovementKind = "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return";
+export type ProductBalance = components["schemas"]["InventoryProductBalance"];
+export type MovementKind = Movement["kind"];
 /** A compra de uma entrada: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */
-export type PurchaseOrigin = { id: string; supplier: string; date: string };
-export type Movement = {
-  requestId: string;
-  kind: MovementKind;
-  sourceId: string | null;
-  quantity: string;
-  occurredAt: string;
-  orderId?: string;
-  /** O número da OS de [orderId], para a tela dizer OS-0001. */
-  orderNumber?: number | null;
-  /** A compra que gerou a entrada; nula na entrada manual. */
-  purchase?: PurchaseOrigin | null;
-  /** No estorno, a compra da entrada que ele desfaz, em qualquer página. */
-  sourcePurchase?: PurchaseOrigin | null;
-  receiptId?: string;
-  actorName?: string;
-  /** Já estornado, mesmo que o estorno esteja em outra página do extrato. */
-  reversed?: boolean;
-  /** Tipo e instante da origem de um estorno, para o rótulo em qualquer página. */
-  sourceKind?: MovementKind | null;
-  sourceAt?: string | null;
-};
-export type Balance = {
-  physical: string;
-  reserved: string;
-  available: string;
-  unitCode: string;
-  /** Uma página do extrato, do mais recente para o mais antigo; `next` pede a anterior. */
-  movements: Movement[];
-  movementCount: number;
-  next: string | null;
-  releases?: { orderId: string; quantity: string; number?: number | null }[];
-  /** Preço em uso da matéria-prima em Compras, só para leitura e presente só quando `showsCosts`. */
-  priceInUse?: PriceInUse | null;
-  /** O físico ao preço em uso, só com `showsCosts`; nulo sem preço. */
-  stockValue?: string | null;
-  showsCosts?: boolean;
-};
+export type PurchaseOrigin = components["schemas"]["StockPurchaseOrigin"];
+export type Movement = components["schemas"]["StockMovement"];
+export type Balance = components["schemas"]["StockStatement"];
 /** A unidade da entrada é a do material na hora do envio: nada que veio do servidor fica guardado na aba. */
 export type Operation = { kind: "opening" | "receipt"; quantity: string } | { kind: "reversal"; sourceId: string };
 export type StockIntent = Operation & { requestId: string };

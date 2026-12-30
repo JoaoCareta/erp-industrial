@@ -1,5 +1,6 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
+import type { components } from "@erp/shared/api/schema";
 import { displayInteger, displayQuantity } from "@erp/shared/format/quantity";
 import { routes, stageFilter, stageLabel } from "@erp/shared/navigation/routes";
 import { useNavigate, usePlantSession } from "@erp/shared/session/PlantSession";
@@ -7,14 +8,12 @@ import { LiveValue } from "@erp/shared/ui/LiveValue";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { dashboardAccess } from "../domain/access";
 import { plural } from "../domain/indicators";
-import type { AssemblyCapacity } from "../domain/capacity";
 import { mergeStages, type Stage } from "../domain/stages";
 import { AssemblyList } from "./AssemblyList";
 import { SnapshotBlock } from "./SnapshotBlock";
 
-type StockAlert = { materialId: string; name: string; unitCode: string; free: string; orderNumber: number | null };
-type Lot = { shipmentId: string; lotNumber: number; orderNumber: number; quantity: number; pending: number };
-type Service = { partner: string; unit: string; openLots: number; pending: number; lots: Lot[] };
+type StockAlert = components["schemas"]["StockAlertRow"];
+type Service = components["schemas"]["ServiceGroup"];
 
 /** O que falta é o livre negativo sem o sinal, na unidade do material. */
 function StockAlerts({ rows }: Readonly<{ rows: StockAlert[] }>) {
@@ -107,7 +106,7 @@ export function CurrentSituation(props: Readonly<Props>) {
     <div className="shift-grid">
       <div className="shift-stack">
         {can("stock.read") && (
-          <SnapshotBlock<StockAlert>
+          <SnapshotBlock
             {...props}
             title="Estoque negativo"
             source="stock-alerts"
@@ -118,33 +117,18 @@ export function CurrentSituation(props: Readonly<Props>) {
           </SnapshotBlock>
         )}
         {can("outsourcing.read") && (
-          <SnapshotBlock<Service>
-            {...props}
-            title="Serviços de terceiros"
-            source="outsourcing"
-            empty="0 lotes em aberto."
-          >
+          <SnapshotBlock {...props} title="Serviços de terceiros" source="outsourcing" empty="0 lotes em aberto.">
             {(rows) => <Services rows={rows} />}
           </SnapshotBlock>
         )}
       </div>
       {can("production.read") && (
-        <SnapshotBlock<Stage>
-          {...props}
-          title="Produção por etapa"
-          source="stages"
-          empty="0 etapas com ordens liberadas."
-        >
+        <SnapshotBlock {...props} title="Produção por etapa" source="stages" empty="0 etapas com ordens liberadas.">
           {(rows) => <Stages rows={rows} />}
         </SnapshotBlock>
       )}
       {can("planning.read") && (
-        <SnapshotBlock<AssemblyCapacity>
-          {...props}
-          title="Capacidade de montagem"
-          source="assembly"
-          empty="0 fichas de montagem."
-        >
+        <SnapshotBlock {...props} title="Capacidade de montagem" source="assembly" empty="0 fichas de montagem.">
           {(rows) => <AssemblyList rows={rows} />}
         </SnapshotBlock>
       )}

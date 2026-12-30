@@ -1,14 +1,13 @@
 import type { components } from "@erp/shared/api/schema";
 import { stageName } from "@erp/shared/navigation/routes";
 import { itemAt } from "@erp/shared/domain/itemAt";
-import { editPart, toPartSheet, withPartRoute, type EditablePart } from "./part";
+import { editPart, toPartSheet, withPartRoute, type EditablePart, type PublishedPart } from "./part";
 import { minutesText } from "./cycle";
 import { normalizeSteps, stepMinutes, type RouteSector } from "./sheet";
 
 /** A proposta da conversão do produto no formato antigo para as fichas das peças. */
 export type ConversionProposal = components["schemas"]["ConversionProposal"];
 export type PartProposal = components["schemas"]["PartProposal"];
-type ProposedSheet = components["schemas"]["ProposedPartSheet"];
 
 /** A peça na conversão: a proposta, o roteiro escolhido ([route], o índice em [routeOptions]) e a ficha no editor. */
 export type ConvertingPart = { proposal: PartProposal; route: number; editor: EditablePart };
@@ -45,7 +44,7 @@ export const routeOptions = (part: PartProposal) => [
 export const usesPublished = (part: ConvertingPart) => itemAt(routeOptions(part.proposal), part.route).published;
 
 /** O roteiro em uma linha: as etapas com os minutos por peça (os antigos e os parâmetros de tempo). */
-export const routeText = (sheet: ProposedSheet): string =>
+export const routeText = (sheet: Pick<PublishedPart, "steps" | "stageMinutes">): string =>
   normalizeSteps(sheet.steps, sheet.stageMinutes, [])
     .map((step) => {
       const perPiece = stepMinutes(step);

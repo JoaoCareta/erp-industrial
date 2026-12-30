@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, type ApiClient, Status } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
 
 /** Intervalo de atualização da tela que passou do limite de esperas: o mesmo da releitura periódica do painel. */
 const CROWDED_RETRY_MS = 30_000;
@@ -47,7 +48,7 @@ export function useDashboardChanges(api: ApiClient, update: () => void, enabled 
       let delay = 250;
       try {
         const path = "dashboard/changes" + (revision ? "?after=" + encodeURIComponent(revision) : "");
-        const next = await api<{ revision: string }>(path, "GET", undefined, signal);
+        const next = await api<components["schemas"]["DashboardRevision"]>(path, "GET", undefined, signal);
         if (signal.aborted) return;
         if (typeof next?.revision !== "string" || !next.revision) throw new Error("Revisão da fábrica indisponível");
         setCrowded(false);

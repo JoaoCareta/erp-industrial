@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import type { components } from "@erp/shared/api/schema";
 import { parseDecimal } from "@erp/shared/domain/decimal";
 import { money, moneyText, plusLines } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -81,7 +82,7 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
  * O custo calculado do encerramento, o custo médio de cada material da OS e o serviço reconhecido dos
  * terceiros, que já está no total.
  */
-type ClosureCost = { total: string; unitCosts: Record<string, string>; service: string };
+type ClosureCost = components["schemas"]["ClosureCost"];
 
 /** O custo calculado pelo servidor mais a perda digitada pelo custo médio, com duas casas. */
 function withLosses(estimate: ClosureCost, losses: Consumption[] | string): string {

@@ -418,7 +418,7 @@ test("sem nada no período a tela diz, e o menu mostra a Produtividade a quem a 
   open({ report: { ...report, rows: [] } });
   expect(await screen.findByText("Nenhum setor com horário, apontamento ou parada no período.")).toBeTruthy();
   const shown = (managed: boolean, ...actions: Action[]) =>
-    visibleMenu({ id: "f", name: "F", groupName: "G", actions, sectors: [], managed }).some(
+    visibleMenu({ id: "f", name: "F", groupName: "G", actions, sectors: [], managed, accessRevision: "1" }).some(
       (entry) => entry.page === "productivity",
     );
   expect(shown(true, "productivity.open")).toBe(true);

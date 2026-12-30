@@ -1,53 +1,13 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 import { minorUnits } from "@erp/shared/format/money";
-import type { Channel, ChannelPatch, CostFields } from "./domain/pricing";
-import type { MissingCost } from "./domain/unitCost";
+import type { Channel, ChannelPatch } from "./domain/pricing";
 
 /** `visibleFields` ausente: a unidade não restringe campos financeiros. */
-export type CostedProduct = { productId: string; name: string; version: number; visibleFields?: CostFields };
+export type CostedProduct = components["schemas"]["CostProduct"];
 /** O produto intermediário com ficha publicada ([calculated]) entra pelo custo calculado; [missing] diz o que falta a esse custo. */
-export type Quote = {
-  materials: {
-    name: string;
-    quantity: string;
-    unit: string;
-    unitCost: string | null;
-    amount: string | null;
-    calculated: boolean;
-  }[];
-  stages: { name: string; minutes: string; rate: string; amount: string }[];
-  method: string;
-  channel: string;
-  external: string;
-  materialTotal: string | null;
-  labor: string;
-  direct: string | null;
-  price: string | null;
-  missing: MissingCost[];
-};
-export type Valuation = {
-  estimatedUnitCost: string | null;
-  estimateSource: string | null;
-  finalTotal: string | null;
-  finalUnitCost: string | null;
-  provisionalValue: string;
-  remainingQuantity: string;
-  remainingValue: string;
-  adjustment: string;
-  lossValue: string;
-  /** Sem estimativa: o custo calculado da ficha do produto intermediário produzido. */
-  suggestion?: { unitCost: string; source: string } | null;
-  consumptions: {
-    orderId: string;
-    orderNumber: number;
-    reportId: string;
-    movementId: string;
-    quantity: string;
-    value: string;
-    adjustment: string;
-  }[];
-};
+export type Quote = components["schemas"]["Quote"];
+export type Valuation = components["schemas"]["InternalValuation"];
 
 const version = (productId: string, v: number | string) => urlPath("costs", "products", productId, "versions", v);
 const internalOrder = (orderId: string) => urlPath("costs", "internal-orders", orderId);

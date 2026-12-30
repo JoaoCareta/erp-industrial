@@ -6,6 +6,7 @@ import { DataTable } from "@erp/shared/ui/DataTable";
 import { keyed } from "@erp/shared/ui/keyed";
 import { stageName } from "@erp/shared/navigation/routes";
 import { itemAt } from "@erp/shared/domain/itemAt";
+import { partReads } from "../api";
 import type { Catalog, FormKind, Kind } from "../domain/catalog";
 import { timeText, yieldText } from "../domain/cycle";
 import { filledPart } from "../domain/filled";
@@ -19,7 +20,7 @@ import {
   type PartSnapshot,
   type PublishedPart,
 } from "../domain/part";
-import type { RouteStep } from "../domain/sheet";
+import { normalizeSteps, type RouteStep } from "../domain/sheet";
 import { ItemSheetPage } from "./ItemSheetPage";
 import { OutdatedProducts } from "./OutdatedProducts";
 import { PartEditor } from "./PartEditor";
@@ -42,6 +43,7 @@ const model: SheetModel<EditablePart, PublishedPart, PartSnapshot> = {
   edit: (sheet, sectors) => editPart(currentPart(sheet), sectors),
   first: firstPart,
   request: toPartSheet,
+  ...partReads,
 };
 
 /** Quanto do insumo vai na peça: o rendimento conta as peças que 1 unidade rende. */
@@ -55,6 +57,7 @@ const text = (label: string) => ({ label, text: true }) as const;
 function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
   const { materials } = view;
   const sheet = currentPart(view.sheet);
+  const steps = normalizeSteps(sheet.steps, sheet.stageMinutes, []);
   return (
     <article className="published-sheet" aria-label={"Composição da V" + view.version}>
       <DataTable
@@ -65,14 +68,14 @@ function PublishedPartSheet({ view }: Readonly<{ view: PartSnapshot }>) {
           cells: [
             itemAt(materials, i).material.value.name,
             amountText(input, itemAt(materials, i).unit.value.code),
-            stageName(consumedAt(input, sheet.steps)),
+            stageName(consumedAt(input, steps)),
           ],
         }))}
       />
       <DataTable
         label="Roteiro da peça"
         columns={["Etapa", text("Tempo")]}
-        rows={sheet.steps.map((step) => ({
+        rows={steps.map((step) => ({
           id: step.name,
           cells: [stageName(step.name), <StepTimes key="times" step={step} />],
         }))}

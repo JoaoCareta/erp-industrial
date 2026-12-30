@@ -156,7 +156,7 @@ export function RightsPicker({
   return (
     <>
       {modules.map((module) => {
-        const keys = [...module.actions, ...module.fields].map((option) => option.key);
+        const keys: string[] = [...module.actions, ...module.fields].map((option) => option.key);
         const all = keys.every((key) => rights.includes(key));
         return (
           <details key={module.id}>

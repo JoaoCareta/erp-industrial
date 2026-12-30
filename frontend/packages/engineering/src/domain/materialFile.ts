@@ -3,7 +3,7 @@ const HEADER = ["código", "descrição", "unidade"];
 /** A linha quebrada fica marcada na prévia; as outras continuam conferidas. */
 const COLUMNS_REFUSAL = "Esperadas três colunas (código,descrição,unidade)";
 
-export type Reference = { id: string; value: { code: string; name: string; active: boolean; unitId?: string } };
+export type Reference = { id: string; value: { code: string; name: string; active: boolean; unitId?: string | null } };
 type RecordLine = { line: number; fields: string[] };
 export type Comparison = RecordLine & { result: string };
 

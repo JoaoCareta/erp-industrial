@@ -1,6 +1,7 @@
 import { useContext, useState } from "react";
+import type { ApiClient } from "@erp/shared/api/http";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
-import { itemSheetApi, removeVersion, type DraftRef, type SheetOwner } from "../api";
+import { itemSheetApi, productReads, removeVersion, type DraftRef, type SheetOwner } from "../api";
 import { currentProduct } from "../domain/legacyCut";
 import {
   editPublishedSheet,
@@ -26,8 +27,11 @@ export type SheetModel<E, S, V> = {
   edit: (sheet: S, sectors: RouteSector[]) => E;
   first: () => E;
   request: (editor: E) => unknown;
-  /** A versão lida, quando o corpo gravado precisa ser traduzido para a tela. */
-  read?: (view: V) => V;
+  version: (api: ApiClient, id: string, version: number) => Promise<V>;
+  openDraft: (
+    api: ApiClient,
+    id: string,
+  ) => Promise<{ draft: (DraftRef & { sheet: S }) | null; savedAt: string | null }>;
   /** Recusa a ficha que ainda não pode ser publicada. */
   publishable?: (editor: E) => void;
 };
@@ -38,7 +42,8 @@ export const productModel = (bundle: boolean): SheetModel<EditableSheet, Publish
   edit: editPublishedSheet,
   first: () => firstSheet(bundle),
   request: toSheet,
-  read: currentProduct,
+  openDraft: productReads.openDraft,
+  version: async (api, id, version) => currentProduct(await productReads.version(api, id, version)),
   publishable: requireSectors,
 });
 
@@ -49,19 +54,12 @@ export const productModel = (bundle: boolean): SheetModel<EditableSheet, Publish
 type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean; savedAt?: string | null };
 
 /** O que o servidor tem da ficha, já no formato da tela: a versão publicada e o rascunho em aberto. */
-function sheetReader<E, S, V>(
-  sheets: ReturnType<typeof itemSheetApi>,
-  model: SheetModel<E, S, V>,
-  sectors: RouteSector[],
-) {
+function sheetReader<E, S, V>(api: ApiClient, model: SheetModel<E, S, V>, sectors: RouteSector[]) {
   return {
-    version: async (id: string, version: number) => {
-      const read = await sheets.version<V>(id, version);
-      return model.read ? model.read(read) : read;
-    },
+    version: (id: string, version: number) => model.version(api, id, version),
     /** [base]: a versão publicada sobre a qual o rascunho pode ser retomado. */
     draft: async (id: string, base?: number): Promise<Draft<E> | null> => {
-      const read = await sheets.openDraft<S>(id);
+      const read = await model.openDraft(api, id);
       if (!read.draft) return null;
       return {
         ...read.draft,
@@ -89,7 +87,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
   const sheets = itemSheetApi(api, model.owner);
   const canEdit = usePermission("engineering.edit");
   const sectors = useContext(SectorSteps);
-  const reader = sheetReader(sheets, model, sectors);
+  const reader = sheetReader(api, model, sectors);
   const [item, setItem] = useState(initial);
   const [sheet, setSheet] = useState<E | null>(() => (initial ? model.first() : null));
   const [draft, setDraft] = useState<Draft<E> | null>(null);

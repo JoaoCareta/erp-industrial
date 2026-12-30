@@ -33,7 +33,7 @@ export function Rules({
   const sectorId = sector || null;
   const base = (key: string) => inherited(directory, { teamIds, profileId, rules }, key, sectorId);
   const checked = (key: string) => isAllowed(rules, key, sectorId, base(key));
-  const setAll = (keys: string[], value: boolean) =>
+  const setAll = (keys: Rule["key"][], value: boolean) =>
     change(keys.reduce((next, key) => setAllowed(next, { key, sectorId }, value, base(key)), rules));
   return (
     <section className="ua-rules">

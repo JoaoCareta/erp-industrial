@@ -153,7 +153,7 @@ test("a OS impressa diz a situação da reserva e o que faltou no quadro da libe
 test("a OS impressa lista o roteiro do produto depois das peças", async () => {
   const routed = {
     ...released,
-    pieces: [{ ...draft.pieces[0], steps: ["Corte", { name: "Pintura", sectorId: "pintura" }] }],
+    pieces: [{ ...draft.pieces[0], steps: [{ name: "Corte" }, { name: "Pintura", sectorId: "pintura" }] }],
     productSteps: [{ name: "Embalagem", sectorId: "expedicao", parameters: [] }],
   };
   vi.stubGlobal("print", vi.fn());
@@ -1429,6 +1429,7 @@ const cutReport = {
   pieceIndex: 0,
   stepIndex: 1,
   quantity: 40,
+  lost: 0,
   consumption: [],
   actor: "Ana",
   occurredAt: "2026-11-27T15:00:00Z",
