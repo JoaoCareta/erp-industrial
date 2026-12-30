@@ -17,7 +17,7 @@ Setores, itens do cadastro da Engenharia, máquinas e preventivas gravavam o for
 - A foto e a família do item vão no mesmo `PUT` e avançam a mesma revisão. O preço da matéria-prima é de Compras, por fábrica, e não a avança; o uso do setor (equipes, regras) e a manutenção registrada também não, porque não mudam o cadastro.
 - O item copiado para dentro de uma ficha publicada não leva a revisão: o corpo das versões não muda.
 - `scripts/inventory.py` (`editsCarryTheRevision`) reprova a rota `PUT` de edição cujo corpo não tenha `revision` no `openapi.json`. Edição é o `PUT` do caminho que também tem `DELETE`: o registro fica, e pode ser alterado e excluído. É também o `PATCH` com campo obrigatório, que manda o formulário inteiro, e o `PUT` que leva `active` no corpo, do cadastro que se desativa em vez de excluir. O caminho que termina na chave do próprio comando (`requestId`) é um lançamento, que não se edita. Não há lista de rotas dispensadas.
-- Ficam fora da regra os `PUT` sem `DELETE` no mesmo caminho e sem `active`, e os `PATCH`, como preço, taxas e canais: cada um grava um valor, e não um formulário lido antes.
+- Ficam fora da regra os `PUT` sem `DELETE` no mesmo caminho e sem `active`, e os `PATCH` sem campo obrigatório, como preço, taxas e canais: cada um grava um valor, e não um formulário lido antes.
 
 ## Versão anterior e volta
 

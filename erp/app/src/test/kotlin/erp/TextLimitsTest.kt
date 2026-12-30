@@ -380,6 +380,12 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
         "Inteiro de pedido: esperado o limite do domínio, veio o maximum do contrato",
     )
 
+    @Test fun theSectorListsAsManyParametersAsTheDomainAccepts() {
+        val sector = contract["paths"]["/api/units/{plant}/user-administration/sectors/{id}"]["put"]["requestBody"]["content"]
+        val parameters = sector["application/json"]["schema"]["properties"]["parameters"]
+        assertEquals(Limits.STEP_PARAMETERS, parameters["maxItems"].intValue())
+    }
+
     private companion object {
         const val SECONDS_PER_MINUTE = 60
         const val DAYS_PER_WEEK = 7

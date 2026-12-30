@@ -1,9 +1,10 @@
 /**
- * Os limites do servidor para os números digitados; `number-limits.test.ts` compara cada um com o `maximum` do contrato. Os
- * kits de um lançamento (`KITS_MAX`) e o preço unitário (`UNIT_PRICE_CENTS`) moram com o formato deles e estão no mesmo teste.
+ * Os limites do servidor para os números digitados; `number-limits.test.ts` compara cada um com o `maximum` do contrato (o
+ * `maxItems`, na lista de parâmetros), e o `TextLimitsTest` compara o contrato com o domínio. Os kits de um lançamento
+ * (`KITS_MAX`) e o preço unitário (`UNIT_PRICE_CENTS`) moram com o formato deles e estão no mesmo teste.
  */
 export const numberLimits = {
-  /** Parâmetros de um setor. */
+  /** Parâmetros de um setor, na lista inteira. */
   sectorParameters: 20,
   /** Postos da equipe. */
   stations: 999,

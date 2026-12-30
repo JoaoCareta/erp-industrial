@@ -42,6 +42,8 @@ const LIMITS = [
   `JSXAttribute[name.name='maxLength'] Identifier[name${TYPED_LIMIT}`,
   "JSXOpeningElement[name.name='TextInput'] > JSXAttribute[name.name='max'] Literal",
   `JSXAttribute[name.name='max'] Identifier[name${TYPED_CEILING}`,
+  // No campo de texto, `max` é o tamanho: o teto de kits ou de inteiro não serve.
+  "JSXOpeningElement[name.name='TextInput'] > JSXAttribute[name.name='max'] Identifier[name=/^(KITS_MAX|INT_MAX)$/]",
   `JSXAttribute[name.name='pattern'] TemplateLiteral > Identifier[name${TYPED_LIMIT}`,
   `CallExpression[callee.name='isText'][arguments.1.name${TYPED_LIMIT}`,
   `BinaryExpression[left.property.name='length'][left.object.callee.property.name='trim'][right.name${TYPED_LIMIT}`,

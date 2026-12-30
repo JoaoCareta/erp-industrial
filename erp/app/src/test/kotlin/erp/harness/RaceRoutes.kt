@@ -19,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
  * thread da corrida (`MÉTODO /padrão`, como no `openapi.json`), e o teste que declara uma rota que não fez correr reprova.
  * A preparação e a conferência, feitas na thread do próprio teste, não contam, nem a corrida de um comando só: ele precisa de
  * outro, da mesma corrida, na thread ao lado. Sem isso, o `scripts/inventory.py` aceitaria a anotação de um teste que corre por
- * outro caminho, ou que só chama a rota uma vez por vez.
+ * outro caminho, ou que só chama a rota na preparação. O limite: dois comandos do mesmo `pool` contam mesmo que o teste espere
+ * um acabar para mandar o outro; quem garante que eles se cruzam é o `mvc.race`.
  */
 class RaceRoutes :
     ContextCustomizerFactory,
