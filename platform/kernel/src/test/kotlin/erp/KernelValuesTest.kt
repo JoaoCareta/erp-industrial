@@ -27,6 +27,7 @@ import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
 import erp.shared.kernel.requireSheetQuantity
 import erp.shared.kernel.requireTyped
+import erp.shared.kernel.requireUnchanged
 import erp.shared.kernel.roundedToCents
 import erp.shared.kernel.roundedTyped
 import erp.shared.kernel.stored
@@ -199,6 +200,14 @@ class KernelValuesTest {
         assertEquals("Inválido", assertThrows<DomainError.Invalid> { ensure(false) { "Inválido" } }.message)
         assertEquals("Ausente", assertThrows<DomainError.Invalid> { ensureNotNull(null as String?) { "Ausente" } }.message)
         assertEquals("Em uso", assertThrows<DomainError.Conflict> { ensureNoConflict(false) { "Em uso" } }.message)
+    }
+
+    @Test fun anEditFromAnotherRevisionIsAConflict() {
+        requireUnchanged(2, 2)
+        for ((actual, expected) in listOf(2 to 1, 1 to 2, 2 to null, null to 2, null to null)) {
+            val refused = assertThrows<DomainError.Conflict> { requireUnchanged(actual, expected) }
+            assertEquals("Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual", refused.message)
+        }
     }
 
     @Test fun eventsAndShownValuesCarryWhatTheyWereBuiltWith() {

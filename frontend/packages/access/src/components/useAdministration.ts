@@ -14,7 +14,7 @@ import {
 export type DirectoryCommand = {
   kind: DirectoryKind;
   mode: "create" | "edit" | "delete";
-  /** Sem `revision` (setor), a exclusão vai sem revisão. */
+  /** Sem `revision`, a exclusão (a do setor) vai sem revisão. */
   item?: { id: string; revision?: number };
   data?:
     | PersonInput

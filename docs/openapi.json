@@ -308,7 +308,8 @@
           "400": {"description": "Dados inválidos"},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"}
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "O setor mudou depois da revisão enviada"}
         },
         "requestBody": {
           "required": true,
@@ -323,8 +324,10 @@
                     "maxItems": 20,
                     "description": "Lista inteira dos parâmetros; nomes diferentes sem contar caixa e acento, de 1 a 80 caracteres.",
                     "items": {"$ref": "#/components/schemas/SectorParameter"}
-                  }
-                }
+                  },
+                  "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do setor. Só a troca que nada muda passa com outra."}
+                },
+                "required": ["revision"]
               }
             }
           }
@@ -8903,9 +8906,10 @@
           "id": {"type": "string"},
           "name": {"type": "string"},
           "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."},
-          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/SectorParameter"}}
+          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/SectorParameter"}},
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava."}
         },
-        "required": ["id", "name", "productionStep", "parameters"]
+        "required": ["id", "name", "productionStep", "parameters", "revision"]
       },
       "PartEntry": {
         "type": "object",

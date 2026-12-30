@@ -9,13 +9,14 @@ import java.util.UUID
 
 /**
  * Setor cadastrado na fábrica; [productionStep] falso marca setor que não é etapa do roteiro (administrativo, comercial);
- * [parameters] são os campos que o cartão da etapa desse setor mostra na ficha.
+ * [parameters] são os campos que o cartão da etapa desse setor mostra na ficha; [revision] avança a cada alteração (ADR 0043).
  */
 data class PlantSector(
     val id: String,
     val name: String,
     val productionStep: Boolean = true,
     val parameters: List<SectorParameter> = emptyList(),
+    val revision: Int = 1,
 )
 
 /** Setores da fábrica, usados para situar as etapas livres dos roteiros. */

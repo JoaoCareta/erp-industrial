@@ -48,7 +48,8 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
       return;
     }
     const parameters = rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
-    void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { parameters } });
+    const item = { id: sector.id, revision: sector.revision };
+    void admin.submit({ kind: "sectors", mode: "edit", item, data: { parameters } });
   }
   return (
     <form className="ua-sector-parameters" aria-label={`Parâmetros de ${stageName(sector.name)}`} onSubmit={save}>

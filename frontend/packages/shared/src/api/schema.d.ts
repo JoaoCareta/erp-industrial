@@ -963,6 +963,11 @@ export interface paths {
                         productionStep?: boolean;
                         /** @description Lista inteira dos parâmetros; nomes diferentes sem contar caixa e acento, de 1 a 80 caracteres. */
                         parameters?: components["schemas"]["SectorParameter"][];
+                        /**
+                         * Format: int32
+                         * @description Revisão lida do setor. Só a troca que nada muda passa com outra.
+                         */
+                        revision: number;
                     };
                 };
             };
@@ -999,6 +1004,13 @@ export interface paths {
                 };
                 /** @description Cadastro não encontrado na unidade */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O setor mudou depois da revisão enviada */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11808,6 +11820,11 @@ export interface components {
             /** @description Falso: setor administrativo, fora das etapas do roteiro. */
             productionStep: boolean;
             parameters: components["schemas"]["SectorParameter"][];
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava.
+             */
+            revision: number;
         };
         PartEntry: {
             /** Format: uuid */

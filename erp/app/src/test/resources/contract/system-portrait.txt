@@ -504,6 +504,7 @@ flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_pla
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|3|V3__platform_baseline_triggers.sql|1963154172
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|4|V4__access_add_finance_url.sql|-1564568255
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|5|V5__access_create_plant_lock.sql|-825883089
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|6|V6__access_add_sector_revision.sql|-2111398922
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyway Baseline >>|null
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|1840637665
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-1067362904
@@ -1735,4 +1736,5 @@ resource|db/platform/V2__platform_baseline_views.sql|eadf74e31da2230749e25dd3d0f
 resource|db/platform/V3__platform_baseline_triggers.sql|1fc2fbeb293ed6d186a6019adf03fa28bee30b974cb2e39db4c35ca98683c396
 resource|db/platform/V4__access_add_finance_url.sql|d4b54fc29f0c633c87a9cdf0927772b1700e279f1472aa71663dd2da553145dd
 resource|db/platform/V5__access_create_plant_lock.sql|5d07dbdd7c4e374321fcece355601cf49ca92118b3546d6d162c81c5865885ec
+resource|db/platform/V6__access_add_sector_revision.sql|4ea4dfa11b62e290704097b4a6c8ab443876f09545ec5cf56b44a84d6c3814ca
 resource|seed/demo/V1__demo.sql|c4d2da6e4ba1245c3989a1e7f7e436d930fa450fb8881845e7027d72d3420c09

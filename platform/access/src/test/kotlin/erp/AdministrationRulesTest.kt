@@ -474,7 +474,7 @@ class AdministrationRulesTest {
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
                 """"memberIds":["${uuid(2)}"],"revision":3,"memberNames":["Ana"],"schedule":null}],""" +
                 """"sectors":[{"id":"corte","name":"Corte","productionStep":true,""" +
-                """"parameters":[{"kind":"number","name":"Espessura"}],""" +
+                """"parameters":[{"kind":"number","name":"Espessura"}],"revision":1,""" +
                 """"usage":{"teams":1,"people":2,"links":0,"inUse":true}}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
                 """{"key":"planning.open","label":"Consultar","bySector":false,"requires":[]},""" +
@@ -645,12 +645,14 @@ class AdministrationRulesTest {
         val coats = SectorParameter(ParameterKind.NUMBER, "Demãos")
         assertEquals(null, painting.changed(SectorChange()))
         assertEquals(null, painting.changed(SectorChange(productionStep = true, parameters = emptyList())))
-        assertEquals(painting.copy(productionStep = false), painting.changed(SectorChange(productionStep = false)))
-        val changed = checkNotNull(painting.changed(SectorChange(parameters = listOf(color.copy(name = " Cor​ "), coats))))
-        assertEquals(painting.copy(parameters = listOf(color, coats)), changed)
+        assertEquals(painting.copy(productionStep = false, revision = 2), painting.changed(SectorChange(false, revision = 1)))
+        val typed = listOf(color.copy(name = " Cor​ "), coats)
+        val changed = checkNotNull(painting.changed(SectorChange(parameters = typed, revision = 1)))
+        assertEquals(painting.copy(parameters = listOf(color, coats), revision = 2), changed)
         assertEquals(null, changed.changed(SectorChange(parameters = listOf(color, coats))))
-        assertEquals(changed.copy(productionStep = false), changed.changed(SectorChange(productionStep = false)))
-        assertEquals(20, painting.changed(SectorChange(parameters = List(20) { color.copy(name = "p$it") }))?.parameters?.size)
+        assertEquals(changed.copy(productionStep = false, revision = 3), changed.changed(SectorChange(false, revision = 2)))
+        val full = List(20) { color.copy(name = "p$it") }
+        assertEquals(20, painting.changed(SectorChange(parameters = full, revision = 1))?.parameters?.size)
         val refusal = "Use até 20 parâmetros no setor, com nomes diferentes de até 80 caracteres"
         for (bad in listOf(
             List(21) { color.copy(name = "p$it") },
@@ -659,6 +661,15 @@ class AdministrationRulesTest {
             listOf(color, SectorParameter(ParameterKind.TIME, "CÓR")),
         )) {
             assertEquals(refusal, assertThrows<DomainError.Invalid> { painting.changed(SectorChange(parameters = bad)) }.message)
+        }
+    }
+
+    /** ADR 0043: a troca feita sobre outra revisão é conflito; a que nada muda, vinda de qualquer uma, é a repetição de uma aceita. */
+    @Test fun aSectorChangeOverAnotherRevisionIsAConflict() {
+        val painting = PlantSector("pintura", "Pintura", revision = 2)
+        for (stale in listOf(1, 3, null)) {
+            assertThrows<DomainError.Conflict> { painting.changed(SectorChange(productionStep = false, revision = stale)) }
+            assertEquals(null, painting.changed(SectorChange(productionStep = true, revision = stale)))
         }
     }
 
@@ -681,7 +692,8 @@ class AdministrationRulesTest {
             assertEquals("Já existe um setor com esse nome", taken.message)
         }
         assertEquals(null, PlantSector("corte", "Corte").changed(SectorChange(true)))
-        assertEquals(PlantSector("corte", "Corte", false), PlantSector("corte", "Corte").changed(SectorChange(false)))
+        val office = PlantSector("corte", "Corte").changed(SectorChange(false, revision = 1))
+        assertEquals(PlantSector("corte", "Corte", false, revision = 2), office)
         assertDoesNotThrow { requireSectorUnused(null) }
         assertDoesNotThrow { requireSectorUnused(SectorUsage.UNUSED) }
         assertEquals(SectorUsage.UNUSED, AdminSector.of(listOf(PlantSector("corte", "Corte")), emptyMap()).single().usage)

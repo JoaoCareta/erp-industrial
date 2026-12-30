@@ -382,7 +382,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         fun mark(id: String, step: Boolean) = mvc.put("$path/sectors/$id") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"productionStep":$step}"""
+            content = """{"productionStep":$step,"revision":1}"""
         }
         val key = UUID.randomUUID()
         repeat(2) {
@@ -439,7 +439,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.cutting") { doesNotExist() }
             jsonPath("$.parameters") { isEmpty() }
         }
-        val body = """{"cutting":true,"parameters":[{"kind":"time","name":" Setup "},{"kind":"number","name":"Passadas"}]}"""
+        val body = """{"cutting":true,"revision":1,"parameters":[{"kind":"time","name":" Setup "},{"kind":"number","name":"Passadas"}]}"""
         repeat(2) {
             update(body).andExpect {
                 status { isOk() }

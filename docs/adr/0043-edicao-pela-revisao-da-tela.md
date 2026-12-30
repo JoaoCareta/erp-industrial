@@ -1,0 +1,38 @@
+# 0043: a edição de um cadastro manda a revisão da tela
+
+Data: 30/12/2026. Situação: aceita. Estende aos demais cadastros o que pessoas, perfis, equipes e rascunhos de ficha já faziam.
+
+## Contexto
+
+Setores, itens do cadastro da Engenharia, máquinas e preventivas gravavam o formulário inteiro sem conferir se o cadastro ainda era o que a tela mostrava. A trava do [ADR 0010](0010-toda-acao-e-atomica.md) põe duas gravações em fila, mas não diz que a segunda foi preenchida sobre uma versão antiga: com duas pessoas no mesmo cadastro, a alteração de uma sumia sem aviso.
+
+## Decisão
+
+- `sector`, `item`, `machine` e `machine_plan` têm `revision int not null default 1`, que avança em toda gravação que muda a linha. A leitura devolve a revisão, e a edição a manda no corpo.
+- O comando trava a linha, lê a revisão gravada e só então decide. Diferente da enviada, ou sem revisão no pedido, a resposta é 409 com "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual". A regra é uma função só, `requireUnchanged`, no kernel.
+- No setor, na máquina e na preventiva, a edição que não muda nada é aceita com qualquer revisão: é o que faz o reenvio depois de uma queda de rede responder como o primeiro envio. No item, como em perfis e equipes, o reenvio recebe o 409.
+- A tela manda a revisão que mostrava quando a edição começou, mesmo que a lista tenha sido relida no meio, e mantém o que foi digitado depois da recusa.
+- O `PUT` da máquina e da preventiva também cadastra. O cadastro novo vai sem revisão.
+- A foto e a família do item vão no mesmo `PUT` e avançam a mesma revisão. O preço da matéria-prima é de Compras, por fábrica, e não a avança; o uso do setor (equipes, regras) e a manutenção registrada também não, porque não mudam o cadastro.
+- O item copiado para dentro de uma ficha publicada não leva a revisão: o corpo das versões não muda.
+- `scripts/inventory.py` (`editsCarryTheRevision`) reprova a rota `PUT` de edição cujo corpo não tenha `revision` no `openapi.json`. Edição é o `PUT` do caminho que também tem `DELETE`: o registro fica, e pode ser alterado e excluído. O caminho que termina na chave do próprio comando (`requestId`) é um lançamento, que não se edita. Não há lista de rotas dispensadas.
+- Ficam fora da regra os `PUT` e `PATCH` sem `DELETE` no mesmo caminho, como preço, taxas e canais: cada um grava um valor, e não um formulário lido antes.
+
+## Versão anterior e volta
+
+- As colunas têm valor padrão: a versão anterior, no ar por instantes durante a troca ou de volta depois dela, grava sem conhecê-las, e o registro novo nasce em 1. A edição feita por ela não avança a revisão, então a tela nova não a percebe enquanto as duas versões convivem.
+- A tela aberta antes da troca não manda revisão. A edição dela recebe o 409; recarregar traz a tela nova. O cadastro novo de máquina e de preventiva dela continua aceito.
+- A tela nova diante da versão anterior manda um campo que ela ignora.
+
+## Consequências
+
+- Quem perde a corrida recarrega e refaz a alteração sobre a versão atual; o sistema não junta as duas.
+- Pessoas, perfis e equipes mantêm a frase deles ("O cadastro foi alterado. Atualize a ficha."), e os rascunhos, a deles.
+- `CommandRacesTest` e `MachineMaintenanceFlowTest` correm duas edições com a mesma revisão: uma vence, a outra recebe o 409.
+
+## Justificativa na documentação
+
+- [MariaDB: SELECT ... FOR UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update): a linha fica travada até o fim da transação, e as outras não conseguem gravá-la. É o que garante que a revisão conferida ainda é a gravada na hora do `update`.
+- [MariaDB: ADD COLUMN instantâneo no InnoDB](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-online-ddl/instant-add-column-for-innodb): a coluna `NOT NULL` incluída precisa de valor padrão, que vale para cada linha que já existe. É por isso que a migração não precisa de carga e a versão anterior continua gravando.
+- [Jackson: anotações](https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations): `@JsonInclude` escolhe quando a propriedade é escrita. Nula, a revisão não aparece no corpo gravado de uma ficha.
+- [React: useState](https://react.dev/reference/react/useState): o estado guarda o valor entre as renderizações, e só o `set` o troca. É onde fica a revisão do começo da edição, que a releitura da lista não alcança.
