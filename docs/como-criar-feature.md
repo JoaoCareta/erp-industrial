@@ -186,6 +186,7 @@ A tela não pode ficar mais lenta porque a fábrica trabalhou mais. Para uma tab
 | `everyTableHasExactlyOneOwner`, `everyTableDeclaresItsGrowth` (`TableOwnershipTest`) | Tabela fora dos mapas | Ponha-a em `owners` e em `grows` ou `bounded` |
 | `eachModuleCreatesOnlyItsOwnTables` (`TableOwnershipTest`) | Migração na pasta do outro módulo | Mova o arquivo e renumere |
 | `onlyTheOwnerQueriesItsTables`, `viewsReadOtherContextsOnlyThroughPublishedViews` (`TableOwnershipTest`) | SQL sobre a tabela de outro contexto | Peça o dado pelo `-api` do dono ([Dado de outro contexto](#dado-de-outro-contexto)) |
+| `keysAndTriggersCrossOnlyWhereDeclared` (`TableOwnershipTest`) | Chave estrangeira ou gatilho que alcança a tabela de outro contexto | Se ele tem de existir, escreva o motivo na tabela do [ADR 0006](adr/0006-visoes-publicadas.md) |
 | `sqlStaysInPersistenceAdapters` | JDBC fora de `adapters/persistence` | Mova a consulta para o repositório |
 | `mappersOnlyReadColumns` | `if` ou `when` no `RowMapper` | O mapeador só lê coluna; a decisão vai para o domínio |
 | `sqlNumbersHaveNames` | Número de dois dígitos, ou de um `interval`, dentro do SQL | Passe como parâmetro ou dê nome numa constante |

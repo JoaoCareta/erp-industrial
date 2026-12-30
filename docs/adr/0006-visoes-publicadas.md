@@ -15,10 +15,30 @@ As fronteiras do código eram verificadas (`BoundariesTest`, `TableOwnershipTest
 - Uma visão lê tabelas do próprio dono e visões publicadas dos outros, nunca tabelas alheias.
 - `shift_event` e `management_posting` continuam sendo o modelo de leitura do Painel, mas só reúnem (`union all`) o que os donos publicam.
 - O adaptador de persistência continua restrito às tabelas e visões do próprio contexto; as visões publicadas servem a outras visões, não a SQL de outro contexto.
+- A chave estrangeira e o gatilho também atravessam, e cada um que atravessa está na tabela abaixo, com o motivo. A chave só garante que a linha citada existe; quem decide com o dado alheio continua a pedi-lo pela `api`.
+
+### Chaves e gatilhos que alcançam outro contexto
+
+A segunda coluna traz o contexto que aponta a chave ou o nome do gatilho.
+
+| Tabela alcançada | De onde | Por quê |
+|---|---|---|
+| `plant` | `costs`, `outsourcing`, `production`, `productivity`, `purchasing`, `stock`, `production_order_plant_number`, `stock_account_group` | Todo dado é de uma fábrica cadastrada. Os dois gatilhos leem o grupo dela, para a linha nunca ficar com o grupo de outra. |
+| `plant_lock` | `production_order_plant_number`, `external_shipment_plant_lot_number` | O número da OS e o do lote são o seguinte da fábrica, contado com a trava dela ([ADR 0042](0042-trava-da-fabrica-em-linha-propria.md)). |
+| `business_group` | `engineering` | O catálogo e a trava dele são do grupo. |
+| `item` | `costs`, `outsourcing`, `production`, `purchasing`, `stock` | O item citado por uma OS, uma compra, um preço ou um saldo não sai do cadastro. |
+| `publication` | `production` | A OS guarda a versão da ficha com que foi criada, e a versão usada fica. |
+| `production_order` | `costs`, `outsourcing`, `stock`, `external_return_settled_parts`, `external_supplement_settled_parts` | O custo, o lote e a separação são de uma OS que existe. Os dois gatilhos recusam o lançamento do terceiro numa OS cujas peças já estão no total gravado ([ADR 0045](0045-pecas-das-os-encerradas-num-total-gravado.md)). |
+| `finished_kit_receipt` | `outsourcing`, `stock` | A devolução do terceiro e a baixa da separação citam a conferência que as causou. |
+| `piece_account` | `production` | O total das OS encerradas é de uma peça que já tem conta no Estoque. |
+| `stock_movement` | `outsourcing`, `purchasing` | A compra e a devolução do terceiro citam a entrada que fizeram no estoque. |
+| `finished_stock` | `sales` | Só se vende o produto que já tem saldo de acabados. |
+| `internal_order_cost` | `stock` | O intermediário só entra no estoque com o custo da OS dele. |
 
 ## Consequências
 
 - `TableOwnershipTest.viewsReadOtherContextsOnlyThroughPublishedViews` lê as migrações, toma a definição mais recente de cada visão e falha se ela citar tabela de outro contexto fora da lista `published`.
+- `TableOwnershipTest.keysAndTriggersCrossOnlyWhereDeclared` lê as chaves e os gatilhos de `db/erp`, com o que cada migração tira ou troca, e os compara com a tabela acima, nos dois sentidos: reprova o que atravessa sem motivo escrito e a linha que não vale mais. O caso errado está no `HarnessSelfTest`.
 - Publicar uma visão nova é uma decisão explícita: entra na lista `published` do teste e neste ADR.
 - O dono pode mudar suas tabelas desde que mantenha as colunas da visão publicada.
 - Não se optou por um modelo de leitura alimentado por eventos: as visões já dão o resultado sem dado duplicado, e os eventos de negócio (`PlantEvent`) servem para avisar o Painel, não para reconstruir o histórico.
