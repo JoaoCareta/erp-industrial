@@ -22,8 +22,9 @@ export function PartMovementForm({ partId, part, done }: Readonly<Props>) {
     free: freeAt(part, stageOf(values.stage)),
     holder: asksOrigin(values) ? part.holders.find((h) => h.orderId === values.origin) : undefined,
   });
+  const undecided = (values: Values) => asksOrigin(values) && !values.origin;
   const preview = (values: Values) =>
-    asksOrigin(values) && !values.origin
+    undecided(values)
       ? "Escolha de onde a peça saiu: das livres ou da OS que a guarda."
       : describeMove(values.kind ?? "", at(values), Number(values.quantity));
   const fields = (values: Values): EntryField[] => [
@@ -43,7 +44,11 @@ export function PartMovementForm({ partId, part, done }: Readonly<Props>) {
       command={"stock.parts:" + partId}
       label="Lançar movimento"
       fields={fields}
-      shown={{ after: "kind", label: "Peças estão em", value: (v) => currentPlace(v.kind ?? "", at(v)) }}
+      shown={{
+        after: "kind",
+        label: "Peças estão em",
+        value: (v) => (undecided(v) ? "" : currentPlace(v.kind ?? "", at(v))),
+      }}
       preview={preview}
       // O formulário já converteu `quantity` em número e o custo em decimal canônico.
       submit={(key, v) =>

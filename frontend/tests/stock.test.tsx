@@ -1152,10 +1152,12 @@ test("a perda da peça que uma OS guarda diz de onde ela saiu", async () => {
   ]);
   enter("Quantidade de peças", "9");
   expect(screen.getByText("Escolha de onde a peça saiu: das livres ou da OS que a guarda.")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Peças estão em").value).toBe("—");
   enter("De onde a peça saiu", "os-12");
   expect(
     screen.getByText("De: OS-0012 (8) → Para: Baixa por perda. A OS-0012 guarda 8 peças destas, 9 pedidas."),
   ).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Peças estão em").value).toBe("OS-0012 (8)");
   enter("Quantidade de peças", "2");
   enter("Motivo", "Quebrou na bancada");
   await act(async () => click("Lançar movimento"));
