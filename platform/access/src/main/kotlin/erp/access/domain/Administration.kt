@@ -93,11 +93,11 @@ data class AdminPerson(
         rules.toSet() == input.rules.toSet() && profileId == input.profileId && email == input.trimmedEmail.orEmpty()
 }
 
-private const val EMAIL_MAX = 254
+const val EMAIL_MAX = 254
 private val EMAIL = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 private const val PASSWORD_MIN = 12
-private const val PASSWORD_MAX = 128
-private const val DESCRIPTION_MAX = 255
+const val PASSWORD_MAX = 128
+const val DESCRIPTION_MAX = 255
 
 /** Alcance do perfil: a unidade inteira ou só os setores das equipes da pessoa. A chave é a gravada em `access_profile.scope`. */
 enum class ProfileScope(override val key: String) : Keyed {
