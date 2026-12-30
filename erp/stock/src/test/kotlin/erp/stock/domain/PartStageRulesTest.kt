@@ -12,6 +12,7 @@ import erp.shared.kernel.RouteStep
 import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
+import erp.stock.adapters.web.StockJson
 import erp.stock.api.PartBalance
 import erp.stock.api.StageTarget
 import erp.stock.api.StockNeed
@@ -200,7 +201,8 @@ class PartStageRulesTest {
     }
 
     @Test fun historyShowsStageCostAndOrderOnlyWhenPresent() {
-        val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues()).keyedEnums().build()
+        val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+            .addModule(StockJson().partEntries()).keyedEnums().build()
         val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val ready = PartEntry(key, key, PartMoveKind.GAIN, 1, 1, 0, "Achei", null, false)
         val cut = ready.copy(kind = PartMoveKind.EXCESS, stage = "Corte", unitCost = Money.of(BigDecimal("2.5")), orderId = key)

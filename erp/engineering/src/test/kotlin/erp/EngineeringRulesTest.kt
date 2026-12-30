@@ -2,6 +2,8 @@ package erp
 
 import erp.access.api.AccountName
 import erp.access.api.PlantSector
+import erp.engineering.adapters.ImageIoPhotoCodec
+import erp.engineering.adapters.SheetJson
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
@@ -62,7 +64,7 @@ class EngineeringRulesTest {
     private fun lookup(id: UUID, kind: Kind) = items.getValue(id).also { assertEquals(kind, it.kind) }
 
     private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
-        .keyedEnums().build()
+        .addModule(SheetJson().sheets()).keyedEnums().build()
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
@@ -480,7 +482,7 @@ class EngineeringRulesTest {
         val image = BufferedImage(2048, 2049, BufferedImage.TYPE_BYTE_BINARY)
         val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
         val error = assertThrows<DomainError.Invalid> {
-            PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png))
+            PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png), ImageIoPhotoCodec())
         }
         assertEquals("A foto deve ter até 4 megapixels", error.message)
     }

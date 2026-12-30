@@ -1,6 +1,5 @@
 package erp.engineering.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import erp.engineering.api.PublishedCut
 import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Limits
@@ -65,7 +64,7 @@ data class PublicationSnapshot(
     val materials: List<MaterialNames>,
     val output: OutputMaterial? = null,
     val partSheets: List<PartVersion> = emptyList(),
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundled: List<Item> = emptyList(),
+    val bundled: List<Item> = emptyList(),
 ) {
     private fun frozen(piece: PieceLine): PartSnapshot? = partSheets.firstOrNull { it.snapshot.part.id == piece.partId }?.snapshot
 

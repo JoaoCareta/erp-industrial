@@ -236,6 +236,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Jackson 3: EnumFeature - <https://www.javadoc.io/static/tools.jackson.core/jackson-databind/3.1.0/tools.jackson.databind/tools/jackson/databind/cfg/EnumFeature.html> · `tools.jackson.databind.cfg.EnumFeature`
 - Jackson 3: limites de leitura (StreamReadConstraints) - <https://github.com/FasterXML/jackson-core/blob/jackson-core-3.1.9/src/main/java/tools/jackson/core/StreamReadConstraints.java> · `tools.jackson.core.StreamReadConstraints` `tools.jackson.core.exc` `tools.jackson.core.json`
 - Jackson: anotações - <https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations> · `com.fasterxml.jackson.annotation`
+- Jackson: mix-ins - <https://github.com/FasterXML/jackson-docs/wiki/JacksonMixInAnnotations> · `texto:setMixInAnnotation`
 - Jackson: módulo Kotlin (readValue) - <https://github.com/FasterXML/jackson-module-kotlin> · `tools.jackson.module.kotlin`
 - Spring Boot: janela de suporte da linha 4.0 - <https://spring.io/projects/spring-boot>
 - Servlet: HttpServletRequest e HttpServletResponse - <https://jakarta.ee/specifications/servlet/6.1/apidocs/jakarta.servlet/jakarta/servlet/http/package-summary> · `jakarta.servlet`

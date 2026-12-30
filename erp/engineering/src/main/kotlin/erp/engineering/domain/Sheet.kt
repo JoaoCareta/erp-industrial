@@ -1,6 +1,5 @@
 package erp.engineering.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
 import erp.shared.kernel.RouteStep
@@ -85,7 +84,7 @@ data class Sheet(
     val output: StockOutput? = null,
     val productSteps: List<RouteStep> = emptyList(),
     /** Vazia, fora do corpo: as fichas de produto gravadas antes do kit continuam iguais. */
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<BundleLine> = emptyList(),
+    val bundleLines: List<BundleLine> = emptyList(),
 ) {
     private fun allSteps(): List<RouteStep> = pieces.flatMap { it.steps } + productSteps
 

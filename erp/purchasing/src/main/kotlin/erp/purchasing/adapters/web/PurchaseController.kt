@@ -76,12 +76,15 @@ class PurchaseController(
     private val json: ObjectMapper,
     private val calendar: PlantDirectory,
 ) {
+    /** Os membros do JSON da compra que mostram cada campo protegido de Compras. */
+    private val members = mapOf(Permission.PURCHASES_PRICES to listOf("amount", "unitPrice"))
+
     /** Sem o campo de preços, cada compra segue sem os membros `amount` e `unitPrice`. */
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.PURCHASES_OPEN)
     fun history(access: PlantAccess, filter: PurchaseFilter, @RequestParam(required = false) after: String?): Page<ObjectNode> {
-        val hidden = purchases.hiddenMembers(scope(access))
+        val hidden = purchases.hiddenFields(scope(access)).flatMap { members.getValue(it) }
         // A compra é a entrada do Estoque: o nome de quem a registrou segue o campo de pessoas de lá.
         val people = authorizer.availableScope(access.actor, Permission.STOCK_OPEN, access.plant).shows(Permission.STOCK_PEOPLE)
         return purchases.history(access.plant, filter.query(), after, people).map { page ->
@@ -122,7 +125,6 @@ class PurchaseController(
             BusinessDate.of(input.date, calendar.today(access.plant)),
             Text.clean(input.supplier),
         )
-        purchasable.requireRaw(access.group, order)
         return purchases.record(access.group, access.plant, order, access.actor)
     }
 

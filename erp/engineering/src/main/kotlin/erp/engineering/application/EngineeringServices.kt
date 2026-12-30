@@ -27,7 +27,6 @@ import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
-import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Removal
 import erp.shared.kernel.Actor
@@ -56,7 +55,7 @@ class MaterialUse(private val stock: StockedMaterials, private val sheets: Compo
 @Service
 class CatalogService(
     private val items: CatalogRepository,
-    private val photos: ItemPhotoRepository,
+    private val photos: ItemPhotos,
     private val use: MaterialUse,
     private val sheets: SheetRepository,
     private val audit: OperationAudit,
@@ -93,7 +92,7 @@ class CatalogService(
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null, revision: Int? = null): Item {
         sheets.lockCatalog(group)
         val current = locked(group, existing, kind)
-        val content = content(kind, photo)
+        val content = photos.content(kind, photo)
         photos.repeated(group, current, input, photo, content)?.let { return it }
         CatalogRules.requireCurrent(current, revision)
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
@@ -107,12 +106,6 @@ class CatalogService(
     }
 
     private fun locked(group: GroupId, id: UUID?, kind: Kind): Item? = id?.let { items.lock(group, it, kind) ?: CatalogRules.missing(kind) }
-
-    /** A foto enviada, já conferida e decodificada; sem `dataUrl`, nenhuma. */
-    private fun content(kind: Kind, photo: ItemPhoto?): PhotoContent? = photo?.let {
-        CatalogRules.requirePhotoAllowed(kind)
-        it.dataUrl?.let(PhotoContent::decode)
-    }
 
     private fun write(group: GroupId, existing: UUID?, kind: Kind, item: ItemInput): UUID {
         if (existing != null) {
@@ -142,22 +135,8 @@ class CatalogService(
     fun photo(group: GroupId, item: UUID, kind: Kind): ItemPhoto = photoOrNull(group, item, kind) ?: notFound("Cadastro ausente")
 
     /** Foto de um material ou produto, restrita a [kind] quando informado; nula para outro cadastro. */
-    fun photoOrNull(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto? =
-        photos.find(group, item, kind)?.let { ItemPhoto(it.content?.dataUrl()) }
+    fun photoOrNull(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto? = photos.find(group, item, kind)
 }
-
-/** O cadastro gravado, quando a edição o repete: o reenvio depois de uma resposta perdida (ADR 0043). */
-private fun ItemPhotoRepository.repeated(
-    group: GroupId,
-    current: Item?,
-    input: ItemInput,
-    photo: ItemPhoto?,
-    content: PhotoContent?,
-): Item? = current?.takeIf { CatalogRules.unchanged(it, input) && keeps(group, it, photo, content) }
-
-/** Sem [photo], a gravada não muda; com ela, vale a comparação com o [content] já codificado de novo. */
-private fun ItemPhotoRepository.keeps(group: GroupId, item: Item, photo: ItemPhoto?, content: PhotoContent?) =
-    photo == null || CatalogRules.samePhoto(find(group, item.id, item.kind)?.content, content)
 
 data class PublishedVersion(val record: PublicationRecord<*>, val actor: Shown?)
 

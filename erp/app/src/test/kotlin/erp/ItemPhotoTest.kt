@@ -1,5 +1,6 @@
 package erp
 
+import erp.engineering.adapters.ImageIoPhotoCodec
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
@@ -78,12 +79,12 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
                 content = json.writeValueAsString(fields + extra + ("revision" to revision++))
             }
             // O servidor grava a imagem codificada de novo, não os bytes enviados.
-            val storedPng = PhotoContent.decode(png).dataUrl()
+            val storedPng = PhotoContent.decode(png, ImageIoPhotoCodec()).dataUrl()
             read(storedPng)
             update(mapOf("name" to "Placa renomeada")).andExpect { status { isOk() } }
             read(storedPng)
             update(mapOf("photo" to mapOf("dataUrl" to jpeg))).andExpect { status { isOk() } }
-            read(PhotoContent.decode(jpeg).dataUrl())
+            read(PhotoContent.decode(jpeg, ImageIoPhotoCodec()).dataUrl())
             val listed = mvc.get(base) { with(actor(2)) }.andReturn().response.contentAsString
             assertFalse(listed.contains("data:image"))
             mvc.get(stockPhoto) { with(actor(1)) }.andExpect { status { isForbidden() } }

@@ -1,13 +1,18 @@
 package erp.engineering.adapters
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import erp.engineering.domain.BundleLine
 import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.IntermediateProductSnapshot
 import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
 import erp.engineering.domain.LegacyCut
 import erp.engineering.domain.MaterialNames
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
+import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Sheet
 import erp.shared.kernel.RouteStep
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -23,7 +28,8 @@ import java.util.UUID
 /**
  * Lê a ficha da peça e a linha do produto, do banco ou do pedido: o corte a laser das fichas antigas, ou de uma aba aberta desde
  * antes, vira os campos do cliente ([LegacyCut], ADR 0023); a versão publicada do produto intermediário com o nome anterior dele
- * é lida igual ([withCurrentNames]). A escrita é a do tipo, já sem os campos antigos.
+ * é lida igual ([withCurrentNames]). A escrita é a do tipo, já sem os campos antigos; o que não vai escrito quando não há valor
+ * está nas formas do fim do arquivo ([ItemInputShape] e as seguintes), que valem só para o tipo de cada uma (ADR 0048).
  */
 @Configuration
 class SheetJson {
@@ -32,6 +38,10 @@ class SheetJson {
         .addDeserializer(PartSheet::class.java, PartSheetText)
         .addDeserializer(PieceLine::class.java, PieceLineText)
         .addDeserializer(IntermediateProductSnapshot::class.java, IntermediateProductText)
+        .setMixInAnnotation(ItemInput::class.java, ItemInputShape::class.java)
+        .setMixInAnnotation(Item::class.java, ItemShape::class.java)
+        .setMixInAnnotation(Sheet::class.java, SheetShape::class.java)
+        .setMixInAnnotation(PublicationSnapshot::class.java, PublicationShape::class.java)
 }
 
 /** Os parâmetros do bloco do laser, na ficha da peça ou na linha do produto. */
@@ -108,4 +118,24 @@ private object IntermediateProductText : ValueDeserializer<IntermediateProductSn
         val (item, sheet, materials) = ctxt.readTreeAsValue(body, IntermediateProductFields::class.java)
         return IntermediateProductSnapshot(item, sheet, materials)
     }
+}
+
+/** A marca de kit nula não vai escrita: as versões publicadas antes do kit continuam iguais. */
+private interface ItemInputShape {
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val isBundle: Boolean?
+}
+
+/** A cópia do cadastro numa ficha não tem revisão, e o corpo das versões não a leva (ADR 0043). */
+private interface ItemShape {
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val revision: Int?
+}
+
+/** Só a ficha do kit escreve os produtos dela (ADR 0028). */
+private interface SheetShape {
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<BundleLine>
+}
+
+/** Só a versão do kit escreve os cadastros dos produtos dela (ADR 0028). */
+private interface PublicationShape {
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundled: List<Item>
 }

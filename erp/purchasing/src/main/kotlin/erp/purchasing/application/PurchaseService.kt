@@ -175,8 +175,8 @@ class PurchaseService(
     /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
     fun showsPrices(scope: RecordScope) = scope.shows(Permission.PURCHASES_PRICES)
 
-    /** Membros que o histórico omite de cada compra: sem o campo de preços, o valor (`amount`) e o preço por unidade. */
-    fun hiddenMembers(scope: RecordScope): List<String> = if (showsPrices(scope)) emptyList() else listOf("amount", "unitPrice")
+    /** Os campos protegidos que o histórico omite de cada compra: o de preços, para quem não o vê. */
+    fun hiddenFields(scope: RecordScope): Set<Permission> = if (showsPrices(scope)) emptySet() else setOf(Permission.PURCHASES_PRICES)
 
     fun summary(
         plant: PlantId,
@@ -195,10 +195,14 @@ class PurchaseService(
         )
     }
 
-    /** O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada. */
+    /**
+     * O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada.
+     * Só matéria-prima se compra ([PurchaseOrder.requireRaw]), e a regra vale para todo caminho que registra compra.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun record(group: GroupId, plant: PlantId, order: PurchaseOrder, actor: Actor): Purchase {
         plants.lock(plant)
+        order.requireRaw(catalog.intermediateProducts(group))
         find(plant, order.id)?.let {
             order.requireSameAs(it)
             return it

@@ -212,6 +212,7 @@ bean|flyway|org.flywaydb.core.Flyway
 bean|fortnightBalances|erp.planning.application.FortnightBalances
 bean|fortnightCatalog|erp.planning.application.FortnightCatalog
 bean|fortnightQuery|erp.planning.application.FortnightQuery
+bean|imageIoPhotoCodec|erp.engineering.adapters.ImageIoPhotoCodec
 bean|intermediateProductSheetController|erp.engineering.adapters.web.IntermediateProductSheetController
 bean|intermediateProductSheetService|erp.engineering.application.IntermediateProductSheetService
 bean|intermediateReceipts|erp.production.application.IntermediateReceipts
@@ -220,6 +221,7 @@ bean|internalCostLedger|erp.costs.application.InternalCostLedger
 bean|internalCostService|erp.costs.application.InternalCostService
 bean|internalStockService|erp.stock.application.InternalStockService
 bean|itemCostService|erp.costs.application.ItemCostService
+bean|itemPhotos|erp.engineering.application.ItemPhotos
 bean|jdbcAccountNames|erp.access.adapters.persistence.JdbcAccountNames
 bean|jdbcAccountReader|erp.access.adapters.persistence.JdbcAccountReader
 bean|jdbcAccounts|erp.access.adapters.persistence.JdbcAccounts
@@ -383,6 +385,7 @@ bean|stageTimeController|erp.production.adapters.web.StageTimeController
 bean|stageTimes|erp.production.application.StageTimes
 bean|stockController|erp.stock.adapters.web.StockController
 bean|stockInventoryService|erp.stock.application.StockInventoryService
+bean|stockJson|erp.stock.adapters.web.StockJson
 bean|stockOrderNumbers|erp.production.application.StockOrderNumbers
 bean|stockPartBoxes|erp.production.application.StockPartBoxes
 bean|stockPartDemand|erp.production.application.StockPartDemand
@@ -804,14 +807,19 @@ class|erp.dashboard.domain.ShiftEventKind
 class|erp.dashboard.domain.ShiftPeriod
 class|erp.dashboard.domain.ShiftPeriod$Companion
 class|erp.engineering.adapters.CutFields
+class|erp.engineering.adapters.ImageIoPhotoCodec
 class|erp.engineering.adapters.IntermediateProductFields
 class|erp.engineering.adapters.IntermediateProductText
+class|erp.engineering.adapters.ItemInputShape
+class|erp.engineering.adapters.ItemShape
 class|erp.engineering.adapters.LineFields
 class|erp.engineering.adapters.PartFields
 class|erp.engineering.adapters.PartSheetText
 class|erp.engineering.adapters.PieceLineText
+class|erp.engineering.adapters.PublicationShape
 class|erp.engineering.adapters.SheetJson
 class|erp.engineering.adapters.SheetJsonKt
+class|erp.engineering.adapters.SheetShape
 class|erp.engineering.adapters.persistence.JdbcCatalogRepository
 class|erp.engineering.adapters.persistence.JdbcCompositionReads
 class|erp.engineering.adapters.persistence.JdbcIntermediateProductSheetRepository
@@ -880,6 +888,7 @@ class|erp.engineering.application.EngineeringServicesKt
 class|erp.engineering.application.IntermediateProductSheetRepository
 class|erp.engineering.application.IntermediateProductSheetService
 class|erp.engineering.application.ItemPhotoRepository
+class|erp.engineering.application.ItemPhotos
 class|erp.engineering.application.ItemSheetRepository
 class|erp.engineering.application.ItemSheetService
 class|erp.engineering.application.KitCompositions
@@ -943,6 +952,7 @@ class|erp.engineering.domain.PartSheetKt
 class|erp.engineering.domain.PartSnapshot
 class|erp.engineering.domain.PartSnapshot$Companion
 class|erp.engineering.domain.PartVersion
+class|erp.engineering.domain.PhotoCodec
 class|erp.engineering.domain.PhotoContent
 class|erp.engineering.domain.PhotoContent$Companion
 class|erp.engineering.domain.PieceLine
@@ -1568,11 +1578,13 @@ class|erp.stock.adapters.persistence.JdbcReservationsKt
 class|erp.stock.adapters.persistence.JdbcSeparations
 class|erp.stock.adapters.persistence.MaterialRowsKt
 class|erp.stock.adapters.web.IncomingStock
+class|erp.stock.adapters.web.PartEntryShape
 class|erp.stock.adapters.web.PartMoveInput
 class|erp.stock.adapters.web.PartStockController
 class|erp.stock.adapters.web.ProductStockController
 class|erp.stock.adapters.web.ReverseStock
 class|erp.stock.adapters.web.StockController
+class|erp.stock.adapters.web.StockJson
 class|erp.stock.api.AssemblyEffect
 class|erp.stock.api.AssemblyStock
 class|erp.stock.api.AssemblyStock$DefaultImpls

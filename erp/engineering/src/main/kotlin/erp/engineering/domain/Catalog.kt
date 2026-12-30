@@ -1,6 +1,5 @@
 package erp.engineering.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
@@ -48,7 +47,7 @@ data class ItemInput(
      * Produto marcado como kit (ADR 0028); nulo nos demais cadastros e, numa edição, mantém a marca gravada. Fora do corpo
      * quando nulo, para as versões publicadas antes do kit continuarem iguais.
      */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val isBundle: Boolean? = null,
+    val isBundle: Boolean? = null,
 )
 
 /**
@@ -59,7 +58,7 @@ data class Item(
     val id: UUID,
     val kind: Kind,
     val value: ItemInput,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val revision: Int? = null,
+    val revision: Int? = null,
 ) {
     /** Só cadastros ativos entram em fichas novas e em lançamentos novos. */
     fun usable(): Item = also { ensure(value.active) { "Cadastro inativo: ${value.code}" } }

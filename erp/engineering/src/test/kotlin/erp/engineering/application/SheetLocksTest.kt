@@ -44,7 +44,15 @@ class SheetLocksTest {
         } as T
 
     private val sheets = port<SheetRepository>()
-    private val catalog = CatalogService(port(), port(), MaterialUse(port(), port(), port()), sheets, port(), port(), port())
+    private val catalog = CatalogService(
+        port(),
+        ItemPhotos(port(), port()),
+        MaterialUse(port(), port(), port()),
+        sheets,
+        port(),
+        port(),
+        port(),
+    )
     private val service = SheetService(sheets, catalog, port(), SheetComposition(port()), port(), port(), port())
 
     @Test fun aNewDraftLocksTheCatalogBeforeReading() {
