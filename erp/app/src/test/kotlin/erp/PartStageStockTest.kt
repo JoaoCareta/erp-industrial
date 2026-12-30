@@ -246,7 +246,7 @@ class PartStageStockTest @Autowired constructor(
         move("opening", 10, "Pintura", key = key)
         assertEquals(listOf(10L, 0L, 10L), counts(stageLine(row(), "Pintura")))
         move("opening", 9, "Pintura", key = key, status = 409)
-        move("gain", 1, "Pintura", status = 409)
+        move("loss", 1, "Pintura", status = 409)
     }
 
     @Test fun stockKeeperRecordsPartMovements() {

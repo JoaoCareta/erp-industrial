@@ -18,13 +18,14 @@ object PartBalances {
     /**
      * Peças concluídas no roteiro ([completed]), mais os movimentos manuais ([manual]), menos o que as separações já
      * montaram ([used]); a reserva soma a manual, a das separações em aberto ([separating]) e as que as OS abertas guardam
-     * ([held]), estas até o que resta no estoque ([PartBalance.unbacked]). O que falta conta zero.
+     * ([held]), estas até o que a separação e a montagem deixaram no estoque ([PartBalance.unbacked]). As que o ajuste do estoque
+     * tirou ([PartBalance.writtenOff]) seguem reservadas, e as livres ficam negativas: são o que falta às OS. O que falta conta zero.
      */
     fun of(completed: Long?, manual: PartBalance?, used: Long?, separating: Long?, held: Long = 0): PartBalance {
         val moved = manual ?: PartBalance()
         val physical = (completed ?: 0) + moved.physical - (used ?: 0)
         val reserved = moved.reserved + (separating ?: 0)
-        val backed = minOf(held, maxOf(0, physical - reserved))
+        val backed = minOf(held, maxOf(0, physical + moved.writtenOff - reserved))
         return PartBalance(physical, reserved + backed, held - backed)
     }
 
@@ -168,7 +169,8 @@ data class PartDetail(
             staged: StagedStock,
             history: Page<PartEntry>,
         ): PartDetail {
-            val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved })
+            val ready = staged.totals.find { it.partId == part.id && it.stage == null }
+            val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved }, writtenOff = ready?.writtenOff ?: 0)
             val taken = orders?.separated ?: 0
             val used = (effect?.used ?: 0) + (orders?.assembled ?: 0) + taken
             val balance = PartBalances.of(orders?.completed, moved, used, (effect?.reserved ?: 0) - taken, orders?.held ?: 0)
@@ -177,7 +179,6 @@ data class PartDetail(
             val produced = (orders?.completed ?: 0) + excess.sumOf { it.physical }
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = used - assembly.sumOf { it.physical }
-            val ready = staged.totals.find { it.partId == part.id && it.stage == null }
             val offered = PartStages.offerable(null, balance.free, ready?.unreserved ?: 0)
             val shown = history.map { page ->
                 page.map { it.copy(unitCost = it.unitCost?.takeIf { staged.costs }, reversible = it.reversibleWith(ready)) }

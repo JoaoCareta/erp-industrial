@@ -94,9 +94,10 @@ fun interface AvailableMaterials {
 }
 
 /**
- * Saldo de kits acabados de um produto na fábrica; [opened] diz se o inventário inicial já foi registrado, mesmo com 0. O
- * produto separado para um kit de produtos ([bundleSeparated], ADR 0028) sai do disponível; o usado na conferência do kit
- * ([bundleUsed]) sai também do físico.
+ * Saldo de kits acabados de um produto na fábrica; [opened] diz se o saldo já foi contado, no inventário inicial, mesmo com 0, ou num
+ * ajuste. O produto separado para um kit de produtos ([bundleSeparated], ADR 0028) sai do disponível; o usado na conferência do kit
+ * ([bundleUsed]) sai também do físico. [adjusted] é a soma das diferenças que o administrador ajustou (ADR 0055), para mais ou para
+ * menos.
  */
 data class KitBalance(
     val opening: Long,
@@ -108,9 +109,12 @@ data class KitBalance(
     val opened: Boolean = false,
     val bundleSeparated: Long = 0,
     val bundleUsed: Long = 0,
+    val adjusted: Long = 0,
 ) {
-    val physical get() = opening + produced - sold + returned - bundleUsed
-    val available get() = (unreserved - disputed).coerceAtLeast(0)
+    val physical get() = opening + produced + adjusted - sold + returned - bundleUsed
+
+    /** A recontagem pendente para em zero; só o ajuste abaixo do reservado deixa o disponível negativo. */
+    val available get() = maxOf(unreserved - disputed, minOf(unreserved, 0L))
 
     /** O físico que nenhuma venda reservou nem um kit separou; a recontagem pendente se resolve contra ele. */
     val unreserved get() = physical - reserved - bundleSeparated
@@ -150,9 +154,6 @@ interface FinishedStock {
 
     /** Devolve falso quando a mesma requisição já tinha aberto o estoque com a mesma quantidade. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
-
-    /** Troca o inventário inicial já registrado; recusa se o disponível ficar negativo. Devolve o valor anterior. */
-    fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long
 }
 
 /**

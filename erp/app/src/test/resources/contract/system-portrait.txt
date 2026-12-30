@@ -150,7 +150,6 @@ route|PUT /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adap
 route|PUT /api/units/{plant}/purchases/prices/{materialId}|erp.purchasing.adapters.web.PurchaseController#price|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/purchases/{id}/reversal|erp.purchasing.adapters.web.PurchaseController#reverse|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/purchases/{id}|erp.purchasing.adapters.web.PurchaseController#record|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
-route|PUT /api/units/{plant}/sales/products/{product}/opening/correction|erp.sales.adapters.web.SalesController#correctOpening|auth=RequiresAction:sales.open+stock.write+admin.open|unit=sales
 route|PUT /api/units/{plant}/sales/products/{product}/opening/{id}|erp.sales.adapters.web.SalesController#open|auth=RequiresAction:sales.open+stock.write+admin.open|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/cancellation|erp.sales.adapters.web.SalesController#cancel|auth=RequiresAction:sales.open+sales.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}|erp.sales.adapters.web.SalesController#adjust|auth=RequiresAction:sales.open+sales.write|unit=sales
@@ -158,10 +157,13 @@ route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}|erp.sales.adapters.web.SalesController#reverseInspection|auth=RequiresAction:sales.open+stock.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{event}|erp.sales.adapters.web.SalesController#dispatch|auth=RequiresAction:sales.open+sales.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}|erp.sales.adapters.web.SalesController#sell|auth=RequiresAction:sales.open+sales.write|unit=sales
+route|PUT /api/units/{plant}/stock/materials/{materialId}/adjustments/{requestId}|erp.stock.adapters.web.StockAdjustmentController#material|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|erp.stock.adapters.web.StockController#open|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
+route|PUT /api/units/{plant}/stock/parts/{partId}/adjustments/{key}|erp.stock.adapters.web.StockAdjustmentController#part|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
 route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adapters.web.PartStockController#move|auth=RequiresAction:stock.open+stock.write|unit=stock
+route|PUT /api/units/{plant}/stock/products/{productId}/adjustments/{key}|erp.stock.adapters.web.StockAdjustmentController#product|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
 route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#updateSector|auth=Authorizer|unit=administration
@@ -207,6 +209,7 @@ bean|executionController|erp.production.adapters.web.ExecutionController
 bean|executionService|erp.production.application.ExecutionService
 bean|factoryChanges|erp.dashboard.adapters.web.FactoryChanges
 bean|filterChain|org.springframework.security.web.SecurityFilterChain
+bean|finishedAdjustmentService|erp.stock.application.FinishedAdjustmentService
 bean|finishedStockService|erp.stock.application.FinishedStockService
 bean|flyway|org.flywaydb.core.Flyway
 bean|fortnightBalances|erp.planning.application.FortnightBalances
@@ -233,6 +236,7 @@ bean|jdbcCompositionReads|erp.engineering.adapters.persistence.JdbcCompositionRe
 bean|jdbcDashboard|erp.dashboard.adapters.persistence.JdbcDashboard
 bean|jdbcExternalLots|erp.outsourcing.adapters.persistence.JdbcExternalLots
 bean|jdbcFinishedAccounts|erp.stock.adapters.persistence.JdbcFinishedAccounts
+bean|jdbcFinishedAdjustments|erp.stock.adapters.persistence.JdbcFinishedAdjustments
 bean|jdbcIntermediateProductSheetRepository|erp.engineering.adapters.persistence.JdbcIntermediateProductSheetRepository
 bean|jdbcInternalCosts|erp.costs.adapters.persistence.JdbcInternalCosts
 bean|jdbcInternalLots|erp.stock.adapters.persistence.JdbcInternalLots
@@ -330,6 +334,7 @@ bean|plantLocks|erp.access.application.PlantLocks
 bean|platformSchemaModule|erp.shared.adapters.persistence.SchemaModule
 bean|platformSchema|erp.access.adapters.persistence.PlatformSchema
 bean|productStockController|erp.stock.adapters.web.ProductStockController
+bean|productStockQuery|erp.stock.application.ProductStockQuery
 bean|productionJson|erp.production.adapters.web.ProductionJson
 bean|productionOrderController|erp.production.adapters.web.ProductionOrderController
 bean|productionStageRates|erp.costs.application.ProductionStageRates
@@ -389,6 +394,7 @@ bean|stageStartService|erp.production.application.StageStartService
 bean|stageStartVisibility|erp.production.application.StageStartVisibility
 bean|stageTimeController|erp.production.adapters.web.StageTimeController
 bean|stageTimes|erp.production.application.StageTimes
+bean|stockAdjustmentController|erp.stock.adapters.web.StockAdjustmentController
 bean|stockController|erp.stock.adapters.web.StockController
 bean|stockCounting|erp.stock.application.StockCounting
 bean|stockInventoryService|erp.stock.application.StockInventoryService
@@ -493,7 +499,6 @@ event|erp.productivity.application.MaintenanceReversed
 event|erp.purchasing.application.MaterialPriceChanged
 event|erp.purchasing.application.PurchaseRecorded
 event|erp.purchasing.application.PurchaseReversed
-event|erp.sales.application.KitStockCorrected
 event|erp.sales.application.KitStockOpened
 event|erp.sales.application.SaleAdjusted
 event|erp.sales.application.SaleCancelled
@@ -501,6 +506,7 @@ event|erp.sales.application.SaleConfirmed
 event|erp.sales.application.SaleDispatched
 event|erp.sales.application.SaleInspectionReversed
 event|erp.sales.application.SaleReturned
+event|erp.stock.application.FinishedAdjusted
 event|erp.stock.application.MaterialPosted
 event|erp.stock.application.PartMoved
 event|erp.stock.application.StockPartsAllocated
@@ -532,6 +538,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__sto
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__erp_bound_history_reads.sql|-737369781
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|10|V10__stock_store_lot_remainder.sql|-2146387244
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|11|V11__erp_bound_period_reads.sql|-1548651724
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|12|V12__stock_record_adjustments.sql|-1615078837
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|792962034
 property|server.forward-headers-strategy=native
@@ -1486,12 +1493,10 @@ class|erp.sales.adapters.web.CancellationInput
 class|erp.sales.adapters.web.DispatchInput
 class|erp.sales.adapters.web.InspectionInput
 class|erp.sales.adapters.web.InspectionReversalInput
-class|erp.sales.adapters.web.OpeningCorrectionInput
 class|erp.sales.adapters.web.OpeningInput
 class|erp.sales.adapters.web.SaleInput
 class|erp.sales.adapters.web.SalesController
 class|erp.sales.adapters.web.SalesControllerKt
-class|erp.sales.application.KitStockCorrected
 class|erp.sales.application.KitStockOpened
 class|erp.sales.application.ProductBalance
 class|erp.sales.application.ProductChannelTerms
@@ -1625,6 +1630,7 @@ class|erp.shared.web.WebKt
 class|erp.stock.adapters.persistence.JdbcBundleAccounts
 class|erp.stock.adapters.persistence.JdbcFinishedAccounts
 class|erp.stock.adapters.persistence.JdbcFinishedAccountsKt
+class|erp.stock.adapters.persistence.JdbcFinishedAdjustments
 class|erp.stock.adapters.persistence.JdbcInternalLots
 class|erp.stock.adapters.persistence.JdbcMaterialAccounts
 class|erp.stock.adapters.persistence.JdbcMaterialWindows
@@ -1637,11 +1643,16 @@ class|erp.stock.adapters.persistence.JdbcReservationsKt
 class|erp.stock.adapters.persistence.JdbcSeparations
 class|erp.stock.adapters.persistence.MaterialRowsKt
 class|erp.stock.adapters.web.IncomingStock
+class|erp.stock.adapters.web.MaterialAdjustmentInput
+class|erp.stock.adapters.web.PartAdjustmentInput
 class|erp.stock.adapters.web.PartEntryShape
 class|erp.stock.adapters.web.PartMoveInput
 class|erp.stock.adapters.web.PartStockController
+class|erp.stock.adapters.web.ProductAdjustmentInput
 class|erp.stock.adapters.web.ProductStockController
 class|erp.stock.adapters.web.ReverseStock
+class|erp.stock.adapters.web.StockAdjustmentController
+class|erp.stock.adapters.web.StockAdjustmentControllerKt
 class|erp.stock.adapters.web.StockController
 class|erp.stock.adapters.web.StockJson
 class|erp.stock.api.AssemblyStock
@@ -1699,6 +1710,9 @@ class|erp.stock.application.AssemblyStockService$move$3
 class|erp.stock.application.AssemblyStockService$move$4
 class|erp.stock.application.BundleAccounts
 class|erp.stock.application.FinishedAccounts
+class|erp.stock.application.FinishedAdjusted
+class|erp.stock.application.FinishedAdjustmentService
+class|erp.stock.application.FinishedAdjustments
 class|erp.stock.application.FinishedStockService
 class|erp.stock.application.InternalLots
 class|erp.stock.application.InternalLots$DefaultImpls
@@ -1731,6 +1745,7 @@ class|erp.stock.application.PartStockService
 class|erp.stock.application.PartsToOffer
 class|erp.stock.application.PieceMovements
 class|erp.stock.application.PieceMovements$DefaultImpls
+class|erp.stock.application.ProductStockQuery
 class|erp.stock.application.ReportConsumption
 class|erp.stock.application.ReservationService
 class|erp.stock.application.ReservationService$Draw
@@ -1749,12 +1764,15 @@ class|erp.stock.application.UsedIn
 class|erp.stock.domain.Allocation
 class|erp.stock.domain.AllocationKt
 class|erp.stock.domain.AssemblyEffect
+class|erp.stock.domain.AuditedPosting
 class|erp.stock.domain.Balance
 class|erp.stock.domain.BundleComponent
 class|erp.stock.domain.BundleShift
 class|erp.stock.domain.Bundles
 class|erp.stock.domain.ConsumptionDraw
 class|erp.stock.domain.ConsumptionDraw$Companion
+class|erp.stock.domain.FinishedAdjustment
+class|erp.stock.domain.FinishedAdjustmentEntry
 class|erp.stock.domain.FinishedDebit
 class|erp.stock.domain.FinishedOpening
 class|erp.stock.domain.Holding
@@ -1767,6 +1785,7 @@ class|erp.stock.domain.MaterialTotals
 class|erp.stock.domain.MaterialTotals$Companion
 class|erp.stock.domain.Movement
 class|erp.stock.domain.MovementKind
+class|erp.stock.domain.PartAdjustment
 class|erp.stock.domain.PartBalances
 class|erp.stock.domain.PartCost
 class|erp.stock.domain.PartDetail
@@ -1796,6 +1815,7 @@ class|erp.stock.domain.PartsKt$partRows$$inlined$thenBy$1
 class|erp.stock.domain.PartsKt$partSheets$$inlined$compareBy$1
 class|erp.stock.domain.PartsKt$partSheets$$inlined$thenBy$1
 class|erp.stock.domain.Posting
+class|erp.stock.domain.Posting$Adjustment
 class|erp.stock.domain.Posting$DefaultImpls
 class|erp.stock.domain.Posting$Incoming
 class|erp.stock.domain.Posting$Reversal
@@ -1812,11 +1832,14 @@ class|erp.stock.domain.ShortageCover
 class|erp.stock.domain.StagedStock
 class|erp.stock.domain.StagedStock$rows$$inlined$compareBy$1
 class|erp.stock.domain.StockAccount
+class|erp.stock.domain.StockTarget
+class|erp.stock.domain.StockTargetKt
 class|erp.stock.domain.StockValue
 resource|application.properties|5a3761415d8ff1967609c4198eac0f6148057d5d48d93ef21f537031ea35dd3a
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
 resource|db/erp/V10__stock_store_lot_remainder.sql|75e3155db164155661a64a91144c2fb62925e989497bb02978869582cfc35140
 resource|db/erp/V11__erp_bound_period_reads.sql|3fcea984d85f7e62ab16bb8d3130922bd417f14214cea73485a32cee24b23a7f
+resource|db/erp/V12__stock_record_adjustments.sql|013ac268da48360b5fd017ba0e1392ef16827fe41f257be5fe61bcb1f9a8d3b1
 resource|db/erp/V1__erp_baseline_tables.sql|f377a34af6a29b36de600c4194545daf678f6fbdc736f44e602bd2be371549af
 resource|db/erp/V2__erp_baseline_views.sql|23879f08cbd1d5db259e9ccb07bc2a9e82a24c0dcd763858c59d3a03c0e0cb19
 resource|db/erp/V3__erp_baseline_triggers.sql|d55f96fe8420aea6575568c5def22fd6add50434a56c9d7c655e2e5d9156527c

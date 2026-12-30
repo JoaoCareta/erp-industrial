@@ -97,7 +97,7 @@ object PartStages {
      */
     fun requireStage(move: PartMove, names: List<String>) = ensureNoConflict(
         move.stage == null || move.kind == PartMoveKind.REVERSAL || move.stage in names,
-    ) { "Etapa ausente no roteiro da peça" }
+    ) { ABSENT_STAGE }
 
     /** As peças que o estorno de um apontamento tira do estoque: as concluídas e a do excedente. */
     fun reversed(completed: Map<UUID, Long>, excess: StockedParts?): Set<UUID> = completed.keys + listOfNotNull(excess?.partId)
@@ -150,7 +150,8 @@ object PartStages {
 
 /**
  * Soma dos movimentos de uma peça·etapa ([stage] nulo é a pronta); [allocated], as peças da reserva automática menos as que a
- * sobra das OS encerradas devolveu à oferta ([PartMoveKind.given]); [opened], se o inventário inicial já foi registrado.
+ * sobra das OS encerradas devolveu à oferta ([PartMoveKind.given]); [opened], se o inventário inicial já foi registrado;
+ * [writtenOff], as que os ajustes do estoque tiraram ([PartMoveKind.ADJUST]).
  */
 data class PartStageTotal(
     val partId: UUID,
@@ -159,6 +160,7 @@ data class PartStageTotal(
     val reserved: Long,
     val allocated: Long,
     val opened: Boolean = false,
+    val writtenOff: Long = 0,
 ) {
     /** O que os movimentos trouxeram menos as reservas manuais e as automáticas. */
     val unreserved: Long get() = physical - reserved - allocated

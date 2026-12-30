@@ -142,6 +142,27 @@ class PartStockRulesTest {
     }
 
     /**
+     * ADR 0055: das 30 que a OS guarda, o ajuste tirou 10. As 30 seguem reservadas, no saldo e no detalhe, e as livres ficam em -10.
+     * As que a separação já tinha levado continuam fora da reserva, e um ajuste desfeito por outro não deixa falta.
+     */
+    @Test fun partsWrittenOffByAnAdjustmentStayReservedForTheOrders() {
+        val short = PartBalances.of(completed = 30, manual = PartBalance(-10, writtenOff = 10), used = null, separating = null, held = 30)
+        assertEquals(PartBalance(20, 30), short)
+        assertEquals(-10, short.free)
+        val separated = PartBalances.of(completed = 8, manual = PartBalance(-1, writtenOff = 1), used = 0, separating = 6, held = 8)
+        assertEquals(PartBalance(7, 8, unbacked = 6), separated)
+        assertEquals(PartBalance(30, 30), PartBalances.of(30, PartBalance(0, writtenOff = 10), null, null, held = 30))
+        val held = OrderParts(completed = 30, holders = listOf(PartHolder(UUID(0, 12), 12, 30)))
+        val ready = PartStageTotal(part, null, -10, 0, 0, writtenOff = 10)
+        val staged = StagedStock(listOf(ready, ready.copy(partId = id(), writtenOff = 99)), emptyMap(), costs = false)
+        val manual = listOf(PartMoveTotal(PartMoveKind.ADJUST, null, -10, 0))
+        val sheets = PartSheets(emptyMap(), emptyMap())
+        val shown = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), held, manual, null, sheets, staged, Page(emptyList(), null))
+        assertEquals(listOf(20L, 30L, -10L, 0L), listOf(shown.physical, shown.reserved, shown.free, shown.offered))
+        assertEquals(listOf(30L), shown.holders.map { it.quantity })
+    }
+
+    /**
      * A2-26 (dia na fábrica): as que as OS abertas guardam ficam reservadas, no saldo e no detalhe; o detalhe diz quantas
      * livres a reserva automática oferece: as que os movimentos de pronta trouxeram menos as da reserva manual e as já dadas, nunca as do lote de uma
      * OS, e nunca menos de zero.
@@ -397,8 +418,13 @@ class PartStockRulesTest {
         assertEquals("A OS escolhida não guarda peças destas: confira o saldo e escolha de novo", refusal(from(UUID(0, 14), 1)))
         assertEquals(0, ledger.fromOrder(from(order, 9).copy(kind = PartMoveKind.LEFTOVER), holders))
         val loss = from(order, 8)
-        assertEquals(-8, ledger.move(loss, balance.released(8)).first.physical)
+        assertEquals(-8, ledger.move(loss, balance, fromOrder = 8).first.physical)
         assertEquals(0, ledgerOf(listOf(event(loss, -8, 0))).fromOrder(loss, emptyList()))
+        // Com as livres negativas (ADR 0055), a perda da OS vale até o que há no estoque: ela não tira das livres.
+        val counted = PartBalance(5, 8, holders = mapOf(12L to 8L))
+        assertEquals(-5, ledger.move(from(order, 5), counted, fromOrder = 5).first.physical)
+        val beyond = conflict { ledger.move(from(order, 6), counted, fromOrder = 6) }
+        assertEquals("Estoque insuficiente: 5 em estoque, 6 pedidas", beyond.message)
         val short = conflict { ledger.move(from(null, 3), balance) }
         val free = "Saldo livre insuficiente: 2 livres, 3 pedidas"
         assertEquals("$free. 8 guardadas (OS-0012): se a peça era de uma OS, escolha a OS de onde ela saiu", short.message)

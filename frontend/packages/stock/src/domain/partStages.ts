@@ -28,6 +28,20 @@ export function freeAt(
   return part.stages.find((row) => row.stage === stage)?.free ?? 0;
 }
 
+/** O físico da peça na etapa, que o ajuste do estoque confere; a etapa sem saldo tem zero. */
+export function physicalAt(
+  part: { physical: number; stages: { stage: string; physical: number }[] },
+  stage: string | null,
+): number {
+  if (stage === null) return part.physical;
+  return part.stages.find((row) => row.stage === stage)?.physical ?? 0;
+}
+
+/** As etapas que se contam: as dos roteiros vigentes e as que saíram deles com peças paradas. */
+export const countedStages = (part: { stageNames: string[]; stages: { stage: string }[] }): string[] => [
+  ...new Set([...part.stageNames, ...part.stages.map((row) => row.stage)]),
+];
+
 /**
  * Por que parte das livres não vai para as OS: a reserva automática só oferece as que vieram de lançamentos,
  * excedentes e sobras de OS encerradas e ainda não foram dadas a uma OS (ADR 0017). As concluídas

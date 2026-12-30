@@ -14,6 +14,7 @@ import erp.stock.application.InventoryMaterial
 import erp.stock.application.InventoryProduct
 import erp.stock.application.ListedProduct
 import erp.stock.application.MaterialLedgerService
+import erp.stock.application.ProductStockQuery
 import erp.stock.application.StockCounting
 import erp.stock.application.StockInventoryService
 import erp.stock.domain.Balance
@@ -110,17 +111,21 @@ class StockController(
 @RestController
 @RequestMapping("/api/units/{plant}/stock")
 @UnitRoutes(UnitModule.STOCK)
-class ProductStockController(private val inventory: StockInventoryService) {
+class ProductStockController(
+    private val stock: ProductStockQuery,
+    private val inventory: StockInventoryService,
+    private val authorizer: Authorizer,
+) {
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Permission.STOCK_OPEN)
-    fun products(access: PlantAccess): List<ListedProduct> = inventory.products(access.group, access.plant)
+    fun products(access: PlantAccess): List<ListedProduct> = stock.products(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/products/{productId}")
     @RequiresAction(Permission.STOCK_OPEN)
-    fun balance(access: PlantAccess, @PathVariable productId: UUID): InventoryProduct =
-        inventory.productBalance(access.group, access.plant, productId)
+    fun balance(access: PlantAccess, @PathVariable productId: UUID, @RequestParam(required = false) after: String?): InventoryProduct =
+        stock.balance(authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant), access.plant, productId, after)
 
     /** Foto de material ou produto para quem lê o estoque, mesmo sem acesso à Engenharia. */
     @ScopedProjection

@@ -51,7 +51,6 @@ private val SILENT = mapOf(
     "ConversionService.convert" to DRAFT,
     "DenialAudit.record" to "a negativa fica na auditoria, e nada da fábrica mudou",
     "PartOfferService.offer" to "a oferta sai da fila sem OS à espera da peça; com OS, ela publica (ExcessStockFlowTest confere)",
-    "SalesService.correctOpening" to "corrigir para o mesmo valor não muda o saldo; com outro, ela publica (EntryIntegrityTest confere)",
 )
 
 private class UseCase(val start: Long) {

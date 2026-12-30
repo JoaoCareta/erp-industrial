@@ -13,9 +13,10 @@ import { partCells, pieces } from "../domain/balances";
 import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
 import { canMovePart, canReverse, moveTitle } from "../domain/partMovements";
-import { offeredText, stockStageLabel } from "../domain/partStages";
+import { countedStages, offeredText, physicalAt, stockStageLabel } from "../domain/partStages";
 import { PartMovementForm } from "./PartMovementForm";
 import { ReversePart } from "./ReversePart";
+import { StockAdjustment } from "./StockAdjustment";
 import { StockSummary } from "./StockSummary";
 import { useOpenedHeading } from "./useOpenedHeading";
 
@@ -89,7 +90,8 @@ function PartHistory({
             "—"
           ),
           moveTitle(entry) + (entry.stage ? " · " + stockStageLabel(entry.stage) : ""),
-          displayInteger(entry.quantity),
+          // O ajuste sai com o sinal: a quantidade sozinha não diz se entrou ou saiu.
+          displayInteger(entry.kind === "adjust" ? entry.physical : entry.quantity),
           entry.reason,
           entry.actorName ?? "—",
           ...(acts ? [undoes(entry) ? <ReversePart key="act" entry={entry} {...reversal} /> : null] : []),
@@ -127,6 +129,13 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
           { label: "Inventário e ajustes", text: pieces(part.adjusted) },
           { label: "Usadas na montagem", text: pieces(part.assembled) },
         ]}
+      />
+      <StockAdjustment
+        path={stockPaths.part(partId)}
+        unit="peças"
+        physical={(stage) => physicalAt(part, stage)}
+        stages={countedStages(part)}
+        done={done}
       />
       <PartPlaces part={part} />
       {canMove && <PartMovementForm partId={partId} part={part} done={done} />}

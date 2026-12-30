@@ -51,7 +51,7 @@ export function recountPreview(
     " " +
     pluralOf(Math.abs(delta), "unidade", "unidades") +
     ". " +
-    (projected < 0 ? lacking(-projected) + " para conciliar." : "Saldo projetado: " + projected + ".")
+    (delta < 0 && projected < 0 ? lacking(-projected) + " para conciliar." : "Saldo projetado: " + projected + ".")
   );
 }
 

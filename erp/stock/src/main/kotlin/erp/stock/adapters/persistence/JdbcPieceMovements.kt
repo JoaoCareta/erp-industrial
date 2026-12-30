@@ -31,6 +31,9 @@ import java.util.UUID
 @Repository
 class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) : PieceMovements {
     private companion object {
+        /** As que os ajustes tiraram: a quantidade soma as diferenças sem o sinal, e o físico, com ele. */
+        const val WRITTEN_OFF = "sum(case when kind=:adjust then quantity-physical else 0 end) div 2 written_off"
+
         /** SQL fixo: a peça e o cursor entram só como parâmetros; com quem lançou e o tipo do movimento que o estorno desfaz. */
         const val PAGE = """select m.*,exists(select 1 from piece_movement r where r.plant_id=m.plant_id and r.origin=m.id) reversed,
             (select o.kind from piece_movement o where o.plant_id=m.plant_id and o.id=m.origin) origin_kind
@@ -104,18 +107,21 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) })
 
     override fun totals(plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> = named.query(
-        """select part_id,sum(physical) physical,sum(reserved) reserved from piece_movement_total
+        """select part_id,sum(physical) physical,sum(reserved) reserved,$WRITTEN_OFF from piece_movement_total
             where plant_id=:plant and (:allParts or part_id in (:parts)) and stage='' group by part_id""",
-        partArgs(plant, parts),
-    ) { row, _ -> row.getObject("part_id", UUID::class.java) to PartBalance(row.getLong("physical"), row.getLong("reserved")) }.toMap()
+        partArgs(plant, parts) + ("adjust" to PartMoveKind.ADJUST.key),
+    ) { row, _ ->
+        row.getObject("part_id", UUID::class.java) to
+            PartBalance(row.getLong("physical"), row.getLong("reserved"), writtenOff = row.getLong("written_off"))
+    }.toMap()
 
     override fun stages(plant: PlantId, parts: Set<UUID>?): List<PartStageTotal> = named.query(
         """select t.part_id,nullif(t.stage,'') stage,sum(t.physical) physical,sum(t.reserved) reserved,
             sum(case t.kind when :allocate then t.quantity when :leftover then -t.quantity else 0 end) allocated,
-            max(t.kind=:opening) opened
+            max(t.kind=:opening) opened,$WRITTEN_OFF
             from piece_movement_total t where t.plant_id=:plant and (:allParts or t.part_id in (:parts)) group by t.part_id,t.stage""",
         partArgs(plant, parts) + ("allocate" to PartMoveKind.ALLOCATE.key) + ("leftover" to PartMoveKind.LEFTOVER.key) +
-            ("opening" to PartMoveKind.OPENING.key),
+            ("opening" to PartMoveKind.OPENING.key) + ("adjust" to PartMoveKind.ADJUST.key),
     ) { row, _ ->
         PartStageTotal(
             row.getObject("part_id", UUID::class.java),
@@ -124,6 +130,7 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
             row.getLong("reserved"),
             row.getLong("allocated"),
             row.getBoolean("opened"),
+            row.getLong("written_off"),
         )
     }
 

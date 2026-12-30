@@ -82,6 +82,7 @@ const painted = {
   category: "intermediateProduct",
   usedIn: [chalet, ...parents.map(({ id, code, name }) => ({ id, code, name, kind: "product" }))],
 };
+const adjustments = { items: [], next: null };
 const photo = "data:image/png;base64,iVBORw0KGgo=";
 
 test("atalho para produto intermediário abre a aba correta, sua foto, um saldo e onde ele é usado", async () => {
@@ -93,7 +94,7 @@ test("atalho para produto intermediário abre a aba correta, sua foto, um saldo 
     if (path === "stock/products") return parents;
     if (path === "stock/items/quadro/photo") return { dataUrl: null };
     if (path === "stock/products/quadro")
-      return { physical: 18, reserved: 1, disputed: 2, available: 15, intermediateProducts: [painted] };
+      return { physical: 18, reserved: 1, disputed: 2, available: 15, intermediateProducts: [painted], adjustments };
     if (path === "stock/materials/mdf") return empty;
     if (path === "stock/items/mdf/photo") return { dataUrl: null };
     throw Error(path);
@@ -146,6 +147,7 @@ test("o produto do kit mostra os separados para kit e os usados em kits", async 
         bundleSeparated: 20,
         bundleUsed: 1,
         intermediateProducts: [],
+        adjustments,
       };
     if (path === "stock/items/quadro/photo") return { dataUrl: null };
     return [];
@@ -198,7 +200,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
     if (path === "stock/products") return parents;
     if (path === "stock/products/quadro") {
       if (++balanceReads === 1) throw Error("Saldo indisponível");
-      return { physical: 4, reserved: 0, available: 4, disputed: 0, intermediateProducts: [] };
+      return { physical: 4, reserved: 0, available: 4, disputed: 0, intermediateProducts: [], adjustments };
     }
     if (++photos === 1) throw Error("Foto indisponível");
     return { dataUrl: photo };
@@ -1190,9 +1192,12 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
 test("inventário inicial por etapa envia etapa e custo", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write", "admin.open"]);
-  expect(optionsOf("Etapa")).toEqual(["Selecione", "Pronta", "Corte", "Pintura"]);
-  enter("Etapa", "corte");
-  expect(optionsOf("Operação")).toEqual(["Selecione", "Inventário inicial", "Perda confirmada", "Ajuste para mais"]);
+  // O ajuste do estoque, na mesma tela, tem a própria escolha da etapa.
+  const movement = within(screen.getByRole("group", { name: "Lançar movimento" }));
+  const stage = movement.getByLabelText<HTMLSelectElement>("Etapa");
+  expect(Array.from(stage.options, (option) => option.text)).toEqual(["Selecione", "Pronta", "Corte", "Pintura"]);
+  fireEvent.change(stage, { target: { value: "corte" } });
+  expect(optionsOf("Operação")).toEqual(["Selecione", "Inventário inicial", "Perda confirmada"]);
   enter("Operação", "loss");
   expect(screen.getByText("De: Livre (10) → Para: Baixa por perda")).toBeTruthy();
   expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
@@ -1572,7 +1577,7 @@ function productsApi(first: object, sent: { path: string; body: unknown }[]) {
       return undefined;
     }
     if (path === "stock/products") return [product];
-    if (path === "stock/products/quadro") return { ...product, intermediateProducts: [] };
+    if (path === "stock/products/quadro") return { ...product, intermediateProducts: [], adjustments };
     return path.endsWith("/photo") ? { dataUrl: null } : [];
   });
 }
@@ -1599,25 +1604,6 @@ test("o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo 
   await settled();
 });
 
-test("o administrador corrige o inventário inicial do produto, com motivo e sem ficar abaixo do já vendido", async () => {
-  const sold = { opened: true, opening: 20, physical: 20, reserved: 12, available: 8 };
-  const sent = await openProduct(sold, ["stock.read", "admin.open"]);
-  fireEvent.click(screen.getByText("Corrigir inventário inicial"));
-  enter("Saldo inicial correto (unidades)", "10");
-  enter("Motivo da correção", "Contagem errada");
-  await act(async () => click("Corrigir inventário"));
-  expect(
-    screen.getByText(/As vendas já comprometem 12 unidades: o saldo inicial correto é de no mínimo 12\./),
-  ).toBeTruthy();
-  expect(sent).toEqual([]);
-  enter("Saldo inicial correto (unidades)", "15");
-  await act(async () => click("Corrigir inventário"));
-  expect(sent).toEqual([
-    { path: "sales/products/quadro/opening/correction", body: { quantity: 15, reason: "Contagem errada" } },
-  ]);
-  await settled();
-});
-
 test("quem lança no estoque sem ser administrador vê o produto sem inventário inicial e não o lança", async () => {
   await openProduct({ opened: false }, ["stock.read", "stock.write"]);
   expect(balances()[0]).toBe("Físico Sem inventário inicial");
@@ -1625,9 +1611,9 @@ test("quem lança no estoque sem ser administrador vê o produto sem inventário
   await settled();
 });
 
-test("quem só consulta o estoque não lança nem corrige o inventário inicial do produto", async () => {
+test("quem só consulta o estoque não lança o inventário inicial nem ajusta o estoque do produto", async () => {
   await openProduct({ opened: false }, ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Registrar inventário inicial" })).toBeNull();
-  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
+  expect(screen.queryByRole("region", { name: "Ajuste do estoque" })).toBeNull();
   await settled();
 });

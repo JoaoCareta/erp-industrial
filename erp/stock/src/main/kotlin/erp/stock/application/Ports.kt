@@ -17,6 +17,8 @@ import erp.stock.api.planning.PartBalance
 import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleComponent
 import erp.stock.domain.ConsumptionDraw
+import erp.stock.domain.FinishedAdjustment
+import erp.stock.domain.FinishedAdjustmentEntry
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
 import erp.stock.domain.MaterialTotals
@@ -225,9 +227,19 @@ interface FinishedAccounts {
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 
     fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int): Boolean
+}
 
-    /** Falso quando o inventário inicial ainda não foi registrado. */
-    fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Boolean
+/**
+ * Os ajustes de produto acabado (ADR 0055), que só aceitam inclusão; o gatilho da tabela soma a diferença na conta, que quem grava já
+ * travou.
+ */
+interface FinishedAdjustments {
+    fun find(plant: PlantId, id: UUID): FinishedAdjustment?
+
+    fun insert(plant: PlantId, adjustment: FinishedAdjustment, actor: Actor)
+
+    /** Os ajustes do produto, do mais recente para o mais antigo, a partir do [cursor]. */
+    fun page(plant: PlantId, product: UUID, cursor: String?): Page<FinishedAdjustmentEntry>
 }
 
 /** O que as separações de kit de produtos seguram e usam dos produtos acabados (ADR 0028); falso, nada é gravado. */

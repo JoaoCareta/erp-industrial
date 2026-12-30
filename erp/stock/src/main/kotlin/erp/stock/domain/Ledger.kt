@@ -42,14 +42,15 @@ data class Holding(val number: Long?, val quantity: Quantity)
 /** Lançamento pedido por uma pessoa. A chave da requisição torna a repetição idempotente. */
 sealed interface Posting {
     val request: UUID
+    val kind: MovementKind
 
     /** As chaves cujos lançamentos o livro-razão consulta: a do pedido e, no estorno, a do movimento de origem. */
     fun keys(): Set<UUID>
 
-    /** O movimento estornado que o Estoque registra no histórico de acessos; nulo fora do estorno auditado. */
-    fun auditedSource(): UUID? = null
+    /** O que o Estoque registra no histórico de acessos por este lançamento; nulo na entrada e no estorno que outro registra. */
+    fun audited(account: StockAccount, delta: Quantity): AuditedPosting? = null
 
-    data class Incoming(override val request: UUID, val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
+    data class Incoming(override val request: UUID, override val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
         init {
             require(kind == MovementKind.OPENING || kind == MovementKind.RECEIPT)
         }
@@ -62,16 +63,38 @@ sealed interface Posting {
      * estornada sai numa linha só), e o Estoque não registra o do movimento.
      */
     data class Reversal(override val request: UUID, val source: UUID, val audited: Boolean = true) : Posting {
+        override val kind get() = MovementKind.REVERSAL
+
         override fun keys() = setOf(request, source)
 
-        override fun auditedSource() = source.takeIf { audited }
+        /** O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade com a unidade, não o id do movimento. */
+        override fun audited(account: StockAccount, delta: Quantity) = if (audited) {
+            AuditedPosting(source, "Estorno do movimento de ${account.name}: ${delta.value.toPlainString()} ${account.unitCode}")
+        } else {
+            null
+        }
+    }
+
+    /** O ajuste do administrador (ADR 0055): entra ou sai a diferença até o contado, na unidade da conta. */
+    data class Adjustment(override val request: UUID, val to: StockTarget<Quantity>, val unit: UUID) : Posting {
+        override val kind get() = MovementKind.ADJUSTMENT
+
+        override fun keys() = setOf(request)
+
+        override fun audited(account: StockAccount, delta: Quantity) = account.unitCode.let {
+            AuditedPosting(request, "${account.name}: de ${to.current} $it para ${to.target} $it")
+        }
     }
 }
+
+/** A linha do histórico de acessos de um lançamento: o movimento [subject] a que ela se refere e o que dizer. */
+data class AuditedPosting(val subject: UUID, val detail: String)
 
 /**
  * Livro-razão de um material na fábrica. Garante: estorno único, somente de abertura ou entrada, sem deixar o disponível
  * negativo e sem atingir unidades internas já vinculadas; unidade igual à da conta e abertura só em extrato vazio. A entrada
- * é aceita mesmo com o físico negativo pela baixa do apontamento (Economia).
+ * é aceita mesmo com o físico negativo pela baixa do apontamento (Economia). O ajuste do administrador só confere a unidade e
+ * se o físico ainda é o que a pessoa viu: pode deixar o disponível negativo (ADR 0055).
  *
  * O extrato não vem inteiro, porque cresce com o tempo: [keyed] traz só os lançamentos das [Posting.keys] (a repetição, a
  * origem do estorno e o estorno já feito), o saldo [physical] vem somado do banco, e [opened] diz se já há algum lançamento.
@@ -97,6 +120,7 @@ class MaterialLedger(
         val delta = when (posting) {
             is Posting.Reversal -> reversal(posting.source)
             is Posting.Incoming -> incoming(posting, activeUnit)
+            is Posting.Adjustment -> adjusted(posting)
         }
         if (posting is Posting.Reversal) {
             ensureNoConflict(available + delta >= Quantity.ZERO) { reversalRefusal(-delta) }
@@ -132,6 +156,14 @@ class MaterialLedger(
         is Posting.Incoming ->
             replay.kind == posting.kind && replay.sourceId == null && account.unitId == posting.unit &&
                 replay.quantity == posting.quantity
+        is Posting.Adjustment ->
+            replay.kind == posting.kind && account.unitId == posting.unit && replay.quantity == posting.to.change()
+    }
+
+    private fun adjusted(posting: Posting.Adjustment): Quantity {
+        ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
+        posting.to.requireSeen(physical)
+        return posting.to.change()
     }
 
     private fun reversal(source: UUID): Quantity {
@@ -168,7 +200,7 @@ data class MaterialTotals(val physical: Quantity, val reserved: Quantity, val op
     }
 }
 
-/** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
+/** Só entradas são estornáveis; consumo, reserva, ajuste e o próprio estorno não. */
 private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
 
 /** Quantidade de material reservada, consumida ou liberada por uma OS. */

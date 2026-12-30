@@ -68,7 +68,13 @@ class AccountUnits(private val catalog: StockCatalog, private val windows: Mater
         catalog.units(group, materials) + windows.units(plant, materials)
 }
 
-/** Abertura, entradas e estornos de matéria-prima, e o extrato do material, que só a tela do Estoque lê ([balance]). */
+/** As operações que o lançamento de cada tipo deixa no histórico de acessos. */
+private val AUDITED = mapOf(
+    MovementKind.REVERSAL to StockOperation.STOCK_REVERSAL,
+    MovementKind.ADJUSTMENT to StockOperation.STOCK_ADJUST,
+)
+
+/** Abertura, entradas, estornos e ajustes de matéria-prima, e o extrato do material, que só a tela do Estoque lê ([balance]). */
 @Service
 class MaterialLedgerService(
     private val catalog: StockCatalog,
@@ -114,6 +120,12 @@ class MaterialLedgerService(
         post(group, plant, material, Posting.Reversal(request, source), actor)
     }
 
+    /** O ajuste do administrador (ADR 0055), que vai ao histórico de acessos com o material e de quanto para quanto. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun adjust(group: GroupId, plant: PlantId, material: UUID, adjustment: Posting.Adjustment, actor: Actor) {
+        post(group, plant, material, adjustment, actor)
+    }
+
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
 
     /**
@@ -127,17 +139,11 @@ class MaterialLedgerService(
         requireFreeKey(accounts.requestUsedByOtherMaterial(plant, posting.request, material))
         val delta = ledger(plant, account, posting).post(posting, active?.unitId) ?: return account.unitCode
         accounts.append(
-            NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
+            NewMovement(plant, material, posting.request, posting.kind, delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
-        // Só o estorno que de fato gravou entra na auditoria, sob o bloqueio da conta e antes de publicar o fato.
-        posting.auditedSource()?.let { source ->
-            audit.record(
-                actor,
-                StockOperation.STOCK_REVERSAL,
-                "$plant/$material/$source",
-                // O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade com a unidade, não o id do movimento.
-                "Estorno do movimento de ${account.name}: ${delta.value.toPlainString()} ${account.unitCode}",
-            )
+        // Só o que de fato gravou entra na auditoria, sob o bloqueio da conta e antes de publicar o fato.
+        posting.audited(account, delta)?.let { (subject, detail) ->
+            audit.record(actor, AUDITED.getValue(posting.kind), "$plant/$material/$subject", detail)
         }
         coverage.cover(plant, listOf(material))
         events.publishEvent(MaterialPosted(plant, material))
@@ -147,11 +153,6 @@ class MaterialLedgerService(
     /** O cadastro ativo trava o recebimento; sem ele, vale a conta já gravada na fábrica. */
     private fun opened(plant: PlantId, material: UUID, active: MaterialReference?) =
         accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
-
-    private fun kindOf(posting: Posting) = when (posting) {
-        is Posting.Incoming -> posting.kind
-        is Posting.Reversal -> MovementKind.REVERSAL
-    }
 
     /**
      * O livro-razão sob a trava da conta, com o saldo somado no banco e só os lançamentos das chaves do [posting]; o número de

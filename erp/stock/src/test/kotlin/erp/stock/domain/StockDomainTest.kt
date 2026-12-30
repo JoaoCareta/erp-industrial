@@ -45,9 +45,10 @@ class StockDomainTest {
         val reversal = Posting.Reversal(id(), receipt.requestId)
         assertEquals(setOf(reversal.request, receipt.requestId), reversal.keys())
         // Terceiro dia, T1-15: o estorno pedido por Compras não vai ao histórico pelo Estoque; a entrada nunca vai.
-        assertEquals(receipt.requestId, reversal.auditedSource())
-        assertNull(reversal.copy(audited = false).auditedSource())
-        assertNull(Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).auditedSource())
+        val undone = AuditedPosting(receipt.requestId, "Estorno do movimento de Madeira: -10 PL")
+        assertEquals(undone, reversal.audited(account, -q("10")))
+        assertNull(reversal.copy(audited = false).audited(account, -q("10")))
+        assertNull(Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).audited(account, q("1")))
         assertEquals(setOf(receipt.requestId), Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).keys())
         val summed = { physical: String ->
             MaterialLedger(account, listOf(receipt), q(physical), true, q("0")) { q("0") }
@@ -80,31 +81,6 @@ class StockDomainTest {
         assertEquals(
             "A devolução passa das unidades vendidas",
             assertThrows<DomainError.Conflict> { FinishedDebit.returned(false) }.message,
-        )
-    }
-
-    /**
-     * Volta ao 10/10, 4.5: a correção do inventário inicial não tira kits comprometidos e só vale depois do registro; a
-     * recusa diz o mínimo (Dia na fábrica, R1-08).
-     */
-    @Test fun theOpeningCorrectionKeepsWhatSalesAndRecountsHold() {
-        // Físico 10 - 3 + 1 = 8 com abertura 10; reservado 4 e disputado 2 pedem ao menos abertura 8.
-        val current = KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 1)
-        FinishedOpening.requireCorrectable(current, 8)
-        assertEquals(
-            "As vendas já comprometem 8 unidades: o saldo inicial correto é de no mínimo 8",
-            assertThrows<DomainError.Conflict> { FinishedOpening.requireCorrectable(current, 7) }.message,
-        )
-        assertEquals(
-            "As vendas já comprometem 1 unidade: o saldo inicial correto é de no mínimo 1",
-            assertThrows<DomainError.Conflict> {
-                FinishedOpening.requireCorrectable(KitBalance(opening = 5, produced = 0, sold = 0, reserved = 1), 0)
-            }.message,
-        )
-        FinishedOpening.corrected(true)
-        assertEquals(
-            "Registre o inventário inicial antes de corrigi-lo",
-            assertThrows<DomainError.Conflict> { FinishedOpening.corrected(false) }.message,
         )
     }
 

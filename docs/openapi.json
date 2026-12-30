@@ -1121,14 +1121,35 @@
         "summary": "Consultar o saldo de produtos acabados com stock.read",
         "parameters": [
           {"name":"plant","in":"path","required":true,"schema":{"type":"string"}},
-          {"name":"productId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+          {"name":"productId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"after","in":"query","required":false,"description":"Cursor da página seguinte dos ajustes, devolvido em adjustments.next","schema":{"type":"string"}}
         ],
         "responses": {
-          "200": {"description":"Saldos de acabados na unidade selecionada e produtos intermediários da ficha vigente","content":{"application/json":{"schema":{"$ref":"#/components/schemas/InventoryProductBalance"}}}},
+          "200": {"description":"Saldos de acabados na unidade selecionada, produtos intermediários da ficha vigente e os ajustes do estoque","content":{"application/json":{"schema":{"$ref":"#/components/schemas/InventoryProductBalance"}}}},
           "400": {"description":"Identificador inválido", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description":"Credencial inválida"},
           "403": {"description":"Sem permissão de Estoque nesta unidade"},
           "404": {"description":"Produto ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
+        }
+      }
+    },
+    "/api/units/{plant}/stock/products/{productId}/adjustments/{key}": {
+      "put": {
+        "summary": "Ajustar o estoque do produto pelo que foi contado (só administrador)",
+        "description": "Leva o físico de current, o valor que a tela mostrava, a target, para mais ou para menos, mesmo que o disponível fique negativo (ADR 0055). A mesma chave com os mesmos dados não grava outra vez. O ajuste vai para o histórico de acessos. O inventário inicial não muda.",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "productId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "key", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProductAdjustmentInput"}}}},
+        "responses": {
+          "204": {"description": "Estoque ajustado, ou o mesmo ajuste já gravado"},
+          "400": {"description": "Valor inválido ou igual ao estoque atual", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Produto ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "O estoque atual mudou desde a leitura ou a chave já tem outros dados", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -1462,6 +1483,26 @@
         }
       }
     },
+    "/api/units/{plant}/stock/materials/{materialId}/adjustments/{requestId}": {
+      "put": {
+        "summary": "Ajustar o estoque do material pelo que foi contado (só administrador)",
+        "description": "Leva o físico de current, o valor que a tela mostrava, a target, para mais ou para menos, mesmo que o disponível fique negativo (ADR 0055). A mesma chave com os mesmos dados não grava outra vez. O ajuste vai para o histórico de acessos.",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "materialId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "requestId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MaterialAdjustmentInput"}}}},
+        "responses": {
+          "204": {"description": "Estoque ajustado, ou o mesmo ajuste já gravado"},
+          "400": {"description": "Valor inválido ou igual ao estoque atual", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Material ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "O estoque atual mudou desde a leitura ou a chave já tem outros dados", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
+        }
+      }
+    },
     "/api/units/{plant}/stock/parts": {
       "get": {
         "summary": "Listar as peças com saldo e onde cada uma é usada",
@@ -1559,6 +1600,26 @@
         }
       }
     },
+    "/api/units/{plant}/stock/parts/{partId}/adjustments/{key}": {
+      "put": {
+        "summary": "Ajustar o estoque da peça, na pronta ou numa etapa, pelo que foi contado (só administrador)",
+        "description": "Leva o físico de current, o valor que a tela mostrava, a target, para mais ou para menos, mesmo que o disponível fique negativo (ADR 0055). A mesma chave com os mesmos dados não grava outra vez. O ajuste vai para o histórico de acessos. O custo médio da peça não muda.",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "partId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "key", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PartAdjustmentInput"}}}},
+        "responses": {
+          "204": {"description": "Estoque ajustado, ou o mesmo ajuste já gravado"},
+          "400": {"description": "Valor inválido ou igual ao estoque atual", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Peça ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "O estoque atual mudou desde a leitura ou a chave já tem outros dados", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
+        }
+      }
+    },
     "/api/units/{plant}/stock/parts/{partId}/movements/{key}": {
       "put": {
         "summary": "Lançar movimento de peça (stock.write ou administrador)",
@@ -1590,7 +1651,7 @@
             }
           }
         ],
-        "description": "Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017); o inventário inicial, o ajuste para mais e o estorno deles, só o administrador (ADR 0054). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
+        "description": "Inventário, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017); o inventário inicial, o estorno dele e o do antigo ajuste para mais, só o administrador (ADR 0054). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4049,85 +4110,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SaleInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/units/{plant}/sales/products/{product}/opening/correction": {
-      "put": {
-        "summary": "Corrigir o inventário inicial (só administrador, com motivo gravado na auditoria)",
-        "parameters": [
-          {
-            "name": "plant",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "product",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operação confirmada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KitBalance"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Dados inválidos",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
-          },
-          "401": {
-            "description": "Identidade inválida"
-          },
-          "403": {
-            "description": "Sem concessão na fábrica"
-          },
-          "404": {
-            "description": "Registro ausente",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
-          },
-          "409": {
-            "description": "Conflito de saldo, chave ou revisão",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "quantity",
-                  "reason"
-                ],
-                "properties": {
-                  "quantity": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 1000000
-                  },
-                  "reason": {
-                    "type": "string",
-                    "maxLength": 500
-                  }
-                }
               }
             }
           }
@@ -11294,17 +11276,64 @@
           {"type":"object","required":["physical","reserved","opened"],"properties":{
             "physical":{"type":"integer","format":"int64"},
             "reserved":{"type":"integer","format":"int64","description":"Reservado para vendas"},
-            "opened":{"type":"boolean","description":"Falso: sem inventário inicial"}
+            "opened":{"type":"boolean","description":"Falso: sem inventário inicial nem ajuste do estoque"}
           }}
         ]
       },
       "InventoryProductBalance": {
         "allOf":[
           {"$ref":"#/components/schemas/KitBalance"},
-          {"type":"object","required":["physical","reserved","intermediateProducts"],"properties":{
+          {"type":"object","required":["physical","reserved","intermediateProducts","adjustments"],"properties":{
+            "adjustments":{"allOf":[{"$ref":"#/components/schemas/ProductAdjustmentPage"}],"description":"Os ajustes do estoque, do mais recente ao mais antigo."},
             "intermediateProducts":{"type":"array","description":"Produtos intermediários utilizados na versão publicada mais recente do produto.","items":{"$ref":"#/components/schemas/StockItemReference"}}
           }}
         ]
+      },
+      "ProductAdjustmentPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "required": ["items", "next"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ProductAdjustment"}},
+          "next": {"type": "string", "nullable": true}
+        }
+      },
+      "ProductAdjustment": {
+        "type": "object",
+        "required": ["requestId", "previous", "target", "occurredAt"],
+        "properties": {
+          "requestId": {"type": "string", "format": "uuid"},
+          "previous": {"type": "integer", "format": "int64", "description": "O físico antes do ajuste"},
+          "target": {"type": "integer", "format": "int64", "description": "O físico depois do ajuste"},
+          "occurredAt": {"type": "string", "format": "date-time"},
+          "actorName": {"type": "string", "nullable": true, "description": "Quem ajustou; ausente sem stock.data.people"}
+        }
+      },
+      "MaterialAdjustmentInput": {
+        "type": "object",
+        "required": ["current", "target", "unitId"],
+        "properties": {
+          "current": {"type": "string", "pattern": "^-?\\d{1,12}(\\.\\d{1,6})?$", "description": "O físico que a tela mostrava, com sinal e até seis casas, como veio do servidor"},
+          "target": {"type": "string", "pattern": "^\\d{1,12}(\\.\\d{1,2})?$", "description": "O que há de verdade, zero ou mais, com até duas casas"},
+          "unitId": {"type": "string", "format": "uuid"}
+        }
+      },
+      "ProductAdjustmentInput": {
+        "type": "object",
+        "required": ["current", "target"],
+        "properties": {
+          "current": {"type": "integer", "minimum": -100000000, "maximum": 100000000, "description": "O físico que a tela mostrava"},
+          "target": {"type": "integer", "minimum": 0, "maximum": 100000000, "description": "O que há de verdade, em unidades"}
+        }
+      },
+      "PartAdjustmentInput": {
+        "type": "object",
+        "required": ["current", "target"],
+        "properties": {
+          "current": {"type": "integer", "minimum": -100000000, "maximum": 100000000, "description": "O físico que a tela mostrava, na etapa escolhida"},
+          "target": {"type": "integer", "minimum": 0, "maximum": 100000000, "description": "O que há de verdade, em peças"},
+          "stage": {"type": "string", "nullable": true, "maxLength": 80, "description": "Etapa do roteiro vigente da peça ou com movimento; nula é a peça pronta"}
+        }
       },
       "StockMaterial": {
         "type": "object",
@@ -11395,7 +11424,8 @@
               "reversal",
               "consumption",
               "internal",
-              "return"
+              "return",
+              "adjustment"
             ]
           },
           "quantity": {
@@ -11432,7 +11462,7 @@
             "nullable": true
           },
           "reversed": {"type": "boolean", "description": "Já estornado, mesmo com o estorno em outra página"},
-          "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal", "return"], "description": "Tipo da origem de um estorno"},
+          "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal", "return", "adjustment"], "description": "Tipo da origem de um estorno"},
           "sourceAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Instante da origem de um estorno"},
           "orderNumber": {"type": "integer", "format": "int64", "nullable": true, "description": "Número da OS de orderId, para a tela dizer OS-0001"},
           "purchase": {"allOf": [{"$ref": "#/components/schemas/StockPurchaseOrigin"}], "nullable": true, "description": "A compra que gerou a entrada; nula na entrada manual"},
@@ -12441,6 +12471,11 @@
             "type": "integer",
             "format": "int64",
             "description": "Kit de produtos (ADR 0028): usados nas conferências de OS de kit; saem do físico"
+          },
+          "adjusted": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Soma das diferenças que o administrador ajustou (ADR 0055), para mais ou para menos; entra no físico"
           }
         },
         "required": [
@@ -12455,7 +12490,8 @@
           "physical",
           "unreserved",
           "bundleSeparated",
-          "bundleUsed"
+          "bundleUsed",
+          "adjusted"
         ]
       },
       "SalesChannelOption": {
@@ -13391,8 +13427,7 @@
               "assembly",
               "assembleReserved",
               "loss",
-              "reversal",
-              "gain"
+              "reversal"
             ]
           },
           "quantity": {

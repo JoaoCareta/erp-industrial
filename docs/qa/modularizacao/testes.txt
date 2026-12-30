@@ -188,6 +188,7 @@ e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no 
 e2e|remove-version.spec.ts#a versão errada sai da Engenharia e da Nova OS, e a OS criada com ela continua
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o produto intermediário no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
+e2e|stock.spec.ts#o administrador ajusta o material negativo para o que contou
 e2e|stock.spec.ts#o material que a produção deixou negativo volta ao saldo pela devolução de apontamento
 e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
 e2e|stock.spec.ts#o responsável do estoque, sem administração, lança peças por etapa e o administrador lança com custo
@@ -215,11 +216,11 @@ integration|erp.BundleOrderFlowTest#aBundleLostInThePackingGivesItsProductsBackA
 integration|erp.BundleOrderFlowTest#aBundleOrderSendsItsSeparatedKitsToAPartner
 integration|erp.BundleOrderFlowTest#aBundleSeparationTakesTheProductsOutOfTheAvailable
 integration|erp.BundleOrderFlowTest#aCheckedBundleLeavesTheProductsAndEntersItsOwnStock
+integration|erp.BundleOrderFlowTest#aProductAdjustedBelowWhatTheBundlesHoldStaysNegative
 integration|erp.BundleOrderFlowTest#aRecountDownAfterTheClosureGivesTheProductsBackToTheAvailable
 integration|erp.BundleOrderFlowTest#aRecountDownReturnsTheProductsToTheSeparation
 integration|erp.BundleOrderFlowTest#aReversedLossTakesTheProductsBackToTheSeparation
 integration|erp.BundleOrderFlowTest#eachBundleAccountRefusesWhatPassesItsCeiling
-integration|erp.BundleOrderFlowTest#theOpeningOfAProductKeepsWhatTheBundlesHold
 integration|erp.BundleOrderFlowTest#thePreviewOfABundleShowsItsProducts
 integration|erp.BundleSheetFlowTest#aBundleCostsItsProductsAndPackaging
 integration|erp.BundleSheetFlowTest#aBundleIsAProductMarkedAsKit
@@ -254,12 +255,13 @@ integration|erp.CommandRacesTest#closuresWithCrossedLossesNeverDeadlock
 integration|erp.CommandRacesTest#draftsRaceWithoutLosingAnEditOrPublishingTwice
 integration|erp.CommandRacesTest#equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree
 integration|erp.CommandRacesTest#intermediateProductDraftsRaceWithoutLosingAnEditOrARawMaterial
-integration|erp.CommandRacesTest#kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely
+integration|erp.CommandRacesTest#kitOpeningsAndCreditsOfASaleRaceSafely
 integration|erp.CommandRacesTest#openingAMissingAccountNeverDeadlocks
 integration|erp.CommandRacesTest#partDraftsRaceWithoutLosingAnEditOrAnInput
 integration|erp.CommandRacesTest#partialChannelChangesThatRaceKeepBothValues
 integration|erp.CommandRacesTest#peopleRaceToOneLoginOneRevisionAndOneRemoval
 integration|erp.CommandRacesTest#profilesRaceToOneNameOneRevisionAndOneRemoval
+integration|erp.CommandRacesTest#rivalAdjustmentsOfTheSameBalanceHaveOneWinner
 integration|erp.CommandRacesTest#rivalAdministratorsNeverDropEachOther
 integration|erp.CommandRacesTest#rivalClosuresOfOneLotWithLossHaveOneWinner
 integration|erp.CommandRacesTest#rivalExcessReportsEnterTheStockOnce
@@ -328,7 +330,7 @@ integration|erp.EntryIntegrityTest#anOpeningOfZeroCountsAsRegisteredAndTheProduc
 integration|erp.EntryIntegrityTest#catalogCodesHaveCeilingsAndIgnoreCaseAndAccents
 integration|erp.EntryIntegrityTest#malformedFiltersGetTheSameFixedMessage
 integration|erp.EntryIntegrityTest#malformedRequestsGetAFixedMessage
-integration|erp.EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited
+integration|erp.EntryIntegrityTest#theOpeningIsRegisteredOnceAndPublishesItsFact
 integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTheScreen
 integration|erp.ExcessStockFlowTest#aClosedOrdersLeftoverGoesToTheNextOrder
 integration|erp.ExcessStockFlowTest#aCutLossWithExcessKeepsTheLotWhole
@@ -461,6 +463,7 @@ integration|erp.KitSeparationFlowTest#aLostPartLeavesOnlyTheChosenOrder
 integration|erp.KitSeparationFlowTest#aPartKeptByAnOpenOrderCanBeLostAndComesBack
 integration|erp.KitSeparationFlowTest#aPieceLostAtThePartnerLeavesTheKitsItCompletes
 integration|erp.KitSeparationFlowTest#aRecountDoesNotAddTheSeparatedUnitTwice
+integration|erp.KitSeparationFlowTest#aRecountUpwardsEntersEvenWithNegativeAvailable
 integration|erp.KitSeparationFlowTest#aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack
 integration|erp.KitSeparationFlowTest#aSeparatedKitTheAssemblyTookCannotBeCancelled
 integration|erp.KitSeparationFlowTest#aSeparationAfterTheOrdersOwnKitsTakesTheFreePartsAndReachesTheAssembly
@@ -468,6 +471,7 @@ integration|erp.KitSeparationFlowTest#aSeparationNeverTakesPartsCutForAnOpenOrde
 integration|erp.KitSeparationFlowTest#aSeparationOfTheOrdersOwnPartsDoesNotAddAUnitToCheck
 integration|erp.KitSeparationFlowTest#aSupplementTakesTheSeparatedKitsThatWaitInTheStep
 integration|erp.KitSeparationFlowTest#aWrongRecountIsRedoneWhileTheDivergenceIsOpen
+integration|erp.KitSeparationFlowTest#anAdjustmentBelowWhatTheOrdersKeepLeavesTheFreePartsNegative
 integration|erp.KitSeparationFlowTest#anOldSeparationNoLongerLeavesItsPartsWithTheOrder
 integration|erp.KitSeparationFlowTest#anUncheckedSeparatedKitInTheRouteHoldsTheClosure
 integration|erp.KitSeparationFlowTest#kitsSentToAPartnerTakeTheOrdersReadyParts
@@ -721,6 +725,7 @@ integration|erp.ReadsStayFlatTest#closedOrdersNeverMakeAReadHeavier
 integration|erp.RecentUpgradeTest#keepsEveryRecordOfTheRecentInstallation
 integration|erp.RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema
 integration|erp.RecentUpgradeTest#readsEveryPlantAfterTheUpgrade
+integration|erp.RecentUpgradeTest#theFinishedBalanceIsTheSameAfterTheUpgrade
 integration|erp.RecentUpgradeTest#theLotKeepsWhatItsConsumptionsUsedAfterTheUpgrade
 integration|erp.RecentUpgradeTest#theStoredBalanceMatchesTheLedgerAfterTheUpgrade
 integration|erp.ReplenishmentFlowTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements
@@ -796,6 +801,16 @@ integration|erp.StageStartFlowTest#theStageTimeColumnsAcceptTheApiBefore
 integration|erp.StageStartFlowTest#theWorkedTimeComesBackInTheExecutionAndInTheHistory
 integration|erp.StageStartFlowTest#withoutAStartTheReportNeedsTheTypedTime
 integration|erp.StepMaterialFlowTest#theStepMaterialLeavesAtItsReportOnceAndNotAgainAtTheEnd
+integration|erp.StockAdjustmentFlowTest#aMaterialAdjustedBelowTheReservedStaysNegative
+integration|erp.StockAdjustmentFlowTest#aPartIsAdjustedInTheReadyStockAndInEachStage
+integration|erp.StockAdjustmentFlowTest#aProductIsAdjustedAtAnyMomentWithoutTouchingItsOpening
+integration|erp.StockAdjustmentFlowTest#anAdjustedProductNoLongerTakesAnOpening
+integration|erp.StockAdjustmentFlowTest#anAdjustmentOverAStaleBalanceIsRefusedAndTheRepeatedOneIsNot
+integration|erp.StockAdjustmentFlowTest#anAdjustmentWithBadDataIsRefused
+integration|erp.StockAdjustmentFlowTest#onlyTheAdministratorAdjusts
+integration|erp.StockAdjustmentFlowTest#theAdjustmentAcceptsTheExactBalanceTheScreenShowed
+integration|erp.StockAdjustmentFlowTest#theAdjustmentIsNotReversedAndTheOldUpwardMoveStaysReadable
+integration|erp.StockAdjustmentFlowTest#theAdministratorTakesANegativeMaterialToWhatWasCounted
 integration|erp.StockCategoriesTest#distinguishesAnIntermediateFromItsParentsAcrossPublications
 integration|erp.StockCategoriesTest#theMaterialListCarriesTheBalanceAndTellsNeverCountedFromZero
 integration|erp.StockCategoriesTest#usesFinishedAccountsInTheSelectedPlantAndPreservesInactiveStock
@@ -1057,6 +1072,7 @@ ui|tests/domain-access-history.test.ts#a correção da conferência de kits diz 
 ui|tests/domain-access-history.test.ts#a correção da estimativa diz a OS e os valores em reais, e a alteração no canal diz preço ou taxa
 ui|tests/domain-access-history.test.ts#a perda depois do roteiro diz a OS e quantas unidades
 ui|tests/domain-access-history.test.ts#alvo e motivo do histórico com nomes no lugar dos ids
+ui|tests/domain-access-history.test.ts#o ajuste do estoque diz o item e de quanto para quanto
 ui|tests/domain-access-history.test.ts#o histórico diz o material, o produto, o canal, o preço em reais e o que mudou na equipe
 ui|tests/domain-access-history.test.ts#o histórico diz o que mudou na ficha da pessoa
 ui|tests/domain-access-history.test.ts#o histórico lista os integrantes em ordem de nome
@@ -1204,12 +1220,13 @@ ui|tests/domain-operations.test.ts#estoque > intenções de estoque guardadas
 ui|tests/domain-operations.test.ts#estoque > rótulo da origem de um estorno vem do servidor quando a origem está em outra página
 ui|tests/domain-operations.test.ts#estoque > só inventário inicial e entradas são estornáveis, uma vez
 ui|tests/domain-operations.test.ts#estoque > títulos e mensagem de leitura
+ui|tests/domain-operations.test.ts#montagem > a OS que guarda peças separa as que há, mesmo com as livres negativas
 ui|tests/domain-operations.test.ts#montagem > componentes que limitam a capacidade
 ui|tests/domain-operations.test.ts#montagem > faltas para separar kits
 ui|tests/domain-operations.test.ts#montagem > textos de falta e de separação
+ui|tests/domain-operations.test.ts#movimentos de peças > contar o estoque é só do administrador: lançar o inventário inicial e estornar ele e o antigo ajuste para mais
 ui|tests/domain-operations.test.ts#movimentos de peças > descrição da operação
-ui|tests/domain-operations.test.ts#movimentos de peças > fora de pronta só há inventário, ajuste para mais e perda
-ui|tests/domain-operations.test.ts#movimentos de peças > inventário inicial e ajuste para mais, lançar e estornar, só o administrador
+ui|tests/domain-operations.test.ts#movimentos de peças > fora de pronta só há inventário e perda
 ui|tests/domain-operations.test.ts#movimentos de peças > lança peças quem tem stock.write ou é administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lugar atual das peças
 ui|tests/domain-operations.test.ts#movimentos de peças > o estorno de peças aparece só quando o servidor diz que o lançamento ainda se estorna
@@ -1218,6 +1235,7 @@ ui|tests/domain-operations.test.ts#movimentos de peças > o movimento de sistema
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulo da peça mostra a etapa ou pronta
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulos, operações manuais e fluxos
 ui|tests/domain-operations.test.ts#plural > singular só para um
+ui|tests/domain-operations.test.ts#recontagem com o disponível negativo > a correção para mais entra; só a redução fica por conciliar
 ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
@@ -1946,6 +1964,7 @@ ui|tests/sales.test.tsx#o estoque de acabados aberto na tela > uma releitura que
 ui|tests/sales.test.tsx#o estoque de acabados mostra os separados para kit e os usados em kits
 ui|tests/sales.test.tsx#o estorno e depois a expedição da venda deixam uma confirmação só, a da expedição
 ui|tests/sales.test.tsx#o filtro sem resultado diz que nenhuma venda foi encontrada
+ui|tests/sales.test.tsx#o movimento de acabados mostra os ajustes do estoque só quando há
 ui|tests/sales.test.tsx#os kits em disputa por recontagem aparecem no estoque de acabados, e a venda recusada cita a disputa
 ui|tests/sales.test.tsx#reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho
 ui|tests/sales.test.tsx#registra uma venda e consulta o total no histórico
@@ -2017,6 +2036,19 @@ ui|tests/shared.test.tsx#voltar à aba dispara o foco e a visibilidade, e relê 
 ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
+ui|tests/stock-adjustment.test.tsx#a etapa que saiu do roteiro continua entre as opções enquanto tem saldo
+ui|tests/stock-adjustment.test.tsx#a peça se ajusta na etapa escolhida, com o saldo dela
+ui|tests/stock-adjustment.test.tsx#o administrador ajusta a matéria-prima negativa para o que contou
+ui|tests/stock-adjustment.test.tsx#o ajuste sem resposta é reenviado igual, com o estoque que a pessoa viu
+ui|tests/stock-adjustment.test.tsx#o estoque que mudou enquanto a tela estava aberta é relido com a recusa
+ui|tests/stock-adjustment.test.tsx#o extrato do material diz o ajuste, e não oferece o estorno dele
+ui|tests/stock-adjustment.test.tsx#o mesmo valor não é enviado, e a tela diz por quê
+ui|tests/stock-adjustment.test.tsx#o produto intermediário se ajusta na aba dele, com vírgula
+ui|tests/stock-adjustment.test.tsx#o produto se ajusta a qualquer momento, e o extrato dele mostra cada ajuste
+ui|tests/stock-adjustment.test.tsx#quem não é administrador não vê o ajuste na aba Matéria-prima
+ui|tests/stock-adjustment.test.tsx#quem não é administrador não vê o ajuste na aba Peças
+ui|tests/stock-adjustment.test.tsx#quem não é administrador não vê o ajuste na aba Produtos
+ui|tests/stock-adjustment.test.tsx#quem não é administrador não vê o ajuste na aba Produtos intermediários
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
 ui|tests/stock.test.tsx#a OS que deixou de guardar a peça pede outra escolha
 ui|tests/stock.test.tsx#a OS que passa a guardar a peça durante o envio sem resposta não muda o envio
@@ -2052,7 +2084,6 @@ ui|tests/stock.test.tsx#inventário inicial por etapa envia etapa e custo
 ui|tests/stock.test.tsx#material com disponível negativo mostra Estoque negativo em destaque
 ui|tests/stock.test.tsx#material com saldo positivo não mostra o alerta de estoque negativo
 ui|tests/stock.test.tsx#mostra a OS pelo número e o responsável pela entrada de produção interna, sem identificador interno
-ui|tests/stock.test.tsx#o administrador corrige o inventário inicial do produto, com motivo e sem ficar abaixo do já vendido
 ui|tests/stock.test.tsx#o estorno de peças pede o motivo e confirma depois que o botão sai da linha
 ui|tests/stock.test.tsx#o estorno de peças recusado diz o porquê, e a resposta perdida reenvia o mesmo pedido
 ui|tests/stock.test.tsx#o estorno recusado pela reserva mostra a frase do servidor, com ponto, sem outra frase colada
@@ -2068,7 +2099,7 @@ ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua fot
 ui|tests/stock.test.tsx#quem lança no estoque sem ser administrador começa por uma entrada e não estorna o inventário inicial
 ui|tests/stock.test.tsx#quem lança no estoque sem ser administrador vê o produto sem inventário inicial e não o lança
 ui|tests/stock.test.tsx#quem não vê custos não vê a coluna Custo médio nem o campo de custo
-ui|tests/stock.test.tsx#quem só consulta o estoque não lança nem corrige o inventário inicial do produto
+ui|tests/stock.test.tsx#quem só consulta o estoque não lança o inventário inicial nem ajusta o estoque do produto
 ui|tests/stock.test.tsx#quem só consulta o estoque não vê o formulário de peças
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
 ui|tests/stock.test.tsx#responsável do estoque sem administração lança e estorna peças
@@ -2952,6 +2983,7 @@ unit|erp.harness.ResponseContractTest#theDocumentedResponsePasses
 unit|erp.harness.ResponseContractTest#theSchemaWordNobodyChecksFails
 unit|erp.harness.ResponseContractTest#theWrongStatusOrBodyFails
 unit|erp.planning.domain.BundleCapacityTest#aBundleCapacityComesFromTheAvailableOfEachProduct
+unit|erp.planning.domain.BundleCapacityTest#aNegativeBalanceMakesNoBundle
 unit|erp.planning.domain.CascadeRulesTest#aCycleIsRefused
 unit|erp.planning.domain.CascadeRulesTest#cascadeFromBundleToMaterial
 unit|erp.planning.domain.CascadeRulesTest#intermediateProductOfIntermediateProductGoesInOrder
@@ -3041,7 +3073,6 @@ unit|erp.stock.domain.BundleStockTest#aBundleSeparationHoldsItsProductsUntilTheC
 unit|erp.stock.domain.BundleStockTest#aLostBundleGivesItsProductsBack
 unit|erp.stock.domain.BundleStockTest#shiftsReleaseBeforeTheyTake
 unit|erp.stock.domain.BundleStockTest#theBundleSideLeavesTheAvailable
-unit|erp.stock.domain.BundleStockTest#theOpeningCorrectionKeepsWhatABundleHolds
 unit|erp.stock.domain.PartStageRulesTest#aClosedOrdersLeftoverIsOfferedWithoutTouchingThePhysical
 unit|erp.stock.domain.PartStageRulesTest#aReadyReversalLeavesWhatTheAutomaticReservationGave
 unit|erp.stock.domain.PartStageRulesTest#aReadyReversalWithoutAutomaticReservationFollowsTheFree
@@ -3086,6 +3117,7 @@ unit|erp.stock.domain.PartStockRulesTest#onlyTheLossOfReadyPartsNamesAnOrder
 unit|erp.stock.domain.PartStockRulesTest#partHistoryTravelsWithEachEffectAndTheReversalMark
 unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProduct
 unit|erp.stock.domain.PartStockRulesTest#partsOfSeparatedKitsTheRouteTookAreUsedNotReserved
+unit|erp.stock.domain.PartStockRulesTest#partsWrittenOffByAnAdjustmentStayReservedForTheOrders
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
@@ -3103,6 +3135,21 @@ unit|erp.stock.domain.ShortageCoverTest#theCoverNeverGoesBeyondTheShortageNorThe
 unit|erp.stock.domain.ShortageCoverTest#theOldestOrderIsCoveredFirstAndTheNewestTakesWhatIsLeft
 unit|erp.stock.domain.StatementJsonTest#theMaterialWithoutMovementsIsNotOpened
 unit|erp.stock.domain.StatementJsonTest#theStatementCarriesEveryFieldOfTheScreen
+unit|erp.stock.domain.StockAdjustmentRulesTest#aMaterialAdjustmentTellsFromHowMuchToHowMuch
+unit|erp.stock.domain.StockAdjustmentRulesTest#aMaterialMovesByTheDifference
+unit|erp.stock.domain.StockAdjustmentRulesTest#aPartAdjustmentHappensInAStageOfTheRouteOrInOneThatHasMoved
+unit|erp.stock.domain.StockAdjustmentRulesTest#aPartAdjustmentIsUndoneByAnotherAdjustment
+unit|erp.stock.domain.StockAdjustmentRulesTest#aPartAdjustmentNeverChangesTheAverageCost
+unit|erp.stock.domain.StockAdjustmentRulesTest#aPartMovesByTheDifferenceAndKeepsItsAverageCost
+unit|erp.stock.domain.StockAdjustmentRulesTest#aProductAdjustmentRepeatsOnlyWithTheSameData
+unit|erp.stock.domain.StockAdjustmentRulesTest#aRepeatedMaterialAdjustmentPostsNothing
+unit|erp.stock.domain.StockAdjustmentRulesTest#aRepeatedPartAdjustmentRecordsNothing
+unit|erp.stock.domain.StockAdjustmentRulesTest#afterAnAdjustmentAMoveWithoutCostKeepsTheAverage
+unit|erp.stock.domain.StockAdjustmentRulesTest#negativeFreePartsOnlyStopWhatTakesFromThem
+unit|erp.stock.domain.StockAdjustmentRulesTest#thePartAdjustmentNamesThePartAndTheStage
+unit|erp.stock.domain.StockAdjustmentRulesTest#theProductBalanceCountsTheAdjustmentAndMayGoBelowZero
+unit|erp.stock.domain.StockAdjustmentRulesTest#theShownBalanceKeepsItsSignAndItsPlaces
+unit|erp.stock.domain.StockAdjustmentRulesTest#theTargetDiffersFromTheCurrentAndTheCurrentIsTheOneSeen
 unit|erp.stock.domain.StockDomainTest#aPartialReservationTakesWhatIsFree
 unit|erp.stock.domain.StockDomainTest#aPurchaseEntryIsReversedOnlyInPurchasing
 unit|erp.stock.domain.StockDomainTest#aPurchaseReversalNamesThePurchaseOfTheEntryItUndoes
@@ -3121,6 +3168,5 @@ unit|erp.stock.domain.StockDomainTest#reversalIsUniqueAndKeepsAvailableAndIntern
 unit|erp.stock.domain.StockDomainTest#stockListKeepsTheBalanceUnitButShowsTheCurrentName
 unit|erp.stock.domain.StockDomainTest#theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys
 unit|erp.stock.domain.StockDomainTest#theListedTotalsSeparateNeverCountedFromZero
-unit|erp.stock.domain.StockDomainTest#theOpeningCorrectionKeepsWhatSalesAndRecountsHold
 unit|erp.stock.domain.StockDomainTest#theRefusalListsTheShortagesOncePerMaterialInTheOrderOfTheOrder
 unit|erp.stock.domain.StockDomainTest#theStockValueIsThePhysicalAtThePriceInUse

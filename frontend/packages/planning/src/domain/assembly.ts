@@ -21,11 +21,14 @@ export function fromFree(part: Part, kits: number, held: Held = {}): number {
   return Math.max(0, kits * part.perKit - (held[part.partId] ?? 0));
 }
 
-/** Peças que faltariam para separar `kits` kits com as que a OS guarda e o saldo livre atual. */
+/**
+ * Peças que faltariam para separar `kits` kits com as que a OS guarda e o saldo livre atual, como o servidor confere. As livres
+ * negativas (ADR 0055) são o que falta às OS, e descontam das guardadas.
+ */
 export function shortages(capacity: Capacity, kits: number, held: Held = {}): { part: Part; missing: number }[] {
   return capacity.parts
-    .filter((p) => p.free < fromFree(p, kits, held))
-    .map((part) => ({ part, missing: fromFree(part, kits, held) - part.free }));
+    .map((part) => ({ part, missing: kits * part.perKit - (held[part.partId] ?? 0) - part.free }))
+    .filter(({ missing }) => missing > 0);
 }
 
 /** Kits montáveis com o livre que sobra depois de separar `kits`: é a capacidade que a ficha mostra depois de confirmar. */

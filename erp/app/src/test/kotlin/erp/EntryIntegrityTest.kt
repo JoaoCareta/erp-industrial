@@ -1,9 +1,7 @@
 package erp
 
 import erp.access.domain.DEFAULT_TIME_ZONE
-import erp.sales.application.KitStockCorrected
 import erp.sales.application.KitStockOpened
-import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -29,8 +27,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * Auditoria 1.2: os valores absurdos que a auditoria conseguiu gravar pela API voltam com 400 ou 409 e mensagem clara;
- * a correção do inventário inicial é só do administrador, com motivo na auditoria.
+ * Auditoria 1.2: os valores absurdos que a auditoria conseguiu gravar pela API voltam com 400 ou 409 e mensagem clara.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -160,36 +157,11 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         }
     }
 
-    @Test fun onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited(events: ApplicationEvents) {
-        put("/sales/products/$product/opening/correction", mapOf("quantity" to 5, "reason" to "Digitação"), 409)
-        put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 1_000_000))
-        val role = "vendas-$group"
-        db.update("insert into job_role values(?,?)", role, role)
-        db.update("insert into role_action values(?,'sales.read'),(?,'sales.write'),(?,'stock.write')", role, role, role)
-        val seller = account(role)
+    /** O inventário inicial entra uma vez; corrigir o saldo depois é do ajuste do estoque (ADR 0055), e não de Vendas. */
+    @Test fun theOpeningIsRegisteredOnceAndPublishesItsFact(events: ApplicationEvents) {
+        put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 10))
         put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
-        put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to "Digitação"), 403, seller)
-        put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to " "), 400)
-        val corrected = put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to "Digitei 1 milhão"))
-        assertEquals(10, corrected["opening"].intValue())
-        // Corrigir para o mesmo valor não muda o saldo: nenhuma auditoria nova.
-        assertEquals(
-            10,
-            put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to "Repetida"))["opening"].intValue(),
-        )
-        val audit = db.queryForList(
-            "select target,reason from access_audit where action='stock.opening.correct' and target like ?",
-            "$plant/$product/%",
-        )
-        // O histórico de acessos não lê o catálogo: o alvo leva o nome do produto, e o id fica para a consulta.
-        assertEquals(listOf("$plant/$product/Kit/1000000->10" to "Digitei 1 milhão"), audit.map { it["target"] to it["reason"] })
-        // A correção tem fato próprio, com o saldo inicial antes e depois; a abertura publica só o lançamento original.
-        val corrections = events.stream(KitStockCorrected::class.java).toList()
-        assertEquals(listOf(KitStockCorrected(PlantId(plant), product, 1_000_000, 10)), corrections)
-        assertEquals(listOf(1_000_000), events.stream(KitStockOpened::class.java).map { it.kits }.toList())
-        put("/sales/${UUID.randomUUID()}", sale(quantity = 8))
-        val error = put("/sales/products/$product/opening/correction", mapOf("quantity" to 7, "reason" to "Recontagem"), 409)
-        assertTrue(error["error"].stringValue().contains("comprometem"))
+        assertEquals(listOf(10), events.stream(KitStockOpened::class.java).map { it.kits }.toList())
     }
 
     /** Terceiro dia, Q1-06: o inventário inicial registrado com 0 já conta como registrado, e a lista de produtos diz isso. */

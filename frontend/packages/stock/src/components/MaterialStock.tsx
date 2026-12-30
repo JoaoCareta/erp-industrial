@@ -14,6 +14,7 @@ import { stockPaths } from "../api";
 import { balanceCells, type BalanceCell } from "../domain/balances";
 import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
+import { StockAdjustment } from "./StockAdjustment";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { useOpenedHeading } from "./useOpenedHeading";
@@ -121,6 +122,17 @@ export function MaterialStock({ material, changed }: Readonly<Props>) {
   return (
     <div className="stock-detail">
       <StockSummary item={material} heading={heading} balances={summaryCells(balance)} />
+      <StockAdjustment
+        path={stockPaths.material(material.id)}
+        unit={balance.unitCode}
+        physical={() => balance.physical}
+        unitId={material.unitId}
+        done={() => {
+          setCursors([]);
+          setReleased([]);
+          current.refresh();
+        }}
+      />
       <RelatedItems category={material.category} items={material.usedIn} />
       <PriceInUseLine balance={balance} />
       <StatusLine>{notice}</StatusLine>

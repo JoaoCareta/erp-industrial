@@ -704,6 +704,9 @@ class ProductionRulesTest {
         assertEquals(RecountState.PENDING, held.state)
         assertEquals(listOf(false, 3), listOf(held.adds(), held.removed()))
         assertEquals(RecountState.APPLIED, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
+        // Com o disponível já negativo (ADR 0055), só a redução fica retida: a correção para mais entra.
+        val short = listOf(10, 6).map { KitRecount.open(line, 2, it, "Contagem", 8, 10, available = -5).state }
+        assertEquals(listOf(RecountState.APPLIED, RecountState.PENDING), short)
         // Varredura V05: cada recusa diz o motivo, e não só "confira".
         assertEquals(
             "Esta conferência já foi corrigida; consulte a revisão atual",

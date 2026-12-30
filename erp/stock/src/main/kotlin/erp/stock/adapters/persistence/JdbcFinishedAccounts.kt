@@ -15,7 +15,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
             """select product_id,opening,produced,sold+sale_returned shipped,disputed,sale_reserved,sale_returned,
-                opening_request is not null opened,bundle_separated,bundle_used from finished_stock
+                opening_request is not null or $ADJUSTED opened,bundle_separated,bundle_used,adjusted from finished_stock
                 where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})""",
             { row, _ ->
                 row.getObject("product_id", UUID::class.java) to
@@ -29,6 +29,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
                         opened = row.getBoolean("opened"),
                         bundleSeparated = row.getLong("bundle_separated"),
                         bundleUsed = row.getLong("bundle_used"),
+                        adjusted = row.getLong("adjusted"),
                     )
             },
             plant.value,
@@ -133,18 +134,11 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 
     override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor) = db.update(
         """update finished_stock set opening=?,opening_request=?,opening_actor=?,opening_issuer=?,
-            opened_at=utc_timestamp(6) where plant_id=? and product_id=? and opening_request is null""",
+            opened_at=utc_timestamp(6) where plant_id=? and product_id=? and opening_request is null and not $ADJUSTED""",
         quantity,
         request,
         actor.subject,
         actor.issuer,
-        plant.value,
-        product,
-    ) > 0
-
-    override fun correctOpening(plant: PlantId, product: UUID, quantity: Int) = db.update(
-        "update finished_stock set opening=? where plant_id=? and product_id=? and opening_request is not null",
-        quantity,
         plant.value,
         product,
     ) > 0
@@ -159,8 +153,12 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     ) == 1
 }
 
+/** O administrador já ajustou o produto (ADR 0055), mesmo que os ajustes somem zero. */
+private const val ADJUSTED = "exists(select 1 from finished_adjustment a where a.plant_id=finished_stock.plant_id " +
+    "and a.product_id=finished_stock.product_id)"
+
 /**
- * O disponível da conta de acabados em SQL, o mesmo de `KitBalance.available` (ADR 0028). A baixa que sai de uma parcela já
- * descontada dele, como a reserva da venda, soma essa parcela de volta.
+ * O disponível da conta de acabados em SQL, o mesmo de `KitBalance.available` (ADR 0028) enquanto há o que tirar. A
+ * baixa que sai de uma parcela já descontada dele, como a reserva da venda, soma essa parcela de volta.
  */
-internal const val AVAILABLE = "opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed"
+internal const val AVAILABLE = "opening+produced+adjusted-sold-bundle_used-sale_reserved-bundle_separated-disputed"

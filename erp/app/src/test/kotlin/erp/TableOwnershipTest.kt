@@ -115,7 +115,8 @@ class TableOwnershipTest {
             ),
             "stock" to setOf(
                 "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "bundle_component",
-                "finished_stock", "internal_consumption", "internal_receipt", "internal_receipt_author", "part_offer", "piece_account",
+                "finished_adjustment", "finished_adjustment_author", "finished_stock", "internal_consumption",
+                "internal_receipt", "internal_receipt_author", "part_offer", "piece_account",
                 "piece_movement", "piece_movement_author", "piece_movement_total", "stock_account",
                 "stock_movement", "stock_movement_author", "stock_reservation", "stock_reversal",
             ),
@@ -279,7 +280,7 @@ class TableOwnershipTest {
             "assembly_separation_balance", "internal_consumption", "internal_receipt", "internal_receipt_author", "stock_movement",
             "stock_reservation", "stock_reversal", "machine_maintenance", "machine_maintenance_reversal", "bundle_component",
             "material_purchase_author", "product_sale_author", "external_shipment_author", "machine_maintenance_author",
-            "stock_movement_author",
+            "stock_movement_author", "finished_adjustment", "finished_adjustment_author",
         )
         val bounded = setOf(
             "account", "assignment", "business_group", "effective_action", "effective_role", "job_role", "operational_action",

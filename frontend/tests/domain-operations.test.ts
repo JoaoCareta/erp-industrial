@@ -30,14 +30,17 @@ import {
   moveTitle,
 } from "../packages/stock/src/domain/partMovements";
 import {
+  countedStages,
   freeAt,
   partStageLabel,
+  physicalAt,
   READY,
   stageOf,
   stageOptions,
   stockStageLabel,
 } from "../packages/stock/src/domain/partStages";
 import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import { recountPreview } from "../packages/production/src/components/KitRecount";
 import { lacking, pendingText, receiptNote } from "../packages/production/src/domain/corrections";
 import {
   canReverse as canReverseStock,
@@ -79,6 +82,14 @@ describe("montagem", () => {
     ]);
   });
 
+  /** ADR 0055: as livres negativas são o que falta às OS; a separação usa o que há, como o servidor confere. */
+  test("a OS que guarda peças separa as que há, mesmo com as livres negativas", () => {
+    const short = { ...capacity, parts: [part("A", 1, -10, 0)] };
+    expect(shortages(short, 20, { A: 30 })).toEqual([]);
+    expect(shortages(short, 21, { A: 30 })).toEqual([{ part: short.parts[0], missing: 1 }]);
+    expect(shortages(short, 1)).toEqual([{ part: short.parts[0], missing: 11 }]);
+  });
+
   test("textos de falta e de separação", () => {
     expect(missingText(1)).toBe("Falta 1 peça");
     expect(missingText(2)).toBe("Faltam 2 peças");
@@ -114,6 +125,7 @@ describe("movimentos de peças", () => {
       assembleReserved: "Montar peças reservadas",
       loss: "Perda confirmada",
       gain: "Ajuste para mais",
+      adjust: "Ajuste do estoque",
       reversal: "Estorno",
       excess: "Excedente da OS",
       allocate: "Reserva automática para OS",
@@ -127,7 +139,6 @@ describe("movimentos de peças", () => {
       { value: "assembly", label: "Montagem" },
       { value: "assembleReserved", label: "Montar peças reservadas" },
       { value: "loss", label: "Perda confirmada" },
-      { value: "gain", label: "Ajuste para mais" },
     ]);
     expect(moveFlow).toEqual({
       opening: [null, "free"],
@@ -136,7 +147,6 @@ describe("movimentos de peças", () => {
       assembly: ["free", null],
       assembleReserved: ["reserved", null],
       loss: ["free", null],
-      gain: [null, "free"],
     });
   });
 
@@ -174,20 +184,21 @@ describe("movimentos de peças", () => {
     // Nenhuma etapa tem nome em branco: o servidor apara os nomes.
     expect(READY.trim()).toBe("");
     expect([stageOf(READY), stageOf("Corte"), stageOf(undefined)]).toEqual([null, "Corte", null]);
-    const part = { free: 7, stages: [{ stage: "Corte", free: 3 }] };
+    const part = { free: 7, physical: 9, stages: [{ stage: "Corte", free: 3, physical: -4 }] };
     expect([freeAt(part, null), freeAt(part, "Corte"), freeAt(part, "Pintura")]).toEqual([7, 3, 0]);
+    expect([physicalAt(part, null), physicalAt(part, "Corte"), physicalAt(part, "Pintura")]).toEqual([9, -4, 0]);
+    expect(countedStages({ ...part, stageNames: ["Pintura"] })).toEqual(["Pintura", "Corte"]);
   });
 
-  test("fora de pronta só há inventário, ajuste para mais e perda", () => {
+  test("fora de pronta só há inventário e perda", () => {
     expect(movesAt(null, true)).toEqual(manualMoves);
     expect(movesAt("Corte", true)).toEqual([
       { value: "opening", label: "Inventário inicial" },
       { value: "loss", label: "Perda confirmada" },
-      { value: "gain", label: "Ajuste para mais" },
     ]);
   });
 
-  test("inventário inicial e ajuste para mais, lançar e estornar, só o administrador", () => {
+  test("contar o estoque é só do administrador: lançar o inventário inicial e estornar ele e o antigo ajuste para mais", () => {
     const values = (stage: string | null) => movesAt(stage, false).map((move) => move.value);
     expect(values(null)).toEqual(["reserve", "release", "assembly", "assembleReserved", "loss"]);
     expect(values("Corte")).toEqual(["loss"]);
@@ -240,7 +251,6 @@ describe("movimentos de peças", () => {
     expect(describeMove("loss", { free: 9, holder }, 2)).toBe(
       "De: OS-0012 (1) → Para: Baixa por perda. A OS-0012 guarda 1 peça destas, 2 pedidas.",
     );
-    expect(describeMove("gain", { free: 5 }, 2)).toBe("De: Ajuste para mais → Para: Livre (5)");
     expect(describeMove("", { free: 5 }, 2)).toBe(
       "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.",
     );
@@ -361,6 +371,7 @@ describe("estoque", () => {
       consumption: "Consumo da produção",
       internal: "Produção interna",
       return: "Devolução de apontamento",
+      adjustment: "Ajuste do estoque",
     });
     expect(STOCK_READ_ERROR).toBe("Não foi possível consultar o estoque.");
   });
@@ -505,6 +516,15 @@ describe("decimal", () => {
   test("JsonDecimal guarda o texto válido e recusa o inválido", () => {
     expect(new JsonDecimal("0.1").text).toBe("0.1");
     expect(() => new JsonDecimal("1,5")).toThrow(new Error("Decimal inválido: 1,5"));
+  });
+});
+
+describe("recontagem com o disponível negativo", () => {
+  test("a correção para mais entra; só a redução fica por conciliar", () => {
+    const line = { id: "rec", quantity: 10, effective: 10, revision: 0, lost: 0, actor: null, receivedAt: null };
+    const preview = (counted: string) => recountPreview([line], -5, { receipt: "rec|0", counted });
+    expect(preview("12")).toBe("Ajuste de 2 unidades. Saldo projetado: -3.");
+    expect(preview("9")).toBe("Ajuste de -1 unidade. Faltam 6 unidades para conciliar.");
   });
 });
 

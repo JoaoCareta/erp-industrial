@@ -96,10 +96,11 @@ class PartStageRulesTest {
     }
 
     @Test fun systemMovesAreNotManual() {
-        val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK, PartMoveKind.LEFTOVER)
+        val system = listOf(PartMoveKind.ADJUST, PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK, PartMoveKind.LEFTOVER)
         assertEquals(system, PartMoveKind.entries.filterNot { it.manual })
-        assertEquals(PartMoveKind.GAIN, PartMoveKind.parse("gain"))
-        for (key in listOf("excess", "allocate", "giveBack", "leftover", "partner")) {
+        assertEquals(PartMoveKind.LOSS, PartMoveKind.parse("loss"))
+        // O ajuste para mais só existe nas linhas antigas: quem ajusta lança o ajuste do estoque (ADR 0055).
+        for (key in listOf("gain", "adjust", "excess", "allocate", "giveBack", "leftover", "partner")) {
             assertEquals("Tipo de movimento inválido", assertThrows<DomainError.Invalid> { PartMoveKind.parse(key) }.message)
         }
         val excess = move(PartMoveKind.EXCESS, 5, "Corte", cost("4"), orderId = order)

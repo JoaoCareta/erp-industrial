@@ -797,6 +797,32 @@ test("o estoque de acabados mostra os separados para kit e os usados em kits", a
   ]);
 });
 
+/** ADR 0055: a parcela dos ajustes só aparece quando algum produto foi ajustado, e a conta do físico fecha. */
+test("o movimento de acabados mostra os ajustes do estoque só quando há", async () => {
+  const balance = {
+    opening: 10,
+    produced: 4,
+    sold: 5,
+    returned: 1,
+    physical: 7,
+    reserved: 0,
+    disputed: 0,
+    available: 7,
+    adjusted: -3,
+  };
+  const products = [{ productId: "p", name: "Kit Casinha", balance }];
+  const api = vi.fn(async (path: string) =>
+    path === "sales/products" ? products : path === "sales" ? { items: [], next: null } : [],
+  );
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  fireEvent.click(await screen.findByText("Ver movimento"));
+  const rows = within(await screen.findByRole("table", { name: "Movimento de acabados" })).getAllByRole("row");
+  expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+    ["Produto", "Inicial", "Produzido líquido", "Devolvido aproveitável", "Expedido", "Ajustes do estoque"],
+    ["Kit Casinha", "10", "4", "1", "5", "-3"],
+  ]);
+});
+
 test("os kits em disputa por recontagem aparecem no estoque de acabados, e a venda recusada cita a disputa", async () => {
   const balance = {
     opening: 10,
