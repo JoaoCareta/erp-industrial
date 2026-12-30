@@ -9,6 +9,7 @@ import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.access.domain.WorkUnit
+import erp.access.domain.financeAddress
 import erp.access.domain.groupWideOnly
 import erp.access.domain.opensUnprojected
 import erp.access.domain.visibleActions
@@ -208,9 +209,26 @@ class AuthorityTest {
         assertTrue(whole.reaches("b"))
     }
 
+    /** ADR 0038: o endereço do Financeiro só sai para quem o abre na fábrica inteira ou administra, em conta nova ou antiga. */
+    @Test fun theFinanceAddressIsOnlyForWhoOpensItInTheWholePlant() {
+        val url = "https://financeiro.example"
+        assertNull(base.financeAddress(url))
+        assertNull(base.copy(personal = listOf(on("finance.open", "a"), on("finance.open", "b"))).financeAddress(url))
+        val whole = base.copy(personal = listOf(on("finance.open")))
+        assertEquals(url, whole.financeAddress(url))
+        assertNull(whole.financeAddress(null))
+        assertNull(whole.copy(personal = whole.personal + off("finance.open", "b")).financeAddress(url))
+        assertEquals(url, base.copy(unitWide = setOf("finance.open")).financeAddress(url))
+        assertEquals(url, base.copy(administrator = true).financeAddress(url))
+        assertEquals(url, base.copy(managed = false, administrator = true).financeAddress(url))
+        assertNull(base.copy(managed = false).financeAddress(url))
+        assertEquals(listOf("finance.open", "finance.read", "finance.unit"), whole.advertised())
+    }
+
     @Test fun catalogEditingShowsOnlyWhereTheWholeGroupMayEdit() {
         fun plants(vararg ids: String) = ids.map(::PlantId)
-        fun unit(id: String, vararg actions: String) = WorkUnit(PlantId(id), id, "Grupo", actions.toList(), emptyList(), "UTC", true, "1")
+        fun unit(id: String, vararg actions: String) =
+            WorkUnit(PlantId(id), id, "Grupo", actions.toList(), emptyList(), "UTC", true, "1", null)
         val edit = Permission.ENGINEERING_EDIT.key
         val publish = Permission.ENGINEERING_PUBLISH.key
         val everywhere = listOf(unit("a", edit, publish, "board.open"), unit("b", edit, publish))

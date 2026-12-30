@@ -9,6 +9,7 @@ import erp.access.domain.RevisionFacts
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
+import erp.access.domain.financeAddress
 import erp.access.domain.groupWideOnly
 import erp.access.domain.visibleActions
 import erp.shared.kernel.Actor
@@ -54,6 +55,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
             unit.timeZone,
             person.managed,
             person.revision(plant, facts[plant].orEmpty()),
+            person.financeAddress(unit.financeUrl),
         )
     }
 

@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.annotation.Transactional
 import java.nio.file.Files
 import java.util.Base64
@@ -135,6 +136,28 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         mvc.get("/api/me/context") { with(edukAdmin) }.andExpect { status { isOk() } }
         db.update("update tenant set active=true, suspended_at=null where group_id='grupo-demo'")
         mvc.get("/api/me/context") { with(regional) }.andExpect { status { isOk() } }
+    }
+
+    @Test fun eachClientReceivesOnlyItsOwnFinanceAddress() {
+        // ADR 0038: o administrador recebe o endereço do próprio cliente. A gerência regional administra só Birigui.
+        val regional = "00000000-0000-4000-8000-000000000006"
+        db.update("insert into user_policy(plant_id,account_id,administrator) values('birigui',?,true)", regional)
+        fun register(group: String, url: String?) = db.update("update tenant set finance_url=? where group_id=?", url, group)
+        fun context(person: RequestPostProcessor) = mvc.get("/api/me/context") { with(person) }
+        register("mundo-eduk", "https://financeiro.eduk.example")
+        context(edukAdmin).andExpect { jsonPath("$.units[0].financeUrl") { value("https://financeiro.eduk.example") } }
+        context(token(regional)).andExpect {
+            jsonPath("$.units[0].id") { value("aracatuba") }
+            jsonPath("$.units[0].financeUrl") { isEmpty() }
+            jsonPath("$.units[1].financeUrl") { isEmpty() }
+        }
+        register("grupo-demo", "https://financeiro.demo.example")
+        register("mundo-eduk", null)
+        context(edukAdmin).andExpect { jsonPath("$.units[0].financeUrl") { isEmpty() } }
+        context(token(regional)).andExpect {
+            jsonPath("$.units[0].financeUrl") { isEmpty() }
+            jsonPath("$.units[1].financeUrl") { value("https://financeiro.demo.example") }
+        }
     }
 
     @Test fun anAccountOnlyCountsWithTheIssuerOfItsOwnGroup() {

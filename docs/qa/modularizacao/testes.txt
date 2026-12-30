@@ -106,6 +106,7 @@ architecture|erp.harness.RepoFilesTest#packageComesFromThePackageLine
 architecture|erp.harness.RepoFilesTest#resourceFindsASingleFolder
 architecture|erp.harness.RepoFilesTest#resourcesFailInsteadOfReturningNothing
 e2e|access.spec.ts#funcionário sem concessão
+e2e|access.spec.ts#o Financeiro abre em outra aba e a tela aberta continua
 e2e|access.spec.ts#regional escolhe e retoma a unidade
 e2e|access.spec.ts#setor e suspensão com o mesmo token
 e2e|access.spec.ts#troca de operador no mesmo posto
@@ -170,6 +171,7 @@ integration|erp.AccessSchemaTest#auditPreservesUtcMicrosecondsAfter2038
 integration|erp.AccessSchemaTest#duplicateGrantsAreRejectedAtEveryScope
 integration|erp.AccessSchemaTest#oidcIdentityUsesExactStringComparison
 integration|erp.AccessSchemaTest#theAccountIsFoundByItsIndexes
+integration|erp.AccessSchemaTest#theFinanceAddressIsHttpsOrEmpty
 integration|erp.AccessSchemaTest#theSectorHasNoCuttingMark
 integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
@@ -712,6 +714,7 @@ integration|erp.TenantIsolationTest#aSuspendedClientLosesAccessAtOnceAndComesBac
 integration|erp.TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther
 integration|erp.TenantIsolationTest#anAccountOnlyCountsWithTheIssuerOfItsOwnGroup
 integration|erp.TenantIsolationTest#anAdministratorOfOneClientAdministersNothingOfTheOther
+integration|erp.TenantIsolationTest#eachClientReceivesOnlyItsOwnFinanceAddress
 integration|erp.TenantIsolationTest#eachClientSecretComesFromItsOwnFileAndTheOriginalOneOnlyServesTheInstallationIssuer
 integration|erp.TenantIsolationTest#idsOfTheOtherClientAreNotFoundThroughOwnPlants
 integration|erp.TenantIsolationTest#onlyIssuersOfActiveClientsAreAccepted
@@ -723,6 +726,7 @@ integration|erp.UnitFieldProjectionTest#aCustomLegacyGrantNeverMakesItsOwnerAnAd
 integration|erp.UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords
 integration|erp.UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions
 integration|erp.UnitFieldProjectionTest#receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden
+integration|erp.UnitFieldProjectionTest#theFinanceAddressOnlyReachesWhoOpensItInTheWholeUnit
 integration|erp.UsedInFlowTest#aCycleThroughThePartSheetOfAnotherProductIsRefused
 integration|erp.UsedInFlowTest#eachMaterialListsTheIntermediateProductsPartsAndProductsThatUseIt
 integration|erp.UserAdministrationTest#aLoginAlreadyUsedByAnotherAccountIsAConflict
@@ -1341,6 +1345,11 @@ ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra est
 ui|tests/factory-dashboard.test.tsx#reconsulta no foco e durante o turno e interrompe ao sair do painel
 ui|tests/factory-dashboard.test.tsx#saldos têm origem selecionada, datas só alteram movimentos e valores reconciliam
 ui|tests/factory-dashboard.test.tsx#sem alerta, o bloco não aparece
+ui|tests/finance-link.test.tsx#abrir o Financeiro não pergunta pelo que não foi salvo nem mexe na tela aberta
+ui|tests/finance-link.test.tsx#com o endereço, o Financeiro fecha o grupo Comercial e abre em outra aba
+ui|tests/finance-link.test.tsx#quem só abre uma tela também vê o menu, com o Financeiro no grupo dele
+ui|tests/finance-link.test.tsx#quem só tem o Financeiro vê o menu com ele
+ui|tests/finance-link.test.tsx#sem o endereço, o menu não tem o Financeiro
 ui|tests/industrial.test.tsx#Compras permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Correções permite repetir uma consulta indisponível
 ui|tests/industrial.test.tsx#Custos permite repetir uma consulta indisponível
@@ -2054,6 +2063,7 @@ unit|erp.AuthorityTest#legacyAndAdministratorRulesKeepExistingAndNewPrivilegedFi
 unit|erp.AuthorityTest#openingAModuleAndGrantingFieldsAreIndependentAndScopedToTheSameRecord
 unit|erp.AuthorityTest#personalOverridesBeatTheTeamAndSectorOverridesBeatTheUnitDefault
 unit|erp.AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData
+unit|erp.AuthorityTest#theFinanceAddressIsOnlyForWhoOpensItInTheWholePlant
 unit|erp.AuthorityTest#theWorkstationShowsAdvertisedActionsOrTheLegacyOnesWithAdministration
 unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
 unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant

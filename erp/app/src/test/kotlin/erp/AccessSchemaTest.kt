@@ -50,6 +50,16 @@ class AccessSchemaTest @Autowired constructor(private val db: JdbcTemplate) {
         assertTrue("ck_sector_cutting" !in names("table_constraints", "constraint_name"))
     }
 
+    /** ADR 0038: o endereço do Financeiro vira link na tela, então o banco só guarda https, ou nada. */
+    @Test fun theFinanceAddressIsHttpsOrEmpty() {
+        fun save(url: String?) = db.update("update tenant set finance_url=? where group_id='mundo-eduk'", url)
+        assertEquals(1, save("https://financeiro.example"))
+        for (url in listOf("http://financeiro.example", "javascript:alert(1)", "financeiro.example", "")) {
+            assertThrows<DataIntegrityViolationException>(url) { save(url) }
+        }
+        assertEquals(1, save(null))
+    }
+
     @Test fun aStockAccountNeverPointsToAMaterialOfAnotherGroup() {
         // P7.5: mesmo que a aplicação misture ids, o banco recusa o material da Mundo Eduk numa unidade do grupo-demo.
         val material = UUID.randomUUID()

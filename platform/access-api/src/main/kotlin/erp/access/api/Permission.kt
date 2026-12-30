@@ -74,6 +74,8 @@ enum class Permission(override val key: String) : Keyed {
     STOCK_COSTS("stock.data.costs"),
     STOCK_PEOPLE("stock.data.people"),
 
+    FINANCE_OPEN("finance.open"),
+
     ADMIN_OPEN("admin.open"),
     ;
 

@@ -341,19 +341,20 @@ class PermissionRulesTest {
             "America/Sao_Paulo",
             true,
             "r1",
+            "https://financeiro.example",
         )
         assertEquals(
             """{"accountId":"$account","units":[{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
                 """"sectors":[{"id":"a","name":"A","productionStep":true}],""" +
-                """"timeZone":"America/Sao_Paulo","managed":true,"accessRevision":"r1"},""" +
+                """"timeZone":"America/Sao_Paulo","managed":true,"accessRevision":"r1","financeUrl":"https://financeiro.example"},""" +
                 """{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
                 """"sectors":[{"id":"a","name":"A","productionStep":true}],""" +
-                """"timeZone":"America/Sao_Paulo","managed":false,"accessRevision":"r1"}]}""",
-            json.writeValueAsString(WorkContext(account, listOf(unit, unit.copy(managed = false)))),
+                """"timeZone":"America/Sao_Paulo","managed":false,"accessRevision":"r1","financeUrl":null}]}""",
+            json.writeValueAsString(WorkContext(account, listOf(unit, unit.copy(managed = false, financeUrl = null)))),
         )
         assertEquals(
-            """{"id":"p2","name":"Fábrica 2","groupName":"Grupo","timeZone":"America/Manaus"}""",
-            json.writeValueAsString(PlantUnit(PlantId("p2"), "Fábrica 2", "Grupo", "America/Manaus")),
+            """{"id":"p2","name":"Fábrica 2","groupName":"Grupo","timeZone":"America/Manaus","financeUrl":null}""",
+            json.writeValueAsString(PlantUnit(PlantId("p2"), "Fábrica 2", "Grupo", "America/Manaus", null)),
         )
         assertEquals("""{"id":"$account","name":"Ana","role":"Líder"}""", json.writeValueAsString(TeamMember(account, "Ana", "Líder")))
     }
