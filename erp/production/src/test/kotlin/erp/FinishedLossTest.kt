@@ -39,7 +39,7 @@ class FinishedLossTest {
     private val now = Instant.parse("2026-12-21T12:00:00Z")
     private val routed = ProductionOrder(
         id(), 7, id(), "KN", "Kit Ninja", 1, 10, now, now,
-        listOf(OrderPiece("Casinha", 2, listOf(RouteStep("Corte")))), emptyList(),
+        listOf(OrderPiece("Casinha", 2, listOf(RouteStep("Corte")), id())), emptyList(),
         productSteps = listOf(RouteStep("Embalagem")),
     )
 

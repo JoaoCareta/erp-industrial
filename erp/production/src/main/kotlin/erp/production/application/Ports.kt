@@ -138,6 +138,9 @@ interface StageReports {
 
     fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>>
 
+    /** Os apontamentos de cada uma das [orders], do mais recente, em lotes de `IN_CHUNK`; a OS sem nenhum fica de fora. */
+    fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<StageReport>>
+
     /**
      * A soma dos ajustes de material (a perda positiva, a sobra negativa) de cada material de cada uma das [orders]: o real
      * menos o previsto de cada apontamento e, no apontamento anterior à lista, o ajuste informado.

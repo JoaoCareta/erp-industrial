@@ -71,7 +71,7 @@ object SeparatedKits {
         val taken = AssemblyQueue.before(work, reports)
 
         // Cada kit a mais tira da OS no máximo as prontas de um kit, que fechariam no máximo 1 kit: cabe até um ponto, e depois não.
-        fun fits(kits: Int) = kits <= room(work, reports, kits, fromHeld(order, kits, held), taken)
+        fun fits(kits: Int) = kits <= room(work, reports, kits, fromHeld(work, kits, held), taken)
         var (low, high) = 0 to order.quantity
         while (low < high) {
             val middle = (low + high + 1) / 2
@@ -91,8 +91,9 @@ object SeparatedKits {
     }
 
     /** As prontas que a separação de [kits] tira da OS: das que ela guarda ([held]), até as dos kits, por peça. */
-    private fun fromHeld(order: ProductionOrder, kits: Int, held: Map<UUID, Long>): Map<UUID, Int> = order.pieces
-        .mapNotNull { piece -> piece.partId?.let { it to minOf(held.getOrDefault(it, 0L), kits.toLong() * piece.perKit).toInt() } }.toMap()
+    private fun fromHeld(work: OrderInWork, kits: Int, held: Map<UUID, Long>): Map<UUID, Int> = work.order.pieces.zip(work.parts)
+        .mapNotNull { (piece, part) -> part?.let { it to minOf(held.getOrDefault(it, 0L), kits.toLong() * piece.perKit).toInt() } }
+        .toMap()
 
     /**
      * Cancelar a separação [id] da OS tira da 1ª etapa do produto os kits que ela ainda não entregou: nem a etapa nem o

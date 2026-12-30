@@ -17,6 +17,7 @@ import erp.production.domain.LostParts
 import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
+import erp.production.domain.SeparatedKits
 import erp.production.domain.StepTotal
 import erp.production.domain.TakenParts
 import erp.shared.kernel.DomainError
@@ -139,6 +140,9 @@ class HeldPartsRulesTest {
         val separated = listOf(separation(10, held = 10))
         assertEquals(20L, RoutingProgress.finished(legacy.inWork(separated, parts = listOf(part)), listOf(painted(30))))
         assertEquals(20L, RoutingProgress.finished(order.inWork(separated), listOf(painted(30))))
+        // Com roteiro do produto, as 30 que ela guarda saem na separação dela: o lote inteiro ainda cabe.
+        val routed = legacy.copy(productSteps = listOf(RouteStep("Embalagem"))).inWork(parts = listOf(part))
+        assertEquals(100, SeparatedKits.room(routed, listOf(painted(30)), mapOf(part to 30L)))
     }
 
     private inline fun <reified T : Any> unused(): T =
@@ -147,8 +151,8 @@ class HeldPartsRulesTest {
         } as T
 
     /**
-     * Só a OS antiga com separação lê a ficha, e só a separação que não gravou tudo lê os apontamentos e as conferências, uma
-     * vez para todas; a OS nova sem separação sai como entrou.
+     * Só a OS antiga com separação ou roteiro do produto lê a ficha, e só a separação que não gravou tudo lê os apontamentos e
+     * as conferências, uma vez para todas; a OS nova sem separação sai como entrou.
      */
     @Test fun theFicheAndTheReportsAreReadOnlyForOldSeparations() {
         val legacy = order.copy(pieces = listOf(panel.copy(partId = null)), groupId = GroupId("grupo"))
@@ -164,7 +168,8 @@ class HeldPartsRulesTest {
             override fun sheets(group: GroupId, versions: Set<SheetVersion>) = listOf(sheet).also { asked += "ficha de ${group.value}" }
         }
         val reports = object : StageReports by unused() {
-            override fun forOpenOrders(plant: PlantId) = mapOf(legacy.id to listOf(painted(30))).also { asked += "apontamentos" }
+            override fun forOrders(plant: PlantId, orders: Collection<UUID>) =
+                orders.associateWith { listOf(painted(30)) }.also { asked += "apontamentos de ${orders.size}" }
         }
         val receipts = object : KitReceiptRepository by unused() {
             override fun finishedLost(plant: PlantId, orders: Collection<UUID>) = emptyMap<UUID, Long>()
@@ -178,7 +183,7 @@ class HeldPartsRulesTest {
         }
         val progress = OrderProgress(unused(), reports, receipts, unused(), assembly, unused(), catalog)
         val read = progress.orders(PlantId("fabrica"), listOf(legacy, plain), emptyMap())
-        assertEquals(listOf("ficha de grupo", "apontamentos", "conferências"), asked)
+        assertEquals(listOf("ficha de grupo", "apontamentos de 1", "conferências"), asked)
         // Das 30 pintadas, 25 já tinham saído nas unidades conferidas e 1 saiu depois: a OS só tinha 4 para a separação.
         assertEquals(listOf(4), read.first().separations.map { it.held[part] })
         assertEquals(listOf(part), read.first().parts)
@@ -187,5 +192,9 @@ class HeldPartsRulesTest {
         separated.clear()
         progress.orders(PlantId("fabrica"), listOf(legacy, plain), emptyMap())
         assertEquals(emptyList<String>(), asked)
+        // Com roteiro do produto, a primeira separação já precisa saber quais peças a OS guarda.
+        val routed = legacy.copy(productSteps = listOf(RouteStep("Embalagem")))
+        assertEquals(listOf(part), progress.orders(PlantId("fabrica"), listOf(routed), emptyMap()).single().parts)
+        assertEquals(listOf("ficha de grupo"), asked)
     }
 }

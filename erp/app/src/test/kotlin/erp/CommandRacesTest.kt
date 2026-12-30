@@ -862,6 +862,21 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(0, get(part)["free"].intValue())
     }
 
+    /** Das 8 que a OS aberta guarda, duas perdas de 5 ao mesmo tempo não levam 10: a segunda é recusada, e 3 seguem com a OS. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}")
+    fun rivalLossesNeverTakeMoreThanTheOrderKeeps() {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
+        val order = released(product, 8)
+        put("$base/$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 8, TOOK))
+        val part = "$unitPath/stock/parts/$wheel"
+        val loss = mapOf("kind" to "loss", "quantity" to 5, "reason" to "Quebrou")
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$part/movements/${UUID.randomUUID()}", loss) }.toTypedArray()))
+        assertEquals(listOf(3, 3, 0), get(part).let { detail -> listOf("physical", "reserved", "free").map { detail[it].intValue() } })
+    }
+
     /** Kit de produtos (ADR 0028): a Bandana com [stock] no inventário inicial e o Kit Ninja, com uma dela e uma etapa. */
     private fun bundle(stock: Int): Pair<UUID, UUID> {
         val bandana = item(Kind.PRODUCT, "Bandana")

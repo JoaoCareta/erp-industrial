@@ -108,13 +108,14 @@ export function currentPlace(kind: string, part: { free: number } | undefined): 
 
 /**
  * Explica a operação antes do envio. Só o livre é conferido aqui: o servidor confere a reserva manual, que exclui as
- * peças separadas para OS e por isso não aparece no saldo da ficha.
+ * peças separadas para OS e por isso não aparece no saldo da ficha, e a perda, que além das livres leva as que as OS abertas
+ * guardam (decisão de 30/12/2026).
  */
 export function describeMove(kind: string, part: { free: number } | undefined, quantity: number): string {
   const flow = moveFlow[kind];
   if (!flow) return "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.";
   const text = "De: " + place(kind, flow[0], part) + " → Para: " + place(kind, flow[1], part);
-  if (flow[0] === "free" && part && quantity > part.free)
+  if (kind !== "loss" && flow[0] === "free" && part && quantity > part.free)
     return (
       text +
       ". Saldo livre insuficiente: " +

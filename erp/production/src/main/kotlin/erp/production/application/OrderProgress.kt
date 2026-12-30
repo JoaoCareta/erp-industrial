@@ -49,7 +49,7 @@ class OrderProgress(
     fun orders(plant: PlantId, orders: List<ProductionOrder>, partner: Map<UUID, List<PartnerStep>>): List<OrderInWork> {
         val separations = assembly.forOrders(plant, orders.map { it.id })
         val lost = receipts.finishedLost(plant, orders.filter { it.finishedLossAllowed }.map { it.id })
-        val legacy = legacyParts(orders.filter { it.id in separations && it.lacksPartIds() })
+        val legacy = legacyParts(orders, separations.keys)
         val work = orders.map {
             val steps = PartnerProgress(partner[it.id].orEmpty())
             val parts = legacy[SheetVersion(it.productId, it.version)] ?: it.pieces.map { piece -> piece.partId }
@@ -58,19 +58,23 @@ class OrderProgress(
         return withTakenParts(plant, work)
     }
 
-    /** As peças das fichas publicadas das [orders] antigas, que não as gravaram; sem nenhuma, nada se lê. */
-    private fun legacyParts(orders: List<ProductionOrder>): Map<SheetVersion, List<UUID?>> = orders.groupBy { it.groupId }
+    /**
+     * As peças das fichas publicadas das [orders] antigas, que não as gravaram, só das que precisam delas: a que já tem separação
+     * ([separated]) e a de unidades com roteiro do produto, onde a primeira separação ainda vai entrar. Sem nenhuma, nada se lê.
+     */
+    private fun legacyParts(orders: List<ProductionOrder>, separated: Set<UUID>): Map<SheetVersion, List<UUID?>> = orders
+        .filter { it.lacksPartIds() && (it.id in separated || it.finishedLossAllowed) }.groupBy { it.groupId }
         .flatMap { (group, old) -> catalog.sheets(checkNotNull(group), old.map { SheetVersion(it.productId, it.version) }.toSet()) }
         .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
 
     /**
      * As OS de [work] com as concluídas que cada separação antiga tirou da própria OS ([TakenParts]); os apontamentos e as
-     * conferências só são lidos quando alguma levou mais peças do que gravou, uma vez para todas.
+     * conferências só são lidos quando alguma levou mais peças do que gravou, só os dessas OS.
      */
     private fun withTakenParts(plant: PlantId, work: List<OrderInWork>): List<OrderInWork> {
         val unclear = work.filter(TakenParts::unclear).map { it.order.id }.toSet()
         if (unclear.isEmpty()) return work
-        val reported = reports.forOpenOrders(plant)
+        val reported = reports.forOrders(plant, unclear)
         val received = receipts.receivedAt(plant, unclear).groupBy { it.orderId }
         return work.map { known ->
             val id = known.order.id

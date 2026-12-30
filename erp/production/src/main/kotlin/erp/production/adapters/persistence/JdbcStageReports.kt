@@ -86,6 +86,22 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         ).groupBy({ it.first }, { it.second })
     }
 
+    override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<StageReport>> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            val marks = chunk.joinToString(",") { "?" }
+            val used = materials(
+                "select * from production_report_material where plant_id=? and order_id in ($marks) order by request_id,material_id",
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+            db.query(
+                "select * from stage_report_author where plant_id=? and order_id in ($marks) order by sequence_id desc",
+                { row, _ -> row.getObject("order_id", UUID::class.java) to report(row, used) },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.groupBy({ it.first }, { it.second })
+
     override fun adjusted(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             val marks = chunk.joinToString(",") { "?" }
