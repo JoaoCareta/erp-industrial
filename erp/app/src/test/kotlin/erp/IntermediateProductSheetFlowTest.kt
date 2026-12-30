@@ -361,6 +361,17 @@ class IntermediateProductSheetFlowTest @Autowired constructor(
         assertEquals(setOf(painted.id, paint.id), compositions.nested(group, setOf(painted.id)).map { it.itemId }.toSet())
     }
 
+    /** Os insumos da ficha publicada e o produto intermediário dono dela guardam a unidade: o custo por unidade sai dela. */
+    @Test fun aPublishedIntermediateProductAndItsInputsKeepTheirUnits() {
+        val kept = "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo"
+        assertEquals(1, publish())
+        for (material in listOf(painted, paint)) {
+            val other = if (material == paint) plate else liter
+            val body = with(material.value) { mapOf("code" to code, "name" to name, "categoryId" to categoryId, "unitId" to other.id) }
+            refused(put("/api/units/eduk/catalog/material/${material.id}", body), 409, kept)
+        }
+    }
+
     /**
      * ADR 0027: sem limite de níveis, só o ciclo é recusado, direto ou por outra ficha. A trava conta também a ficha guardada do
      * cadastro inativo e a do produto intermediário que voltou a matéria-prima: reativado, ou reclassificado, ele fecharia o ciclo.

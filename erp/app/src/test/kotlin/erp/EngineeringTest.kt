@@ -198,6 +198,27 @@ class EngineeringTest @Autowired constructor(
         assertThrows<DomainError.NotFound> { catalog.save(group, Kind.MATERIAL, input, UUID.randomUUID()) }
     }
 
+    /** O material citado só num rascunho ainda troca de unidade; o de uma ficha publicada, não: a versão guarda a quantidade nela. */
+    @Test fun aMaterialInAPublishedSheetKeepsItsUnit() {
+        val (material, unit) = stocked()
+        val pair = item(Kind.UNIT, ItemInput("PRT", "Par", "contagem"))
+        val group = GroupId("mundo-eduk")
+        val product = item(Kind.PRODUCT)
+        val painting = RouteStep("Pintura", "pintura", listOf(paint(material, unit, "0.1")))
+        val sheet = Sheet(listOf(PieceLine(item(Kind.PART).id, 1, listOf(painting))), emptyList())
+        post("products/${product.id}/drafts", sheet)
+        for (other in listOf(pair, unit)) catalog.save(group, Kind.MATERIAL, material.value.copy(unitId = other.id), material.id)
+        publishRequest(product, sheet).andExpect { status { isOk() } }
+        val refused = assertThrows<DomainError.Conflict> {
+            catalog.save(group, Kind.MATERIAL, material.value.copy(unitId = pair.id), material.id)
+        }
+        assertEquals(
+            "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo",
+            refused.message,
+        )
+        catalog.save(group, Kind.MATERIAL, material.value.copy(name = "Tinta fosca"), material.id)
+    }
+
     /** Caracterização (0.6): salvar, publicar e excluir avisam o grupo; rascunho, recusa e repetição não avisam. */
     @Test fun catalogChangesPublishOneFactPerRecordedChange(events: ApplicationEvents) {
         val part = item(Kind.PART)

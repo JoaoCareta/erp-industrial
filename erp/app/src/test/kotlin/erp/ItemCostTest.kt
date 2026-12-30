@@ -209,6 +209,79 @@ class ItemCostTest @Autowired constructor(
         cost("method=last", person("engineering.open"), 403)
     }
 
+    /** Dado anterior à trava do cadastro: a unidade de [material] já tinha sido trocada. */
+    private fun swapUnit(material: Item, unit: Item) = db.update("update item set unit_id=? where id=?", unit.id, material.id)
+
+    private fun buy(material: Item, unit: Item) = send(
+        "$units/purchases/${UUID.randomUUID()}",
+        mapOf(
+            "materialId" to material.id,
+            "unitId" to unit.id,
+            "quantity" to "10",
+            "amount" to "396",
+            "date" to "2026-11-05",
+            "supplier" to "Madeireira",
+        ),
+    )
+
+    /**
+     * A placa comprada em PL antes de o cadastro passar a KG, numa ficha em KG: o preço está em outra unidade, e o custo fica
+     * ausente, com o motivo, nunca um número. O preço digitado depois segue a unidade da conta de estoque, PL, e também não vale.
+     */
+    @Test fun aPurchaseMadeBeforeTheUnitChangedIsNoPrice() {
+        val kilo = item(Kind.UNIT, "KG")
+        buy(raw, plate)
+        swapUnit(raw, kilo)
+        send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "30"))
+        send("$units/costs/stage-rates", mapOf("Pintura" to "30"))
+        publish(sheet = sheet().copy(materials = listOf(line(paint, "0.15"), IntermediateProductMaterial(raw.id, kilo.id, BigDecimal.ONE))))
+        fun checkAbsent() {
+            for (method in listOf("last", "average")) {
+                val cost = cost("method=$method")["cost"]
+                assertEquals(listOf("4.50", null), cost["inputs"].values().map { it["amount"].takeUnless(JsonNode::isNull)?.stringValue() })
+                assertTrue(cost["total"].isNull)
+                assertEquals("""[{"gap":"unit","name":"Placa crua"}]""", cost["missing"].toString())
+            }
+        }
+        checkAbsent()
+        send("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60"))
+        checkAbsent()
+    }
+
+    /** Sem conta de estoque, o preço digitado está na unidade do cadastro: a ficha publicada na unidade anterior não o usa. */
+    @Test fun aTypedPriceDoesNotServeASheetInTheFormerUnit() {
+        publish()
+        prices()
+        swapUnit(paint, item(Kind.UNIT, "ML"))
+        assertEquals("""[{"gap":"unit","name":"Tinta branca"}]""", cost("method=last")["cost"]["missing"].toString())
+    }
+
+    /** A simulação do produto também diz o motivo do material direto cujo preço está em outra unidade. */
+    @Test fun theSimulationSaysThePriceIsInAnotherUnit() {
+        buy(raw, plate)
+        val kilo = item(Kind.UNIT, "KG")
+        swapUnit(raw, kilo)
+        val kit = item(Kind.PRODUCT, "Painel")
+        val sheet = Sheet(
+            listOf(PieceLine(item(Kind.PART, "Moldura").id, 1, listOf(RouteStep("Montagem")))),
+            listOf(MaterialLine(raw.id, kilo.id, BigDecimal.ONE)),
+        )
+        val draft = productSheets.create(GroupId(group), kit.id, sheet)
+        val version = productSheets.publish(GroupId(group), kit.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
+        val response = mvc.post("$units/costs/products/${kit.id}/versions/$version/simulation") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(
+                mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Montagem", "rate" to "0")), "external" to "0"),
+            )
+        }.andReturn().response
+        assertEquals(200, response.status, response.contentAsString)
+        val quote = json.readTree(response.contentAsString)
+        assertTrue(quote["materials"].values().single()["amount"].isNull)
+        assertTrue(quote["direct"].isNull)
+        assertEquals("""[{"gap":"unit","name":"Placa crua"}]""", quote["missing"].toString())
+    }
+
     /**
      * Composição, decisão 6: publicada a ficha, o custo do produto intermediário é calculado e o preço digitado em Compras é recusado.
      * O produto intermediário ainda sem ficha publicada continua aceitando o preço digitado, como o copiado do inventário.

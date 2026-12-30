@@ -255,6 +255,24 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(shown("10.00", "purchase", "2000-01-01"), inUse(opened))
     }
 
+    /** O preço digitado vale por unidade do material: com ele gravado, a unidade não troca, e o resto do cadastro continua editável. */
+    @Test fun aMaterialWithAPriceKeepsItsUnit() {
+        val material = material()
+        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL).value
+        val path = "$units/catalog/material/$material"
+        fun body(unit: UUID?, name: String = saved.name) =
+            mapOf("code" to saved.code, "name" to name, "categoryId" to saved.categoryId, "unitId" to unit)
+        val kilo = item(Kind.UNIT, "Quilo")
+        for (free in listOf(kilo, unit)) put(path, body(free))
+        price(material, "7.90")
+        assertEquals(
+            "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo.",
+            put(path, body(kilo), 409)["error"].stringValue(),
+        )
+        put(path, body(unit, "Placa de MDF crua"))
+        assertEquals(shown("7.90", "typed", today), inUse(material))
+    }
+
     /**
      * Dia na fábrica, A1-24: o preço digitado não conta como uso. O material só com preço sai do cadastro e leva o preço junto;
      * o que foi comprado continua recusado.
