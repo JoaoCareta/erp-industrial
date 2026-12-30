@@ -280,6 +280,10 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: UTC_TIMESTAMP - <https://mariadb.com/docs/server/reference/sql-functions/date-time-functions/utc_timestamp> · `texto:utc_timestamp(6)`
 - MariaDB: tipo UUID - <https://mariadb.com/docs/server/reference/data-types/string-data-types/uuid-data-type>
 - MariaDB: collation NO PAD - <https://mariadb.com/docs/server/reference/data-types/string-data-types/char> · `texto:utf8mb4_nopad_bin`
+- MariaDB: contadores da sessão (SHOW STATUS) - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/show/show-status> · `texto:show session status`
+- MariaDB: linhas lidas (Handler_read_*) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/system-variables/server-status-variables> · `texto:handler_read_`
+- MariaDB: estatísticas da tabela (ANALYZE TABLE) - <https://mariadb.com/docs/server/reference/sql-statements/table-statements/analyze-table> · `texto:analyze table`
+- MariaDB: tabela de sequência (seq_1_to_N) - <https://mariadb.com/docs/server/server-usage/storage-engines/sequence-storage-engine> · `texto:seq_1_to_`
 - MariaDB: DDL faz commit implícito - <https://mariadb.com/docs/server/reference/sql-statements/transactions/sql-statements-that-cause-an-implicit-commit> · `arquivo:*db/migration/*.sql` `texto:alter table` `texto:create table`
 - MariaDB em contêiner: healthcheck.sh - <https://mariadb.com/docs/server/server-management/automated-mariadb-deployment-and-administration/docker-and-mariadb/using-healthcheck-sh> · `texto:healthcheck.sh`
 - Connector/J: URL e parâmetros (connectTimeout, socketTimeout) - <https://mariadb.com/docs/connectors/mariadb-connector-j/about-mariadb-connector-j/connection-parameters> · `texto:jdbc:mariadb:`
