@@ -662,7 +662,7 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
         }
         expect(path).toBe(key);
       }
-      return { received, remaining: 100 - received, stock: received };
+      return receiptTotals({ received, remaining: 100 - received, stock: received });
     },
     [...grants, "production.receive"],
   );
