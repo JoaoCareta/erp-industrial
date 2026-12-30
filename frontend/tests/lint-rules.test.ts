@@ -149,7 +149,7 @@ describe("tipo da resposta da API", () => {
       const hidden = {
         'export const useSales = (api: ApiClient) => useRead(api, "sales");\n':
           "useRead sem o tipo da resposta: escreva-o entre <>, do contrato.",
-        'export const sale = async (api: ApiClient) => (await api("sales/1")) as { mine: string };\n':
+        'export const sale = async (api: ApiClient) => (await api<unknown>("sales/1")) as { mine: string };\n':
           "Conversão da resposta da API: dê à chamada o tipo do contrato, entre <>.",
       };
       for (const [text, message] of Object.entries(hidden)) expect(await handmade(text), text).toEqual([message]);
