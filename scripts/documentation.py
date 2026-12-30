@@ -7,9 +7,11 @@ Cada linha do sumário é `- Tópico - <link> · `padrão` `padrão``, e o padr�
 - `texto:<trecho>`: linha nova com o trecho, sem olhar maiúsculas.
 O tópico sem padrão é referência: aparece no código de um jeito que nenhum texto distingue, e a mudança não o cobra.
 
-Sem opção, confere o sumário (toda API externa importada tem tópico) e os ADRs (toda decisão tem a justificativa numa
-página oficial, de um site do sumário, com o que ela diz). Com `--base`, lista os tópicos que a mudança usa, no
-formato que o PR pede. Com `--evidence`, lê a descrição do PR na entrada padrão e reprova o tópico sem anotação.
+Sem opção, confere o sumário (toda API externa importada tem tópico), os ADRs (toda decisão tem a justificativa numa
+página oficial, de um site do sumário, com o que ela diz) e o glossário (todo termo com mais de um contexto dono tem a linha
+dele no mapa de contextos, ADR 0050, com quem decide, quem guarda e quem consome). Com `--base`, lista os tópicos que a
+mudança usa, no formato que o PR pede. Com `--evidence`, lê a descrição do PR na entrada padrão e reprova o tópico sem
+anotação.
 """
 import argparse
 import ast
@@ -26,6 +28,10 @@ from modules import ROOT, git_ref
 SUMMARY = Path("docs/documentacao.md")
 SECTION = "## Documentação consultada"
 ADRS = Path("docs/adr")
+GLOSSARY = Path("docs/glossario.md")
+CONTEXT_MAP = ADRS / "0050-mapa-de-contextos.md"
+COLUMNS = 4  # do glossário (termo, código, dono, observação) e do mapa (conceito, quem decide, quem guarda, quem consome)
+OWNERS = re.compile(r"\s*[/,;+]\s*|\s+e\s+")
 JUSTIFICATION = "## Justificativa na documentação"
 CITATION = re.compile(r"^- \[[^\]]+\]\((https://[^)\s]+)\):.*\w", re.MULTILINE)
 OURS = "https://github.com/JoaoCareta/"
@@ -149,6 +155,23 @@ def unjustified(root, summary):
                        for link in CITATION.findall(section_of(path.read_text(encoding="utf-8"), JUSTIFICATION)))]
 
 
+def table(path):
+    """As linhas de tabela de um documento, cada uma com as células sem os espaços das pontas."""
+    return [[cell.strip() for cell in line.strip().removeprefix("|").removesuffix("|").split("|")]
+            for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("|")]
+
+
+def unmapped(root):
+    """Os termos do glossário com mais de um contexto dono sem linha completa no mapa de contextos."""
+    owners = {}
+    for cells in table(root / GLOSSARY):
+        if len(cells) != COLUMNS:
+            raise SystemExit(f"{GLOSSARY.as_posix()}: a linha de '{cells[0]}' precisa de {COLUMNS} colunas")
+        owners.setdefault(cells[0], set()).update(OWNERS.split(cells[2]))
+    mapped = {cells[0] for cells in table(root / CONTEXT_MAP) if len(cells) == COLUMNS and all(cells)}
+    return sorted(term for term, contexts in owners.items() if len(contexts) > 1 and term not in mapped)
+
+
 def added_lines(diff):
     """Arquivo → linhas novas do diff sem contexto."""
     found, path = {}, None
@@ -207,8 +230,10 @@ def main():
         raise SystemExit("API externa sem tópico em docs/documentacao.md:\n" + "\n".join(f"{a} ({p})" for a, p in sorted(gaps.items())))
     if gaps := unjustified(ROOT, summary):
         raise SystemExit(f"ADR sem '{JUSTIFICATION}' com link oficial e o que a página diz:\n" + "\n".join(gaps))
+    if gaps := unmapped(ROOT):
+        raise SystemExit(f"Termo do glossário com mais de um dono sem linha completa em {CONTEXT_MAP.as_posix()}:\n" + "\n".join(gaps))
     if not options.base:
-        print(f"Sumário da documentação conferido: {len(summary)} tópicos, e todo ADR com a justificativa.")
+        print(f"Sumário da documentação conferido: {len(summary)} tópicos, todo ADR com a justificativa e todo termo de mais de um dono no mapa.")
         return
     found = changed_topics(ROOT, options.base, summary)
     if options.evidence:

@@ -44,6 +44,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0038](0038-financeiro-separado-ligado-pelo-menu.md) | O Financeiro é um sistema separado: o ERP guarda o endereço de cada cliente e o mostra no menu, em outra aba, a quem tem a permissão |
 | [0039](0039-toda-unidade-mantem-um-administrador.md) | Toda unidade mantém um administrador; numa edição, o papel só sai pela mão do próprio titular, e só ele troca a própria senha e o próprio e-mail |
 | [0040](0040-unidade-escolhida-por-aba.md) | A unidade aberta é de cada aba; o navegador lembra a última só para a aba nova |
+| [0050](0050-mapa-de-contextos.md) | O conceito que cruza módulos diz quem decide, quem guarda e quem consome, num mapa que o CI confere contra o glossário |
 
 ## Formato
 
