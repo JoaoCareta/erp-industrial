@@ -25,6 +25,7 @@ class ResponseContractTest {
     @Test fun theDocumentedResponsePasses() {
         assertEquals(emptyList<String>(), deviations(item()))
         assertEquals(emptyList<String>(), deviations(item("note" to "null", "owner" to "null", "counts" to """{"a":1}""")))
+        assertEquals(emptyList<String>(), deviations(item("step" to "\"Corte\"")) + deviations(item("step" to """{"name":"Corte"}""")))
         assertEquals(emptyList<String>(), deviations("", 403, type = null))
         assertEquals(emptyList<String>(), deviations("", 401, "/api/fora-do-contrato", null))
     }
@@ -51,6 +52,7 @@ class ResponseContractTest {
             item("extra" to "1") to "corpo.extra: campo fora do contrato",
             item("owner" to """{"name":"A","age":1}""") to "corpo.owner.age: campo fora do contrato",
             item("tags" to """["a",1]""") to """corpo.tags[]: fora de type "string": 1""",
+            item("step" to "1") to """corpo.step: fora de type "object": 1""",
             item("counts" to """{"a":"1"}""") to """corpo.counts.*: fora de type "integer": "1"""",
         )
         assertEquals(wrong.values.map(::listOf), wrong.keys.map { deviations(it) })
@@ -58,7 +60,7 @@ class ResponseContractTest {
 
     /** A palavra que ninguém confere, como o `type` em lista do OpenAPI 3.1, reprova em vez de passar calada. */
     @Test fun theSchemaWordNobodyChecksFails() {
-        assertEquals(listOf("""corpo.odd: palavra do esquema que o harness não confere: [oneOf]"""), deviations(item("odd" to "1")))
+        assertEquals(listOf("""corpo.odd: palavra do esquema que o harness não confere: [anyOf]"""), deviations(item("odd" to "1")))
         assertEquals(listOf("""corpo.listed: fora de type ["string","null"]: "a""""), deviations(item("listed" to "\"a\"")))
     }
 
@@ -81,7 +83,8 @@ class ResponseContractTest {
                 "owner": {"allOf": [{"${'$'}ref": "#/components/schemas/Named"}], "nullable": true},
                 "tags": {"type": "array", "items": {"type": "string"}},
                 "counts": {"type": "object", "additionalProperties": {"type": "integer"}},
-                "odd": {"oneOf": [{"type": "integer"}]},
+                "step": {"oneOf": [{"type": "string"}, {"${'$'}ref": "#/components/schemas/Named"}]},
+                "odd": {"anyOf": [{"type": "integer"}]},
                 "listed": {"type": ["string", "null"]}
               }}]}
             }}}

@@ -82,7 +82,9 @@ class ResponseContract :
         private val documented by lazy { Documented(json.readTree(RepoFiles.doc("openapi.json"))) }
         private val found: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+        /** A rota que espera (`DeferredResult`) só tem resposta no segundo passo, o do `asyncDispatch`. */
         private fun heard(result: MvcResult) {
+            if (result.request.isAsyncStarted) return
             found += documented.deviations(checkNotNull(result.request.method), checkNotNull(result.request.requestURI), result.response)
         }
     }

@@ -14,7 +14,7 @@ import java.util.UUID
 class OpenApiSchema(private val contract: JsonNode) {
     /** O que [value] tem de diferente de [schema]; [at] é o lugar no corpo, com `[]` no lugar do índice da lista. */
     fun deviations(schema: JsonNode, value: JsonNode, at: String = "corpo"): List<String> {
-        val parts = parts(schema)
+        val parts = parts(schema, value)
         val unknown = parts.flatMap { it.propertyNames() }.filter { it !in RULES && it !in READ_WITH_OTHERS }.distinct()
         return when {
             unknown.isNotEmpty() -> listOf("$at: palavra do esquema que o harness não confere: $unknown")
@@ -23,10 +23,18 @@ class OpenApiSchema(private val contract: JsonNode) {
         }
     }
 
-    /** O esquema e os do `allOf` dele, com cada `$ref` trocado pelo que ele aponta: o objeto é a soma de todos. */
-    private fun parts(schema: JsonNode): List<JsonNode> {
-        val target = schema["\$ref"]?.stringValue() ?: return listOf(schema) + schema["allOf"].listed().flatMap(::parts)
-        return parts(contract.at(target.removePrefix("#")).also { check(it.isObject) { "Referência OpenAPI ausente: $target" } })
+    /**
+     * O esquema, os do `allOf` dele e, do `oneOf`, o primeiro que serve a [value] (ou o último, que diz o que falta), com cada
+     * `$ref` trocado pelo que ele aponta: o objeto é a soma de todos.
+     */
+    private fun parts(schema: JsonNode, value: JsonNode): List<JsonNode> {
+        val target = schema["\$ref"]?.stringValue()
+        if (target == null) {
+            val choices = schema["oneOf"].listed()
+            val chosen = choices.firstOrNull { deviations(it, value).isEmpty() } ?: choices.lastOrNull()
+            return listOf(schema) + (schema["allOf"].listed() + listOfNotNull(chosen)).flatMap { parts(it, value) }
+        }
+        return parts(contract.at(target.removePrefix("#")).also { check(it.isObject) { "Referência OpenAPI ausente: $target" } }, value)
     }
 
     private fun broken(schema: JsonNode, value: JsonNode, at: String): String? =
@@ -54,8 +62,8 @@ class OpenApiSchema(private val contract: JsonNode) {
 
         /** As palavras que [deviations] lê junto com outra, e as que só descrevem. */
         val READ_WITH_OTHERS = setOf(
-            "allOf", "nullable", "properties", "required", "additionalProperties", "items", "exclusiveMinimum", "exclusiveMaximum",
-            "description", "example", "default",
+            "allOf", "oneOf", "nullable", "properties", "required", "additionalProperties", "items", "exclusiveMinimum",
+            "exclusiveMaximum", "description", "example", "default",
         )
 
         val TYPES: Map<String, (JsonNode) -> Boolean> = mapOf(

@@ -98,7 +98,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -162,7 +164,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -211,7 +215,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -227,19 +233,32 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Diretório de identidade indisponível */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -297,7 +316,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -332,7 +353,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -353,21 +376,27 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Diretório de identidade indisponível */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -400,7 +429,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -421,21 +452,27 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Diretório de identidade indisponível */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -483,7 +520,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -499,12 +538,23 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -553,7 +603,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -574,14 +626,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -614,7 +670,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -635,14 +693,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -690,7 +752,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -711,7 +775,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -760,7 +826,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -781,14 +849,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -821,7 +893,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -842,14 +916,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Revisão desatualizada ou cadastro conflitante */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -906,7 +984,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -927,7 +1007,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -986,7 +1068,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1007,14 +1091,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description O setor mudou depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1058,14 +1146,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Setor em uso */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1122,7 +1214,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1175,7 +1269,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Autenticação necessária */
                 401: {
@@ -1196,7 +1292,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1347,6 +1445,15 @@ export interface paths {
                         "application/json": components["schemas"]["OrderExecution"];
                     };
                 };
+                /** @description Visão desconhecida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
                 /** @description Credencial inválida */
                 401: {
                     headers: {
@@ -1366,14 +1473,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description OS ainda não liberada */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1425,7 +1536,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1446,14 +1559,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro, excedente do apontamento já saiu do estoque ou chave reutilizada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1502,7 +1619,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1523,14 +1642,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Apontamento estornado não tem tempo a corrigir, ou a chave já foi usada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1581,7 +1704,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1602,14 +1727,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description OS não liberada, OS encerrada ou etapa sem peças para iniciar */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1642,7 +1771,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1663,14 +1794,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description OS não liberada */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1719,7 +1854,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1740,14 +1877,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description OS não liberada, quantidade indisponível na etapa, material repetido no apontamento ou fora da ficha da OS, sobra maior que o previsto no ajuste da versão anterior, ou chave reutilizada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1798,7 +1939,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1924,7 +2067,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -1959,7 +2104,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -1980,14 +2127,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description UUID usado para uma ordem com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2037,7 +2188,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2058,14 +2211,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, unidade ou precisão incompatível com a reserva solicitada; a mensagem diz o que falta de cada material */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2110,7 +2267,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2131,7 +2290,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2229,7 +2390,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2250,7 +2413,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2295,7 +2460,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2316,7 +2483,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2365,7 +2534,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2386,7 +2557,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2464,14 +2637,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito com o histórico ou com a chave do lançamento */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2548,14 +2725,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito com o histórico ou com a chave do lançamento */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2609,7 +2790,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2630,14 +2813,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2743,7 +2930,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2764,7 +2953,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2819,7 +3010,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -2840,14 +3033,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo insuficiente, OS que não guarda a quantidade pedida, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -2889,7 +3086,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3090,7 +3289,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3111,14 +3312,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de código ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3154,7 +3359,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3175,14 +3382,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de código ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3227,7 +3438,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3248,7 +3461,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3300,7 +3515,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3321,14 +3538,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Código já cadastrado, item em uso ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3359,7 +3580,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3380,14 +3603,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Cadastro na ficha de outro ou já usado em outros registros; desative-o */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3451,7 +3678,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3503,7 +3732,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3524,14 +3755,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de código ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3584,7 +3819,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3605,14 +3842,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de código ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3646,7 +3887,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3667,14 +3910,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description O rascunho foi alterado ou já publicado */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3726,7 +3973,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3747,14 +3996,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de código ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3799,7 +4052,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3820,7 +4075,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -3866,7 +4123,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -3887,14 +4146,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de código ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4006,7 +4269,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4042,7 +4307,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4063,14 +4330,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A versão não é mais a última, ou o produto já é feito pelas fichas das peças */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4117,7 +4388,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4138,14 +4411,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A versão não é mais a última, ou a publicação recusa */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4204,7 +4481,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4251,7 +4530,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4272,14 +4553,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4314,7 +4599,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4335,14 +4622,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer não pode mais ser publicada */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4392,7 +4683,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4413,14 +4706,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4472,7 +4769,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4493,14 +4792,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4553,7 +4856,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4574,14 +4879,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4615,7 +4924,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4636,14 +4947,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description O rascunho foi alterado ou já publicado */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4695,7 +5010,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4716,14 +5033,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4767,7 +5088,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4788,14 +5111,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4842,7 +5169,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4863,14 +5192,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4905,7 +5238,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -4926,14 +5261,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -4983,7 +5322,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5004,14 +5345,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5063,7 +5408,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5084,14 +5431,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5144,7 +5495,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5165,14 +5518,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5206,7 +5563,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5227,14 +5586,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description O rascunho foi alterado ou já publicado */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5286,7 +5649,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5307,14 +5672,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5411,7 +5780,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5432,14 +5803,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5486,7 +5861,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5507,14 +5884,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A versão foi excluída */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5549,7 +5930,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5570,14 +5953,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5743,7 +6130,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5841,7 +6230,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -5862,14 +6253,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description OS em rascunho, lote excedido ou chave reutilizada com outra quantidade */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5918,7 +6313,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -5939,14 +6336,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -5991,7 +6392,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -6012,14 +6415,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6079,7 +6486,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6114,7 +6523,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -6135,14 +6546,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6195,7 +6610,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -6216,14 +6633,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6274,7 +6695,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -6295,14 +6718,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6368,7 +6795,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6430,7 +6859,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -6451,14 +6882,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6506,7 +6941,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -6527,7 +6964,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6582,7 +7021,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -6603,7 +7044,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6663,7 +7106,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6777,7 +7222,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6823,7 +7270,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -6844,14 +7293,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6902,7 +7355,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -6923,14 +7378,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -6985,7 +7444,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7006,14 +7467,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7064,7 +7529,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7085,14 +7552,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7151,7 +7622,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7172,14 +7645,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7224,7 +7701,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7245,14 +7724,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7302,7 +7785,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7323,14 +7808,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7415,14 +7904,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado; ou a unidade do material mudou */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7472,7 +7965,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7493,14 +7988,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7546,7 +8045,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7567,14 +8068,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7633,7 +8138,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7654,14 +8161,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7707,7 +8218,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7728,14 +8241,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7770,7 +8287,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7791,14 +8310,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7849,7 +8372,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7870,14 +8395,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7921,7 +8450,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -7942,14 +8473,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -7996,7 +8531,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8017,14 +8554,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8078,7 +8619,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8099,14 +8642,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8153,7 +8700,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8174,7 +8723,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8230,7 +8781,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8251,14 +8804,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Nome de canal já utilizado */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8309,7 +8866,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8330,14 +8889,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Nome de canal já utilizado */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8383,7 +8946,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8404,7 +8969,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8501,7 +9068,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8522,7 +9091,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8567,7 +9138,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8588,14 +9161,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8694,7 +9271,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8715,14 +9294,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8775,7 +9358,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8796,14 +9381,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8851,7 +9440,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8872,21 +9463,27 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Painel ocupado; tente de novo em instantes */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -8931,7 +9528,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -8952,14 +9551,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9061,7 +9664,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9131,7 +9736,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9246,7 +9853,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9267,14 +9876,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Nome já usado no setor ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9358,7 +9971,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9379,14 +9994,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Serviço já cadastrado na máquina ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9431,7 +10050,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9480,7 +10101,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9543,7 +10166,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9564,14 +10189,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Chave de outra manutenção ou preventiva que a máquina não tem */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9629,7 +10258,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9680,7 +10311,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9739,7 +10372,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Identidade inválida */
                 401: {
@@ -9760,14 +10395,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Conflito de saldo, chave ou revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9839,7 +10478,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -9894,7 +10535,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -9915,7 +10558,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10003,7 +10648,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10076,7 +10723,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10111,7 +10760,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10132,7 +10783,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10185,6 +10838,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description OS ausente nesta fábrica */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10240,7 +10902,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10261,14 +10925,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10322,7 +10990,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10343,14 +11013,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10403,6 +11077,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Venda ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10459,7 +11142,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10480,14 +11165,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10540,7 +11229,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10561,14 +11252,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10626,7 +11321,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10647,14 +11344,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10714,7 +11415,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10735,14 +11438,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10799,7 +11506,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10820,14 +11529,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10884,7 +11597,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10905,14 +11620,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -10959,7 +11678,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -10980,14 +11701,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -11045,7 +11770,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -11108,7 +11835,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -11171,7 +11900,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -11234,7 +11965,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -11297,7 +12030,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -11458,7 +12193,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -11479,14 +12216,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -11533,7 +12274,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Credencial inválida */
                 401: {
@@ -11554,14 +12297,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
                 /** @description Saldo, estado ou chave incompatível */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
                 };
             };
         };
@@ -13015,7 +13762,7 @@ export interface components {
             /** Format: uuid */
             requestId: string;
             /** @enum {string} */
-            kind: "opening" | "receipt" | "reversal" | "consumption" | "internal";
+            kind: "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return";
             quantity: components["schemas"]["StockQuantity"];
             /** Format: uuid */
             sourceId: string | null;
@@ -13040,7 +13787,7 @@ export interface components {
              * @description Tipo da origem de um estorno
              * @enum {string|null}
              */
-            sourceKind?: "opening" | "receipt" | "reversal" | "consumption" | "internal" | null;
+            sourceKind?: "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return" | null;
             /**
              * Format: date-time
              * @description Instante da origem de um estorno
@@ -13164,17 +13911,29 @@ export interface components {
             /** @description No parâmetro Tempo, a cada quantas unidades da ficha (peças, unidades do produto) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só */
             every?: number | null;
         };
+        /** @description Etapa como a ficha a guarda: nas fichas antigas, só o nome */
+        StoredStep: string | ({
+            /** @description Só na ficha gravada com o corte a laser antigo: a etapa do corte */
+            cutting?: boolean;
+        } & components["schemas"]["RouteStep"]);
+        /** @description Corte a laser das fichas gravadas até 15/12/2026 (ADR 0023); a ficha de hoje usa os parâmetros da etapa e o rendimento do insumo */
+        LegacyCut: {
+            thicknessMm?: number | null;
+            piecesPerPlate?: number | null;
+            piecesPerCut?: number | null;
+            minutesPerCut?: number | null;
+        };
         PieceLine: {
             /** Format: uuid */
             partId: string;
             quantity: number;
             /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela: etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro */
-            steps?: components["schemas"]["RouteStep"][];
+            steps?: components["schemas"]["StoredStep"][];
             /** @description Minutos desta peça por unidade do produto, por etapa. */
             stageMinutes?: {
                 [key: string]: number;
             };
-        };
+        } & components["schemas"]["LegacyCut"];
         MaterialLine: {
             /** Format: uuid */
             materialId: string;
@@ -13193,7 +13952,7 @@ export interface components {
             pieces: components["schemas"]["PieceLine"][];
             materials: components["schemas"]["MaterialLine"][];
             /** @description Roteiro do produto, depois das etapas das peças; na ficha do kit, o roteiro do kit, com ao menos uma etapa */
-            productSteps?: components["schemas"]["RouteStep"][];
+            productSteps?: components["schemas"]["StoredStep"][];
             /** @description Produtos acabados da ficha do kit, ao menos um e sem repetição; ausente na ficha do produto, que não os aceita */
             bundleLines?: components["schemas"]["BundleLine"][];
             output?: {
@@ -13230,7 +13989,7 @@ export interface components {
         };
         Publication: {
             version: number;
-            actor: string;
+            actor?: string;
             /** Format: date-time */
             publishedAt: string;
             product: components["schemas"]["Item"];
@@ -13276,13 +14035,13 @@ export interface components {
             /** @description Rendimento: quantas unidades do produto intermediário 1 unidade da matéria-prima rende, no lugar da quantidade por unidade; a OS reserva e baixa a fração exata, sem arredondar para a unidade inteira */
             unitsYielded?: number | null;
             /** @description Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira */
-            step?: string;
+            step?: string | null;
         };
         IntermediateProductSheet: {
             /** @description Só matérias-primas, sem repetição; nenhum produto intermediário entra */
             materials: components["schemas"]["IntermediateProductMaterial"][];
             /** @description Etapas que a fábrica faz para produzir o produto intermediário, em ordem, com setor e parâmetros de tempo e informativos (sem material) */
-            steps: components["schemas"]["RouteStep"][];
+            steps: components["schemas"]["StoredStep"][];
             /** @description Minutos por unidade do produto intermediário em cada etapa; a etapa sem tempo conta zero */
             stageMinutes?: {
                 [key: string]: number;
@@ -13325,17 +14084,19 @@ export interface components {
             unitsPerCycle?: number | null;
             /** @description Consumido em: a etapa do roteiro que consome o insumo; sem ela, a primeira etapa */
             step?: string | null;
+            /** @description Só na ficha gravada com o corte a laser antigo: a placa do corte */
+            plate?: boolean;
         };
         PartSheet: {
             /** @description Insumos da peça, sem repetição */
             inputs: components["schemas"]["PartInput"][];
             /** @description Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido) */
-            steps: components["schemas"]["RouteStep"][];
+            steps: components["schemas"]["StoredStep"][];
             /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. */
             stageMinutes?: {
                 [key: string]: number;
             };
-        };
+        } & components["schemas"]["LegacyCut"];
         PartDraft: {
             /** Format: uuid */
             id: string;
@@ -13375,6 +14136,11 @@ export interface components {
             opened?: boolean;
             /** Format: int64 */
             physical?: number;
+            /**
+             * Format: int64
+             * @description O físico que nenhuma venda reservou nem um kit separou
+             */
+            unreserved?: number;
             /**
              * Format: int64
              * @description Kit de produtos (ADR 0028): separados para OS de kit e ainda não conferidos; saem do disponível, não do físico
