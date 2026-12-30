@@ -34,7 +34,8 @@ async function checkModuleHeader(page: Page) {
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(menu).toBeHidden();
   await page.getByRole("button", { name: /^Menu · /, expanded: false }).click();
-  for (const width of [320, 736, 1572]) {
+  // Na CI a letra é mais larga que a Segoe UI do Windows, em que a linha única começa em 1340 px (base.css).
+  for (const width of [320, 736, 1680]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(menu).toBeVisible();
     const [context, logout, navigation, content] = (
@@ -69,7 +70,7 @@ async function checkModuleHeader(page: Page) {
       expect(module.right, module.label).toBeLessThanOrEqual(width);
     }
     const rows = new Set(modules.map((module) => module.top));
-    if (width === 1572) expect(rows.size).toBe(1);
+    if (width === 1680) expect(rows.size).toBe(1);
     else expect(rows.size).toBeGreaterThan(1);
   }
 }
