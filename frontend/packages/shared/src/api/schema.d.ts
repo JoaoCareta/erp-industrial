@@ -7019,6 +7019,15 @@ export interface paths {
                         "application/json": components["schemas"]["OpenOrder"][];
                     };
                 };
+                /** @description Produto ausente ou inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
                 /** @description Credencial inválida */
                 401: {
                     headers: {
