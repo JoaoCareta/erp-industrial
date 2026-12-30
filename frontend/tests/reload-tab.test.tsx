@@ -16,12 +16,12 @@ const plant = {
 };
 
 /** Conta as leituras do catálogo: cada recarga da Engenharia relê as listas. */
-function serve() {
+function serve(units = [plant]) {
   const reads = vi.fn();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === "/api/me/context") return new Response(JSON.stringify({ accountId: "a", units: [plant] }));
+      if (path === "/api/me/context") return new Response(JSON.stringify({ accountId: "a", units }));
       if (path.endsWith("/catalog/category")) reads();
       if (init?.method === "POST")
         return new Response(JSON.stringify({ id: "novo", value: JSON.parse(String(init.body)) }));
@@ -207,4 +207,111 @@ test("o formulário que só calcula não conta como alteração pendente", () =>
   render(<Page />);
   fireEvent.change(screen.getByLabelText("Unidades para simular"), { target: { value: "2" } });
   expect(pending()).toBe(false);
+});
+
+const other = { ...plant, id: "sul", name: "Filial" };
+
+/** A Engenharia aberta na primeira de duas unidades, com o código do cadastro novo digitado. */
+async function typeInEngineering(logout = () => {}) {
+  sessionStorage.setItem("erp.plant.a", plant.id);
+  window.history.replaceState(null, "", "/?page=engineering");
+  render(<AppShell token={async () => "jwt"} logout={logout} />);
+  await screen.findByRole("button", { name: "Novo produto" });
+  await click("Novo produto");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
+}
+
+const typed = () => (screen.getByLabelText("Código") as HTMLInputElement).value;
+const picker = () => screen.getByLabelText("Trocar unidade") as HTMLSelectElement;
+const pickUnit = (id: string) => act(async () => void fireEvent.change(picker(), { target: { value: id } }));
+/** O que o navegador faz ao recarregar ou fechar a aba: com o evento cancelado, ele pergunta antes. */
+const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+const back = () =>
+  act(async () => {
+    const popped = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+    window.history.back();
+    await popped;
+  });
+
+test("trocar de unidade com algo digitado pergunta antes, e a releitura do contexto não pergunta", async () => {
+  serve([plant, other]);
+  await typeInEngineering();
+  await act(async () => void fireEvent.focus(window));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await pickUnit(other.id);
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  await click("Continuar editando");
+  expect([picker().value, window.location.search, typed()]).toEqual([plant.id, "?page=engineering", "MP-1"]);
+  await pickUnit(other.id);
+  await click("Sair e descartar");
+  expect(picker().value).toBe(other.id);
+  expect(screen.queryByLabelText("Código")).toBeNull();
+  await pickUnit(plant.id);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
+
+test("o Voltar do navegador com algo digitado pergunta antes, e o endereço continua o da tela mostrada", async () => {
+  serve([plant, other]);
+  await typeInEngineering();
+  await click("Equipe");
+  await click("Sair e descartar");
+  await click("Engenharia");
+  await click("Novo produto");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-2" } });
+  await back();
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  await click("Continuar editando");
+  expect([window.location.search, typed()]).toEqual(["?page=engineering", "MP-2"]);
+  await back();
+  await click("Sair e descartar");
+  await waitFor(() => expect(window.location.search).toBe("?page=team"));
+  await waitFor(() => expect(screen.queryByLabelText("Código")).toBeNull());
+  await back();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
+
+test("o aviso do navegador ao fechar a aba só existe enquanto há algo digitado", async () => {
+  serve([plant, other]);
+  const removed = vi.spyOn(window, "removeEventListener");
+  const warned = () => removed.mock.calls.filter(([type]) => type === "beforeunload").length;
+  window.history.replaceState(null, "", "/?page=engineering");
+  await openEngineering();
+  expect(closingAsks()).toBe(false);
+  await click("Novo produto");
+  const type = () => fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
+  type();
+  expect(closingAsks()).toBe(true);
+  // O formulário que saiu da tela não conta, e o ouvinte sai com ele.
+  const before = warned();
+  await click("Cancelar cadastro");
+  expect(warned()).toBeGreaterThan(before);
+  expect(closingAsks()).toBe(false);
+  // Salvo.
+  await click("Novo produto");
+  type();
+  fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Vila" } });
+  await click("Salvar cadastro");
+  expect(closingAsks()).toBe(false);
+  await click("Engenharia");
+  // Descartado.
+  await click("Novo produto");
+  type();
+  await click("Equipe");
+  await click("Sair e descartar");
+  expect(closingAsks()).toBe(false);
+  await settled();
+});
+
+test("o botão Sair com algo digitado pergunta antes de encerrar a sessão", async () => {
+  serve([plant, other]);
+  const logout = vi.fn();
+  await typeInEngineering(logout);
+  await click("Sair");
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  expect(logout).not.toHaveBeenCalled();
+  await click("Sair e descartar");
+  expect(logout).toHaveBeenCalledTimes(1);
+  await settled();
 });

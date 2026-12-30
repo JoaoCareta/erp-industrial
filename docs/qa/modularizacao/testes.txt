@@ -1748,9 +1748,13 @@ ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta ant
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação
 ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alteração pendente
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
+ui|tests/reload-tab.test.tsx#o Voltar do navegador com algo digitado pergunta antes, e o endereço continua o da tela mostrada
+ui|tests/reload-tab.test.tsx#o aviso do navegador ao fechar a aba só existe enquanto há algo digitado
+ui|tests/reload-tab.test.tsx#o botão Sair com algo digitado pergunta antes de encerrar a sessão
 ui|tests/reload-tab.test.tsx#o cadastro recusado pelo servidor volta a contar como alteração pendente, e o aceito depois dele não
 ui|tests/reload-tab.test.tsx#o formulário que grava dentro do envio e o que a tela recusa continuam por salvar
 ui|tests/reload-tab.test.tsx#o formulário que só calcula não conta como alteração pendente
+ui|tests/reload-tab.test.tsx#trocar de unidade com algo digitado pergunta antes, e a releitura do contexto não pergunta
 ui|tests/remove-version.test.tsx#com a ficha em edição, a versão não pode ser excluída
 ui|tests/remove-version.test.tsx#intermediate-products: a versão em consulta sai depois de confirmar, e a ficha volta à atual
 ui|tests/remove-version.test.tsx#intermediate-products: excluída a única versão, a ficha volta a ficar em branco para criar

@@ -6,7 +6,7 @@ import { PlantSessionContext, type PlantSession } from "@erp/shared/session/Plan
 import { allowedRoute, menu, menuPage, pageLabel, visibleMenu } from "./menu";
 import { toSearch } from "./navigation";
 import { PageContent } from "./pages";
-import { UnsavedDialog, useUnsavedEdits } from "./ReloadGuard";
+import type { useUnsavedEdits } from "./ReloadGuard";
 import { StationMenu } from "./StationMenu";
 
 export function StationHeader({
@@ -88,6 +88,7 @@ export function PlantWorkspace({
   redirect,
   denied,
   controls,
+  edits,
 }: Readonly<{
   session: PlantSession;
   route: Route;
@@ -96,10 +97,11 @@ export function PlantWorkspace({
   /** A tela pedida pelo endereço que a conta não abre: a tela liberada diz isso no alto. */
   denied?: Route;
   controls: React.ReactNode;
+  /** O que há de não salvo na tela: a estação pergunta antes de descartar. */
+  edits: ReturnType<typeof useUnsavedEdits>;
 }>) {
   const { plant, api: rootApi, accountId, previous } = session;
   const { navigate, sale } = usePreparedSale(session.navigate);
-  const edits = useUnsavedEdits();
   const { guarded } = edits;
   const api = useMemo(() => guarded(plantClient(rootApi, plant.id)), [guarded, rootApi, plant.id]);
   const value = useMemo(
@@ -118,16 +120,12 @@ export function PlantWorkspace({
   const page = current && menuPage(current);
   const label = menu.find((entry) => entry.page === page)?.label;
   const [reloads, setReloads] = useState(0);
-  const [asking, setAsking] = useState<Route["page"] | null>(null);
   /** A aba aberta remonta e relê tudo; outra aba troca de tela. As duas descartam o que não foi salvo. */
-  function go(target: Route["page"]) {
-    edits.forget();
-    navigate({ page: target } as Route);
-    if (target === page) setReloads((n) => n + 1);
-  }
   function open(target: Route["page"]) {
-    if (edits.pending()) setAsking(target);
-    else go(target);
+    edits.ask(() => {
+      navigate({ page: target } as Route);
+      if (target === page) setReloads((n) => n + 1);
+    }, target !== page);
   }
   const screen = JSON.stringify(current) + "#" + reloads;
   usePageTitle(label, screen);
@@ -149,7 +147,6 @@ export function PlantWorkspace({
           <StationMenu entries={entries} page={page} label={label} financeUrl={plant.financeUrl} open={open} />
         )}
       </StationHeader>
-      {asking && <UnsavedDialog leaving={asking !== page} proceed={() => go(asking)} close={() => setAsking(null)} />}
       <main ref={main} id="conteudo" tabIndex={-1} className="workspace-content" key={screen} {...edits.watch}>
         {denied && (
           <p className="station-notice">

@@ -74,16 +74,22 @@ export function fromSearch(search: string): Route {
 type Visit = { route: Route; previous?: Route; denied?: Route };
 
 /** Estado da rota sincronizado com o histórico do navegador, inclusive o botão Voltar. */
-export function useRoute() {
+export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => void) => void }) {
+  const { pending, ask } = edits ?? {};
   const [{ route, previous, denied }, setVisit] = useState<Visit>(() => ({
     route: fromSearch(window.location.search),
   }));
   const setRoute = useCallback((next: Route) => setVisit((now) => ({ route: next, previous: now.route })), []);
   useEffect(() => {
-    const restore = () => setRoute(fromSearch(window.location.search));
+    const restore = () => {
+      if (!pending?.()) return setRoute(fromSearch(window.location.search));
+      // O navegador já trocou o endereço: ele volta a ser o da tela mostrada, e a saída confirmada repete o Voltar.
+      window.history.pushState(null, "", toSearch(route));
+      ask?.(() => window.history.back());
+    };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [setRoute]);
+  }, [route, pending, ask, setRoute]);
   const navigate = useCallback(
     (next: Route) => {
       const search = toSearch(next);
