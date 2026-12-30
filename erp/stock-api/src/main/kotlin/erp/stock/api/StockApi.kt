@@ -327,7 +327,8 @@ interface FinishedStock {
  * Separação de peças para [quantity] kits de uma OS, com os [consumed] que saíram dela: os que as conferências levaram e os
  * [lost], perdidos no roteiro do produto (R2-03, decisão de 11/12/2026). Ela grava o que a OS tinha quando foi feita (R2-07,
  * fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha tomado, e [held], por
- * peça, as que ela tirou das que a OS guardava; o resto saiu do livre.
+ * peça, as que ela tirou das que a OS guardava; o resto saiu do livre. A separação antiga só gravou em [held] as prontas do
+ * estoque; as concluídas na OS saem da hora em que foi feita ([madeAt], nula na que ainda não foi gravada).
  */
 data class Separation(
     val id: UUID,
@@ -337,6 +338,7 @@ data class Separation(
     @get:JsonIgnore val assembledBefore: Int = 0,
     @get:JsonIgnore val held: Map<UUID, Int> = emptyMap(),
     val lost: Int = 0,
+    @get:JsonIgnore val madeAt: Instant? = null,
 ) {
     /** Kits separados que ainda aguardam montagem. */
     fun outstanding() = if (cancelled) 0 else quantity - consumed

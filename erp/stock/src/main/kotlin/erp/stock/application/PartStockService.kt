@@ -11,11 +11,9 @@ import erp.stock.api.AssemblyStock
 import erp.stock.api.CompletedParts
 import erp.stock.api.OrderNumbers
 import erp.stock.api.PartBalance
-import erp.stock.api.PartMoved
 import erp.stock.api.PartStock
 import erp.stock.domain.PartBalances
 import erp.stock.domain.PartDetail
-import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove
 import erp.stock.domain.PartSheets
 import erp.stock.domain.PartStages
@@ -23,7 +21,6 @@ import erp.stock.domain.PartStockRow
 import erp.stock.domain.StagedStock
 import erp.stock.domain.partRows
 import erp.stock.domain.partSheets
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -42,7 +39,7 @@ class PartStockService(
     private val assembly: AssemblyStock,
     private val movements: PieceMovements,
     private val completed: CompletedParts,
-    private val events: ApplicationEventPublisher,
+    private val moves: PartMoves,
 ) : PartStock {
     /** O saldo de cada peça ([PartBalances.all]); com [parts], só o delas, com os lançamentos e as separações lidos só delas. */
     override fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> =
@@ -65,21 +62,19 @@ class PartStockService(
 
     /**
      * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" e das etapas também são lidas antes da trava, e a
-     * etapa fora delas é recusada ali. O [PartLedger] confere o saldo da peça·etapa. A repetição com a mesma chave devolve o
-     * detalhe sem gravar nem publicar.
+     * etapa fora delas é recusada ali. O [PartMoves] confere o saldo da peça·etapa; a perda que passa do livre leva antes as
+     * que as OS abertas guardam, travadas antes da peça. A repetição com a mesma chave devolve o detalhe sem
+     * gravar nem publicar.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun move(group: GroupId, plant: PlantId, part: UUID, move: PartMove, actor: Actor, costs: Boolean): PartDetail {
         val entry = catalog.part(group, part)
         val routes = sheets(group)
         PartStages.requireStage(move, routes.stages[part].orEmpty())
+        val orders = moves.lock(group, plant, move)
         assembly.lockParts(plant, listOf(part))
         val current = PartStages.current(part, move.stage, balances(group, plant, setOf(part))[part], movements.stages(plant, setOf(part)))
-        val (event, isNew) = PartLedger(movements.forMove(plant, move.id, part)).move(move, current)
-        if (isNew) {
-            movements.insert(plant, event, actor)
-            events.publishEvent(PartMoved(plant, group, part, move.stage))
-        }
+        moves.record(group, plant, move, orders, current, actor)
         return detail(group, plant, entry, routes, null, costs)
     }
 

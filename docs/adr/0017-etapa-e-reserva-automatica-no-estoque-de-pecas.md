@@ -33,6 +33,10 @@ Decisão do usuário, sem reescrever o que está acima: "as peças que outra OS 
 
 Decisão do usuário: a separação segue a mesma regra da reserva automática. O que a OS aberta concluiu na última etapa, e que nem os kits do roteiro dela nem a separação dela levaram, fica em Reservadas, para ela, como a pronta que ela recebeu do estoque (`ProductionOrder.heldParts`). Só a separação da própria OS e o estorno do apontamento dela contam com essas peças; para as outras OS, a capacidade e os lançamentos manuais, elas ficam livres no encerramento. A separação feita antes desta nota continua valendo: o Estoque reserva para a OS só o que resta (`PartBalance.unbacked`), e o livre não fica negativo por isso. Provas: `SeparationItemsTest#aSeparationNeverTakesPartsCutForAnOpenOrder`, `KitSeparationFlowTest#aSeparationNeverTakesPartsCutForAnOpenOrder`, `PartStockRulesTest#heldPartsAlreadyTakenReserveOnlyWhatIsLeft`.
 
+A peça que a OS guarda também quebra: a perda confirmada no Estoque leva as livres e depois as guardadas, da OS liberada por último à mais antiga, e a OS passa a guardar menos (`HeldParts`, `ProductionOrder.lostParts`). A escolha da OS é da regra, não de quem lança. As demais saídas (reserva manual, montagem, separação de outra OS) seguem recusadas, e a recusa diz com qual OS a peça está. Provas: `PartStockRulesTest#aLossReachesThePartsOfOpenOrdersAfterTheFreeOnes`, `KitSeparationFlowTest#aPartKeptByAnOpenOrderCanBeLostAndComesBack`.
+
+A separação feita antes desta nota só gravou as prontas do estoque que tirou da OS. As concluídas que ela levou são recalculadas na leitura, da hora da separação, dos apontamentos e das conferências (`TakenParts`), sem migração: os dados gravados bastam. Prova: `HeldPartsRulesTest#anOldSeparationTookThePartsTheOrderHadFinished`.
+
 ## Justificativa na documentação
 
 - [Spring: TransactionalEventListener](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/transaction/event/TransactionalEventListener.html): o ouvinte de `AFTER_COMMIT` roda com a transação já confirmada, e o que ele gravar nela não é confirmado. Por isso a reserva automática abre uma transação própria.

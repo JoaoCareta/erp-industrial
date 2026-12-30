@@ -4009,17 +4009,19 @@ class ProductionOrderTest @Autowired constructor(
         db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where plant_id=? and id=?", plant, id)
         put("$path/reports/${UUID.randomUUID()}", work(quantity = 8))
         put("$path/reports/${UUID.randomUUID()}", work(step = 1, quantity = 8))
-        fun wheels() = get(parts(wheel)).let { detail -> listOf("produced", "reserved", "free").map { detail[it].intValue() } }
-        assertEquals(listOf(8, 8, 0), wheels())
+        // Produzidas, reservadas e livres da Roda, e a capacidade de montagem: as das OS abertas não entram nela.
+        fun wheels() = get(parts(wheel)).let { detail -> listOf("produced", "reserved", "free").map { detail[it].intValue() } } +
+            get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue()
+        assertEquals(listOf(8, 8, 0, 0), wheels())
         val second = "$base/${UUID.randomUUID()}"
         put(second, command())
         put("$second/release")
         put("$second/reports/${UUID.randomUUID()}", work(quantity = 4))
         put("$second/reports/${UUID.randomUUID()}", work(step = 1, quantity = 4))
-        assertEquals(listOf(12, 12, 0), wheels())
+        assertEquals(listOf(12, 12, 0, 0), wheels())
         // A OS antiga separa as rodas que ela mesma cortou; as da outra ficam com a outra.
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
-        assertEquals(listOf(12, 12, 0), wheels())
+        assertEquals(listOf(12, 12, 0, 0), wheels())
     }
 
     @Test fun replenishmentCountsActualConsumptionInTheSelectedInterval() {

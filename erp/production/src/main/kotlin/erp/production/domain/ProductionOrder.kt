@@ -1,5 +1,6 @@
 package erp.production.domain
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.production.api.MaterialShortage
@@ -12,6 +13,7 @@ import erp.production.api.OrderView
 import erp.production.api.StageReport
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
@@ -75,6 +77,10 @@ data class ProductionOrder(
     val stockParts: List<StockPart> = emptyList(),
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit, que a OS recebe só pela separação ([SeparatedKits]). */
     val bundleLines: List<OrderBundleLine> = emptyList(),
+    /** As peças que quebraram no estoque enquanto a OS as guardava ([LostParts]): os kits que dependiam delas não fecham. */
+    @get:JsonIgnore val lostParts: List<LostPart> = emptyList(),
+    /** O grupo da fábrica da OS, onde está a ficha publicada de uma OS antiga. */
+    @get:JsonIgnore val groupId: GroupId? = null,
 ) {
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
@@ -166,6 +172,9 @@ data class ProductionOrder(
     fun partOf(index: Int, legacy: () -> List<UUID?>): UUID =
         pieces[index].partId ?: checkNotNull(legacy()[index]) { "Peça do roteiro sem cadastro na ficha publicada" }
 
+    /** As peças da linha [index] que quebraram no estoque enquanto a OS as guardava. */
+    fun lost(index: Int): Long = lostParts.filter { it.pieceIndex == index }.sumOf { it.quantity.toLong() }
+
     /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
     fun lacksPartIds() = pieces.any { it.partId == null }
 
@@ -242,10 +251,19 @@ data class ProductionOrder(
             legacy: (ProductionOrder) -> List<UUID?>,
         ): Map<UUID, Map<UUID, Long>> = orders.filter { it.order.status == OrderStatus.RELEASED }.associate { work ->
             val order = work.order
-            order.id to order.pieces.indices.filter { work.made(it, progress) > 0 }.map { index ->
-                val part = order.partOf(index) { legacy(order) }
-                part to work.left(index, part, progress) - work.used(index, part, progress, kits)
-            }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+            order.id to heldLines(work, progress, kits, legacy).groupBy({ it.partId }, { it.quantity })
+                .mapValues { (_, amounts) -> amounts.sum() }
+        }
+
+        /** As mesmas [heldParts] da OS [work], linha a linha das peças dela. */
+        fun heldLines(
+            work: OrderInWork,
+            progress: Map<UUID, List<StepTotal>>,
+            kits: Map<UUID, Long>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): List<HeldLine> = work.order.pieces.indices.filter { work.made(it, progress) > 0 }.map { index ->
+            val part = work.order.partOf(index) { legacy(work.order) }
+            HeldLine(index, part, work.left(index, part, progress) - work.used(index, part, progress, kits))
         }
 
         /**
@@ -264,10 +282,13 @@ data class ProductionOrder(
             return heldParts(listOf(closing), progress, kits, legacy).getOrDefault(work.order.id, emptyMap()).filterValues { it > 0 }
         }
 
-        /** O que a peça [index] tem na OS: o concluído na última etapa dela mais as prontas do estoque que a OS recebeu. */
+        /**
+         * O que a peça [index] tem na OS: o concluído na última etapa dela mais as prontas do estoque que a OS recebeu, sem as
+         * que quebraram enquanto ela as guardava ([LostParts]).
+         */
         private fun OrderInWork.made(index: Int, progress: Map<UUID, List<StepTotal>>): Long {
             val last = order.pieces[index].steps.lastIndex
-            return StockParts.ready(order, index) +
+            return StockParts.ready(order, index) - order.lost(index) +
                 progress[order.id].orEmpty().filter { it.piece == index && it.step == last }.sumOf { it.amount }
         }
 

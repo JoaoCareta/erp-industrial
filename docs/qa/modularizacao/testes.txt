@@ -365,6 +365,7 @@ integration|erp.KitSeparationFlowTest#aLossAfterTheRouteFitsTheKitsToCheck
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteIsRecordedOnce
 integration|erp.KitSeparationFlowTest#aLossAfterTheRouteNeedsTheProductRoute
 integration|erp.KitSeparationFlowTest#aLossAtThePartnerDoesNotHideTheUnitTheFactoryMade
+integration|erp.KitSeparationFlowTest#aPartKeptByAnOpenOrderCanBeLostAndComesBack
 integration|erp.KitSeparationFlowTest#aPieceLostAtThePartnerLeavesTheKitsItCompletes
 integration|erp.KitSeparationFlowTest#aRecountDoesNotAddTheSeparatedUnitTwice
 integration|erp.KitSeparationFlowTest#aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack
@@ -374,6 +375,7 @@ integration|erp.KitSeparationFlowTest#aSeparationNeverTakesPartsCutForAnOpenOrde
 integration|erp.KitSeparationFlowTest#aSeparationOfTheOrdersOwnPartsDoesNotAddAUnitToCheck
 integration|erp.KitSeparationFlowTest#aSupplementTakesTheSeparatedKitsThatWaitInTheStep
 integration|erp.KitSeparationFlowTest#aWrongRecountIsRedoneWhileTheDivergenceIsOpen
+integration|erp.KitSeparationFlowTest#anOldSeparationNoLongerLeavesItsPartsWithTheOrder
 integration|erp.KitSeparationFlowTest#anUncheckedSeparatedKitInTheRouteHoldsTheClosure
 integration|erp.KitSeparationFlowTest#kitsSentToAPartnerTakeTheOrdersReadyParts
 integration|erp.KitSeparationFlowTest#partsSeparatedFromFreeStockGoToAPartner
@@ -506,7 +508,9 @@ integration|erp.PortContractTest#compositionsOmitItemsWithoutAPublishedSheet
 integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
 integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
 integration|erp.PortContractTest#lockingNeedsOutsideATransactionIsRefused
+integration|erp.PortContractTest#losingHeldPartsOutsideATransactionIsRefused
 integration|erp.PortContractTest#materialCostsListOnlyPricedMaterials
+integration|erp.PortContractTest#noOrderKeepsAPartInANewPlant
 integration|erp.PortContractTest#noOrderNeedsAPartInANewPlant
 integration|erp.PortContractTest#noOrderWaitsForAMaterialInANewPlant
 integration|erp.PortContractTest#partsAreEmptyForANewPlant
@@ -1868,7 +1872,7 @@ ui|tests/stock.test.tsx#aba Peças filtra pelo produto e mostra em estoque, rese
 ui|tests/stock.test.tsx#aba Peças mostra o saldo por etapa e o custo médio
 ui|tests/stock.test.tsx#aba Peças pede de novo a lista e o detalhe que falharam
 ui|tests/stock.test.tsx#administrador e responsável do estoque lançam peças; quem só consulta não lança
-ui|tests/stock.test.tsx#as livres concluídas no lote de uma OS aberta dizem que entram na oferta quando ela for encerrada
+ui|tests/stock.test.tsx#as livres que a reserva automática não oferece dizem por quê, e as da OS aberta não estão entre elas
 ui|tests/stock.test.tsx#as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível
 ui|tests/stock.test.tsx#atalho para produto intermediário abre a aba correta, sua foto, um saldo e onde ele é usado
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
@@ -2225,6 +2229,13 @@ unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
 unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
 unit|erp.FoundationRulesTest#signedDecimalsKeepTheSignAndRejectZero
 unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
+unit|erp.HeldPartsRulesTest#aLegacyOrderDoesNotCountTheSeparatedPartsAsKits
+unit|erp.HeldPartsRulesTest#aLossIsSharedInTheOrderGiven
+unit|erp.HeldPartsRulesTest#aLostPartLeavesTheOrderAndItsKits
+unit|erp.HeldPartsRulesTest#aSeparationThatRecordedEverythingIsLeftAlone
+unit|erp.HeldPartsRulesTest#anOldSeparationNeverTakesWhatTheOrderDidNotHave
+unit|erp.HeldPartsRulesTest#anOldSeparationTookThePartsTheOrderHadFinished
+unit|erp.HeldPartsRulesTest#theFicheAndTheReportsAreReadOnlyForOldSeparations
 unit|erp.IntermediateProductSheetTest#aRawMaterialHasAQuantityOrAYield
 unit|erp.IntermediateProductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
 unit|erp.IntermediateProductSheetTest#anIntermediateProductIsMadeOfRawMaterialsAndOtherIntermediateProducts
@@ -2806,8 +2817,10 @@ unit|erp.stock.domain.PartStageRulesTest#theHistoryTellsWhetherAnEntryCanStillBe
 unit|erp.stock.domain.PartStageRulesTest#theLedgerChecksTheBalanceOfItsStage
 unit|erp.stock.domain.PartStageRulesTest#typedCostIsOnlyForTheOpeningOfWhoSeesCosts
 unit|erp.stock.domain.PartStageRulesTest#unvaluedOpeningKeepsTheAverageNull
+unit|erp.stock.domain.PartStockRulesTest#aLossReachesThePartsOfOpenOrdersAfterTheFreeOnes
 unit|erp.stock.domain.PartStockRulesTest#aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed
 unit|erp.stock.domain.PartStockRulesTest#aPartDetailSplitsWhereThePhysicalCameFrom
+unit|erp.stock.domain.PartStockRulesTest#aRefusalTellsWhichOrdersKeepTheParts
 unit|erp.stock.domain.PartStockRulesTest#heldPartsAlreadyTakenReserveOnlyWhatIsLeft
 unit|erp.stock.domain.PartStockRulesTest#heldPartsAreReservedAndTheDetailSaysWhatIsOffered
 unit|erp.stock.domain.PartStockRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve

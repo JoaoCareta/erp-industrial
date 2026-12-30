@@ -82,7 +82,8 @@ object RoutingProgress {
      * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro; na OS de kit de produtos,
      * nenhum: as unidades vêm só das separações (ADR 0028). As peças que as separações tiraram da OS ([SeparatedKits.held],
      * A2-26 e R2-07), prontas do estoque ou concluídas nela, não fecham kits por aqui (A2-31); só a caixa ([boxed]) conta as
-     * concluídas, porque sai uma vez, com o apontamento que as completou.
+     * concluídas, porque sai uma vez, com o apontamento que as completou. As que quebraram no estoque enquanto a OS as guardava
+     * ([ProductionOrder.lost]) não fecham kit, e a caixa delas não volta.
      */
     private fun kits(work: OrderInWork, balances: List<List<StepBalance>>, boxes: Boolean = false): Long = if (work.order.bundle) {
         0
@@ -90,7 +91,7 @@ object RoutingProgress {
         work.order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
             .minOfOrNull { (index, it) ->
                 val ready = StockParts.ready(work.order, index) - SeparatedKits.held(work, index)
-                val done = it.second.last().done
+                val done = it.second.last().done - if (boxes) 0 else work.order.lost(index)
                 (if (boxes) done + maxOf(0, ready) else maxOf(0, done + ready)) / it.first.perKit
             }
             ?: work.order.quantity.toLong()

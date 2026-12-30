@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Repository
@@ -23,6 +24,7 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
             row.getBoolean("cancelled"),
             row.getInt("assembled_before"),
             lost = row.getInt("lost"),
+            madeAt = row.getObject("created_at", LocalDateTime::class.java).utc(),
         )
     }
 

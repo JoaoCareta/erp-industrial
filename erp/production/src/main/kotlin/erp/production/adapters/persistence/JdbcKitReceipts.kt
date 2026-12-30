@@ -8,6 +8,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.LocalDateTime
@@ -16,6 +17,10 @@ import java.util.UUID
 
 @Repository
 class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
+    private val receivedAt = RowMapper { row, _ ->
+        ReceivedAt(row.getObject("order_id", UUID::class.java), row.moment("received_at"), row.getInt("effective_quantity"))
+    }
+
     override fun received(plant: PlantId, order: UUID): Int = db.one(
         "select coalesce(sum(effective_quantity),0) from finished_kit_receipt where plant_id=? and order_id=?",
         Int::class.java,
@@ -33,6 +38,16 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         )
     }.toMap()
 
+    override fun receivedAt(plant: PlantId, orders: Collection<UUID>): List<ReceivedAt> = orders.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select order_id,received_at,effective_quantity from finished_kit_receipt
+                where plant_id=? and order_id in (${chunk.joinToString(",") { "?" }})""",
+            receivedAt,
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }
+
     override fun received(plant: PlantId): Map<UUID, Int> = db.query(
         "select order_id,sum(effective_quantity) from finished_kit_receipt where plant_id=? group by order_id",
         { row, _ -> row.getObject(1, UUID::class.java) to row.getInt(2) },
@@ -42,13 +57,7 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
     override fun between(plant: PlantId, start: Instant, end: Instant): List<ReceivedAt> = db.query(
         """select order_id,received_at,effective_quantity from finished_kit_receipt
             where plant_id=? and received_at>? and received_at<=? and effective_quantity>0""",
-        { row, _ ->
-            ReceivedAt(
-                row.getObject("order_id", UUID::class.java),
-                row.getObject("received_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),
-                row.getInt("effective_quantity"),
-            )
-        },
+        receivedAt,
         plant.value,
         LocalDateTime.ofInstant(start, ZoneOffset.UTC),
         LocalDateTime.ofInstant(end, ZoneOffset.UTC),

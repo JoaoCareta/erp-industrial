@@ -5,6 +5,7 @@ import erp.engineering.api.SheetVersion
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderStatus
 import erp.production.api.SeparableOrder
+import erp.production.domain.HeldLine
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
@@ -19,19 +20,16 @@ import org.springframework.stereotype.Service
 import java.util.UUID
 
 /**
- * As [completed], as [assembled], as [held] (por OS) e as [separated] de cada peça, juntas; a que falta num dos mapas conta
- * zero.
+ * As [completed], as [assembled], as que cada OS guarda ([holders], pelo número dela) e as [separated] de cada peça, juntas; a
+ * que falta num dos mapas conta zero.
  */
 private fun orderParts(
     completed: Map<UUID, Long>,
     assembled: Map<UUID, Long>,
-    held: Map<UUID, Map<UUID, Long>>,
+    holders: Map<UUID, Map<Long, Long>>,
     separated: Map<UUID, Long>,
-): Map<UUID, OrderParts> {
-    val holding = held.values.flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.sum() }
-    return (completed.keys + assembled.keys + holding.keys + separated.keys).associateWith {
-        OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0), holding.getOrDefault(it, 0), separated.getOrDefault(it, 0))
-    }
+): Map<UUID, OrderParts> = (completed.keys + assembled.keys + holders.keys + separated.keys).associateWith {
+    OrderParts(completed.getOrDefault(it, 0), assembled.getOrDefault(it, 0), holders[it].orEmpty(), separated.getOrDefault(it, 0))
 }
 
 /**
@@ -45,6 +43,19 @@ private class Lots(
     val partsOf: (ProductionOrder) -> List<UUID?>,
 ) {
     fun held() = ProductionOrder.heldParts(orders, progress, kits, partsOf)
+
+    /** Quantas de cada peça cada OS guarda, pelo número dela; a que não guarda nenhuma fica de fora. */
+    fun holders(): Map<UUID, Map<Long, Long>> {
+        val numbers = orders.associate { it.order.id to it.order.number }
+        return held().flatMap { (id, parts) ->
+            parts.filterValues { it > 0 }.map { (part, kept) -> part to (numbers.getValue(id) to kept) }
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, kept) -> kept.toMap() }
+    }
+
+    /** As linhas em que cada OS aberta guarda a peça [part] ([ProductionOrder.heldLines]). */
+    fun lines(part: UUID): Map<UUID, List<HeldLine>> = orders.filter { it.order.status == OrderStatus.RELEASED }.associate { work ->
+        work.order.id to ProductionOrder.heldLines(work, progress, kits, partsOf).filter { it.partId == part && it.quantity > 0 }
+    }.filterValues { it.isNotEmpty() }
 
     /** A sobra do lote da OS [id] ([ProductionOrder.leftoverParts]); a OS sem peça concluída nem recebida não tem sobra. */
     fun leftovers(id: UUID) = orders.find { it.order.id == id }
@@ -72,7 +83,7 @@ class CompletedOrderParts(
         return orderParts(
             ProductionOrder.completedParts(lots.orders.map { it.order }, lots.progress, lots.partsOf),
             ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.partsOf),
-            lots.held(),
+            lots.holders(),
             ProductionOrder.separatedParts(lots.orders, lots.progress, lots.partsOf),
         )
     }
@@ -91,6 +102,9 @@ class CompletedOrderParts(
             id to SeparableOrder(parts, SeparatedKits.room(work, reported[id].orEmpty(), parts))
         }
     }
+
+    /** As linhas em que cada OS aberta guarda a peça [part]: a perda dela no estoque sai dessas OS. */
+    fun lines(group: GroupId, plant: PlantId, part: UUID): Map<UUID, List<HeldLine>> = lots(group, plant).lines(part)
 
     /** As peças que a OS [id] guarda, por peça cadastrada: o estorno do apontamento dela as conta com as livres. */
     fun held(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = lots(group, plant).held()[id].orEmpty()

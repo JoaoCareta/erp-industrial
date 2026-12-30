@@ -51,6 +51,7 @@ object PartBalances {
             val taken = completed[it]?.separated ?: 0
             val used = (separations[it]?.used ?: 0) + (completed[it]?.assembled ?: 0) + taken
             of(completed[it]?.completed, manual[it], used, (separations[it]?.reserved ?: 0) - taken, completed[it]?.held ?: 0)
+                .copy(holders = completed[it]?.holders.orEmpty())
         }
 }
 
@@ -271,7 +272,10 @@ data class PartMove(
     val stage: String? = null,
     val unitCost: UnitCost? = null,
     val orderId: UUID? = null,
-)
+) {
+    /** Pode mudar o que as OS abertas guardam: a perda de prontas e o estorno de um movimento delas. */
+    fun reachesHeld() = stage == null && (kind == PartMoveKind.LOSS || kind == PartMoveKind.REVERSAL)
+}
 
 private const val MOVE_CONFLICT = "Confira o saldo, a origem e os dados do movimento"
 
@@ -310,10 +314,7 @@ class PartLedger(private val events: List<PartEvent>) {
         // Antes do livre: a pronta dada a uma OS aberta já saiu dele (A2-26), e a recusa diz o motivo de verdade.
         requireNotGiven(move, source, part, physical)
         val taken = reserved - physical
-        ensureNoConflict(current.free - taken >= 0) {
-            val asked = counted(taken.toLong(), "pedida", "pedidas")
-            "Saldo livre insuficiente: ${counted(current.free, "livre", "livres")}, $asked"
-        }
+        ensureNoConflict(current.free - taken >= 0) { shortage(move.kind, current, taken) }
         // Na pronta, perdas e montagens podem levar peças do lote, que não estão nos movimentos: o peso nunca fica negativo.
         val moved = maxOf(0L, part.sumOf { it.physical.toLong() })
         val average = PartCost.after(moved, part.lastOrNull()?.average, physical, move.unitCost, source)
@@ -321,6 +322,24 @@ class PartLedger(private val events: List<PartEvent>) {
             move.id, move.partId, move.kind, move.quantity, physical, reserved, move.reason, move.origin,
             move.stage, move.unitCost, move.orderId, average,
         ) to true
+    }
+
+    /**
+     * Das peças prontas da perda [move], as que passam do livre e saem das que as OS abertas guardam ([PartBalance.held]); zero
+     * quando o livre basta, quando nem as guardadas bastam ou o livre já está negativo (o [move] recusa) e na repetição.
+     */
+    fun beyondFree(move: PartMove, current: PartBalance): Int {
+        if (move.kind != PartMoveKind.LOSS || move.stage != null || events.any { it.id == move.id }) return 0
+        return (move.quantity - current.free).takeIf { it in 1..minOf(current.held, move.quantity.toLong()) }?.toInt() ?: 0
+    }
+
+    /** A recusa por falta de livre diz com qual OS as outras peças estão e o que fazer; na perda, as guardadas também valem. */
+    private fun shortage(kind: PartMoveKind, current: PartBalance, taken: Int): String {
+        val free = counted(current.free, "livre", "livres")
+        val asked = counted(taken.toLong(), "pedida", "pedidas")
+        if (kind != PartMoveKind.LOSS || current.held == 0L) return "Saldo livre insuficiente: $free, $asked${current.guidance()}"
+        val held = "${counted(current.held, "guardada", "guardadas")} (${current.keepers().joinToString()})"
+        return "Saldo insuficiente: $free e $held, $asked. Para perder as reservadas ou separadas, desfaça antes a reserva ou a separação"
     }
 
     /** O estorno ([source]) que tira [physical] da pronta não leva peças já dadas às OS ([takesGivenParts]). */

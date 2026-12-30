@@ -1,6 +1,7 @@
 package erp.production.adapters.persistence
 
 import erp.production.application.StockPartOrders
+import erp.production.domain.LostPart
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
@@ -29,7 +30,7 @@ class JdbcStockPartOrders(private val db: JdbcTemplate, json: ObjectMapper) : St
     override fun add(plant: PlantId, parts: Map<UUID, List<StockPart>>) {
         db.batchUpdate(
             """update production_order set stock_parts=json_array_append(coalesce(stock_parts,'[]'),'$',json_object(
-                'movementId',?,'pieceIndex',?,'stepIndex',?,'quantity',?,'unitCost',?))
+                'movementId',?,'pieceIndex',?,'stepIndex',?,'quantity',?,'unitCost',?,'at',$NOW))
                 where plant_id=? and id=? and not json_contains(coalesce(stock_parts,'[]'),json_object('movementId',?))""",
             parts.flatMap { (owner, received) -> received.map { owner to it } }.map { (owner, it) ->
                 arrayOf<Any?>(
@@ -44,5 +45,31 @@ class JdbcStockPartOrders(private val db: JdbcTemplate, json: ObjectMapper) : St
                 )
             },
         )
+    }
+
+    /** A quantidade recebida é zero: a versão anterior da API, que não conhece `lost`, lê a linha sem mudar a OS. */
+    override fun lose(plant: PlantId, parts: Map<UUID, List<LostPart>>) {
+        db.batchUpdate(
+            """update production_order set stock_parts=json_array_append(coalesce(stock_parts,'[]'),'$',json_object(
+                'movementId',?,'pieceIndex',?,'stepIndex',0,'quantity',0,'unitCost',null,'lost',?,'at',$NOW))
+                where plant_id=? and id=?
+                and not json_contains(coalesce(stock_parts,'[]'),json_object('movementId',?,'pieceIndex',?))""",
+            parts.flatMap { (owner, lost) -> lost.map { owner to it } }.map { (owner, it) ->
+                arrayOf<Any?>(
+                    it.movementId.toString(),
+                    it.pieceIndex,
+                    it.quantity,
+                    plant.value,
+                    owner,
+                    it.movementId.toString(),
+                    it.pieceIndex,
+                )
+            },
+        )
+    }
+
+    private companion object {
+        /** A hora do banco em ISO 8601, a mesma que data as separações. */
+        const val NOW = "date_format(utc_timestamp(6),'%Y-%m-%dT%H:%i:%s.%fZ')"
     }
 }

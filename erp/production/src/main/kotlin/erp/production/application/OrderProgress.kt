@@ -1,5 +1,7 @@
 package erp.production.application
 
+import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.SheetVersion
 import erp.production.api.Execution
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.PartnerStep
@@ -8,11 +10,13 @@ import erp.production.domain.OrderInWork
 import erp.production.domain.PartnerProgress
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
+import erp.production.domain.TakenParts
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AssemblyStock
 import erp.stock.api.StockReservations
 import org.springframework.stereotype.Component
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -28,6 +32,7 @@ class OrderProgress(
     private val reservations: StockReservations,
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
+    private val catalog: ProductionCatalog,
 ) {
     /** A OS [id]; com [lock], travada até o fim da transação antes de qualquer outra leitura. */
     fun order(plant: PlantId, id: UUID, lock: Boolean = false): OrderInWork =
@@ -44,9 +49,33 @@ class OrderProgress(
     fun orders(plant: PlantId, orders: List<ProductionOrder>, partner: Map<UUID, List<PartnerStep>>): List<OrderInWork> {
         val separations = assembly.forOrders(plant, orders.map { it.id })
         val lost = receipts.finishedLost(plant, orders.filter { it.finishedLossAllowed }.map { it.id })
-        return orders.map {
+        val legacy = legacyParts(orders.filter { it.id in separations && it.lacksPartIds() })
+        val work = orders.map {
             val steps = PartnerProgress(partner[it.id].orEmpty())
-            OrderInWork(it, separations[it.id].orEmpty(), steps, lost.getOrDefault(it.id, 0))
+            val parts = legacy[SheetVersion(it.productId, it.version)] ?: it.pieces.map { piece -> piece.partId }
+            OrderInWork(it, separations[it.id].orEmpty(), steps, lost.getOrDefault(it.id, 0), parts)
+        }
+        return withTakenParts(plant, work)
+    }
+
+    /** As peças das fichas publicadas das [orders] antigas, que não as gravaram; sem nenhuma, nada se lê. */
+    private fun legacyParts(orders: List<ProductionOrder>): Map<SheetVersion, List<UUID?>> = orders.groupBy { it.groupId }
+        .flatMap { (group, old) -> catalog.sheets(checkNotNull(group), old.map { SheetVersion(it.productId, it.version) }.toSet()) }
+        .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
+
+    /**
+     * As OS de [work] com as concluídas que cada separação antiga tirou da própria OS ([TakenParts]); os apontamentos e as
+     * conferências só são lidos quando alguma levou mais peças do que gravou, uma vez para todas.
+     */
+    private fun withTakenParts(plant: PlantId, work: List<OrderInWork>): List<OrderInWork> {
+        val unclear = work.filter(TakenParts::unclear).map { it.order.id }.toSet()
+        if (unclear.isEmpty()) return work
+        val reported = reports.forOpenOrders(plant)
+        val received = receipts.receivedAt(plant, unclear).groupBy { it.orderId }
+        return work.map { known ->
+            val id = known.order.id
+            val checked = { until: Instant -> received[id].orEmpty().filter { it.at <= until }.sumOf { it.quantity.toLong() } }
+            if (id in unclear) TakenParts.of(known, reported[id].orEmpty(), checked) else known
         }
     }
 

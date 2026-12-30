@@ -34,16 +34,10 @@ object SeparatedKits {
 
     /**
      * As peças [index] que a OS guardava e as separações tiraram dela (R2-07): as da ativa, e as dos kits que saíram da
-     * cancelada. As prontas do estoque entre elas não fecham kits da OS, e nenhuma fica guardada para ela. A [part] é a peça
-     * cadastrada da linha, que a OS antiga não gravou.
+     * cancelada. Não fecham kits da OS, e nenhuma fica guardada para ela. A [part] é a peça cadastrada da linha.
      */
-    fun held(work: OrderInWork, index: Int, part: UUID? = work.order.pieces[index].partId): Long {
-        val piece = work.order.pieces[index]
-        return work.separations.sumOf {
-            val held = (it.held[part] ?: 0).toLong()
-            if (it.cancelled) minOf(held, it.consumed.toLong() * piece.perKit) else held
-        }
-    }
+    fun held(work: OrderInWork, index: Int, part: UUID? = work.parts[index]): Long =
+        work.separations.sumOf { TakenParts.out(it, part, work.order.pieces[index].perKit) }
 
     /**
      * Os [kits] novos, com as prontas [held] que tiram da OS, cabem na 1ª etapa do produto: no lote, além do que as peças da OS

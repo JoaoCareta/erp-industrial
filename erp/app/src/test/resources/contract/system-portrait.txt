@@ -211,6 +211,7 @@ bean|flyway|org.flywaydb.core.Flyway
 bean|fortnightBalances|erp.planning.application.FortnightBalances
 bean|fortnightCatalog|erp.planning.application.FortnightCatalog
 bean|fortnightQuery|erp.planning.application.FortnightQuery
+bean|heldOrderParts|erp.production.application.HeldOrderParts
 bean|intermediateProductSheetController|erp.engineering.adapters.web.IntermediateProductSheetController
 bean|intermediateProductSheetService|erp.engineering.application.IntermediateProductSheetService
 bean|intermediateReceipts|erp.production.application.IntermediateReceipts
@@ -302,6 +303,7 @@ bean|outsourcingService|erp.outsourcing.application.OutsourcingService
 bean|ownInstallation|erp.access.adapters.OwnInstallation
 bean|partAutoReservation|erp.stock.application.PartAutoReservation
 bean|partEntryService|erp.stock.application.PartEntryService
+bean|partMoves|erp.stock.application.PartMoves
 bean|partPlanning|erp.planning.application.PartPlanning
 bean|partSheetController|erp.engineering.adapters.web.PartSheetController
 bean|partSheetService|erp.engineering.application.PartSheetService
@@ -1079,6 +1081,7 @@ class|erp.production.adapters.persistence.JdbcStageOutput$page-zhbKPXI$$inlined$
 class|erp.production.adapters.persistence.JdbcStageReports
 class|erp.production.adapters.persistence.JdbcStageStarts
 class|erp.production.adapters.persistence.JdbcStockPartOrders
+class|erp.production.adapters.persistence.JdbcStockPartOrders$Companion
 class|erp.production.adapters.persistence.JdbcWorkedFixes
 class|erp.production.adapters.persistence.ProductionRowsKt
 class|erp.production.adapters.persistence.ProductionRowsKt$list$lambda$0$$inlined$readValue$1
@@ -1164,6 +1167,7 @@ class|erp.production.application.Correction
 class|erp.production.application.ExcessEntries
 class|erp.production.application.ExecutionService
 class|erp.production.application.ExecutionServiceKt
+class|erp.production.application.HeldOrderParts
 class|erp.production.application.IntermediateEntry
 class|erp.production.application.IntermediateReceipts
 class|erp.production.application.KitEntries
@@ -1255,11 +1259,14 @@ class|erp.production.domain.ExcessCost
 class|erp.production.domain.ExcessCostKt
 class|erp.production.domain.ExcessLabor
 class|erp.production.domain.ExcessRules
+class|erp.production.domain.HeldLine
 class|erp.production.domain.IntermediateCheck
 class|erp.production.domain.KitCheck
 class|erp.production.domain.KitCheck$Companion
 class|erp.production.domain.KitRecount
 class|erp.production.domain.KitRecount$Companion
+class|erp.production.domain.LostPart
+class|erp.production.domain.LostParts
 class|erp.production.domain.LotYield
 class|erp.production.domain.MaterialAvailability
 class|erp.production.domain.MaterialNeed
@@ -1306,6 +1313,7 @@ class|erp.production.domain.StepUsage
 class|erp.production.domain.StockParts
 class|erp.production.domain.StockPartsUsage
 class|erp.production.domain.StockPartsUsage$Companion
+class|erp.production.domain.TakenParts
 class|erp.production.domain.Worked
 class|erp.production.domain.WorkedTime
 class|erp.production.domain.WorkedTime$inDay$$inlined$sortedBy$1
@@ -1565,6 +1573,8 @@ class|erp.stock.api.AvailableMaterials
 class|erp.stock.api.Balance
 class|erp.stock.api.CompletedParts
 class|erp.stock.api.FinishedStock
+class|erp.stock.api.HeldLoss
+class|erp.stock.api.HeldParts
 class|erp.stock.api.InternalProductionStock
 class|erp.stock.api.InternalReceipt
 class|erp.stock.api.InternalReceiving
@@ -1640,6 +1650,7 @@ class|erp.stock.application.PartAutoReservationKt
 class|erp.stock.application.PartEntryService
 class|erp.stock.application.PartEntryService$offer$1$1
 class|erp.stock.application.PartEntryServiceKt
+class|erp.stock.application.PartMoves
 class|erp.stock.application.PartStockService
 class|erp.stock.application.PieceMovements
 class|erp.stock.application.PieceMovements$DefaultImpls

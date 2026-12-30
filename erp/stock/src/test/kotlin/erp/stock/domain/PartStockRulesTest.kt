@@ -145,10 +145,10 @@ class PartStockRulesTest {
      * OS, e nunca menos de zero.
      */
     @Test fun heldPartsAreReservedAndTheDetailSaysWhatIsOffered() {
-        val held = OrderParts(completed = 30, held = 5)
+        val held = OrderParts(completed = 30, holders = mapOf(12L to 5L))
         val manual = listOf(PartMoveTotal(PartMoveKind.OPENING, null, 10, 0), PartMoveTotal(PartMoveKind.RESERVE, null, 0, 2))
         val balances = PartBalances.all(mapOf(part to held), mapOf(part to PartBalance(10, 2)), emptyMap(), null)
-        assertEquals(mapOf(part to PartBalance(40, 7)), balances)
+        assertEquals(mapOf(part to PartBalance(40, 7, holders = mapOf(12L to 5L))), balances)
         val entry = CatalogEntry(part, "CH-A", "Chalé A")
         val sheets = PartSheets(emptyMap(), emptyMap())
         fun detail(ready: PartStageTotal): List<Long> {
@@ -362,5 +362,44 @@ class PartStockRulesTest {
             PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
         }
         assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
+    }
+
+    /**
+     * Decisão de 30/12/2026: a recusa por falta de livre diz com qual OS aberta as peças estão e o que fazer. A OS que pede não
+     * aparece na própria recusa, e as que já saíram do estoque não estão com ninguém.
+     */
+    @Test fun aRefusalTellsWhichOrdersKeepTheParts() {
+        val one = PartBalance(8, 8, holders = mapOf(12L to 8L))
+        val reserve = conflict { PartLedger(emptyList()).move(move(PartMoveKind.RESERVE, 1), one) }
+        val single = ". A OS-0012 guarda peças destas: separe os produtos dela no Planejamento ou encerre-a, e a sobra fica livre"
+        assertEquals("Saldo livre insuficiente: 0 livres, 1 pedida$single", reserve.message)
+        val two = one.copy(holders = mapOf(13L to 3L, 12L to 5L))
+        val many =
+            ". As OS-0012, OS-0013 guardam peças destas: separe os produtos delas no Planejamento ou encerre-as, e a sobra fica livre"
+        assertEquals(listOf(many, single), listOf(two.guidance(), two.guidance(own = 13)))
+        assertEquals(listOf("", "", ""), listOf(PartBalance(3, 3).guidance(), one.guidance(own = 12), one.copy(unbacked = 8).guidance()))
+    }
+
+    /**
+     * Decisão de 30/12/2026: a peça que quebra é perda até as livres mais as que as OS abertas guardam; as livres saem primeiro,
+     * e a etapa, a reserva manual e a repetição não chegam às da OS.
+     */
+    @Test fun aLossReachesThePartsOfOpenOrdersAfterTheFreeOnes() {
+        val balance = PartBalance(12, 10, holders = mapOf(12L to 8L))
+        val ledger = PartLedger(emptyList())
+        fun beyond(kind: PartMoveKind, quantity: Int) = ledger.beyondFree(move(kind, quantity), balance)
+        assertEquals(listOf(0, 1, 8, 0), listOf(2, 3, 10, 11).map { beyond(PartMoveKind.LOSS, it) })
+        assertEquals(0, beyond(PartMoveKind.ASSEMBLY, 3))
+        assertEquals(0, ledger.beyondFree(move(PartMoveKind.LOSS, 3).copy(stage = "Corte"), balance))
+        assertEquals(0, ledger.beyondFree(move(PartMoveKind.LOSS, 3), balance.copy(reserved = 13)))
+        val loss = move(PartMoveKind.LOSS, 10)
+        assertEquals(-10, ledger.move(loss, balance.released(8)).first.physical)
+        assertEquals(0, PartLedger(listOf(event(loss, -10, 0))).beyondFree(loss, balance))
+        val short = conflict { ledger.move(move(PartMoveKind.LOSS, 11), balance) }
+        val held = "Saldo insuficiente: 2 livres e 8 guardadas (OS-0012), 11 pedidas"
+        assertEquals("$held. Para perder as reservadas ou separadas, desfaça antes a reserva ou a separação", short.message)
+        val kinds = listOf(PartMoveKind.LOSS, PartMoveKind.REVERSAL, PartMoveKind.GAIN)
+        assertEquals(listOf(true, true, false), kinds.map { move(it, 1).reachesHeld() })
+        assertFalse(loss.copy(stage = "Corte").reachesHeld())
     }
 }

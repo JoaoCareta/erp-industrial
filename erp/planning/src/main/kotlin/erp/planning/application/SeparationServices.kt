@@ -82,7 +82,7 @@ class SeparationItems(private val sheets: ProductionCatalog, private val partSto
     /** As peças já bloqueadas: [kits] kits pedem de cada uma menos que o livre mais as que a OS guarda ([held]). */
     fun requireParts(group: GroupId, plant: PlantId, order: OrderView, parts: Map<UUID, Int>, kits: Int, held: Map<UUID, Long>) {
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held, order.number)
     }
 
     /** Os produtos da OS de kit de produtos, bloqueados em ordem estável antes de conferir o disponível para [kits] kits. */

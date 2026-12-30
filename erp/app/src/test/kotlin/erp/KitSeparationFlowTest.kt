@@ -192,7 +192,7 @@ class KitSeparationFlowTest @Autowired constructor(
         val cut = report(first, 0, 0, 8)["reports"].values().single()["requestId"].stringValue()
         val second = released(2)
         assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
-        refused(separation(second), "Saldo livre insuficiente para Parede", mapOf("quantity" to 1))
+        refused(separation(second), "Saldo livre insuficiente para Parede. $KEPT", mapOf("quantity" to 1))
         assertEquals(8L, choice(first)["held"][wall.toString()].longValue())
         assertFalse(choice(second)["held"].has(wall.toString()))
         send("$orders/$first/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut))
@@ -202,6 +202,55 @@ class KitSeparationFlowTest @Autowired constructor(
         send(separation(second), mapOf("quantity" to 2))
         assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
         assertEquals(listOf("2", "2"), assembly(second))
+    }
+
+    private fun move(kind: String, quantity: Int, key: UUID = UUID.randomUUID(), origin: UUID? = null) =
+        send(movement(key), mapOf("kind" to kind, "quantity" to quantity, "reason" to "Quebrou", "origin" to origin))
+
+    private fun movement(key: UUID = UUID.randomUUID()) = "$units/stock/parts/$wall/movements/$key"
+
+    /**
+     * Decisão de 30/12/2026: a Parede que quebra enquanto a OS a guarda é perda. Das 8, 4 se perdem: a OS guarda as outras 4, e
+     * só 1 kit chega à Montagem. Repetir a perda não tira mais nada, passar do que há é recusado, e o estorno devolve as 4 à OS.
+     */
+    @Test fun aPartKeptByAnOpenOrderCanBeLostAndComesBack() {
+        publish()
+        val order = released(2)
+        report(order, 0, 0, 8)
+        val reserve = mapOf("kind" to "reserve", "quantity" to 1, "reason" to "Separar")
+        refused(movement(), "Saldo livre insuficiente: 0 livres, 1 pedida. $KEPT", reserve)
+        assertEquals(listOf("2", "0"), assembly(order))
+        val loss = UUID.randomUUID()
+        repeat(2) { move("loss", 4, loss) }
+        assertEquals(listOf(4L, 4L, 0L, 0L, 0L), stock())
+        assertEquals(listOf("1", "0"), assembly(order))
+        assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
+        val undo = "Para perder as reservadas ou separadas, desfaça antes a reserva ou a separação"
+        val beyond = mapOf("kind" to "loss", "quantity" to 5, "reason" to "Quebrou")
+        refused(movement(), "Saldo insuficiente: 0 livres e 4 guardadas (OS-0001), 5 pedidas. $undo", beyond)
+        move("reversal", 4, origin = loss)
+        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
+        assertEquals(listOf("2", "0"), assembly(order))
+        move("loss", 4)
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(4L, 0L, 4L, 0L, 1L), stock())
+    }
+
+    /**
+     * A separação feita antes de a OS guardar as concluídas não gravou as que tirou dela. A OS guarda só as outras 4, e as que
+     * chegam depois ficam livres.
+     */
+    @Test fun anOldSeparationNoLongerLeavesItsPartsWithTheOrder() {
+        publish()
+        val order = released(2)
+        report(order, 0, 0, 8)
+        send(separation(order), mapOf("quantity" to 1))
+        db.update("update assembly_component set held=0 where plant_id=? and order_id=?", plant, order)
+        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
+        assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
+        assertEquals(listOf("2", "1"), assembly(order))
+        move("gain", 4)
+        assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
     }
 
     /**
@@ -809,6 +858,7 @@ class KitSeparationFlowTest @Autowired constructor(
     private companion object {
         const val REDONE = "A recontagem foi refeita, e esta divergência já está fechada"
         const val UNFINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
+        const val KEPT = "A OS-0001 guarda peças destas: separe os produtos dela no Planejamento ou encerre-a, e a sobra fica livre"
         const val USED = "A etapa Montagem já usou unidades desta separação: estorne os apontamentos dela antes de cancelar"
     }
 }

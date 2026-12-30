@@ -16,7 +16,8 @@ internal fun ProductionOrder.inWork(
     separations: List<Separation> = emptyList(),
     partner: List<PartnerStep> = emptyList(),
     finishedLost: Long = 0,
-) = OrderInWork(this, separations, PartnerProgress(partner), finishedLost)
+    parts: List<UUID?> = pieces.map { it.partId },
+) = OrderInWork(this, separations, PartnerProgress(partner), finishedLost, parts)
 
 /** A baixa automática da OS nos [reports], apontados nesta ordem: a soma do previsto de cada um sobre os anteriores. */
 internal fun OrderInWork.automaticUse(reports: List<StageReport>): Map<UUID, BigDecimal> = reports.flatMapIndexed { index, report ->
