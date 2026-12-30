@@ -191,6 +191,13 @@ class EditRevisionTest(unittest.TestCase):
         paths = {"/api/tools/{id}": put("name", "active"), "/api/molds/{id}": put("name", "active", "revision")}
         self.assertEqual(["PUT /api/tools/{id}"], self.unrevised(paths))
 
+    def test_patch_with_the_whole_form_is_an_edit(self):
+        def patch(**body):
+            schema = {"properties": {"name": {}, "active": {}}, **body}
+            return {"patch": {"requestBody": {"content": {"application/json": {"schema": schema}}}}}
+        paths = {"/api/tools/{id}": patch(required=["name", "active"]), "/api/channels/{id}": patch(minProperties=1)}
+        self.assertEqual(["PATCH /api/tools/{id}"], self.unrevised(paths))
+
     def test_every_edit_of_the_repository_carries_the_revision(self):
         self.assertEqual([], unrevised(ROOT))
 

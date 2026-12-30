@@ -7,8 +7,15 @@ import erp.costs.domain.CHANNEL_NAME_MAX
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.SheetLimits
 import erp.harness.RepoFiles
+import erp.plant.domain.STATIONS_MAX
+import erp.production.domain.WORKED_MINUTES_MAX
+import erp.productivity.domain.Maintenance
+import erp.productivity.domain.Preventive
+import erp.shared.kernel.BasisPoints
+import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Login
+import erp.shared.kernel.MAX_OFFSET_MINUTES
 import erp.shared.kernel.Search
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -17,11 +24,13 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.time.LocalTime
 
 /**
- * O texto que a pessoa digita tem um limite só: a constante do domínio, a largura da coluna e o `maxLength` do pedido no
- * contrato. Toda coluna de texto e todo texto dos pedidos estão em [typed] ou, com o motivo, em [otherColumns] e
- * [otherInputs]; o que falta e o que sobra reprovam.
+ * O texto e o número que a pessoa digita têm um limite só. O do texto é a constante do domínio, a largura da coluna e o
+ * `maxLength` do pedido no contrato; o do número, a constante do domínio e o `maximum`. Toda coluna de texto e todo texto dos
+ * pedidos estão em [typed] ou, com o motivo, em [otherColumns] e [otherInputs]; todo inteiro dos pedidos, em [numbers] ou em
+ * [otherNumbers]. O que falta e o que sobra reprovam.
  */
 @SpringBootTest
 class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMapper) {
@@ -253,9 +262,56 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
         "foto, com limite em bytes" to setOf("ItemPhoto.dataUrl"),
     )
 
+    /** O teto de cada inteiro dos pedidos: a constante do domínio e os campos do contrato. */
+    private val numbers = listOf<Pair<Number, Set<String>>>(
+        Caps.KITS to setOf(
+            "CreateOrder.quantity", "OpeningInput.quantity", "SaleInput.quantity", "get /production-orders/materials?quantity",
+            "put /sales/products/{product}/opening/correction.quantity",
+            "put /sales/{id}/dispatches/{dispatch}/adjustments/{event}.quantity",
+            "put /sales/{id}/dispatches/{dispatch}/inspections/{event}.damaged",
+            "put /sales/{id}/dispatches/{dispatch}/inspections/{event}.good", "put /sales/{id}/dispatches/{event}.quantity",
+        ),
+        Caps.UNITS to setOf(
+            "PartMoveInput.quantity", "Recount.counted", "ReportStageInput.excess", "ReportStageInput.excessLost",
+            "ReportStageInput.lost", "ReportStageInput.quantity", "ReturnInput.lost", "ReturnInput.returned",
+            "ShipmentInput.quantity", "put /outsourcing/{key}/supplements/{event}.quantity",
+            "put /planning/orders/{id}/separations/{key}.quantity",
+            "put /production-orders/{id}/finished-receipts/{requestId}.lost",
+            "put /production-orders/{id}/finished-receipts/{requestId}.quantity",
+        ),
+        SheetLimits.PIECES_PER_KIT to setOf("BundleLine.quantity", "PieceLine.quantity"),
+        SheetLimits.PER_CYCLE to setOf(
+            "IntermediateProductMaterial.unitsYielded",
+            "PartInput.piecesPerUnit",
+            "PartInput.unitsPerCycle",
+            "StepParameter.every",
+        ),
+        WORKED_MINUTES_MAX to setOf("ReportStageInput.minutes", "WorkedCorrectionInput.minutes"),
+        STATIONS_MAX to setOf("TeamSchedule.stations"),
+        DAYS_PER_WEEK to setOf("TeamShift.days"),
+        // O intervalo cabe no turno, e o turno, no dia.
+        LocalTime.MAX.toSecondOfDay() / SECONDS_PER_MINUTE to setOf("TeamShift.breakMinutes"),
+        Preventive.MAX_DAYS to setOf("PreventiveInput.everyDays"),
+        Maintenance.DAY_MINUTES to setOf("MaintenanceInput.stoppedMinutes"),
+        MAX_OFFSET_MINUTES to setOf("get /dashboard?offset", "get /planning/replenishment?offset"),
+        BasisPoints.WHOLE to setOf("ChannelChange.rates.commission", "ChannelChange.rates.payment", "ChannelChange.rates.tax"),
+        Caps.UNIT_PRICE_CENTS to setOf(
+            "BasePrice.price",
+            "ChannelChange.rates.fixed",
+            "ProductChannelChange.fixedOverride",
+            "ProductChannelChange.ref",
+            "get /costs/products/{productId}/channels/{channelId}/outcome?direct",
+            "get /costs/products/{productId}/channels/{channelId}/outcome?price",
+        ),
+    ).flatMap { (max, fields) -> fields.map { it to max.toLong() } }.toMap().toSortedMap()
+
+    /** Os inteiros dos pedidos sem teto de domínio: a posição na lista, a versão, a revisão e a consulta do previsto. */
+    private val otherNumbers = Regex("""[.?](pieceIndex|stepIndex|version|revision|before)|.*/planned-materials\?.*""")
+
     private val contract = json.readTree(RepoFiles.doc("openapi.json"))
     private val schemas = contract["components"]["schemas"]
     private val requests = sortedMapOf<String, Int?>()
+    private val requestNumbers = sortedMapOf<String, Long?>()
     private val responses = sortedMapOf<String, Int?>()
 
     init {
@@ -280,6 +336,7 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
         schema["properties"]?.properties()?.forEach { (field, value) -> texts("$at.$field", value, found, seen) }
         schema["items"]?.let { texts(at, it, found, seen) }
         schema["additionalProperties"]?.takeIf { it.isObject }?.let { texts("$at.*", it, found, seen) }
+        if (found === requests && schema["type"]?.stringValue() == "integer") requestNumbers[at] = schema["maximum"]?.longValue()
         val max = schema["maxLength"]?.intValue()
         val free = schema["type"]?.stringValue() == "string" && listOf("enum", "format", "pattern").none(schema::has)
         if (free || max != null) found[at] = max
@@ -317,7 +374,16 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
         assertEquals(emptySet<String>(), others - requests.keys, "Campo que não existe mais")
     }
 
+    @Test fun everyIntegerOfARequestDeclaresTheLimitOfTheDomain() = assertEquals(
+        numbers,
+        requestNumbers.filterKeys { !otherNumbers.containsMatchIn(it) },
+        "Inteiro de pedido: esperado o limite do domínio, veio o maximum do contrato",
+    )
+
     private companion object {
+        const val SECONDS_PER_MINUTE = 60
+        const val DAYS_PER_WEEK = 7
+
         /** O `character_maximum_length` do `longtext`. */
         const val UNBOUNDED = 4_294_967_295
     }

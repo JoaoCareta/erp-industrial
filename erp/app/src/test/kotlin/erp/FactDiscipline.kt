@@ -165,6 +165,18 @@ class FactRehearsal(private val events: ApplicationEventPublisher, private val d
     fun publishWithoutWriting() = events.publishEvent(fact)
 
     @Transactional
+    fun writeWithoutPublishing() {
+        write()
+    }
+
+    /** A trava da linha não é gravação: a repetição que só trava não publica nem precisa. */
+    @Transactional
+    fun onlyLock(publishes: Boolean) {
+        db.update("insert into catalog_lock(group_id) select min(id) from business_group on duplicate key update group_id=group_id")
+        if (publishes) events.publishEvent(fact)
+    }
+
+    @Transactional
     fun writeAfterPublishing() {
         writeThenPublish()
         write()
@@ -191,6 +203,12 @@ class FactDisciplineTest @Autowired constructor(private val rehearsal: FactRehea
         rehearsal.writeThenPublish()
         assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.publishWithoutWriting() }.message.orEmpty())
         assertTrue("gravou depois" in assertThrows<IllegalStateException> { rehearsal.writeAfterPublishing() }.message.orEmpty())
+    }
+
+    @Test fun aWriteWithoutAFactIsRefused() {
+        rehearsal.onlyLock(publishes = false)
+        assertTrue("sem publicar" in assertThrows<IllegalStateException> { rehearsal.writeWithoutPublishing() }.message.orEmpty())
+        assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.onlyLock(publishes = true) }.message.orEmpty())
     }
 
     /** O caso de uso em transação própria é conferido sozinho, chamado direto (não por listener, que só loga a falha). */

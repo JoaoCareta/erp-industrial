@@ -136,6 +136,7 @@ class HarnessSelfTest {
     @Test fun everyRouteDeclaresItsAuthorization() {
         val violations = BoundariesTest.everyRouteDeclaresItsAuthorization(classes(RouteFixture::class.java))
         assertCites("RouteFixture.list", violations)
+        assertCites("RouteFixture.informed", violations)
         assertTrue(violations.none { "gated" in it }, "A autorização dentro de uma lambda não foi vista: $violations")
     }
 
@@ -295,6 +296,7 @@ class HarnessSelfTest {
         assertCites("LoopFixture.indirect lê MaterialAccounts.physical num laço", violations)
         assertCites("LoopFixture.participle lê MaterialAccounts.reserved num laço", violations)
         assertCites("LoopFixture.published lê StockReservations.left num laço", violations)
+        assertCites("LoopFixture.service lê AccountUnits.units num laço", violations)
         assertTrue(violations.none { "lock" in it }, "travar em laço não é leitura: $violations")
     }
 
@@ -404,12 +406,20 @@ class HarnessSelfTest {
         )
     }
 
-    /** A rota que a thread do próprio teste chama (preparação, conferência) não conta como corrida; a de outra thread conta. */
+    /**
+     * A rota que a thread do próprio teste chama (preparação, conferência) não conta como corrida, nem a da corrida de um comando
+     * só, mesmo repetida ou ao lado de uma leitura; as de dois comandos do mesmo `pool` contam.
+     */
     @Test fun racesCountOnlyOtherThreads() {
+        fun call(thread: String, route: String) = Thread({ RaceRoutes.heard(route) }, thread).apply { start() }.join()
         RaceRoutes.begin()
-        RaceRoutes.heard("GET /api/units/{plant}/sales/{id}")
-        Thread { RaceRoutes.heard("PUT /api/units/{plant}/sales/{id}") }.apply { start() }.join()
-        assertEquals(setOf("PUT /api/units/{plant}/sales/{id}"), RaceRoutes.raced)
+        RaceRoutes.heard("POST /api/units/{plant}/sales")
+        call("pool-1-thread-1", "PUT /api/units/{plant}/sales/{id}/cancellation")
+        call("pool-1-thread-2", "GET /api/units/{plant}/sales/{id}")
+        call("pool-2-thread-1", "PUT /api/units/{plant}/sales/{id}/cancellation")
+        call("pool-3-thread-1", "PUT /api/units/{plant}/sales/{id}")
+        call("pool-3-thread-2", "DELETE /api/units/{plant}/sales/{id}")
+        assertEquals(setOf("PUT /api/units/{plant}/sales/{id}", "DELETE /api/units/{plant}/sales/{id}"), RaceRoutes.raced)
         RaceRoutes.begin()
     }
 
@@ -587,7 +597,14 @@ class HarnessSelfTest {
                 1,
             )
 
+            fun aliased(db: JdbcTemplate) = db.update("update stock s set s.held=s.held-? where s.id=?", 1, 2) == 1
+
+            fun column(db: JdbcTemplate) = db.update("update stock set held=held-lost where id=?", 2) == 1
+
             fun right(db: JdbcTemplate) = db.update("update stock set held=held-? where id=? and held>=?", 1, 2, 1) == 1
+
+            fun joined(db: JdbcTemplate) =
+                db.update("update stock s join lot l on l.id=s.id set s.held=s.held-l.lost where s.id=? and s.held>=l.lost", 2) == 1
 
             fun shift(db: JdbcTemplate, delta: Int, heldChange: Long) =
                 db.update("update stock set produced=produced+?,held=held+? where id=?", delta, heldChange, 1)
@@ -596,6 +613,8 @@ class HarnessSelfTest {
             listOf(
                 "DebitFixture.kt: \"update finished_stock set sold=sold-? where plant_id=?\"",
                 "DebitFixture.kt: \"update finished_stock set sold = sold - ? where plant_id=? and sold >= ?\"",
+                "DebitFixture.kt: \"update stock s set s.held=s.held-? where s.id=?\"",
+                "DebitFixture.kt: \"update stock set held=held-lost where id=?\"",
                 "DebitFixture.kt: shift recebe delta com sinal",
             ),
             BoundariesTest.debitsHaveACeiling(listOf(file("DebitFixture.kt", text))),
@@ -912,6 +931,34 @@ class HarnessSelfTest {
             graph(":erp:sales" to "dependencies { implementation(project(\":erp:costs\")) }\n", ":erp:costs" to ""),
         ),
     )
+
+    @Test fun apiModulesStayPlain() {
+        val uses = "plugins { id(\"erp.spring\") }\ndependencies { implementation(project(\":platform:web\")) }\n"
+        val modules = graph(":erp:sales-api" to uses, ":erp:costs-api" to "dependencies { api(project(\":platform:kernel\")) }\n")
+        file("erp/sales-api/src/main/kotlin/Api.kt", "package erp.sales.api\n\nimport org.springframework.stereotype.Component\n")
+        assertEquals(
+            listOf("depende de :platform:web", "aplica Spring no build", "importa Spring em Api.kt").map { ":erp:sales-api $it" },
+            ModuleGraphTest.apiModulesStayPlain(modules),
+        )
+    }
+
+    @Test fun onlyTheAppDependsOnImplementations() {
+        val uses = "dependencies { implementation(project(\":erp:costs\")) }\n"
+        assertEquals(
+            listOf(":erp:sales-api depende da implementação :erp:costs"),
+            ModuleGraphTest.onlyTheAppDependsOnImplementations(graph(":erp:app" to uses, ":erp:sales-api" to uses, ":erp:costs" to "")),
+        )
+    }
+
+    @Test fun everyModuleHoldsCodeOfItsOwnPackages() {
+        val modules = graph(":erp:sales" to "", ":erp:costs" to "", ":erp:planning" to "")
+        file("erp/sales/src/main/kotlin/Sale.kt", "package erp.sales.domain\n")
+        file("erp/costs/src/main/kotlin/Cost.kt", "package erp.sales.domain\n")
+        assertEquals(
+            listOf(":erp:costs guarda erp.sales.domain (Cost.kt), que é de :erp:sales", ":erp:planning sem código em src/main/kotlin"),
+            ModuleGraphTest.everyModuleHoldsCodeOfItsOwnPackages(modules),
+        )
+    }
 
     @Test fun declaredDependenciesAreTheImportedOnes() {
         val app = "dependencies { implementation(project(\":erp:outsourcing\")); implementation(project(\":erp:costs-api\")) }\n"

@@ -67,7 +67,7 @@ data class Preventive(
     ) { "A máquina já tem uma preventiva deste serviço" }
 
     companion object {
-        private const val MAX_DAYS = 3650
+        const val MAX_DAYS = 3650
 
         fun of(id: UUID, machineId: UUID, request: Request, today: LocalDate): Preventive {
             val service = Text.of(request.service, Limits.NAME) { "Informe o serviço da preventiva, com até ${Limits.NAME} caracteres" }

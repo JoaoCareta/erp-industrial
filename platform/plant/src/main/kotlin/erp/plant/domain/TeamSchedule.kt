@@ -11,7 +11,7 @@ import java.time.Duration
 import java.time.LocalDate
 
 private val WEEKDAYS = 1..7
-private const val STATIONS_MAX = 999
+const val STATIONS_MAX = 999
 
 fun Shift.minutes(): Long = Duration.between(start, end).toMinutes() - breakMinutes
 
