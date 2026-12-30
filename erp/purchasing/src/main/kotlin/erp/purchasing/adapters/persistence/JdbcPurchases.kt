@@ -54,7 +54,7 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
             where recency=1""",
             { row, n ->
                 Purchased(
-                    checkNotNull(purchase.mapRow(row, n)) { "Compra sem linha" },
+                    purchase.mapRow(row, n),
                     Quantity.of(row.getBigDecimal("total_quantity")),
                     Money.of(row.getBigDecimal("total_amount")),
                 )

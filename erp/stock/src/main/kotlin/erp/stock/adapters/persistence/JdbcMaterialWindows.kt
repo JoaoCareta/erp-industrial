@@ -70,7 +70,7 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
         material,
     ).toMap()
 
-    /** O `limit` da existência do lançamento mantém a busca por conta: sem ele, o banco poderia ler o razão todo de uma vez. */
+    /** O `limit` da existência do lançamento mantém a busca por conta: sem ele, o banco poderia ler o razão inteiro de uma vez. */
     override fun current(plant: PlantId): Map<UUID, MaterialTotals> = db.query(
         """select a.material_id,a.physical,coalesce(r.reserved,0) reserved,(select 1 from stock_movement m
                 where m.plant_id=a.plant_id and m.material_id=a.material_id limit 1) is not null opened
