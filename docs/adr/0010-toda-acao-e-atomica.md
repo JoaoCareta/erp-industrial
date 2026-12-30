@@ -31,6 +31,10 @@ Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com o
   - quem a reconhece é o código do erro (`NestedPool.sqlExceptionTranslator`), porque o SQLSTATE dela é o genérico `HY000`;
   - a espera acaba em 20 s (`innodb_lock_wait_timeout`, em `connection-init-sql`), antes dos 30 s do teto da consulta (`max_statement_time`). Com o padrão de 50 s, o teto viria antes, com o erro de consulta demorada, que não diz se foi trava;
   - o banco desfaz só a instrução que esperou. Quem desfaz as anteriores é a transação do comando: a exceção sai do método `@Transactional`, e nenhum comando a captura no meio (`QueryLimitsTest`).
+- Desde 30/12/2026, a linha que outra transação mudou depois do retrato desta (erro 1020) também responde esse 503:
+  - o SQLSTATE é o mesmo `HY000`, e a lista de códigos do Spring não tem o 1020: ele entra pela tradução própria do mesmo tradutor (`NestedPool.sqlExceptionTranslator`), e os outros códigos continuam os da lista;
+  - o banco desfaz a transação inteira, como no impasse (`WebErrorsTest`);
+  - em `READ COMMITTED` ele apareceu num `insert ... select` sobre uma linha disputada, que lê num retrato anterior à espera da trava. O 503 é a rede: o comando lê antes e grava com os valores prontos ([ADR 0051](0051-total-dos-lotes-de-terceiros-ja-liberados.md)).
 - "Trava antes da leitura" segue com a revisão, pela receita, passo 2: o nome do método não basta para reconhecer uma trava (`aggregate(lock = true)`), e o que o banco recebe não diz qual leitura decide.
 
 ## Justificativa na documentação
@@ -42,7 +46,9 @@ Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com o
 - [MariaDB: tipo UUID](https://mariadb.com/docs/server/reference/data-types/string-data-types/uuid-data-type): o valor é guardado com os segmentos trocados; por isso a ordem do banco não é a do Kotlin.
 - [Spring: PessimisticLockingFailureException](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/PessimisticLockingFailureException.html): é o que a falha de trava vira na tradução das exceções do banco, e a página recomenda tratar ela mesma, não as subclasses.
 - [MariaDB: espera de trava esgotada (erro 1205)](https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1205): o SQLSTATE é `HY000`, e só a instrução que esperou é desfeita; a transação segue aberta, com o que já gravou.
+- [MariaDB: erro 1020](https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1000-to-1099/e1020): o SQLSTATE é `HY000`, o banco desfaz a transação inteira, e a saída indicada é repeti-la desde o começo. A página só cita `REPEATABLE READ` e `SERIALIZABLE`.
 - [MariaDB: variáveis do InnoDB](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables): `innodb_lock_wait_timeout` vale por sessão, e o padrão é 50 s; `innodb_rollback_on_timeout`, desligada por padrão, é que desfaria a transação inteira.
 - [Spring: SQLErrorCodeSQLExceptionTranslator](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/support/SQLErrorCodeSQLExceptionTranslator.html): traduz pelo código do fabricante, com o nome do banco informado, e o que não reconhece segue para o tradutor padrão.
+- [Spring: AbstractFallbackSQLExceptionTranslator](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/support/AbstractFallbackSQLExceptionTranslator.html): `setCustomTranslator` vale sobre o que o tradutor acharia, e, quando devolve nulo, a tradução normal segue.
 - [Spring: @Transactional](https://docs.spring.io/spring-framework/reference/7.0/data-access/transaction/declarative/annotations.html): toda `RuntimeException` que sai do método desfaz a transação.
 - [Spring: JdbcOperations](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/JdbcOperations.html): `update` devolve quantas linhas mudou, e essa contagem diz se a baixa com `where saldo >= ?` aconteceu.

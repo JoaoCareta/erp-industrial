@@ -41,6 +41,11 @@ class WebErrorsTest {
         assertAsksToTryAgain(SQLException("Lock wait timeout exceeded; try restarting transaction", "HY000", 1205), output)
     }
 
+    /** A linha que outra transação mudou depois do retrato (erro 1020) também desfaz o comando, e repetir é seguro. */
+    @Test fun aRowChangedByAnotherTransactionAsksToTryAgain(output: CapturedOutput) {
+        assertAsksToTryAgain(SQLException("Record has changed since last read; try restarting transaction", "HY000", 1020), output)
+    }
+
     /** A falha do banco, traduzida como na API, cai no tratamento da trava. */
     private fun assertAsksToTryAgain(failure: SQLException, output: CapturedOutput) {
         val error = checkNotNull(NestedPool().sqlExceptionTranslator().translate("gravação", null, failure))
