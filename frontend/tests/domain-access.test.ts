@@ -291,6 +291,11 @@ test("mensagens de erro da administração", () => {
     "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.",
   );
   expect(administrationError(status(503), "teams")).toBe(fallback);
+  // Outra gravação segurou a trava: nada foi gravado, e a frase do servidor diz o que fazer.
+  const busy = "Outra pessoa está gravando os mesmos dados; tente de novo.";
+  for (const kind of ["people", "teams", "profiles", "sectors"] as const)
+    expect(administrationError(new ApiError(503, busy), kind)).toBe(busy);
+  expect(administrationError(new ApiError(503, "Diretório de identidades indisponível."), "teams")).toBe(fallback);
   expect(administrationError(status(409), "profiles")).toBe(
     "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.",
   );

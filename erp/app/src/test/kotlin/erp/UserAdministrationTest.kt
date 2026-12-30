@@ -856,14 +856,15 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"id":"$key","name":"Outra","login":"outra.admin","administrator":true,"temporaryPassword":"$password"}"""
         }.andExpect { status { isOk() } }
-        for ((administrator, act) in listOf(true to "redefine a senha", false to "tira o papel")) {
+        val ownPassword = "Um administrador não redefine a senha de outro administrador."
+        for ((administrator, reason) in listOf(true to ownPassword, false to ownRole)) {
             mvc.put("$path/people/$id") {
                 with(principal(admin))
                 contentType = APPLICATION_JSON
                 content = """{"name":"Outra","administrator":$administrator,"revision":1,"temporaryPassword":"nova-senha-12345"}"""
             }.andExpect {
                 status { isConflict() }
-                jsonPath("$.error") { value("Um administrador não $act de outro administrador.") }
+                jsonPath("$.error") { value(reason) }
             }
         }
         mvc.put("$path/people/$id") {
@@ -877,6 +878,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     private val manager = "00000000-0000-4000-8000-000000000007"
     private val regional = "00000000-0000-4000-8000-000000000006"
     private val names = mapOf(manager to "Gerência de Birigui", regional to "Gerência regional", admin to "Administrador")
+    private val ownRole = "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela."
     private val lastOne = "Esta é a única pessoa administradora. Dê o acesso a outra antes."
 
     private fun administers(unit: String, account: String, administrator: Boolean = true) =
@@ -941,7 +943,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
 
     @Test fun onlyTheHolderDropsTheAdministratorRole() {
         for (person in listOf(manager, regional)) administers("birigui", person)
-        role("birigui", manager, regional, 1, false).refused("Um administrador não tira o papel de outro administrador.")
+        role("birigui", manager, regional, 1, false).refused(ownRole)
         mvc.get("/api/units/birigui/user-administration/people/$regional") { with(principal(manager)) }.andExpect {
             jsonPath("$.administrator") { value(true) }
             jsonPath("$.revision") { value(1) }

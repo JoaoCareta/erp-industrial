@@ -535,7 +535,7 @@ test("edita o e-mail de recuperação e avisa que a senha de um administrador é
 
 /** A recusa do servidor fica junto do campo que a causou, com a frase dele, até o campo mudar. */
 test.each([
-  ["Tipo de acesso", "custom", "Um administrador não tira o papel de outro administrador."],
+  ["Tipo de acesso", "custom", "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela."],
   ["Tipo de acesso", "custom", "Esta é a única pessoa administradora. Dê o acesso a outra antes."],
   ["E-mail", "nova@fabrica.example", "Um administrador não altera o e-mail de outro administrador."],
 ])("a recusa sobre um administrador fica junto de %s até mudar (%s, %s)", async (label, value, reason) => {
@@ -762,6 +762,32 @@ test("preserva a edição do usuário e orienta como conferir a gravação após
   );
   expect(name.value).toBe("Maria Ferreira");
   expect(within(alert).getByRole("button", { name: "Recarregar cadastros" })).toBeDefined();
+});
+
+test("a gravação que a trava de outra pessoa segurou diz isso, mantém o que foi marcado e passa ao salvar de novo", async () => {
+  const busy = "Outra pessoa está gravando os mesmos dados; tente de novo.";
+  let held = true;
+  const api = server((_path, method) => {
+    if (method === "PUT" && held) throw new ApiError(503, busy);
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  const scope = screen.getByLabelText<HTMLSelectElement>("Aplicar aos registros de");
+  fireEvent.change(scope, { target: { value: "s1" } });
+  const costs = screen.getByLabelText<HTMLInputElement>("Kanban · Custos");
+  expect(costs.checked).toBe(false);
+  fireEvent.click(costs);
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  save();
+  expect((await screen.findByRole("alert")).textContent).toBe(busy);
+  expect([scope.value, costs.checked]).toEqual(["s1", true]);
+  held = false;
+  save();
+  await screen.findByRole("button", { name: "Editar usuário" });
+  const sent = api.mock.calls.filter(([, method]) => method === "PUT").map(([, , body]) => body);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
 });
 
 test.each([

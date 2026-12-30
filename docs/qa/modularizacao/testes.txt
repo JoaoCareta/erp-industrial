@@ -675,7 +675,9 @@ integration|erp.ProductivityFlowTest#theTeamScheduleAndTheReportsGiveThePercenta
 integration|erp.ProductivityFlowTest#whoSeesOneSectorGetsOnlyItsRowAndItsDays
 integration|erp.PublicationTest#concurrentRetryAndImmutableHistory
 integration|erp.PublicationTest#publicationsOfTheSameGroupNeverRunTogether
+integration|erp.QueryLimitsTest#aWaitThatRunsOutIsALockFailureAndKeepsNothing
 integration|erp.QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds
+integration|erp.QueryLimitsTest#theWaitForALockEndsBeforeTheQueryLimit
 integration|erp.ReadinessFlowTest#aNewerMigrationThatFailedDoesNotHoldTheRollback
 integration|erp.ReadinessFlowTest#askingForReadinessOpensNoConnection
 integration|erp.ReadinessFlowTest#withTheDatabaseDownTheAnswerIsNotReadyAndQuick
@@ -1960,6 +1962,7 @@ ui|tests/user-administration.test.tsx#a dica da unidade inteira cita as caixas q
 ui|tests/user-administration.test.tsx#a equipe oferece só os acessos que valem num setor
 ui|tests/user-administration.test.tsx#a equipe sem setor é recusada pela tela, e a recusa sai quando o campo é preenchido
 ui|tests/user-administration.test.tsx#a exclusão da única pessoa administradora é recusada junto do botão, e a recusa não passa para a edição
+ui|tests/user-administration.test.tsx#a gravação que a trava de outra pessoa segurou diz isso, mantém o que foi marcado e passa ao salvar de novo
 ui|tests/user-administration.test.tsx#a lista de pessoas do filtro que falha oferece nova tentativa sem esconder o histórico
 ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
 ui|tests/user-administration.test.tsx#a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar
