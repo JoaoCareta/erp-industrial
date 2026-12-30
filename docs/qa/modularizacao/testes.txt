@@ -1420,6 +1420,7 @@ ui|tests/engineering-part.test.tsx#a cada com vírgula ou zero mostra a frase do
 ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
 ui|tests/engineering-part.test.tsx#a ficha da peça leva produto intermediário e matéria-prima, com Consumido em e o rendimento da placa, e grava a publicação
 ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um
+ui|tests/engineering-part.test.tsx#a versão publicada antiga mostra os minutos de cada etapa e onde o insumo é consumido
 ui|tests/engineering-part.test.tsx#a versão publicada com o bloco do laser abre e grava pelos campos do cliente
 ui|tests/engineering-part.test.tsx#a versão publicada mostra o rendimento do insumo e o tempo por ciclo da etapa
 ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
