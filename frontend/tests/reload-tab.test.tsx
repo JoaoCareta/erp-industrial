@@ -273,8 +273,10 @@ test("o Voltar do navegador com algo digitado pergunta antes, e o endereço cont
   await shows("?page=engineering");
   expect(typed()).toBe("MP-2");
   await back();
+  // Descartar antes de a volta terminar repetiria o passo a partir da entrada errada.
+  await shows("?page=engineering");
   await click("Sair e descartar");
-  await waitFor(() => expect(window.location.search).toBe("?page=team"));
+  await shows("?page=team");
   await waitFor(() => expect(screen.queryByLabelText("Código")).toBeNull());
   await back();
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -363,8 +365,10 @@ test("depois de uma âncora, o Voltar continua alinhado com a tela mostrada", as
   await shows("?page=engineering");
   expect(typed()).toBe("MP-4");
   await back();
+  await shows("?page=engineering");
   await click("Sair e descartar");
   await shows("?page=team");
+  await waitFor(() => expect(screen.queryByLabelText("Código")).toBeNull());
   await settled();
 });
 
