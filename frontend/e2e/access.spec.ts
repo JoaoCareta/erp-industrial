@@ -34,8 +34,8 @@ async function checkModuleHeader(page: Page) {
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(menu).toBeHidden();
   await page.getByRole("button", { name: /^Menu · /, expanded: false }).click();
-  // A letra da CI é mais larga que a Segoe UI do Windows, em que a linha única começa em 1280 px (base.css).
-  for (const width of [320, 736, 1920]) {
+  // A letra da CI é mais larga que a Segoe UI do Windows, em que a linha única começa em 1280 px (base.css); em 1600 o conteúdo chega à largura máxima.
+  for (const width of [320, 736, 1600]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(menu).toBeVisible();
     const [context, logout, navigation, content] = (
@@ -70,7 +70,7 @@ async function checkModuleHeader(page: Page) {
       expect(module.right, module.label).toBeLessThanOrEqual(width);
     }
     const rows = new Set(modules.map((module) => module.top));
-    if (width === 1920) expect(rows.size).toBe(1);
+    if (width === 1600) expect(rows.size).toBe(1);
     else expect(rows.size).toBeGreaterThan(1);
   }
 }
