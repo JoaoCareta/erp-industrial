@@ -29,15 +29,8 @@ class MaterialWindowQueryTest {
 
         override fun listed(group: GroupId, plant: PlantId, material: UUID) = paper.takeIf { it.id == material }
 
-        override fun receive(
-            group: GroupId,
-            plant: PlantId,
-            material: UUID,
-            request: UUID,
-            actor: Actor,
-            quantity: Quantity,
-            unit: UUID,
-        ) = error("fora do caso")
+        override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) =
+            error("fora do caso")
 
         override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): String =
             error("fora do caso")
