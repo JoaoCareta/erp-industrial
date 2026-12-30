@@ -175,7 +175,7 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
             "unitPrice",
         ),
         "horário" to setOf("breakStart", "end", "start"),
-        "valor de lista fechada" to setOf("basis", "get /outsourcing?partner", "method"),
+        "escolhido entre os que existem" to setOf("basis", "get /outsourcing?partner", "method"),
         "foto, com limite em bytes" to setOf("dataUrl"),
     )
 

@@ -71,7 +71,7 @@ O código é em inglês. A tela, as mensagens, os comentários e a documentaçã
 
 - `Machine.of(...)` recebe o que foi digitado, confere e devolve o objeto válido. É o único jeito de criar um a partir da tela.
 - A recusa usa as funções do kernel: `ensure` (400), `ensureNoConflict` (409), `notFound` (404), `forbidden` (403). A mensagem é a que a tela mostra.
-- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`. Nome de cadastro usa `Limits.NAME` (160), se ninguém pediu outro tamanho. Se pediram, crie em `Limits` uma constante com o nome do conceito e um comentário, como `SALE_CHANNEL`. Não use a de outro conceito só porque o número é igual. A coluna do banco tem o mesmo tamanho.
+- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`. Nome de cadastro usa `Limits.NAME` (160), se ninguém pediu outro tamanho. Se pediram, crie em `Limits` uma constante com o nome do conceito e um comentário, como `SALE_CHANNEL`. Não use a de outro conceito só porque o número é igual. A coluna do banco e o `maxLength` do contrato têm o mesmo tamanho, e a tabela do `TextLimitsTest` ganha a coluna e o campo.
 - Fábrica é `PlantId` e grupo é `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Reais são `Money`, com duas casas; dinheiro digitado passa por `moneyText` ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Quantidade decimal é `Quantity`. Valor de lista fechada é um enum com chave (`Keyed`).
 - **Cadastro que se edita tem `revision`** ([ADR 0043](adr/0043-edicao-pela-revisao-da-tela.md)). Copie `Machine.over(before, read)`. Ela faz três coisas, nesta ordem: devolve nulo se nada mudou (é uma repetição), recusa com `requireUnchanged` se a revisão lida pela tela não é a gravada, e avança a revisão.
 
@@ -248,6 +248,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 |---|---|---|
 | `git diff` do `schema.d.ts` (Fast) | Contrato mudado sem gerar os tipos | `npm run api:types` e commit |
 | `openApiMatchesHandlers`, `declaredResponsesAreTheOnesTheRoutesProduce` (`ContractTest`, integração) | Rota do código fora do contrato, ou o contrário; resposta que a rota não dá | Acerte o `openapi.json` |
+| `TextLimitsTest` (integração) | Coluna de texto ou texto de pedido fora da tabela do teste; limite diferente entre o domínio, a coluna e o `maxLength` | Ponha o campo na tabela com a constante do domínio. Se não é texto livre, ponha o nome no grupo do motivo |
 | `test_the_contract_writes_null_as_nullable` (`scripts/test_code_rules.py`) | `"type": ["string", "null"]` no contrato, a forma do OpenAPI 3.1 | Escreva `"nullable": true` |
 | `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active` | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
 | `test_every_command_of_the_repository_races` (`scripts/test_inventory.py`) | Rota `POST`, `PUT`, `PATCH` ou `DELETE` sem corrida | Escreva a corrida ([passo 7](#7-testes-de-integração)) |

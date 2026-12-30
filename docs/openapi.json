@@ -3893,7 +3893,7 @@
               "type": "string"
             }
           },
-          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Busca por canal, data (aaaa-mm-dd ou dd/mm/aaaa) ou nome do produto, até 100 caracteres"},
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}, "description": "Busca por canal, data (aaaa-mm-dd ou dd/mm/aaaa) ou nome do produto, até 100 caracteres"},
           {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
@@ -4313,7 +4313,8 @@
                 ],
                 "properties": {
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   },
                   "totalCost": {
                     "type": "string",
@@ -4941,7 +4942,7 @@
           },
           {"name": "id", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só a compra indicada"},
           {"name": "materialId", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só compras do material"},
-          {"name": "supplier", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Trecho do fornecedor, sem diferenciar maiúsculas"},
+          {"name": "supplier", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}, "description": "Trecho do fornecedor, sem diferenciar maiúsculas"},
           {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial"},
           {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data final"},
           {"name": "state", "in": "query", "required": false, "schema": {"type": "string", "enum": ["valid", "reversed"]}, "description": "Só as compras válidas ou só as estornadas; sem ele, todas"},
@@ -5069,7 +5070,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -5278,7 +5280,7 @@
               "type": "string"
             }
           },
-          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Busca por OS, lote, peça ou terceiro, até 100 caracteres"},
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}, "description": "Busca por OS, lote, peça ou terceiro, até 100 caracteres"},
           {"name": "partner", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Terceiro inteiro, sem diferenciar caixa nem acento"},
           {"name": "by", "in": "query", "required": false, "schema": {"type": "string", "enum": ["release", "dispatch"], "default": "dispatch"}, "description": "Dia que o período conta: liberação para pagamento ou envio ao terceiro"},
           {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial; sem ela, desde o primeiro lote"},
@@ -7094,7 +7096,8 @@
                     "description": "Reais com até duas casas decimais"
                   },
                   "source": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   },
                   "reason": {
                     "type": "string",
@@ -7176,7 +7179,8 @@
                     "description": "Reais com até duas casas decimais"
                   },
                   "source": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -7482,7 +7486,8 @@
                     "format": "int32"
                   },
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -7587,7 +7592,8 @@
                     "format": "int32"
                   },
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -7691,7 +7697,8 @@
                     "format": "date"
                   },
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -7782,7 +7789,8 @@
                     "format": "int32"
                   },
                   "note": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -8970,7 +8978,7 @@
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string", "minLength": 1, "maxLength": 128},
-          "login": {"type": "string", "maxLength": 128, "minLength": 1},
+          "login": {"type": "string", "maxLength": 64, "minLength": 1},
           "email": {"type": "string", "maxLength": 254, "description": "Opcional. Recebe o link de \"Esqueceu sua senha?\"."},
           "administrator": {"type": "boolean"},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
@@ -8992,7 +9000,7 @@
         "properties": {
           "name": {"type": "string", "minLength": 1, "maxLength": 128},
           "login": {
-            "type": "string", "maxLength": 128,
+            "type": "string", "maxLength": 64,
             "description": "Omita para preservar o login atual. Contas antigas sem login registrado no ERP também aceitam o campo vazio."
           },
           "email": {"type": "string", "maxLength": 254, "description": "Omita para manter o e-mail atual; vazio o apaga."},
@@ -11592,7 +11600,7 @@
         "type": "object",
         "required": ["name"],
         "properties": {
-          "name": {"type": "string"},
+          "name": {"type": "string", "maxLength": 80},
           "sectorId": {"type": "string", "nullable": true, "description": "Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome"},
           "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/StepParameter"}}
         }
@@ -11602,12 +11610,12 @@
         "required": ["kind", "name"],
         "properties": {
           "kind": {"type": "string", "enum": ["time", "material", "info", "number"]},
-          "name": {"type": "string"},
+          "name": {"type": "string", "maxLength": 80},
           "minutes": {"type": "number", "nullable": true},
           "materialId": {"type": "string", "format": "uuid", "nullable": true},
           "unitId": {"type": "string", "format": "uuid", "nullable": true},
           "quantity": {"type": "number", "nullable": true},
-          "text": {"type": "string", "nullable": true},
+          "text": {"type": "string", "maxLength": 80, "nullable": true},
           "value": {"type": "number", "nullable": true, "description": "Valor do parâmetro Número: positivo, até 100000 com duas casas"},
           "every": {"type": "integer", "minimum": 1, "maximum": 100000, "nullable": true, "description": "No parâmetro Tempo, a cada quantas unidades da ficha (peças, unidades do produto) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só"}
         }
@@ -12048,6 +12056,7 @@
           },
           "step": {
             "type": "string",
+            "maxLength": 80,
             "nullable": true,
             "description": "Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira"
           }
@@ -12216,6 +12225,7 @@
           },
           "step": {
             "type": "string",
+            "maxLength": 80,
             "nullable": true,
             "description": "Consumido em: a etapa do roteiro que consome o insumo; sem ela, a primeira etapa"
           }
@@ -12769,7 +12779,8 @@
             "format": "date"
           },
           "channel": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "quantity": {
             "type": "integer"
@@ -12822,7 +12833,8 @@
         "type": "object",
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
@@ -12960,7 +12972,8 @@
             "type": "integer"
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
@@ -13051,7 +13064,8 @@
             "format": "date"
           },
           "supplier": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 160
           }
         },
         "required": [
@@ -13121,7 +13135,8 @@
             "description": "Etapa feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça. Na remessa por produto, índice no roteiro do produto; sem ela, o terceiro faz todas as etapas."
           },
           "partner": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 160
           },
           "date": {
             "type": "string",
@@ -13164,7 +13179,8 @@
             "type": "integer"
           },
           "note": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
@@ -13642,7 +13658,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 80
           },
           "minutes": {
             "type": "string",
@@ -13683,7 +13700,8 @@
             "description": "Reais com até duas casas decimais"
           },
           "channel": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "commission": {
             "type": "string"
