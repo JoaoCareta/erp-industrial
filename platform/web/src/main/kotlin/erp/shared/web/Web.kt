@@ -6,6 +6,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.forbidden
+import org.slf4j.LoggerFactory
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.dao.PessimisticLockingFailureException
 import org.springframework.http.HttpStatus
@@ -32,6 +33,8 @@ private fun refusal(message: String?) = ErrorBody(message?.let(Text::sentence))
 /** Traduz as falhas do domínio para HTTP. O domínio não conhece status nem cabeçalhos. */
 @RestControllerAdvice
 class ErrorHandler {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     @ExceptionHandler(DomainError::class)
     fun domain(error: DomainError): ResponseEntity<ErrorBody> = when (error) {
         is DomainError.Invalid -> ResponseEntity.status(HttpStatus.BAD_REQUEST).body(refusal(error.message))
@@ -63,9 +66,15 @@ class ErrorHandler {
     @ExceptionHandler(DuplicateKeyException::class)
     fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(refusal(DUPLICATE))
 
-    /** O banco não deu a trava e desfez a transação inteira: nada foi gravado, e repetir é seguro. */
+    /**
+     * O banco não deu a trava e desfez a transação inteira: nada foi gravado, e repetir é seguro. O aviso no log mostra qual
+     * comando esperava, para uma ordem de travas nova não passar despercebida (ADR 0010).
+     */
     @ExceptionHandler(PessimisticLockingFailureException::class)
-    fun locked(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(refusal(LOCKED))
+    fun locked(error: PessimisticLockingFailureException): ResponseEntity<ErrorBody> {
+        log.warn("O banco não deu a trava e desfez a transação", error)
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(refusal(LOCKED))
+    }
 
     private companion object {
         const val INVALID_INPUT = "Dados inválidos"
