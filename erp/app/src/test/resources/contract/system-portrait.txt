@@ -1262,6 +1262,7 @@ class|erp.production.application.ReversedParts
 class|erp.production.application.SeparatedKitRoute
 class|erp.production.application.SettledPartTotals
 class|erp.production.application.SettledParts
+class|erp.production.application.SignedRequest
 class|erp.production.application.StageOutputRepository
 class|erp.production.application.StageOutputRepository$DefaultImpls
 class|erp.production.application.StageOutputRow
@@ -1797,7 +1798,7 @@ class|erp.stock.domain.StagedStock
 class|erp.stock.domain.StagedStock$rows$$inlined$compareBy$1
 class|erp.stock.domain.StockAccount
 class|erp.stock.domain.StockValue
-resource|application.properties|6af44964a0f17af0e75066b77d8fc1fa641563d002db72632e78c05f4cf3f53f
+resource|application.properties|5a3761415d8ff1967609c4198eac0f6148057d5d48d93ef21f537031ea35dd3a
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
 resource|db/erp/V1__erp_baseline_tables.sql|f377a34af6a29b36de600c4194545daf678f6fbdc736f44e602bd2be371549af
 resource|db/erp/V2__erp_baseline_views.sql|23879f08cbd1d5db259e9ccb07bc2a9e82a24c0dcd763858c59d3a03c0e0cb19
