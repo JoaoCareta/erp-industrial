@@ -90,7 +90,7 @@ Após o merge de um PR na `master`, a pipeline verifica o commit integrado e pub
 
 ## Grupos, unidades e cargos
 
-Cada conta pertence a um grupo. Após o login, o ERP abre a única fábrica liberada ou solicita a escolha entre as unidades autorizadas. A última seleção é lembrada por conta neste navegador e validada novamente na entrada. O cabeçalho identifica grupo e unidade. Na tela Pessoas do setor, um único setor carrega automaticamente. Quando há vários, a pessoa escolhe o setor.
+Cada conta pertence a um grupo. Após o login, o ERP abre a única fábrica liberada ou solicita a escolha entre as unidades autorizadas. A última seleção é lembrada por conta neste navegador e validada novamente na entrada. O cabeçalho identifica grupo e unidade. Na tela Pessoas, um único setor carrega automaticamente. Quando há vários, a pessoa escolhe o setor.
 
 | Conta local | Grupo e alcance de demonstração |
 |---|---|

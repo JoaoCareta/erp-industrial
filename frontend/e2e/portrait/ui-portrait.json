@@ -9,7 +9,7 @@
       "Ordens de produção",
       "Painel do turno",
       "Permissões",
-      "Pessoas do setor",
+      "Pessoas",
       "Planejamento",
       "Produtividade",
       "Terceiros",
@@ -228,7 +228,7 @@
       },
       "team": {
         "headings": [
-          "Pessoas do setor"
+          "Pessoas"
         ],
         "buttons": [
           "Gerenciar equipes"
@@ -285,12 +285,12 @@
   },
   "lider": {
     "menu": [
-      "Pessoas do setor"
+      "Pessoas"
     ],
     "pages": {
       "team": {
         "headings": [
-          "Pessoas do setor"
+          "Pessoas"
         ],
         "buttons": [],
         "columns": [
@@ -324,7 +324,7 @@
     "menu": [
       "Engenharia",
       "Painel do turno",
-      "Pessoas do setor",
+      "Pessoas",
       "Terceiros",
       "Vendas"
     ],
@@ -391,7 +391,7 @@
       },
       "team": {
         "headings": [
-          "Pessoas do setor"
+          "Pessoas"
         ],
         "buttons": [],
         "columns": [

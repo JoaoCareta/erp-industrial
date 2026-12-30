@@ -64,10 +64,10 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   const toggle = screen.getByRole("button", { name: "Menu · Engenharia", expanded: false });
   expect(document.activeElement).toBe(toggle);
   await click("Menu · Engenharia");
-  await click("Pessoas do setor");
-  expect(menu.getByRole("button", { name: "Pessoas do setor", current: "page" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Menu · Pessoas do setor", expanded: false })).toBeTruthy();
-  expect(document.title).toBe("Pessoas do setor · ERP Fábrica");
+  await click("Pessoas");
+  expect(menu.getByRole("button", { name: "Pessoas", current: "page" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Menu · Pessoas", expanded: false })).toBeTruthy();
+  expect(document.title).toBe("Pessoas · ERP Fábrica");
   fireEvent.click(screen.getByRole("link", { name: "Pular para o conteúdo" }));
   expect(document.activeElement).toBe(screen.getByRole("main"));
 });
@@ -82,7 +82,7 @@ test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que a
   await waitFor(() => expect(window.location.search).toBe("?page=engineering"));
   expect(window.history).toHaveLength(entries);
   expect(screen.getByText("Você não tem acesso a Vendas. Peça ao administrador.")).toBeTruthy();
-  await click("Pessoas do setor");
+  await click("Pessoas");
   expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
   expect(window.location.search).toBe("?page=team");
   expect(window.history).toHaveLength(entries + 1);
@@ -348,7 +348,7 @@ test("a tela que falha ao desenhar mostra o aviso, mantém o menu e o Sair, e tr
   await click("Engenharia");
   expect(await screen.findByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
   expect(screen.queryByText(/Não foi possível abrir a tela/)).toBeNull();
-  await click("Pessoas do setor");
+  await click("Pessoas");
   expect(await screen.findByText("Nenhuma pessoa nos setores")).toBeTruthy();
   await settled();
 });
