@@ -51,7 +51,7 @@ try {
     New-Database erp_server_default 'utf8mb4_uca1400_ai_ci'
     $env:ERP_SERVER_DEFAULT_COLLATION = 'check'
     & $Gradle :erp:app:test --rerun --tests erp.ServerCollationTest
-    Copy-Item erp/app/build/test-results/test/TEST-erp.ServerCollationTest.xml reports/server-collation.xml
+    Copy-Item erp/app/build/test-results/test/TEST-erp.ServerCollationTest.xml reports/upgrade-collation.xml
     $env:ERP_SERVER_DEFAULT_COLLATION = $null
     $fresh = Save-Schema erp_server_default
 
