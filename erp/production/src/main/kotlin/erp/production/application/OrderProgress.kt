@@ -59,12 +59,12 @@ class OrderProgress(
     }
 
     /**
-     * As peças das fichas publicadas das [orders] antigas, que não as gravaram, só das que precisam delas: a que já tem separação
-     * ([separated]) e a de unidades com roteiro do produto, onde a primeira separação ainda vai entrar. Sem
-     * nenhuma, nada se lê; as OS de uma fábrica são todas do mesmo grupo.
+     * As peças das fichas publicadas das [orders] antigas, que não as gravaram, só das que precisam delas
+     * ([ProductionOrder.needsSheetParts]), com as que têm separação em [separated]. Sem nenhuma, nada se lê; as OS de uma fábrica
+     * são todas do mesmo grupo.
      */
     private fun legacyParts(orders: List<ProductionOrder>, separated: Set<UUID>): Map<SheetVersion, List<UUID?>> {
-        val old = orders.filter { it.lacksPartIds() && (it.id in separated || it.finishedLossAllowed) }
+        val old = orders.filter { it.needsSheetParts(separated = it.id in separated) }
         if (old.isEmpty()) return emptyMap()
         return catalog.sheets(checkNotNull(old.first().groupId), old.map { SheetVersion(it.productId, it.version) }.toSet())
             .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
@@ -96,8 +96,8 @@ class OrderProgress(
 
     /** O andamento das OS liberadas e abertas, com uma leitura de cada coisa para todas elas. */
     fun open(plant: PlantId): List<Execution> {
-        val byOrder = reports.forOpenOrders(plant)
         val open = stored.released(plant)
+        val byOrder = reports.forOrders(plant, open.map { it.id })
         val released = orders(plant, open)
         val left = reservations.left(plant, open.map { it.id })
         val covered = covered(plant, open)

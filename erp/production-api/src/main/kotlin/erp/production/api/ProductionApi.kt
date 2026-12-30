@@ -339,9 +339,12 @@ interface KitReceiving {
 
     /**
      * Na transação do chamador, antes de ele gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
-     * completar kits da OS, e a caixa deles sai do estoque.
+     * completar kits da OS, e a caixa deles sai do estoque. Nulo é a devolução sem peça de etapa: nada a fazer.
      */
-    fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep, delivery: UUID, actor: Actor)
+    fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor)
+
+    /** Na transação do chamador, com a OS travada: a volta ou a reposição muda as peças da OS, também da encerrada (ADR 0045). */
+    fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T
 }
 
 /**

@@ -256,11 +256,13 @@ class OutsourcingService(
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(delivery)) return Shipment.of(lot, order)
         lot.requireAccepts(delivery)
-        val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
-        val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
-        returnPieces(group, plant, lot.orderId, lot.piecesIn(delivery), delivery.id, actor)
-        lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
-        receipts.loseExternal(plant, lot.orderId, lot.kitsLostIn(delivery))
+        receipts.revising(plant, lot.orderId) {
+            val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
+            val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
+            receipts.returnPieces(group, plant, lot.orderId, lot.piecesIn(delivery), delivery.id, actor)
+            lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
+            receipts.loseExternal(plant, lot.orderId, lot.kitsLostIn(delivery))
+        }
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
         events.publishEvent(LotReturned(plant, shipment, delivery.returned, delivery.lost))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
@@ -275,16 +277,12 @@ class OutsourcingService(
         UUID.randomUUID().also { receipt -> receipts.receiveExternal(plant, order, receipt, it, actor, actorName) }
     }
 
-    private fun returnPieces(group: GroupId, plant: PlantId, order: UUID, pieces: PartnerStep?, delivery: UUID, actor: Actor) {
-        pieces?.let { receipts.returnPieces(group, plant, order, it, delivery, actor) }
-    }
-
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun supplement(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(supplement)) return Shipment.of(lot, order)
         lot.requireAccepts(supplement, order) { orders.waitingAt(plant, order.id, lot.pieceIndex, it) }
-        lots.insert(plant, shipment, supplement, actor)
+        receipts.revising(plant, lot.orderId) { lots.insert(plant, shipment, supplement, actor) }
         events.publishEvent(LotSupplemented(plant, shipment, supplement.quantity))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }

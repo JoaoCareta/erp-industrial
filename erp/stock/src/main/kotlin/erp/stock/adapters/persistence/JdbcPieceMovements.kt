@@ -24,6 +24,10 @@ import java.sql.ResultSet
 import java.time.LocalDateTime
 import java.util.UUID
 
+/**
+ * Os movimentos de peças. As somas saem de `piece_movement_total` (ADR 0045), que o gatilho do banco mantém a cada movimento e que
+ * ninguém mais grava (`partTotalsHaveOneWriter`): nela a etapa vazia é a pronta.
+ */
 @Repository
 class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) : PieceMovements {
     private companion object {
@@ -108,15 +112,15 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) })
 
     override fun totals(plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> = named.query(
-        """select part_id,sum(physical_delta) physical,sum(reserved_delta) reserved from piece_movement
-            where plant_id=:plant and (:allParts or part_id in (:parts)) and stage is null group by part_id""",
+        """select part_id,sum(physical) physical,sum(reserved) reserved from piece_movement_total
+            where plant_id=:plant and (:allParts or part_id in (:parts)) and stage='' group by part_id""",
         partArgs(plant, parts),
     ) { row, _ -> row.getObject("part_id", UUID::class.java) to PartBalance(row.getLong("physical"), row.getLong("reserved")) }.toMap()
 
     override fun stages(plant: PlantId, parts: Set<UUID>?): List<PartStageTotal> = named.query(
-        """select part_id,stage,sum(physical_delta) physical,sum(reserved_delta) reserved,
-            sum(case kind when :allocate then quantity when :leftover then -quantity else 0 end) allocated from piece_movement
-            where plant_id=:plant and (:allParts or part_id in (:parts)) group by part_id,stage""",
+        """select t.part_id,nullif(t.stage,'') stage,sum(t.physical) physical,sum(t.reserved) reserved,
+            sum(case t.kind when :allocate then t.quantity when :leftover then -t.quantity else 0 end) allocated
+            from piece_movement_total t where t.plant_id=:plant and (:allParts or t.part_id in (:parts)) group by t.part_id,t.stage""",
         partArgs(plant, parts) + ("allocate" to PartMoveKind.ALLOCATE.key) + ("leftover" to PartMoveKind.LEFTOVER.key),
     ) { row, _ ->
         PartStageTotal(
@@ -129,18 +133,19 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
     }
 
     override fun averages(plant: PlantId, parts: Set<UUID>?): Map<PartStage, UnitCost> = named.query(
-        """select part_id,stage,average_cost from (select part_id,stage,average_cost,
-            row_number() over (partition by part_id,stage order by created_at desc,id desc) latest from piece_movement
-            where plant_id=:plant and (:allParts or part_id in (:parts))) m where latest=1 and average_cost is not null""",
+        """select part_id,nullif(stage,'') stage,average_cost from (select t.part_id,t.stage,
+            (select m.average_cost from piece_movement m where m.plant_id=t.plant_id and m.part_id=t.part_id
+                and m.stage<=>nullif(t.stage,'') order by m.created_at desc,m.id desc limit 1) average_cost
+            from (select distinct plant_id,part_id,stage from piece_movement_total
+                where plant_id=:plant and (:allParts or part_id in (:parts))) t) latest where average_cost is not null""",
         partArgs(plant, parts),
     ) { row, _ ->
         PartStage(row.getObject("part_id", UUID::class.java), row.getString("stage")) to UnitCost.of(row.getBigDecimal("average_cost"))
     }.toMap()
 
     override fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal> = db.query(
-        """select m.kind,o.kind origin_kind,sum(m.physical_delta) physical,sum(m.reserved_delta) reserved from piece_movement m
-            left join piece_movement o on o.plant_id=m.plant_id and o.id=m.origin
-            where m.plant_id=? and m.part_id=? and m.stage is null group by m.kind,o.kind""",
+        """select kind,nullif(reverses,'') origin_kind,physical,reserved from piece_movement_total
+            where plant_id=? and part_id=? and stage=''""",
         { row, _ ->
             PartMoveTotal(
                 stored(row.getString("kind")),

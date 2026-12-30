@@ -257,6 +257,7 @@ bean|jdbcSalesChannels|erp.costs.adapters.persistence.JdbcSalesChannels
 bean|jdbcSalesHistory|erp.sales.adapters.persistence.JdbcSalesHistory
 bean|jdbcSales|erp.sales.adapters.persistence.JdbcSales
 bean|jdbcSeparations|erp.stock.adapters.persistence.JdbcSeparations
+bean|jdbcSettledParts|erp.production.adapters.persistence.JdbcSettledParts
 bean|jdbcSheetRemovals|erp.engineering.adapters.persistence.JdbcSheetRemovals
 bean|jdbcSheetRepository|erp.engineering.adapters.persistence.JdbcSheetRepository
 bean|jdbcStageOutput|erp.production.adapters.persistence.JdbcStageOutput
@@ -364,6 +365,7 @@ bean|separatedKitRoute|erp.production.application.SeparatedKitRoute
 bean|separationChoices|erp.planning.application.SeparationChoices
 bean|separationItems|erp.planning.application.SeparationItems
 bean|separationService|erp.planning.application.SeparationService
+bean|settledParts|erp.production.application.SettledParts
 bean|sheetComposition|erp.engineering.application.SheetComposition
 bean|sheetController|erp.engineering.adapters.web.SheetController
 bean|sheetJson|erp.engineering.adapters.SheetJson
@@ -506,6 +508,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyw
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|1840637665
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-1067362904
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|3|V3__erp_baseline_triggers.sql|-28173788
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__production_settle_closed_order_parts.sql|357494168
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|792962034
 property|server.forward-headers-strategy=native
@@ -1076,6 +1079,7 @@ class|erp.production.adapters.persistence.JdbcKitReceipts
 class|erp.production.adapters.persistence.JdbcOrders
 class|erp.production.adapters.persistence.JdbcOrdersKt
 class|erp.production.adapters.persistence.JdbcRecounts
+class|erp.production.adapters.persistence.JdbcSettledParts
 class|erp.production.adapters.persistence.JdbcStageOutput
 class|erp.production.adapters.persistence.JdbcStageOutput$page-zhbKPXI$$inlined$sortedByDescending$1
 class|erp.production.adapters.persistence.JdbcStageReports
@@ -1088,10 +1092,10 @@ class|erp.production.adapters.persistence.ProductionRowsKt$list$lambda$0$$inline
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$1
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$2
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$3
+class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$list$4
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$readValue$1
 class|erp.production.adapters.persistence.ProductionRowsKt$orderRows$lambda$0$$inlined$readValue$2
 class|erp.production.adapters.persistence.ProductionRowsKt$output$lambda$0$$inlined$readValue$1
-class|erp.production.adapters.persistence.ProductionRowsKt$stockParts$lambda$0$$inlined$readValue$1
 class|erp.production.adapters.persistence.StoredStockPart
 class|erp.production.adapters.web.BoardPreviewController
 class|erp.production.adapters.web.CheckedKits
@@ -1162,7 +1166,6 @@ class|erp.production.application.BoardPreview
 class|erp.production.application.ClosureCosts
 class|erp.production.application.ClosureStock
 class|erp.production.application.CompletedOrderParts
-class|erp.production.application.CompletedOrderPartsKt
 class|erp.production.application.Correction
 class|erp.production.application.ExcessEntries
 class|erp.production.application.ExecutionService
@@ -1221,6 +1224,8 @@ class|erp.production.application.ReportVisibility
 class|erp.production.application.ReversalGuard
 class|erp.production.application.ReversedParts
 class|erp.production.application.SeparatedKitRoute
+class|erp.production.application.SettledPartTotals
+class|erp.production.application.SettledParts
 class|erp.production.application.StageOutputRepository
 class|erp.production.application.StageOutputRepository$DefaultImpls
 class|erp.production.application.StageOutputRow
@@ -1279,6 +1284,8 @@ class|erp.production.domain.OpenOrder
 class|erp.production.domain.OrderFilter
 class|erp.production.domain.OrderFilter$Companion
 class|erp.production.domain.OrderInWork
+class|erp.production.domain.PartCount
+class|erp.production.domain.PartCount$Companion
 class|erp.production.domain.PartNeeds
 class|erp.production.domain.PartnerProgress
 class|erp.production.domain.PartnerWork
@@ -1730,6 +1737,7 @@ resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f59
 resource|db/erp/V1__erp_baseline_tables.sql|f377a34af6a29b36de600c4194545daf678f6fbdc736f44e602bd2be371549af
 resource|db/erp/V2__erp_baseline_views.sql|23879f08cbd1d5db259e9ccb07bc2a9e82a24c0dcd763858c59d3a03c0e0cb19
 resource|db/erp/V3__erp_baseline_triggers.sql|d55f96fe8420aea6575568c5def22fd6add50434a56c9d7c655e2e5d9156527c
+resource|db/erp/V7__production_settle_closed_order_parts.sql|040bd849238ff09e620e1c2dee3c3eb55214a80325523070dbc1560faff9262d
 resource|db/platform/V1__platform_baseline_tables.sql|5efcec1df969c2a5d8b4d7cce0ea0042f88add7cfe93cc14970caa34477fb3a7
 resource|db/platform/V2__platform_baseline_views.sql|eadf74e31da2230749e25dd3d0f4844022f86cb42ba32e1dbabe5381ef5a5f6a
 resource|db/platform/V3__platform_baseline_triggers.sql|1fc2fbeb293ed6d186a6019adf03fa28bee30b974cb2e39db4c35ca98683c396

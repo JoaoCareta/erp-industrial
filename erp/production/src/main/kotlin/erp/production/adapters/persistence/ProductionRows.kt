@@ -77,6 +77,7 @@ internal fun orderRows(json: ObjectMapper) = RowMapper { row, _ ->
         bundleLines = json.list<OrderBundleLine>(row.getString("bundle_lines")),
         lostParts = stored.lost(),
         groupId = GroupId(row.getString("group_id")),
+        partsSettledAt = row.instant("parts_settled_at"),
     )
 }
 

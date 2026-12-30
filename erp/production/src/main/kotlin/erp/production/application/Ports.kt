@@ -55,6 +55,12 @@ interface OrderRepository {
 
     fun released(plant: PlantId): List<ProductionOrder>
 
+    /**
+     * As OS de kits que o saldo de peças ainda conta pela história: as liberadas e abertas e as encerradas antes do total gravado
+     * ([ProductionOrder.partsSettledAt]).
+     */
+    fun unsettled(plant: PlantId): List<ProductionOrder>
+
     /** As OS abertas (em rascunho ou liberadas) de [product], da mais nova para a mais antiga. */
     fun open(plant: PlantId, product: UUID): List<ProductionOrder>
 
@@ -65,9 +71,6 @@ interface OrderRepository {
 
     /** As OS da fábrica entre [ids], liberadas ou não. */
     fun orders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
-
-    /** As OS de montagem liberadas entre [ids]: quem pergunta já sabe quais têm apontamento. */
-    fun assemblyOrders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
 
     /** As liberadas e abertas que ficaram com falta de algum dos [materials], na ordem de liberação (composição, 5.7). */
     fun waiting(plant: PlantId, materials: Collection<UUID>): List<ProductionOrder>
@@ -136,8 +139,6 @@ interface StageReports {
     /** Os apontamentos da OS, do mais recente; [used] são os materiais deles, quando quem chama já os leu. */
     fun forOrder(plant: PlantId, order: UUID, used: Map<UUID, List<ReportMaterial>> = materials(plant, order)): List<StageReport>
 
-    fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>>
-
     /** Os apontamentos de cada uma das [orders], do mais recente, em lotes de `IN_CHUNK`; a OS sem nenhum fica de fora. */
     fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<StageReport>>
 
@@ -150,7 +151,8 @@ interface StageReports {
     /** Apontamentos mais recentes da fábrica, já com o número da OS, a peça e a etapa. */
     fun recent(plant: PlantId, limit: Int): List<StageReportEntry>
 
-    fun assemblyProgress(plant: PlantId): List<StepTotal>
+    /** O apontado vivo em cada etapa das [orders], somado no banco, em lotes de `IN_CHUNK`. */
+    fun assemblyProgress(plant: PlantId, orders: Collection<UUID>): List<StepTotal>
 
     /** Etapa (nome e setor) de cada apontamento, pela OS e pela chave do apontamento; a chave de um estorno dá a do estornado. */
     fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef>
@@ -206,9 +208,6 @@ interface KitReceiptRepository {
 
     /** Cada conferência das [orders], com a quantidade efetiva de agora. */
     fun receivedAt(plant: PlantId, orders: Collection<UUID>): List<ReceivedAt>
-
-    /** O conferido ([received]) de cada OS de kits da fábrica que tem conferência. */
-    fun received(plant: PlantId): Map<UUID, Int>
 
     fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int?
 

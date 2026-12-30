@@ -22,6 +22,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
@@ -49,8 +50,13 @@ class ReceiptService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep, delivery: UUID, actor: Actor) =
+    override fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor) {
+        if (returned == null) return
         boxes.debit(group, plant, progress.order(plant, order, lock = true), reports.forOrder(plant, order), returned, delivery, actor)
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T = entries.revising(plant, order, change)
 
     /**
      * A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. Na OS de unidades com
@@ -103,7 +109,11 @@ class KitEntries(
     private val finished: FinishedStock,
     private val route: SeparatedKitRoute,
     private val audit: OperationAudit,
+    private val settled: SettledParts,
 ) {
+    /** A [change] de Terceiros na OS [order], com o total das peças das encerradas junto ([SettledParts.revise]). */
+    fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T = settled.revise(plant, order, change)
+
     /** O saldo do produto e, no kit, os dos produtos dele travam antes de qualquer leitura, como na recontagem ([RecountStock.lock]). */
     fun lock(plant: PlantId, order: ProductionOrder) = finished.lock(plant, order.finishedProducts())
 

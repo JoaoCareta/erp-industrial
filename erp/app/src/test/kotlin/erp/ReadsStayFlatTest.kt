@@ -272,15 +272,18 @@ class ReadsStayFlatTest @Autowired constructor(
         Duration.between(start, Instant.now()).toMillis()
     }.sorted()[RUNS / 2]
 
-    /** As tabelas com linhas de uma OS e a condição que acha as dela, com a OS como parâmetro. */
+    /**
+     * As tabelas com linhas de uma OS e a condição que acha as dela, com a OS como parâmetro. A OS vem por último: a cópia já somada
+     * no total (ADR 0045) não aceitaria mais as voltas do terceiro.
+     */
     private fun orderTables(owner: JdbcTemplate): Map<String, String> = owner.queryForList(
         """select c.table_name from information_schema.columns c join information_schema.tables t
         on t.table_schema=c.table_schema and t.table_name=c.table_name
         where c.table_schema=database() and c.column_name='order_id' and t.table_type='BASE TABLE'""",
         String::class.java,
-    ).filterNotNull().associateWith { "order_id=?" } + ("production_order" to "id=?") +
+    ).filterNotNull().associateWith { "order_id=?" } +
         listOf("external_return", "external_supplement", "external_closure")
-            .associateWith { "shipment_id in (select id from external_shipment where order_id=?)" }
+            .associateWith { "shipment_id in (select id from external_shipment where order_id=?)" } + ("production_order" to "id=?")
 
     /**
      * Repete [times] vezes, no banco, tudo que a OS encerrada [order] gravou: cada chave dela vira outra, a mesma em toda tabela,

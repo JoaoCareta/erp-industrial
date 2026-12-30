@@ -23,6 +23,7 @@ architecture|erp.BoundariesTest#onlyOrderProgressBuildsTheOrderInWork
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
 architecture|erp.BoundariesTest#panelControllersReadThroughServices
 architecture|erp.BoundariesTest#panelReadsWaitForASlot
+architecture|erp.BoundariesTest#partTotalsHaveOneWriter
 architecture|erp.BoundariesTest#plantTravelsAsPlantId
 architecture|erp.BoundariesTest#refusalsAreBornInTheDomain
 architecture|erp.BoundariesTest#routesReceiveEnumKeysAsText
@@ -79,6 +80,7 @@ architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
 architecture|erp.harness.HarnessSelfTest#panelControllersReadThroughServices
 architecture|erp.harness.HarnessSelfTest#panelReadsWaitForASlot
+architecture|erp.harness.HarnessSelfTest#partTotalsHaveOneWriter
 architecture|erp.harness.HarnessSelfTest#plantTravelsAsPlantId
 architecture|erp.harness.HarnessSelfTest#platformNeverDependsOnErp
 architecture|erp.harness.HarnessSelfTest#racesCallTheirRoutes
@@ -87,6 +89,7 @@ architecture|erp.harness.HarnessSelfTest#readsUseAKey
 architecture|erp.harness.HarnessSelfTest#refusalsAreBornInTheDomain
 architecture|erp.harness.HarnessSelfTest#routesReceiveEnumKeysAsText
 architecture|erp.harness.HarnessSelfTest#screenTextStaysOutOfTheBack
+architecture|erp.harness.HarnessSelfTest#settledPartsMatchTheHistory
 architecture|erp.harness.HarnessSelfTest#springFreeTestsAreTagged
 architecture|erp.harness.HarnessSelfTest#springFreeTestsAreTaggedIgnoresATestConfiguration
 architecture|erp.harness.HarnessSelfTest#sqlNumbersHaveNames

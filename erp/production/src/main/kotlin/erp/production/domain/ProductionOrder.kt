@@ -81,6 +81,8 @@ data class ProductionOrder(
     @get:JsonIgnore val lostParts: List<LostPart> = emptyList(),
     /** O grupo da fábrica da OS, onde está a ficha publicada de uma OS antiga. */
     @get:JsonIgnore val groupId: GroupId? = null,
+    /** Quando as peças da OS encerrada entraram no total gravado (ADR 0045); nulo na aberta e na encerrada antes dele. */
+    @get:JsonIgnore val partsSettledAt: Instant? = null,
 ) {
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
@@ -177,6 +179,15 @@ data class ProductionOrder(
 
     /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
     fun lacksPartIds() = pieces.any { it.partId == null }
+
+    /**
+     * A OS antiga cujo andamento precisa das peças da ficha publicada: a que já tem separação ([separated]), também encerrada, e a
+     * aberta de unidades com roteiro do produto, onde a primeira separação ainda vai entrar.
+     */
+    fun needsSheetParts(separated: Boolean) = lacksPartIds() && (separated || finishedLossAllowed && status != OrderStatus.CLOSED)
+
+    /** A OS aberta que recebeu peças do estoque: ela as guarda mesmo sem apontamento. */
+    fun holdsStockParts() = status == OrderStatus.RELEASED && stockParts.isNotEmpty()
 
     /**
      * As peças que o apontamento [report] pôs no estoque de peças ([completedParts]): o concluído na última etapa da peça, por

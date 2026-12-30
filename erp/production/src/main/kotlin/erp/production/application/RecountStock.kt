@@ -15,8 +15,9 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * O que a recontagem mexe na conferência e no estoque de acabados. Roda na transação dela, com a OS travada e, antes do saldo, o
- * produto e, no kit, os produtos dele ([lock]), na mesma ordem da conferência ([KitEntries.lock]).
+ * O que a recontagem mexe na conferência e no estoque de acabados. Roda na transação dela, com a OS travada e, antes do saldo, as
+ * peças da OS já somada no total das encerradas ([SettledParts]), o produto e, no kit, os produtos dele ([lock]), na mesma ordem da
+ * conferência ([KitEntries.lock]).
  */
 @Component
 class RecountStock(
@@ -24,10 +25,14 @@ class RecountStock(
     private val finished: FinishedStock,
     private val assembly: AssemblyStock,
     private val reports: StageReports,
+    private val settled: SettledParts,
 ) {
     fun lines(plant: PlantId, id: UUID): List<ReceiptRevision> = receipts.lines(plant, id)
 
-    fun lock(plant: PlantId, order: ProductionOrder) = finished.lock(plant, order.finishedProducts())
+    fun lock(plant: PlantId, order: ProductionOrder) {
+        if (order.partsSettledAt != null) settled.lock(plant, order)
+        finished.lock(plant, order.finishedProducts())
+    }
 
     fun balance(plant: PlantId, order: ProductionOrder): KitBalance = finished.balance(plant, order.productId)
 
@@ -48,11 +53,16 @@ class RecountStock(
         revise(plant, work, recount)
     }
 
-    /** O acréscimo da recontagem só vai às separações com os kits delas que já passaram pela 1ª etapa do produto (R2-07). */
+    /**
+     * O acréscimo da recontagem só vai às separações com os kits delas que já passaram pela 1ª etapa do produto (R2-07). Na OS
+     * encerrada, o total das peças anda junto ([SettledParts.revise]).
+     */
     private fun revise(plant: PlantId, work: OrderInWork, recount: KitRecount) {
         val id = work.order.id
         val separated = SeparatedKits.checkable(work, reports.forOrder(plant, id), recount.delta)
-        assembly.receive(plant, id, recount.receiptId, recount.counted, separated)
-        receipts.revise(plant, id, recount.receiptId, recount.counted)
+        settled.revise(plant, id) {
+            assembly.receive(plant, id, recount.receiptId, recount.counted, separated)
+            receipts.revise(plant, id, recount.receiptId, recount.counted)
+        }
     }
 }

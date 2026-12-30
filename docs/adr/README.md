@@ -45,6 +45,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0039](0039-toda-unidade-mantem-um-administrador.md) | Toda unidade mantém um administrador; numa edição, o papel só sai pela mão do próprio titular, e só ele troca a própria senha e o próprio e-mail |
 | [0040](0040-unidade-escolhida-por-aba.md) | A unidade aberta é de cada aba; o navegador lembra a última só para a aba nova |
 | [0041](0041-os-com-andamento-e-outro-tipo.md) | A OS com o andamento (separações, terceiros e perda depois do roteiro) é outro tipo, o `OrderInWork`, que só o `OrderProgress` monta |
+| [0045](0045-pecas-das-os-encerradas-num-total-gravado.md) | As peças da OS encerrada entram num total gravado, que a recontagem e a volta do terceiro movem junto; os movimentos de peças são somados pelo banco, e nenhuma leitura relê a história inteira |
 
 ## Formato
 

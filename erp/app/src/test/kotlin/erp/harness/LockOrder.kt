@@ -38,7 +38,7 @@ class LockOrder : TestExecutionListener {
         )
 
         /**
-         * Tabelas cujas linhas só têm um dono (a OS, o grupo): com a linha dele já travada na transação, ninguém mais disputa as
+         * Tabelas cujas linhas só têm um dono (a OS, a peça, o grupo): com a linha dele já travada na transação, ninguém mais disputa as
          * delas, e a ordem não importa.
          */
         private val OWNED = mapOf(
@@ -46,6 +46,7 @@ class LockOrder : TestExecutionListener {
             "assembly_receipt" to "production_order",
             "finished_kit_receipt" to "production_order",
             "kit_correction" to "production_order",
+            "production_settled_part" to "piece_account",
             "access_profile" to "business_group",
             "access_team" to "business_group",
             "account" to "business_group",

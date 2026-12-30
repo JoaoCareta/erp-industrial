@@ -48,12 +48,6 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         )
     }
 
-    override fun received(plant: PlantId): Map<UUID, Int> = db.query(
-        "select order_id,sum(effective_quantity) from finished_kit_receipt where plant_id=? group by order_id",
-        { row, _ -> row.getObject(1, UUID::class.java) to row.getInt(2) },
-        plant.value,
-    ).toMap()
-
     override fun between(plant: PlantId, start: Instant, end: Instant): List<ReceivedAt> = db.query(
         """select order_id,received_at,effective_quantity from finished_kit_receipt
             where plant_id=? and received_at>? and received_at<=? and effective_quantity>0""",

@@ -78,6 +78,7 @@ class TableOwnershipTest {
                 "production_report_material",
                 "production_report_reversal",
                 "production_report_worked_fix",
+                "production_settled_part",
                 "production_shift_event",
                 "production_stage_name",
                 "production_stage_report",
@@ -105,7 +106,7 @@ class TableOwnershipTest {
             "stock" to setOf(
                 "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "bundle_component",
                 "finished_stock", "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "piece_movement",
-                "piece_movement_author", "stock_account",
+                "piece_movement_author", "piece_movement_total", "stock_account",
                 "stock_movement", "stock_movement_author", "stock_reservation", "stock_reversal",
             ),
         )
@@ -209,7 +210,7 @@ class TableOwnershipTest {
             "access_team", "access_team_member", "access_team_right", "access_profile", "access_profile_right", "account_display",
             "tenant", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price", "catalog_lock", "item",
             "item_label", "item_photo", "finished_stock", "piece_account", "stock_account", "material_price", "team_schedule",
-            "machine", "machine_plan", "production_stage_start",
+            "machine", "machine_plan", "production_stage_start", "production_settled_part", "piece_movement_total",
         )
 
         /** Toda tabela diz se cresce com o uso ou se é cadastro; tabela nova sem marcação reprova. */

@@ -352,8 +352,11 @@ data class AssemblyEffect(val used: Long, val reserved: Long)
  * que os produtos deixam de ter separado ou usado volta ao disponível de acabados, e o que passam a ter sai dele.
  */
 interface AssemblyStock {
-    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. */
+    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. As da OS que o [close] encerrou ficam fora. */
     fun effects(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, AssemblyEffect>
+
+    /** O que as separações da OS montaram de cada peça, também com ela encerrada: entra no total das OS encerradas (ADR 0045). */
+    fun used(plant: PlantId, order: UUID): Map<UUID, Long>
 
     fun forOrder(plant: PlantId, order: UUID): List<Separation>
 
@@ -372,6 +375,7 @@ interface AssemblyStock {
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
+    /** Cancela as separações em aberto da OS; dali em diante, o que todas usaram conta pelo total dela ([used]), e não no [effects]. */
     fun close(plant: PlantId, order: UUID)
 
     /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */

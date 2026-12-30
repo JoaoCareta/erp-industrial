@@ -49,7 +49,7 @@ class StockPartDemand(
         stockParts.add(plant, received.mapKeys { it.key.id })
         reservations.lock(plant, received.keys.flatMap { order -> order.materials.map { it.materialId } })
         reservations.reduce(plant, StockParts.materialsToRelease(received))
-        boxes.debit(group, plant, StockParts.completing(received), { reports.forOpenOrders(plant) }, actor)
+        boxes.debit(group, plant, StockParts.completing(received), { reports.forOrders(plant, received.keys.map { it.id }) }, actor)
     }
 
     /**
@@ -63,7 +63,7 @@ class StockPartDemand(
         val candidates = orders.released(plant).filter { order -> PartNeeds.unstarted(order, wanted).any { it.partId == part } }
         if (candidates.isEmpty()) return emptyList()
         val locked = progress.orders(plant, stockParts.lockReleased(plant, candidates.map { it.id }))
-        val reported = reports.forOpenOrders(plant)
+        val reported = reports.forOrders(plant, locked.map { it.order.id })
         return locked.flatMap { PartNeeds.of(it, reported[it.order.id].orEmpty(), wanted) }.filter { it.partId == part }
     }
 }
