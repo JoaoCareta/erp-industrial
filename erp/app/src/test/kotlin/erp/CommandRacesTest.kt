@@ -979,6 +979,42 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * O encerramento trava a conta da Placa e abre a da Cola, que ainda não existe na fábrica; as compras da Placa travam a
+     * fábrica e depois a conta dela. São as mesmas travas em ordens opostas: ninguém espera em círculo, e cada comando grava.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/closure", "PUT /api/units/{plant}/purchases/{id}")
+    fun openingAMissingAccountNeverDeadlocks() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val board = item(Kind.MATERIAL, "Placa", family, unit)
+        put("$unitPath/stock/materials/$board/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "1000"))
+        val purchase = mapOf(
+            "materialId" to board,
+            "unitId" to unit,
+            "quantity" to "1",
+            "amount" to "12",
+            "date" to "2026-11-27",
+            "supplier" to "Fornecedor",
+        )
+        repeat(ROUNDS) { round ->
+            val glue = item(Kind.MATERIAL, "Cola $round", family, unit)
+            val used = listOf(board, glue).map { MaterialLine(it, unit, BigDecimal.ONE) }
+            val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), used))
+            val version = sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+            val order = "$base/${UUID.randomUUID()}"
+            put(order, mapOf("productId" to product, "version" to version, "quantity" to 1))
+            put("$order/release", mapOf("withShortage" to true))
+            val losses = listOf(board, glue).map { mapOf("materialId" to it, "quantity" to "1") }
+            val closure = putting("$order/closure", mapOf("reason" to "Fim do lote", "materials" to losses))
+            val purchases = List(3) { putting("$unitPath/purchases/${UUID.randomUUID()}", purchase) }
+            assertEquals(List(4) { 200 }, race(closure, *purchases.toTypedArray()), "rodada $round")
+            assertEquals("-1", get("$unitPath/stock/materials/$glue")["physical"].stringValue(), "rodada $round")
+        }
+        assertEquals("${1000 + ROUNDS * 2}", get("$unitPath/stock/materials/$board")["physical"].stringValue())
+    }
+
+    /**
      * A Roda pronta que chega completa o kit de uma OS: baixa a caixa e poupa a placa. Ao mesmo tempo, outras OS com os dois
      * materiais encerram. A corrida só exercita o caminho: quem prova a ordem das travas dele é o `LockOrder`, ao fim da classe,
      * porque a reserva da peça roda depois do commit da entrada e quase nunca encontra os encerramentos. Como a entrada responde
