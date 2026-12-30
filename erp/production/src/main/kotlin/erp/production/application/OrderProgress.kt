@@ -60,12 +60,15 @@ class OrderProgress(
 
     /**
      * As peças das fichas publicadas das [orders] antigas, que não as gravaram, só das que precisam delas: a que já tem separação
-     * ([separated]) e a de unidades com roteiro do produto, onde a primeira separação ainda vai entrar. Sem nenhuma, nada se lê.
+     * ([separated]) e a de unidades com roteiro do produto, onde a primeira separação ainda vai entrar. Sem
+     * nenhuma, nada se lê; as OS de uma fábrica são todas do mesmo grupo.
      */
-    private fun legacyParts(orders: List<ProductionOrder>, separated: Set<UUID>): Map<SheetVersion, List<UUID?>> = orders
-        .filter { it.lacksPartIds() && (it.id in separated || it.finishedLossAllowed) }.groupBy { it.groupId }
-        .flatMap { (group, old) -> catalog.sheets(checkNotNull(group), old.map { SheetVersion(it.productId, it.version) }.toSet()) }
-        .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
+    private fun legacyParts(orders: List<ProductionOrder>, separated: Set<UUID>): Map<SheetVersion, List<UUID?>> {
+        val old = orders.filter { it.lacksPartIds() && (it.id in separated || it.finishedLossAllowed) }
+        if (old.isEmpty()) return emptyMap()
+        return catalog.sheets(checkNotNull(old.first().groupId), old.map { SheetVersion(it.productId, it.version) }.toSet())
+            .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
+    }
 
     /**
      * As OS de [work] com as concluídas que cada separação antiga tirou da própria OS ([TakenParts]); os apontamentos e as

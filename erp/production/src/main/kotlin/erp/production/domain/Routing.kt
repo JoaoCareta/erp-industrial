@@ -21,21 +21,6 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * Saldo numérico de uma etapa, do lote e do excedente ([ExcessRules]); o contrato o leva como texto para não perder precisão no
- * navegador.
- */
-internal data class StepBalance(
-    val available: Long,
-    val done: Long,
-    val lost: Long,
-    val excessAvailable: Long = 0,
-    val excessDone: Long = 0,
-    val excessLost: Long = 0,
-    val fromStock: Long = 0,
-    val withPartner: Long = 0,
-)
-
-/**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
  * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
