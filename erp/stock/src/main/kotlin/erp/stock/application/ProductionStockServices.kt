@@ -34,6 +34,12 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
+private fun Reservations.undo(plant: PlantId, material: UUID, order: UUID, draw: ConsumptionDraw) {
+    if (draw.reserved.signum() > 0) {
+        check(releaseDraw(plant, material, order, draw)) { "A reserva travada da OS comporta a devolução" }
+    }
+}
+
 /** Reservas por OS. As contas são bloqueadas na mesma ordem estável dos lançamentos físicos. */
 @Service
 class ReservationService(
@@ -150,9 +156,7 @@ class ReservationService(
                     source = movement, order = orderId, report = reportId, occurredAt = occurredAt,
                 ),
             )
-            if (draw.reserved.signum() > 0) {
-                check(reservations.releaseDraw(plant, material, orderId, draw)) { "A reserva travada da OS comporta a devolução" }
-            }
+            reservations.undo(plant, material, orderId, draw)
         }
         coverage.cover(plant, materials)
         materials.sorted().forEach { events.publishEvent(MaterialPosted(plant, it)) }
