@@ -205,6 +205,9 @@ test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administr
   await row.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
   const origin = page.getByLabel("Origem do saldo", { exact: true }).getByText("Produzidas nas OS", { exact: true });
   await expect(origin.locator("xpath=following-sibling::dd")).toHaveText("10 peças");
+  await page
+    .getByRole("region", { name: "Ajuste do estoque", exact: true })
+    .screenshot({ path: resolve("../reports/ajuste-do-estoque-peca.png") });
   await page.getByLabel("Operação", { exact: true }).selectOption({ label: "Inventário inicial" });
   await page.getByLabel("Quantidade de peças", { exact: true }).fill("5");
   await page.getByLabel("Motivo", { exact: true }).fill("Contagem do dia");

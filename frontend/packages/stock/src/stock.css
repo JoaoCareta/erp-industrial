@@ -45,6 +45,9 @@
   scroll-margin-block-start: 7rem;
 }
 /* O ajuste do estoque: os dois campos lado a lado com o texto embaixo, e o botão na linha deles, não na do texto. */
+.stock-adjustment h2 {
+  margin-block-end: 0.875rem;
+}
 .stock-adjustment .entry-form {
   display: flex;
   flex-wrap: wrap;
@@ -64,7 +67,7 @@
   width: 12.5rem;
   margin: 0;
 }
-.stock-adjustment label > :is(input, select) {
+.stock-adjustment label > input {
   width: 100%;
 }
 .stock-adjustment .entry-field {
@@ -80,7 +83,11 @@
 }
 .stock-adjustment label:has(> select) {
   flex-direction: column;
-  width: 20rem;
+  align-items: flex-start;
+  width: auto;
+}
+.stock-adjustment label > select {
+  width: auto;
 }
 .stock-adjustment .entry-form :is(button, p) {
   margin: 0;
