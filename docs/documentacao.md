@@ -282,6 +282,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: SIGNAL - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/signal> · `texto:signal sqlstate`
 - MariaDB: bloco BEGIN NOT ATOMIC fora de rotina - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/begin-end> · `texto:begin not atomic`
 - MariaDB: EXPLAIN - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain> · `texto:"explain `
+- MariaDB: FORCE INDEX - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/force-index> · `texto:force index`
 - MariaDB: visões - <https://mariadb.com/docs/server/server-usage/views/create-view> · `texto:create view` `texto:create or replace view`
 - MariaDB: DECIMAL - <https://mariadb.com/docs/server/reference/data-types/numeric-data-types/decimal> · `texto:decimal(18,2)` `texto:decimal(18,6)`
 - MariaDB: DATETIME(6) - <https://mariadb.com/docs/server/reference/data-types/date-and-time-data-types/datetime> · `texto:datetime(6)`

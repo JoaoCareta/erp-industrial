@@ -49,6 +49,13 @@ private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,
 private const val WHOLE_KIT = "s.contract_unit='kit' and s.step_index is null"
 internal const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
 
+/**
+ * Os lotes ainda não somados no total da fábrica, pelo índice deles. Sem a indicação, logo depois de somar vários lotes o banco
+ * superestima o que o índice traz e lê todos os da fábrica pela chave primária (ADR 0051).
+ */
+private const val UNSETTLED =
+    "external_shipment s force index (ix_external_shipment_settled_at) where s.plant_id=? and s.settled_at is null"
+
 /** A situação do lote em SQL, a mesma de `ExternalLot.state`. */
 private const val STATE = "case when $PENDING=0 then 'closed' when $DELIVERED>0 then 'partial' else 'open' end"
 
@@ -91,7 +98,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         """select contract_unit,sum(lots) lots,sum(planned) planned,sum(delivered) delivered,sum(lost) lost,sum(pending) pending
         from (select contract_unit,lots,planned,delivered,lost,0 pending from external_settled_total where plant_id=?
             union all select s.contract_unit,1,s.quantity,$DELIVERED,$LOST,$PENDING
-            from external_shipment s where s.plant_id=? and s.settled_at is null) b
+            from $UNSETTLED) b
         group by contract_unit order by contract_unit""",
         { row, _ ->
             LotSummary(
@@ -192,7 +199,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     override fun pending(plant: PlantId): List<PendingBalance> = db.query(
         """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending
-        from external_shipment s where s.plant_id=? and s.settled_at is null having pending>0""",
+        from $UNSETTLED having pending>0""",
         { row, _ ->
             PendingBalance(
                 row.getObject("id", UUID::class.java),
