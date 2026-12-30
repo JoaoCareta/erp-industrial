@@ -109,7 +109,7 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 
 ## Integrações e configuração
 
-- Produção: `ProductionOrders` (OS liberadas, bloqueio, número), `KitReceiving` (saldo de produtos acabados e conferência externa); a Terceirização implementa `ExternalKitBacklog` (`OutsourcedKits`) para a Produção.
+- Produção: `ProductionOrders` (OS liberadas, bloqueio, número), `KitReceiving` (saldo de produtos acabados e conferência externa, sempre na transação de quem grava o lote, `PortContractTest#receivingKitsFromPartnersOutsideATransactionIsRefused()`); a Terceirização implementa `ExternalKitBacklog` (`OutsourcedKits`) para a Produção.
 - Estoque: `MaterialStock.receive` (só o lote antigo com material fixado no envio).
 - Painel: `PendingServices` (`PendingServiceQuery`, lotes pendentes por terceiro e unidade) e a visão `outsourcing_management_posting`.
 - Acesso: `Authorizer.unitScope` (projeção de valores), `PlantDirectory.today` (data de negócio das remessas, devoluções e complementos).

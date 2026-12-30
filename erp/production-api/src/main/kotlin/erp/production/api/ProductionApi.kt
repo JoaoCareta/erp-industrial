@@ -195,23 +195,26 @@ interface SeparationRoute {
     fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)
 }
 
-/** Conferência de kits acabados, compartilhada com as entregas de terceiros. */
+/**
+ * Conferência de kits acabados nas entregas de terceiros. Todos os métodos rodam na transação do chamador, com a OS travada, e
+ * recusam fora dela.
+ */
 interface KitReceiving {
     fun balance(plant: PlantId, order: OrderView): FinishedBalance
 
-    /** Na transação do chamador. Recebe kits entregues por terceiros dentro do saldo da OS. */
+    /** Recebe kits entregues por terceiros dentro do saldo da OS. */
     fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
 
-    /** Na transação do chamador, com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
+    /** Com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
     fun loseExternal(plant: PlantId, order: UUID, lost: Int)
 
     /**
-     * Na transação do chamador, antes de ele gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
+     * Antes de o chamador gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
      * completar kits da OS, e a caixa deles sai do estoque. Nulo é a devolução sem peça de etapa: nada a fazer.
      */
     fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor)
 
-    /** Na transação do chamador, com a OS travada: a volta ou a reposição muda as peças da OS, também da encerrada (ADR 0045). */
+    /** A volta ou a reposição muda as peças da OS, também da encerrada (ADR 0045). */
     fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T
 }
 

@@ -36,9 +36,10 @@ class ReceiptService(
     private val boxes: StockPartBoxes,
     private val events: ApplicationEventPublisher,
 ) : KitReceiving {
+    @Transactional(propagation = Propagation.MANDATORY)
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance = query.balance(plant, order)
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(propagation = Propagation.MANDATORY)
     override fun receiveExternal(
         plant: PlantId,
         order: UUID,
@@ -51,13 +52,13 @@ class ReceiptService(
         return receiveKits(plant, progress.order(plant, order, lock = true), signed, KitCheck(quantity), external = true)
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(propagation = Propagation.MANDATORY)
     override fun loseExternal(plant: PlantId, order: UUID, lost: Int) {
         if (lost == 0) return
         entries.lose(plant, progress.order(plant, order, lock = true), reports.forOrder(plant, order))
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(propagation = Propagation.MANDATORY)
     override fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor) {
         if (returned == null) return
         boxes.debit(group, plant, progress.order(plant, order, lock = true), reports.forOrder(plant, order), returned, delivery, actor)

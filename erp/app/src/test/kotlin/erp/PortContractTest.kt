@@ -229,14 +229,15 @@ class PortContractTest @Autowired constructor(
         }
     }
 
-    /** Terceiros confere e grava com a OS travada na transação dele: fora de uma, a Produção recusa antes de ler, mesmo sem nada a fazer. */
+    /** Terceiros confere e grava com a OS travada na transação dele: fora de uma, a Produção recusa, mesmo sem nada a fazer. */
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun receivingKitsFromPartnersOutsideATransactionIsRefused() {
         val actor = Actor("local", "contrato")
         val kits = OrderView(
             id = order, number = 1, productId = UUID.randomUUID(), productCode = "K1", productName = "Kit", version = 1, quantity = 1,
-            createdAt = Instant.EPOCH, releasedAt = Instant.EPOCH, pieces = emptyList(), materials = emptyList(), status = OrderStatus.RELEASED,
+            createdAt = Instant.EPOCH, releasedAt = Instant.EPOCH, pieces = emptyList(), materials = emptyList(),
+            status = OrderStatus.RELEASED,
         )
         assertThrows<IllegalTransactionStateException> { receiving.balance(plant, kits) }
         assertThrows<IllegalTransactionStateException> {
