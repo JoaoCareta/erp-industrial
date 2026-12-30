@@ -283,8 +283,10 @@ class SettledPartsFlowTest @Autowired constructor(
     /** Outro lote da [order], ainda aberto, igual ao que ela mandou: o já liberado tem a trava dele (ADR 0051). */
     private fun openLot(order: UUID): UUID = UUID.randomUUID().also {
         val copied = "order_id,piece_index,step_index,partner,shipped,quantity,unit_price,contract_unit,actor_subject,actor_issuer"
+        // O número vem do gatilho; o `select` só não pode deixar a coluna de fora.
         db.update(
-            "insert into external_shipment(plant_id,id,$copied) select plant_id,?,$copied from external_shipment where order_id=? limit 1",
+            """insert into external_shipment(plant_id,id,plant_lot_number,$copied)
+            select plant_id,?,0,$copied from external_shipment where order_id=? limit 1""",
             it,
             order,
         )
