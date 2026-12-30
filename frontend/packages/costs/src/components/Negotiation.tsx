@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { centsDecimal, currency, moneyDraft, moneyText, percent, percentageOf } from "@erp/shared/format/money";
 import { useApi } from "@erp/shared/session/PlantSession";
-import { ApiError } from "@erp/shared/api/http";
+import { ApiError, Status } from "@erp/shared/api/http";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { simulate } from "../api";
 import { asUnits, limitRefusal, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
@@ -108,6 +108,12 @@ function offerError(deal: Deal, offer: Offer, refused: boolean) {
 
 type Failure = { key: string; kind: "refused" | "failed" };
 
+/** A recusa do valor pedido (400 ou 422); 403, 404 e o resto não dizem nada sobre a margem. */
+const refusesValue = (error: unknown) => {
+  const values: number[] = [Status.BAD_REQUEST, Status.UNPROCESSABLE];
+  return error instanceof ApiError && values.includes(error.status);
+};
+
 /** A falha só vale para o pedido que está na tela. */
 const failureOf = (failed: Failure | null, key: string) => (failed?.key === key ? failed.kind : null);
 
@@ -140,7 +146,7 @@ export function Negotiation(props: Readonly<Props>) {
       const quote = await simulate(api, product.productId, String(product.version), { ...inputs, ...terms });
       setTarget({ key, price: quote.price === null ? null : asUnits(quote.price) });
     } catch (error) {
-      setFailed({ key, kind: error instanceof ApiError && error.refused ? "refused" : "failed" });
+      setFailed({ key, kind: refusesValue(error) ? "refused" : "failed" });
     } finally {
       setCalculating(false);
     }

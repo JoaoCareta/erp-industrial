@@ -78,8 +78,9 @@ function portal(handler: Handler, actions = grants, managed = false) {
         url === "/api/me/context"
           ? { accountId: "operator", units }
           : await handler(orderListPath(url.replace("/api/units/eduk/", "")), init);
-      // A entrada abre no quadro: o teste que não fala dele responde o quadro vazio, como o servidor.
-      const answer = result ?? (url.endsWith("/production-orders/kanban") ? [] : undefined);
+      // As fichas publicadas e o quadro são sempre listas, como no servidor; o teste que não fala delas não tem nenhuma.
+      const listed = /\/production-orders\/(products|kanban)$/.test(url);
+      const answer = listed && !Array.isArray(result) && !(result instanceof Response) ? [] : result;
       return answer instanceof Response ? answer : new Response(JSON.stringify(answer));
     }),
   );

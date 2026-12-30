@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLatest } from "@erp/shared/reads/useLatest";
 import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -15,8 +15,7 @@ export function useFinishedProducts() {
   const api = useApi();
   const { revision } = useLiveRefresh(REFRESH_MS);
   const read = useRead<FinishedProduct[]>(api, salesPaths.products, revision);
-  const [lastRead, setLastRead] = useState<FinishedProduct[] | null>(null);
-  if (Array.isArray(read.value) && read.value !== lastRead) setLastRead(read.value);
+  const lastRead = useLatest(read.value);
   const value: FinishedProduct[] | "error" | null = read.value === "error" ? (lastRead ?? "error") : read.value;
   return { ...read, value };
 }

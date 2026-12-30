@@ -21,6 +21,7 @@
     "./format/order": "./src/format/order.ts",
     "./format/quantity": "./src/format/quantity.ts",
     "./navigation/routes": "./src/navigation/routes.ts",
+    "./reads/useLatest": "./src/reads/useLatest.ts",
     "./reads/useLiveRefresh": "./src/reads/useLiveRefresh.ts",
     "./reads/usePagedRead": "./src/reads/usePagedRead.tsx",
     "./reads/useRead": "./src/reads/useRead.ts",

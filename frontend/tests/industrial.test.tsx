@@ -484,22 +484,24 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
       ? [product]
       : p.endsWith("stages")
         ? ["Corte"]
-        : fail
-          ? Promise.reject(Error())
-          : {
-              channel: "Loja",
-              materials: [
-                { name: "MDF", quantity: "1", unit: "PL", unitCost: null, amount: null },
-                { name: "Parafuso", quantity: "8", unit: "un", unitCost: "0.05", amount: "0.36" },
-                { name: "Cola", quantity: "1", unit: "un", unitCost: "0.04", amount: "0.04" },
-              ],
-              stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
-              external: "0",
-              labor: "6.00",
-              materialTotal: null,
-              direct: null,
-              price: null,
-            },
+        : p === "costs/stage-rates"
+          ? {}
+          : fail
+            ? Promise.reject(Error())
+            : {
+                channel: "Loja",
+                materials: [
+                  { name: "MDF", quantity: "1", unit: "PL", unitCost: null, amount: null },
+                  { name: "Parafuso", quantity: "8", unit: "un", unitCost: "0.05", amount: "0.36" },
+                  { name: "Cola", quantity: "1", unit: "un", unitCost: "0.04", amount: "0.04" },
+                ],
+                stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
+                external: "0",
+                labor: "6.00",
+                materialTotal: null,
+                direct: null,
+                price: null,
+              },
   );
   show(<PriceSimulation />, fn);
   await field("Produto e versão", "toy|1");

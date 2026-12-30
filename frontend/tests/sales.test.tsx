@@ -59,6 +59,7 @@ test("registra uma venda e consulta o total no histórico", async () => {
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (path === "sales/products") return [{ productId, name: "Vila", balance }];
     if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (path === "sales/channel-terms") return [];
     if (method === "PUT") {
       rows = [{ ...(data as object), id: "v1", total: "125.00" }];
       return rows[0];
@@ -520,6 +521,7 @@ test("a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada;
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (path === "sales/products") return [{ productId, name: "Vila", balance: { available: 30 } }];
     if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (path === "sales/channel-terms") return [];
     if (method === "PUT") {
       puts.push(data);
       return { ...(data as object), id: "v" + puts.length, total: "0.00" };

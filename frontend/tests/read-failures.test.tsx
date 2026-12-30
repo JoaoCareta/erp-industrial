@@ -113,6 +113,55 @@ describe("OS", () => {
     expect(await screen.findByText("Não foi possível carregar os apontamentos da OS.")).toBeTruthy();
   });
 
+  test("a releitura do consumo que falha depois do estorno não apaga o digitado no encerramento", async () => {
+    const report = {
+      requestId: "cut",
+      pieceIndex: 0,
+      stepIndex: 0,
+      quantity: 40,
+      consumption: [],
+      actor: "Ana",
+      occurredAt: "2026-11-27T15:00:00Z",
+    };
+    const step = { stepIndex: 0, name: "Corte", completed: "40", available: "360" };
+    const work = {
+      orderId: "o1",
+      materials: [],
+      pieces: [{ pieceIndex: 0, name: "Roda", total: "400", steps: [step] }],
+      reports: [report],
+    };
+    let failing = false;
+    const api = vi.fn(async (path: string) => {
+      if (path.includes("report-reversals")) return work;
+      if (path.includes("/consumption")) {
+        if (failing) throw new ApiError(500);
+        return consumption;
+      }
+      if (path.includes("/execution")) return work;
+      return routes(order).find(([part]) => path.includes(part))?.[1] ?? [];
+    });
+    renderWithPlant(<OrderDetail orderId="o1" />, { api, actions: [...closers, "production.correct"] });
+    fireEvent.click(await screen.findByRole("button", { name: "Encerrar OS" }));
+    type("Motivo do encerramento", "Fim do lote");
+    failing = true;
+    fireEvent.click(screen.getByRole("button", { name: "Estornar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Estornar apontamento" }));
+    await settled();
+    expect(screen.getByText("Não foi possível carregar o consumo da OS para o encerramento.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Encerramento da OS" })).toBeNull();
+    failing = false;
+    await retry();
+    expect(screen.getByRole("region", { name: "Encerramento da OS" })).toBeTruthy();
+    expect(typed("Motivo do encerramento")).toBe("Fim do lote");
+  });
+
+  test("com material, a falha do andamento aparece num aviso só", async () => {
+    const { api } = server(routes(order), "/execution");
+    renderWithPlant(<OrderDetail orderId="o1" />, { api, actions: closers });
+    expect(await screen.findByText(/as reservas e o consumo dos materiais/)).toBeTruthy();
+    expect(screen.queryByText("Não foi possível carregar os apontamentos da OS.")).toBeNull();
+  });
+
   test("no rascunho, sem ler o disponível, avisa em vez de dizer que nada falta", async () => {
     const { api } = server(routes({ ...order, status: "draft", releasedAt: null }), "/materials");
     renderWithPlant(<OrderDetail orderId="o1" />, { api, actions: closers });
@@ -240,6 +289,36 @@ describe("custo por unidade", () => {
   });
 });
 
+describe("releitura do R$/hora", () => {
+  function Rates() {
+    const [revision, setRevision] = useState(0);
+    return (
+      <>
+        <button onClick={() => setRevision(1)}>Salvar R$/hora</button>
+        <CostForm product={product} quote={null} onCost={() => {}} ratesRevision={revision} />
+      </>
+    );
+  }
+
+  test("a releitura que falha não apaga o campo nem o digitado", async () => {
+    let failing = false;
+    const api = vi.fn(async (path: string) => {
+      if (path.includes("stage-rates")) {
+        if (failing) throw new ApiError(500);
+        return { Corte: "30.00" };
+      }
+      return path.includes("stages") ? ["Corte"] : null;
+    });
+    renderWithPlant(<Rates />, { api });
+    await settled();
+    type("R$/hora em Corte", "55");
+    failing = true;
+    fireEvent.click(screen.getByRole("button", { name: "Salvar R$/hora" }));
+    expect(await screen.findByText("Não foi possível carregar o R$/hora da fábrica.")).toBeTruthy();
+    expect(typed("R$/hora em Corte")).toBe("55");
+  });
+});
+
 describe("negociação", () => {
   const channel = {
     id: "c",
@@ -289,7 +368,14 @@ describe("negociação", () => {
     fireEvent.click(calculate);
     expect(await screen.findByText("Não foi possível calcular o preço.")).toBeTruthy();
     expect(screen.queryByText(/Confira a margem desejada/)).toBeNull();
-    status = 422;
+    // Sem permissão ou rota: não diz nada sobre a margem.
+    for (const other of [403, 404]) {
+      status = other;
+      await retry();
+      expect(screen.getByText("Não foi possível calcular o preço.")).toBeTruthy();
+      expect(screen.queryByText(/Confira a margem desejada/)).toBeNull();
+    }
+    status = 400;
     await retry();
     expect(screen.getByText(/Confira a margem desejada/)).toBeTruthy();
     expect(screen.queryByText("Não foi possível calcular o preço.")).toBeNull();

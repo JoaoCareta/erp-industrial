@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { moneyText } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -54,6 +54,12 @@ export function CostForm(props: Readonly<Props>) {
   const { product, ratesRevision } = props;
   const stages = useStages(product);
   const keepsRates = product.visibleFields?.costs !== false;
+  // A releitura pedida no aviso mantém o digitado; a do R$/hora salvo (outra `ratesRevision`) mostra o valor novo.
+  const [retried, setRetried] = useState<number>();
+  const retry = () => {
+    setRetried(ratesRevision);
+    saved.refresh();
+  };
   const saved = useRead<Rates>(useApi(), keepsRates ? costPaths.stageRates : null, ratesRevision);
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
   if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
@@ -62,20 +68,21 @@ export function CostForm(props: Readonly<Props>) {
     <>
       {/* `refresh`, e não `reload`: o formulário continua montado, com o que já foi digitado. */}
       {saved.value === "error" && (
-        <ReadError
-          retry={saved.refresh}
-          refusal={saved.refusal}
-          message="Não foi possível carregar o R$/hora da fábrica."
-        />
+        <ReadError retry={retry} refusal={saved.refusal} message="Não foi possível carregar o R$/hora da fábrica." />
       )}
-      <Simulation {...props} stages={stageFields(stages.value, rates)} rates={rates} />
+      <Simulation
+        {...props}
+        stages={stageFields(stages.value, rates)}
+        rates={rates}
+        keepTyped={retried === ratesRevision}
+      />
     </>
   );
 }
 
 /** Os valores à esquerda e o custo ao lado, sempre à vista; a memória da conta embaixo. */
-function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates }>) {
-  const { quote, stages, openRates } = props;
+function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates; keepTyped: boolean }>) {
+  const { quote, stages, openRates, keepTyped } = props;
   const { form, working, refusals, failed, changed, submit } = useSimulation(props);
   const missing = failed ? "" : "Preencha o R$/hora de cada etapa para ver o custo.";
   const note = working ? "Calculando…" : missing;
@@ -106,7 +113,17 @@ function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates
               columns={["Etapa", "R$/hora"]}
               rows={stages.map(({ names, label, rate }, i) => ({
                 id: itemAt(names, 0),
-                cells: [label, <RateInput key="rate" index={i} stage={label} rate={rate} error={refusals["r" + i]} />],
+                cells: [
+                  label,
+                  <RateInput
+                    key="rate"
+                    index={i}
+                    stage={label}
+                    rate={rate}
+                    keepTyped={keepTyped}
+                    error={refusals["r" + i]}
+                  />,
+                ],
               }))}
             />
           )}
@@ -138,19 +155,20 @@ function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates
   );
 }
 
-type RateProps = { index: number; stage: string; rate?: string; error?: string };
+type RateProps = { index: number; stage: string; rate?: string; keepTyped: boolean; error?: string };
 
-function RateInput({ index, stage, rate, error }: Readonly<RateProps>) {
+function RateInput({ index, stage, rate, keepTyped, error }: Readonly<RateProps>) {
   const errorId = "rate-error-" + index;
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef(rate);
-  // Outra taxa da fábrica troca o valor do campo; a primeira que chega não passa por cima do que já foi digitado.
+  // Outra taxa da fábrica troca o valor do campo; a leitura sem taxa (falha) não mexe nele, e a primeira que chega pela
+  // nova tentativa ([keepTyped]) não passa por cima do que já foi digitado.
   useLayoutEffect(() => {
     const input = box.current?.querySelector("input");
-    if (!input || shown.current === rate) return;
-    if (shown.current !== undefined || !input.value) input.value = rate ? moneyText(rate) : "";
+    if (!input || rate === undefined || shown.current === rate) return;
+    if (shown.current !== undefined || !keepTyped || !input.value) input.value = moneyText(rate);
     shown.current = rate;
-  }, [rate]);
+  }, [rate, keepTyped]);
   return (
     <div className="cost-rate" ref={box}>
       <AmountInput
