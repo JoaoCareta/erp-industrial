@@ -1981,6 +1981,7 @@ ui|tests/user-administration.test.tsx#avisa que o e-mail de um administrador é 
 ui|tests/user-administration.test.tsx#cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante
 ui|tests/user-administration.test.tsx#carrega a visão do operador do servidor e confirma exclusão com o nome histórico
 ui|tests/user-administration.test.tsx#cria e edita perfis com alcance, descrição e acessos
+ui|tests/user-administration.test.tsx#depois de salvar os parâmetros, a linha incluída abre sem recusa
 ui|tests/user-administration.test.tsx#distingue cadastro vazio de operação indisponível
 ui|tests/user-administration.test.tsx#edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente
 ui|tests/user-administration.test.tsx#edita o e-mail de recuperação e avisa que a senha de um administrador é só dele
@@ -2024,6 +2025,9 @@ ui|tests/user-administration.test.tsx#o nome longo demais em equipes fica inteir
 ui|tests/user-administration.test.tsx#o nome longo demais em perfis fica inteiro no campo, marcado, e não é enviado
 ui|tests/user-administration.test.tsx#o nome só com espaços em equipes é recusado pela tela, com a frase e o campo marcado
 ui|tests/user-administration.test.tsx#o nome só com espaços em perfis é recusado pela tela, com a frase e o campo marcado
+ui|tests/user-administration.test.tsx#o parâmetro digitado durante o envio fica na tela: a releitura chega antes da confirmação
+ui|tests/user-administration.test.tsx#o parâmetro digitado durante o envio fica na tela: a releitura chega depois da confirmação
+ui|tests/user-administration.test.tsx#o parâmetro digitado durante o envio fica na tela: outra pessoa grava no meio
 ui|tests/user-administration.test.tsx#o parâmetro repetido marca os campos e a recusa some quando o nome muda ou a linha sai
 ui|tests/user-administration.test.tsx#o perfil em branco diz de uma vez o nome e os acessos que faltam, com o foco no nome
 ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil

@@ -1626,12 +1626,14 @@ test("o setor alterado por outra pessoa avisa, mantém os parâmetros digitados 
   );
 });
 
+/** O setor Pintura com um parâmetro só, na revisão dada. */
+const painting = (revision: number, name: string) => [
+  { id: "s1", name: "Pintura", productionStep: true, parameters: [{ kind: "info", name }], revision },
+];
+
 test("a releitura do setor troca os parâmetros só enquanto ninguém os mudou, e a edição leva a revisão de quando começou", async () => {
   const conflict = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.";
-  const stored = (revision: number, name: string) => [
-    { id: "s1", name: "Pintura", productionStep: true, parameters: [{ kind: "info", name }], revision },
-  ];
-  let sectors = stored(3, "Cor");
+  let sectors = painting(3, "Cor");
   let refuse = true;
   const api = server((_, method) => {
     if (method === "PUT" && refuse) throw new ApiError(409, conflict);
@@ -1653,21 +1655,91 @@ test("a releitura do setor troca os parâmetros só enquanto ninguém os mudou, 
     await waitFor(() => expect(reads()).toBe(before + 1));
     await settled();
   };
-  await reread(stored(4, "Tinta"));
+  await reread(painting(4, "Tinta"));
   expect(name().value).toBe("Tinta");
   fireEvent.change(name(), { target: { value: "Verniz" } });
-  await reread(stored(5, "Demãos"));
+  await reread(painting(5, "Demãos"));
   expect(name().value).toBe("Verniz");
   save();
   expect(await screen.findByText(conflict)).toBeDefined();
   expect(name().value).toBe("Verniz");
   // Gravada a edição, a releitura volta a valer.
   refuse = false;
-  sectors = stored(6, "Verniz fosco");
+  sectors = painting(6, "Verniz fosco");
   save();
   await waitFor(() => expect(name().value).toBe("Verniz fosco"));
   const sent = { parameters: [{ kind: "info", name: "Verniz" }], revision: 4 };
   expect(api.mock.calls.filter(([, m]) => m === "PUT").map(([, , body]) => body)).toEqual([sent, sent]);
+});
+
+test.each([
+  ["a releitura chega depois da confirmação", null, painting(4, "Tinta"), 4],
+  ["a releitura chega antes da confirmação", painting(4, "Tinta"), painting(4, "Tinta"), 4],
+  ["outra pessoa grava no meio", painting(5, "Demãos"), painting(5, "Demãos"), 3],
+])("o parâmetro digitado durante o envio fica na tela: %s", async (_case, before, after, revision) => {
+  let sectors = painting(3, "Cor");
+  let confirm: (saved?: unknown) => void = () => undefined;
+  const api = server((_, method) =>
+    method === "PUT"
+      ? new Promise((resolve) => {
+          confirm = resolve;
+        })
+      : { ...directory, sectors },
+  );
+  const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", actions: [] };
+  const screenWith = (list: Sector[]) => (
+    <PlantSessionContext
+      value={{ plant: { ...plant, sectors: list }, accountId: "a", api: api as ApiClient, navigate: vi.fn() }}
+    >
+      <UserAdministration />
+    </PlantSessionContext>
+  );
+  const view = render(screenWith([]));
+  fireEvent.click(await screen.findByRole("tab", { name: "Equipes e setores" }));
+  fireEvent.click(screen.getByRole("button", { name: "Parâmetros de Pintura" }));
+  const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  const name = () => within(form).getByLabelText<HTMLInputElement>("Nome do parâmetro 1");
+  const save = () => fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  const reads = () => api.mock.calls.filter(([path]) => path === "user-administration").length;
+  fireEvent.change(name(), { target: { value: "Tinta" } });
+  save();
+  fireEvent.change(name(), { target: { value: "Verniz" } });
+  if (before) {
+    sectors = before;
+    view.rerender(screenWith(directory.sectors));
+    await waitFor(() => expect(reads()).toBe(2));
+    await settled();
+  }
+  sectors = after;
+  const last = reads();
+  await act(async () => confirm());
+  await waitFor(() => expect(reads()).toBe(last + 1));
+  await settled();
+  expect(name().value).toBe("Verniz");
+  save();
+  const sent = (parameter: string, over: number) => ({
+    parameters: [{ kind: "info", name: parameter }],
+    revision: over,
+  });
+  expect(api.mock.calls.filter(([, m]) => m === "PUT").map(([, , body]) => body)).toEqual([
+    sent("Tinta", 3),
+    sent("Verniz", revision),
+  ]);
+  await act(async () => confirm());
+});
+
+test("depois de salvar os parâmetros, a linha incluída abre sem recusa", async () => {
+  const api = server(() => ({ ...directory, sectors: painting(3, "Cor") }));
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("tab", { name: "Equipes e setores" }));
+  fireEvent.click(screen.getByRole("button", { name: "Parâmetros de Pintura" }));
+  const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  await screen.findByText("Alterações confirmadas.");
+  await settled();
+  fireEvent.click(within(form).getByRole("button", { name: "Incluir parâmetro" }));
+  expect(within(form).getByLabelText("Nome do parâmetro 2").getAttribute("aria-invalid")).toBeNull();
+  expect(within(form).queryByRole("alert")).toBeNull();
 });
 
 test("o setor cadastra os parâmetros do cartão da etapa", async () => {
