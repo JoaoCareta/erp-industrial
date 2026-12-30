@@ -12,13 +12,14 @@ import java.util.concurrent.ConcurrentHashMap
  * já rodou é conferida:
  * - `commandsNeverLockInOppositeOrders`: a tabela que um comando trava antes de outra nunca é travada depois dela por outro;
  * - `keysOfATableAreLockedInOrder`: as linhas de uma tabela de [ACCOUNTS] são travadas num comando só ou, uma por vez, em
- *   ordem crescente. Não vale misturar: o MariaDB ordena o `uuid` pelo fim dele, e o Kotlin, pelo começo;
+ *   ordem crescente. Não vale misturar: o MariaDB ordena o `uuid` pelo fim dele, e o Kotlin, pelo começo. O comando com
+ *   `in (...)` conta como de várias linhas mesmo com uma chave só: a ordem dele é a do banco;
  * - `manyRowsAreLockedInOrder`: a leitura que trava várias linhas (`in (...)`) tem `order by`.
  *
  * Conta como trava `select ... for update`, `select ... lock in share mode`, `insert ... on duplicate key update`, `update` e
  * `delete`, na primeira vez da tabela na transação. Ficam de fora a linha que o `insert` simples cria, a linha de um dono já
  * travado ([OWNED]) e a linha-mãe que a chave estrangeira segura. Por esta última, a regra não vê o impasse conhecido do ADR
- * 0010, entre o comando que trava a fábrica e o que abre a primeira conta de um material ou peça já com outras linhas travadas.
+ * 0010, entre o comando que trava a fábrica e o que abre a primeira conta de material, peça ou acabado já com outras linhas travadas.
  */
 class LockOrder : TestExecutionListener {
     override fun afterTestClass(testContext: TestContext) {
@@ -125,20 +126,22 @@ class LockOrder : TestExecutionListener {
 
         fun keysOfATableAreLockedInOrder(transaction: List<Query>): List<String> = ACCOUNTS.mapNotNull { (table, column) ->
             val steps = transaction.filter { table in locked(it.sql) }.map { it.sql to keys(it, column) }
-            steps.indices.firstOrNull { late(steps.take(it).map { step -> step.second }, steps[it].second) }
+            steps.indices.firstOrNull { late(steps.take(it), steps[it]) }
                 ?.let { "$table com outra linha já travada: ${steps[it].first}" }
         }
 
-        /** Se [keys] traz linha nova depois das já travadas ([earlier]) fora da ordem crescente, uma por vez. */
-        private fun late(earlier: List<List<UUID>>, keys: List<UUID>): Boolean {
-            val held = earlier.flatten()
-            val fresh = keys - held.toSet()
+        /** Se o comando (SQL e chaves) traz linha nova depois das já travadas ([earlier]) fora da ordem crescente, uma por vez. */
+        private fun late(earlier: List<Pair<String, List<UUID>>>, command: Pair<String, List<UUID>>): Boolean {
+            val held = earlier.flatMap { it.second }
+            val fresh = command.second - held.toSet()
             if (held.isEmpty() || fresh.isEmpty()) return false
-            return keys.size > 1 || earlier.any { it.size > 1 } || fresh.single() < held.max()
+            return (earlier + command).any { (sql) -> manyRows(sql) } || fresh.single() < held.max()
         }
 
+        private fun manyRows(sql: String) = " in (" in sql.lowercase()
+
         fun manyRowsAreLockedInOrder(transaction: List<Query>): List<String> = transaction.map { it.sql.lowercase() }
-            .filter { locksRows(it) && " in (" in it && " order by " !in it }.map { "várias linhas sem order by: $it" }
+            .filter { locksRows(it) && manyRows(it) && " order by " !in it }.map { "várias linhas sem order by: $it" }
 
         /** Os valores de [column] no comando: os do `where` (`=` ou `in`) ou, no `insert`, o da posição dela. */
         private fun keys(query: Query, column: String): List<UUID> {

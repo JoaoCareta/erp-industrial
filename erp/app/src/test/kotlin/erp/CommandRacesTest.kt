@@ -927,8 +927,9 @@ class CommandRacesTest @Autowired constructor(
 
     /**
      * A Roda pronta que chega completa o kit de uma OS: baixa a caixa e poupa a placa. Ao mesmo tempo, outras OS com os dois
-     * materiais encerram. A reserva da peça roda depois do commit da entrada, que responde 200 de qualquer jeito: o saldo dos
-     * dois materiais, conferido a cada rodada, prova que ela chegou à OS. A caixa é o primeiro dos dois na ordem do banco.
+     * materiais encerram. A corrida só exercita o caminho: quem prova a ordem das travas dele é o `LockOrder`, ao fim da classe,
+     * porque a reserva da peça roda depois do commit da entrada e quase nunca encontra os encerramentos. Como a entrada responde
+     * 200 de qualquer jeito, o saldo dos dois materiais diz, a cada rodada, se a peça chegou à OS.
      */
     @Test
     @Tag("concurrency")

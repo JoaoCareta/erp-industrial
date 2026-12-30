@@ -75,8 +75,15 @@ class LockOrderTest {
         val (one, both) = lock("stock_account", "material_id", low) to lock("stock_account", "material_id", low, high)
         assertEquals(emptyList<String>(), violations(both, one))
         assertEquals(listOf("stock_account com outra linha já travada: ${both.sql}"), violations(one, both))
+        // O `in` de uma chave só também segue a ordem do banco: dois deles, mesmo em ordem crescente, não garantem nenhuma.
+        val (board, box) = listOf(low, high).map { several(it) }
+        assertEquals(emptyList<String>(), violations(both, board, box))
+        assertEquals(listOf("stock_account com outra linha já travada: ${box.sql}"), violations(board, box))
         assertEquals(listOf("piece_account com outra linha já travada"), pieces(high, low).map { it.substringBefore(':') })
     }
+
+    private fun several(key: UUID) =
+        Query("select * from stock_account where plant_id=? and material_id in (?) order by material_id for update", listOf("fabrica", key))
 
     private fun pieces(vararg parts: UUID) = keysOfATableAreLockedInOrder(parts.map { lock("piece_account", "part_id", it) })
 
