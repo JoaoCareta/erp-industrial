@@ -170,6 +170,39 @@ class EngineeringRulesTest {
         for (stale in listOf(1, null)) assertThrows<DomainError.Conflict> { CatalogRules.requireCurrent(current, stale) }
     }
 
+    /** ADR 0043: repetir o que já está gravado, com espaço a mais ou sem as marcas que a edição mantém, não é outra edição. */
+    @Test fun anEditThatKeepsEverythingIsARepetition() {
+        val material = ItemInput("PL", "Placa", categoryId = UUID(0, 1), unitId = UUID(0, 2), isIntermediateProduct = true)
+        for (item in listOf(Item(UUID(0, 3), Kind.MATERIAL, material), product.copy(value = product.value.copy(isBundle = true)))) {
+            val value = item.value
+            val spaced = value.copy(code = " ${value.code}", name = "${value.name} ")
+            val unmarked = value.copy(isIntermediateProduct = null, isBundle = null)
+            for (same in listOf(value, spaced, unmarked)) assertTrue(CatalogRules.unchanged(item, same), "$same")
+            val changes = listOf(
+                value.copy(code = "X"),
+                value.copy(name = "X"),
+                value.copy(dimension = "X"),
+                value.copy(active = false),
+                value.copy(categoryId = UUID(0, 9)),
+                value.copy(unitId = UUID(0, 9)),
+                value.copy(isIntermediateProduct = value.isIntermediateProduct != true),
+                value.copy(isBundle = value.isBundle != true),
+            )
+            for (change in changes) assertFalse(CatalogRules.unchanged(item, change), "$change")
+        }
+        assertTrue(CatalogRules.unchanged(product, product.value.copy(isBundle = false)))
+    }
+
+    /** ADR 0043: a foto repetida é a que tem a imagem gravada; pôr, trocar ou tirar é outra edição. */
+    @Test fun aRepeatedPhotoHasTheStoredImage() {
+        val photo = PhotoContent.stored("image/png", byteArrayOf(1, 2))
+        assertTrue(CatalogRules.samePhoto(photo, PhotoContent.stored("image/png", byteArrayOf(1, 2))))
+        assertTrue(CatalogRules.samePhoto(null, null))
+        for ((stored, sent) in listOf(photo to PhotoContent.stored("image/png", byteArrayOf(1, 3)), photo to null, null to photo)) {
+            assertFalse(CatalogRules.samePhoto(stored, sent))
+        }
+    }
+
     /** Kit de produtos: só o produto é marcado como kit; nos demais cadastros, a coluna gravada não vale. */
     @Test fun onlyProductsAreBundles() {
         CatalogRules.validate(Kind.PRODUCT, product.value.copy(isBundle = true), ::lookup)

@@ -170,8 +170,7 @@ class BundleSheetFlowTest @Autowired constructor(
     }
 
     /** O corpo da edição de [product] com a descrição [name], sobre a revisão em que ele foi lido. */
-    private fun edited(product: Item, name: String) =
-        mapOf("code" to product.value.code, "name" to name, "revision" to product.revision)
+    private fun edited(product: Item, name: String) = mapOf("code" to product.value.code, "name" to name, "revision" to product.revision)
 
     /** Decisão 4 do plano e Review Focus 5: com ficha publicada, nem o produto vira kit nem o kit volta a produto. */
     @Test fun aPublishedProductOrBundleKeepsWhatItIs() {

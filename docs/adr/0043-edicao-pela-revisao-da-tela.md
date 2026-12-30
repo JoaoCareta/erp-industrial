@@ -10,8 +10,9 @@ Setores, itens do cadastro da Engenharia, máquinas e preventivas gravavam o for
 
 - `sector`, `item`, `machine` e `machine_plan` têm `revision int not null default 1`, que avança em toda gravação que muda a linha. A leitura devolve a revisão, e a edição a manda no corpo.
 - O comando trava a linha, lê a revisão gravada e só então decide. Diferente da enviada, ou sem revisão no pedido, a resposta é 409 com "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual". A regra é uma função só, `requireUnchanged`, no kernel.
-- No setor, na máquina e na preventiva, a edição que não muda nada é aceita com qualquer revisão: é o que faz o reenvio depois de uma queda de rede responder como o primeiro envio. No item, como em perfis e equipes, o reenvio recebe o 409.
-- A tela manda a revisão que mostrava quando a edição começou, mesmo que a lista tenha sido relida no meio ou que o envio tenha ficado sem resposta e seja repetido depois de recarregar a página, e mantém o que foi digitado depois da recusa.
+- A edição que não muda nada é aceita com qualquer revisão, sem gravar, avançar a revisão nem publicar: é o que faz o reenvio depois de uma queda de rede responder como o primeiro envio. No item, a foto enviada entra na comparação, já codificada de novo pelo servidor, e a marca que não veio vale a gravada. Em pessoas, perfis e equipes, que já tinham revisão, o reenvio continua recebendo o 409.
+- A tela manda a revisão que mostrava quando a edição começou, mesmo que a lista tenha sido relida no meio ou que o envio tenha ficado sem resposta e seja repetido depois de recarregar a página, e mantém o que foi digitado depois da recusa. Só o formulário em que ninguém mexeu acompanha a releitura.
+- A recusa relê a lista de itens e a de máquinas, sem trocar a edição aberta: abrir o cadastro de novo parte da versão atual.
 - O `PUT` da máquina e da preventiva também cadastra. O cadastro novo vai sem revisão.
 - A foto e a família do item vão no mesmo `PUT` e avançam a mesma revisão. O preço da matéria-prima é de Compras, por fábrica, e não a avança; o uso do setor (equipes, regras) e a manutenção registrada também não, porque não mudam o cadastro.
 - O item copiado para dentro de uma ficha publicada não leva a revisão: o corpo das versões não muda.
@@ -26,7 +27,7 @@ Setores, itens do cadastro da Engenharia, máquinas e preventivas gravavam o for
 
 ## Consequências
 
-- Quem perde a corrida recarrega e refaz a alteração sobre a versão atual; o sistema não junta as duas.
+- Quem perde a corrida abre de novo o cadastro e refaz a alteração sobre a versão atual; o sistema não junta as duas.
 - Pessoas, perfis e equipes mantêm a frase deles ("O cadastro foi alterado. Atualize a ficha."), e os rascunhos, a deles.
 - `CommandRacesTest` e `MachineMaintenanceFlowTest` correm duas edições com a mesma revisão: uma vence, a outra recebe o 409.
 

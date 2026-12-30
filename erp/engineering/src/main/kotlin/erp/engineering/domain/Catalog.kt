@@ -122,6 +122,17 @@ object CatalogRules {
         if (current != null) requireUnchanged(current.revision, revision)
     }
 
+    /** A edição repete o que já está gravado em [current]; a marca que não veio é a que ele tem (ADR 0043). */
+    fun unchanged(current: Item, input: ItemInput) = marked(normalized(input), current.value) == marked(current.value, current.value)
+
+    /** A foto enviada, já codificada de novo, é a gravada; nulas, o item não tinha foto e continua sem. */
+    fun samePhoto(stored: PhotoContent?, sent: PhotoContent?) = stored?.bytes.contentEquals(sent?.bytes)
+
+    private fun marked(input: ItemInput, stored: ItemInput) = input.copy(
+        isIntermediateProduct = (input.isIntermediateProduct ?: stored.isIntermediateProduct) == true,
+        isBundle = (input.isBundle ?: stored.isBundle) == true,
+    )
+
     /**
      * Material usado não troca de unidade: o saldo ([stocked]), a quantidade da ficha publicada e o preço ([used]) estão gravados
      * nela. O cadastro novo e os demais tipos não têm essa trava.

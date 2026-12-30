@@ -86,14 +86,16 @@ class CatalogService(
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
      * conferir o uso, e a entrada e o preço travam o mesmo item antes de ler a unidade: nenhum dos dois entra com a antiga
      * enquanto a nova é gravada. A trava do catálogo do grupo vem antes, como na publicação: o cadastro não muda enquanto uma
-     * ficha que o cita é publicada. A edição feita sobre outra [revision] é recusada (ADR 0043).
+     * ficha que o cita é publicada. A edição que repete o que já está gravado devolve o cadastro sem gravar nem avisar,
+     * com qualquer [revision]; as demais, sobre outra que a gravada, são recusadas (ADR 0043).
      */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null, revision: Int? = null): Item {
         sheets.lockCatalog(group)
         val current = locked(group, existing, kind)
-        CatalogRules.requireCurrent(current, revision)
         val content = content(kind, photo)
+        photos.repeated(group, current, input, photo, content)?.let { return it }
+        CatalogRules.requireCurrent(current, revision)
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
         CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
         CatalogRules.requireUnitKept(kind, current, input, use::stocked) { use.used(group, it) }
@@ -143,6 +145,19 @@ class CatalogService(
     fun photoOrNull(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto? =
         photos.find(group, item, kind)?.let { ItemPhoto(it.content?.dataUrl()) }
 }
+
+/** O cadastro gravado, quando a edição o repete: o reenvio depois de uma resposta perdida (ADR 0043). */
+private fun ItemPhotoRepository.repeated(
+    group: GroupId,
+    current: Item?,
+    input: ItemInput,
+    photo: ItemPhoto?,
+    content: PhotoContent?,
+): Item? = current?.takeIf { CatalogRules.unchanged(it, input) && keeps(group, it, photo, content) }
+
+/** Sem [photo], a gravada não muda; com ela, vale a comparação com o [content] já codificado de novo. */
+private fun ItemPhotoRepository.keeps(group: GroupId, item: Item, photo: ItemPhoto?, content: PhotoContent?) =
+    photo == null || CatalogRules.samePhoto(find(group, item.id, item.kind)?.content, content)
 
 data class PublishedVersion(val record: PublicationRecord<*>, val actor: Shown?)
 

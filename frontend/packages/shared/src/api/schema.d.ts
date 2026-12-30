@@ -13100,7 +13100,7 @@ export interface components {
             photo?: components["schemas"]["ItemPhoto"];
             /**
              * Format: int32
-             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo.
+             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma.
              */
             revision?: number;
         };

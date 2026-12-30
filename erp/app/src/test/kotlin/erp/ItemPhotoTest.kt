@@ -4,6 +4,7 @@ import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
+import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,6 +15,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.ObjectMapper
@@ -25,6 +28,7 @@ import javax.imageio.ImageIO
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@RecordApplicationEvents
 class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val catalog: CatalogService, val db: JdbcTemplate) {
     private fun actor(suffix: Int) = jwt().jwt {
         it.subject("00000000-0000-4000-8000-%012d".format(suffix)).issuer(System.getenv("OIDC_ISSUER"))
@@ -92,6 +96,26 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
             update(mapOf("photo" to mapOf("dataUrl" to null))).andExpect { status { isOk() } }
             read(null)
         }
+    }
+
+    /** ADR 0043: repetir a edição já gravada, com a revisão antiga, responde igual e não avisa; trocar só a foto é outra edição. */
+    @Test fun resendingASavedEditAnswersTheSame(events: ApplicationEvents) {
+        val id = catalog.save(GroupId("mundo-eduk"), Kind.PRODUCT, ItemInput("Q", "Quadro"), null).id
+        fun edit(revision: Int, photo: String? = null) = mvc.put("/api/units/eduk/catalog/product/$id") {
+            with(actor(2))
+            contentType = MediaType.APPLICATION_JSON
+            val fields = mapOf("code" to "Q", "name" to "Quadro azul", "revision" to revision)
+            content = json.writeValueAsString(if (photo == null) fields else fields + ("photo" to mapOf("dataUrl" to photo)))
+        }
+        fun saved(revision: Int, answer: ResultActionsDsl) = answer.andExpect {
+            status { isOk() }
+            jsonPath("$.revision") { value(revision) }
+        }
+        repeat(2) { saved(2, edit(1)) }
+        repeat(2) { saved(3, edit(2, photo("png"))) }
+        edit(2, photo("jpeg")).andExpect { status { isConflict() } }
+        saved(3, edit(1))
+        assertEquals(3, events.stream(CatalogChanged::class.java).count())
     }
 
     @Test fun validatesContentBeforeSavingAndRequiresAStockItem() {

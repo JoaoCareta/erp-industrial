@@ -11234,7 +11234,7 @@
             "type": "object",
             "properties": {
               "photo": {"$ref":"#/components/schemas/ItemPhoto"},
-              "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo."}
+              "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma."}
             }
           }
         ],
