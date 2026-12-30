@@ -97,7 +97,6 @@ class RecentUpgradeTest @Autowired constructor(
         move("reversal", "-7", source = receipt)
         move("internal", "3", made)
         move("consumption", "-30.25", use, of = order)
-        move("return", "30.25", source = use, of = order)
         move("consumption", "-40", kept, of = UUID.randomUUID())
         db.update(
             "insert into stock_reservation(plant_id,material_id,order_id,quantity,consumed,relinquished) values(?,?,?,9,2,3.5)",
@@ -113,7 +112,9 @@ class RecentUpgradeTest @Autowired constructor(
             plant["id"],
             product,
         )
-        recordALot(plant["id"], product, listOf(moved, unit, made), mapOf(use to "2", kept to "1.5"))
+        recordALot(plant["id"], product, listOf(moved, unit, made), mapOf(use to "2", kept to "0.5"))
+        // O estorno vem depois da baixa, como na fábrica: é ele que devolve à entrada o que ela tinha dado (ADR 0052).
+        move("return", "30.25", source = use, of = order)
     }
 
     /** As três unidades do [product] que uma OS entregou na [entry] (material, unidade e movimento), e o que cada baixa das [uses] usou. */
