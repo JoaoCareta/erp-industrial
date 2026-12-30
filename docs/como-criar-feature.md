@@ -297,6 +297,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 | ESLint, dinheiro | Formatar ou calcular reais e percentual fora de `@erp/shared` | Use as funções de `@erp/shared` |
 | ESLint, acesso direto | `fetch`, `sessionStorage` ou `localStorage` | Use `useApi` e `EntryForm` |
 | ESLint, não nulo | `!` depois de um valor | Trate o nulo |
+| ESLint, tipo da resposta (`contract/types`) | Tipo escrito à mão no que `useRead`, `usePagedRead` ou `useApi` devolvem | Use `components["schemas"]`; o tipo mais estreito deriva dele |
 | `package-graph.test.ts` | Import de outro pacote fora do `index.ts`; dependência diferente no `package.json` ou no `tsconfig.json`; arquivo do `shared` usado por um pacote só | Importe de `@erp/<contexto>`, declare nos dois arquivos, ou traga o arquivo para o seu pacote |
 | Prettier (`npm run lint`) | Formatação | `npm run format` |
 
@@ -335,10 +336,10 @@ fun rivalEditsOfTheSameRevisionHaveOneWinner() {
 | `racesCallTheirRoutes` (`RaceRoutes`, integração) | Rota no `@Races` que o teste não chama | Chame-a na corrida ou tire-a da anotação |
 | `racesCountOnlyOtherThreads` (`RaceRoutes`, integração) | Rota chamada só no preparo, pela thread do teste | Ponha a chamada dentro de `mvc.race(...)` |
 | `ReadsStayFlatTest`, `HistoryReadsTest` | Leitura que lê mais linhas quando há mais OS encerradas ou lotes liberados | Veja [Leitura que não cresce com a história](#leitura-que-não-cresce-com-a-história) |
-| `ResponseContractTest` | Resposta diferente do esquema | Acerte o esquema ou a resposta |
+| `ResponseContract` (toda a integração, ao fim de cada classe) | Resposta que o `openapi.json` não descreve: status que a rota não documenta, campo obrigatório ausente, tipo ou enum diferente, nulo onde não aceita, campo a mais | Acerte o esquema, se o servidor está certo; senão, a resposta |
 | `PortContractTest` | Porta do `-api` que muda a resposta para dado ausente | Porta nova ganha um caso aqui: o que devolve sem dado e qual erro dá |
 | `scripts/coverage.py` (CI) | Contexto com menos de 90% de linhas ou ramos | Teste o que falta. Ramo que nunca acontece sai do código |
-| `scripts/inventory.py --check` (CI) | Teste que sumiu, foi renomeado ou ficou pulado | Se foi de propósito, atualize `docs/qa/modularizacao/testes.txt` |
+| `scripts/inventory.py --check` (CI) | Teste que sumiu, foi renomeado, ficou pulado ou passou sem estar no inventário | Acrescente ou tire a linha em `docs/qa/modularizacao/testes.txt`. O que só roda com uma variável de ambiente entra em `ON_DEMAND`, no script |
 
 ## 8. Documentação e retratos
 
