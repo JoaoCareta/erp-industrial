@@ -235,7 +235,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 `docs/openapi.json` é escrito à mão. Copie o bloco de `/api/units/{plant}/productivity/machines` e os esquemas `MachineBoard`, `Machine` e `MachineInput`.
 
 - Cada rota tem `summary`, os parâmetros, o corpo e **todas as respostas que ela dá**: 200 ou 204, 400, 401, 403, 404, 409.
-- Campo que sempre vem entra em `required`. Campo que pode vir nulo tem `"type": ["string", "null"]`.
+- Campo que sempre vem entra em `required`. Campo que pode vir nulo tem `"type": "string", "nullable": true`, a forma do OpenAPI 3.0.3.
 - `revision` fica em `required` na leitura. No corpo do `PUT` que também cadastra, fica fora.
 - Depois, em `frontend/`, `npm run api:types`. Os dois arquivos vão no mesmo commit.
 
@@ -248,6 +248,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 |---|---|---|
 | `git diff` do `schema.d.ts` (Fast) | Contrato mudado sem gerar os tipos | `npm run api:types` e commit |
 | `openApiMatchesHandlers`, `declaredResponsesAreTheOnesTheRoutesProduce` (`ContractTest`, integração) | Rota do código fora do contrato, ou o contrário; resposta que a rota não dá | Acerte o `openapi.json` |
+| `test_the_contract_writes_null_as_nullable` (`scripts/test_code_rules.py`) | `"type": ["string", "null"]` no contrato, a forma do OpenAPI 3.1 | Escreva `"nullable": true` |
 | `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active` | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
 | `test_every_command_of_the_repository_races` (`scripts/test_inventory.py`) | Rota `POST`, `PUT`, `PATCH` ou `DELETE` sem corrida | Escreva a corrida ([passo 7](#7-testes-de-integração)) |
 | `everyRouteIsSweptOrExplicitlySkipped` (`HttpPortraitTest`) | Variável de caminho sem valor em `RouteSamples` | Acrescente o valor |

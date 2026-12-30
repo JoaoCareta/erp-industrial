@@ -9036,7 +9036,7 @@
         "properties": {
           "rows": {"type": "array", "items": {"$ref": "#/components/schemas/SectorProductivity"}},
           "people": {
-            "type": ["array", "null"],
+            "type": "array", "nullable": true,
             "items": {"$ref": "#/components/schemas/PersonProductivity"},
             "description": "Uma linha por pessoa que apontou nos setores em que quem consulta vê os nomes, pelo primeiro setor dela e depois pelo nome; nulo para quem não vê nomes"
           },
@@ -9063,8 +9063,8 @@
       "SectorOutput": {
         "type": "object",
         "properties": {
-          "sectorId": {"type": ["string", "null"], "description": "Nulo nas etapas que já não têm setor"},
-          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo nas etapas que já não têm setor"},
+          "sector": {"type": "string", "nullable": true, "description": "Nome do setor"},
           "output": {"$ref": "#/components/schemas/PersonOutput"}
         },
         "required": ["sectorId", "sector", "output"]
@@ -9080,7 +9080,7 @@
           "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
           "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
           "measuredMinutes": {"type": "integer", "format": "int64", "description": "Minutos dos apontamentos que têm tempo (a correção do administrador vale)"},
-          "efficiency": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido"},
+          "efficiency": {"type": "integer", "nullable": true, "format": "int64", "description": "Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido"},
           "typed": {"type": "integer", "format": "int32", "description": "Apontamentos de tempo informado, e não medido"},
           "unmeasured": {"type": "integer", "format": "int32", "description": "Apontamentos sem tempo (os antigos): ficam fora do tempo medido e da eficiência"}
         },
@@ -9090,15 +9090,15 @@
         "type": "object",
         "description": "Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é a unidade do produto",
         "properties": {
-          "sectorId": {"type": ["string", "null"], "description": "Nulo na linha das etapas que já não têm setor"},
-          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo na linha das etapas que já não têm setor"},
+          "sector": {"type": "string", "nullable": true, "description": "Nome do setor"},
           "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
           "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
-          "teamMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos de trabalho das equipes; nulo sem horário cadastrado"},
+          "teamMinutes": {"type": "integer", "nullable": true, "format": "int64", "description": "Minutos de trabalho das equipes; nulo sem horário cadastrado"},
           "stoppedMinutes": {"type": "integer", "format": "int64", "description": "Minutos de máquina parada, até as horas de cada dia"},
-          "availableMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos das equipes menos os de máquina parada"},
+          "availableMinutes": {"type": "integer", "nullable": true, "format": "int64", "description": "Minutos das equipes menos os de máquina parada"},
           "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
-          "percent": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível"},
+          "percent": {"type": "integer", "nullable": true, "format": "int64", "description": "Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível"},
           "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
           "unscheduledDays": {"type": "integer", "format": "int32", "description": "Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas"}
         },
@@ -9108,7 +9108,7 @@
         "type": "object",
         "properties": {
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/PersonReport"}},
-          "next": {"type": ["string", "null"], "description": "Cursor da próxima página; nulo na última"}
+          "next": {"type": "string", "nullable": true, "description": "Cursor da próxima página; nulo na última"}
         },
         "required": ["items", "next"]
       },
@@ -9119,11 +9119,11 @@
           "occurredAt": {"type": "string", "format": "date-time"},
           "piece": {"type": "string", "description": "Peça ou, no roteiro do produto, o nome do produto"},
           "stage": {"type": "string"},
-          "sectorId": {"type": ["string", "null"], "description": "Nulo na etapa que já não tem setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo na etapa que já não tem setor"},
           "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
           "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
-          "startedAt": {"type": ["string", "null"], "format": "date-time", "description": "Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo"},
-          "workedMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo"},
+          "startedAt": {"type": "string", "nullable": true, "format": "date-time", "description": "Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo"},
+          "workedMinutes": {"type": "integer", "nullable": true, "format": "int64", "description": "Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo"},
           "typed": {"type": "boolean", "description": "O tempo foi informado, e não medido"},
           "fixed": {"type": "boolean", "description": "O administrador corrigiu o tempo"}
         },
@@ -9151,8 +9151,8 @@
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string"},
-          "sectorId": {"type": ["string", "null"], "description": "Nulo quando o setor foi excluído"},
-          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo quando o setor foi excluído"},
+          "sector": {"type": "string", "nullable": true, "description": "Nome do setor"},
           "preventives": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/Preventive"},
@@ -9201,7 +9201,7 @@
         "type": "object",
         "properties": {
           "machineId": {"type": "string", "format": "uuid"},
-          "preventiveId": {"type": ["string", "null"], "format": "uuid", "description": "A preventiva feita; sem ela, é um conserto"},
+          "preventiveId": {"type": "string", "nullable": true, "format": "uuid", "description": "A preventiva feita; sem ela, é um conserto"},
           "day": {"type": "string", "format": "date", "description": "Até hoje"},
           "stoppedMinutes": {"type": "integer", "format": "int32", "minimum": 0, "maximum": 1440},
           "note": {"type": "string", "maxLength": 500, "description": "O que foi feito"}
@@ -9212,7 +9212,7 @@
         "type": "object",
         "properties": {
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/Maintenance"}},
-          "next": {"type": ["string", "null"], "description": "Cursor da próxima página; nulo na última"}
+          "next": {"type": "string", "nullable": true, "description": "Cursor da próxima página; nulo na última"}
         },
         "required": ["items", "next"]
       },
@@ -9223,7 +9223,7 @@
           "day": {"type": "string", "format": "date"},
           "machine": {"type": "string", "description": "Nome da máquina, mesmo a excluída"},
           "sectorId": {"type": "string", "description": "Setor que a máquina tinha"},
-          "service": {"type": ["string", "null"], "description": "Serviço da preventiva; nulo no conserto"},
+          "service": {"type": "string", "nullable": true, "description": "Serviço da preventiva; nulo no conserto"},
           "stoppedMinutes": {"type": "integer", "format": "int32"},
           "note": {"type": "string"},
           "actorName": {"type": "string", "nullable": true, "description": "Quem registrou; nulo sem productivity.data.people no setor da linha"},
