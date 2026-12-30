@@ -6,9 +6,9 @@
 
 A suspensão vale na hora: a API deixa de aceitar os tokens do realm do cliente e as contas dele na requisição seguinte,
 sem reiniciar. Os dados ficam no banco; a exportação vai para `~/erp-exports/<grupo>-<data>.sql.gz` (modo 600), com as
-linhas das tabelas que têm `group_id` ou `plant_id` do cliente. O arquivo só se carrega em banco sem gatilhos, como o do corte
-(scripts/cutover.py): eles somariam de novo os totais que já vêm somados (ADR 0045), dariam número novo às OS e às remessas e
-recusariam parte da história. O próprio arquivo recusa o banco que os tenha; os gatilhos se criam depois da carga (docs/deploy.md,
+linhas das tabelas do cliente: as que têm `group_id` ou `plant_id` e as de `LINKED`. O arquivo só se carrega em banco sem
+gatilhos, como o do corte (scripts/cutover.py): eles somariam de novo os totais que já vêm somados (ADR 0045), dariam número
+novo às OS e às remessas e recusariam parte da história. O próprio arquivo recusa o banco que os tenha; os gatilhos se criam depois da carga (docs/deploy.md,
 "Saída"). No fim, ele refaz o físico das contas de material pela soma do razão (ADR 0046). Apagar os dados é outro passo, decidido
 com o cliente.
 """
@@ -26,6 +26,10 @@ from pathlib import Path
 from rotate_secrets import API_ENV, database, read_env
 
 EXPORTS = Path.home() / "erp-exports"
+# As tabelas do cliente sem group_id nem plant_id e como achar as linhas dele. Os papéis (job_role, role_action) são da instalação.
+LINKED = (("id='%s'", ("business_group",)),
+          ("product_id in (select id from item where group_id='%s')", ("draft", "publication", "removed_publication")),
+          ("team_id in (select t.id from access_team t join plant p on p.id=t.plant_id where p.group_id='%s')", ("access_team_right",)))
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
 # A primeira instrução do arquivo; o cliente mariadb para nela, antes de gravar qualquer linha.
 REFUSES_TRIGGERS = b"""delimiter $$
@@ -77,8 +81,7 @@ def dump(command, env, out, popen):
 
 
 def export(group, run=subprocess.run, folder=EXPORTS, now=time.strftime, popen=subprocess.Popen):
-    """Uma passada do mariadb-dump por chave: as tabelas com group_id e as com plant_id das fábricas do grupo."""
-    # ponytail: tabelas ligadas ao cliente só por outra chave (ex.: access_team_right, pela equipe) ficam de fora.
+    """Uma passada do mariadb-dump por chave: as tabelas com group_id, as com plant_id das fábricas do grupo e as de [LINKED]."""
     plants = [row[0] for row in query("select id from plant where group_id='%s';" % group, run)]
     columns = query("select c.table_name, c.column_name from information_schema.columns c join information_schema.tables t "
                     "on t.table_schema=c.table_schema and t.table_name=c.table_name where c.table_schema=database() "
@@ -93,7 +96,8 @@ def export(group, run=subprocess.run, folder=EXPORTS, now=time.strftime, popen=s
     try:
         with os.fdopen(descriptor, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb") as out:
             out.write(REFUSES_TRIGGERS)
-            for tables, where in ((by_group, "group_id='%s'" % group), (by_plant, in_plants)):
+            linked = [(tables, where % group) for where, tables in LINKED]
+            for tables, where in ((by_group, "group_id='%s'" % group), (by_plant, in_plants), *linked):
                 if not tables or (tables is by_plant and not plants):
                     continue
                 dump(["mariadb-dump", *options, "--single-transaction", "--no-create-info", "--skip-triggers",

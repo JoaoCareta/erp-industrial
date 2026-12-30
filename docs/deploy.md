@@ -191,13 +191,13 @@ O banco recusa o que não começa por `https://`. As telas abertas recebem o ite
 
    ```sh
    mariadb-dump --no-data --no-create-info --triggers BANCO > gatilhos.sql
-   grep -q TRIGGER gatilhos.sql
+   grep -qi trigger gatilhos.sql
    mariadb -N -e "select concat('drop trigger \`', trigger_name, '\`;') from information_schema.triggers where trigger_schema = database()" BANCO | mariadb BANCO
    zcat acme-<data>.sql.gz | mariadb --binary-mode BANCO
    mariadb BANCO < gatilhos.sql
    ```
 
-3. Confira que a contagem de `information_schema.triggers` voltou a ser a de antes e [confira o físico](#conferir-o-físico-dos-materiais). Se a carga parar no meio, apague o banco e recomece: carregar de novo por cima repete linhas.
+3. Confira que a contagem de `information_schema.triggers` voltou a ser a de antes e [confira o físico](#conferir-o-físico-dos-materiais). Os papéis (`job_role` e `role_action`) são da instalação, não do cliente, e não vão no arquivo: se ela tem papéis próprios, crie-os também aqui. Se a carga parar no meio, apague o banco e recomece: carregar de novo por cima repete linhas.
 
 ## Registro de validação em 26/11/2026
 

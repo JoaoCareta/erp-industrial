@@ -1,4 +1,5 @@
 import gzip
+import re
 import subprocess
 import sys
 import tempfile
@@ -137,7 +138,7 @@ class TenantScriptsTest(unittest.TestCase):
 
     def export(self, *programs, plants=b"acme-sp\n"):
         """Exporta o grupo acme; cada programa Python faz o papel de um mariadb-dump, num processo de verdade."""
-        programs = list(programs)
+        programs = list(programs) + ["pass"] * len(offboard_tenant.LINKED)
         run = self.run_fake([plants, b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
 
         def popen(command, **kwargs):
@@ -158,6 +159,13 @@ class TenantScriptsTest(unittest.TestCase):
         dumps = [call[0] for call in self.calls[2:]]
         self.assertEqual(["--where=group_id='acme'", "erp", "account", "plant"], dumps[0][-4:])
         self.assertEqual(["--where=plant_id in ('acme-sp')", "erp", "user_policy"], dumps[1][-3:])
+        # Sem as fichas publicadas, a OS do cliente ficaria sem a versão que ela usa.
+        self.assertEqual([["--where=id='acme'", "erp", "business_group"],
+                          ["--where=product_id in (select id from item where group_id='acme')", "erp",
+                           "draft", "publication", "removed_publication"],
+                          ["--where=team_id in (select t.id from access_team t join plant p on p.id=t.plant_id "
+                           "where p.group_id='acme')", "erp", "access_team_right"]],
+                         [dump[dump.index("--skip-triggers") + 1:] for dump in dumps[2:]])
         with gzip.open(str(target)) as exported:
             content = exported.read()
         # Com gatilhos, a carga somaria de novo o que já vem somado: a recusa vem antes de qualquer linha (ADR 0045).
@@ -168,6 +176,16 @@ class TenantScriptsTest(unittest.TestCase):
         self.assertEqual("update stock_account a set a.physical=(select coalesce(sum(m.quantity),0) from stock_movement m "
                          "where m.plant_id=a.plant_id and m.material_id=a.material_id) where a.plant_id in ('acme-sp');",
                          lines[2].strip())
+
+    def test_every_table_is_of_the_client_or_of_the_installation(self):
+        """Tabela nova sem group_id nem plant_id entra em LINKED ou nesta lista: fora das duas, o arquivo sairia incompleto."""
+        migrations = sorted(Path(__file__).resolve().parents[1].glob("*/*/src/main/resources/db/*/V*.sql"))
+        sql = "".join(path.read_text("utf-8") for path in migrations)
+        tables = dict(re.findall(r"create table (?:if not exists )?`?(\w+)`? *\((.*?)\n\)", sql, re.S | re.I))
+        self.assertEqual(len(re.findall(r"create table ", sql, re.I)), len(tables))
+        without_key = {name for name, body in tables.items() if not re.search(r"^\s*`?(?:group_id|plant_id)`? ", body, re.M)}
+        linked = {table for _, names in offboard_tenant.LINKED for table in names}
+        self.assertEqual(linked | {"job_role", "operational_action", "role_action"}, without_key)
 
     def test_a_group_without_plants_has_no_balance_to_rebuild(self):
         target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", plants=b"")
