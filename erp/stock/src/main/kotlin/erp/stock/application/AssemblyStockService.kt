@@ -57,7 +57,11 @@ class AssemblyStockService(
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun close(plant: PlantId, order: UUID) = synced(plant, order) { separations.settleAll(plant, order) }
+    override fun close(group: GroupId, plant: PlantId, order: UUID) {
+        val parts = separations.openParts(plant, order)
+        synced(plant, order) { separations.settleAll(plant, order) }
+        movedParts.freed(group, plant, parts)
+    }
 
     @Transactional(propagation = MANDATORY)
     override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = synced(plant, order) { separations.lose(plant, order, lost) }

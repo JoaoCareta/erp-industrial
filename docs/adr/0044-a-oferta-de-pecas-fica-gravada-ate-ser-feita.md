@@ -8,14 +8,14 @@ A reserva automática oferece às OS a peça que entrou no estoque, depois do co
 
 ## Decisão
 
-- A oferta que falta fazer é uma linha de `part_offer`: fábrica, chave, grupo, peça e etapa. Cada movimento que publica `PartMoved` grava a dele na mesma transação (`MovedParts`). A separação cancelada também devolve peças ao livre, sem movimento: ela grava uma por peça, com chave própria. A oferta apaga as que leu, na transação dela (`PartOfferService`). Ou a peça foi oferecida, ou a linha continua lá.
+- A oferta que falta fazer é uma linha de `part_offer`: fábrica, chave, grupo, peça e etapa. Cada movimento que publica `PartMoved` grava a dele na mesma transação (`MovedParts`). A separação cancelada também devolve peças ao livre, sem movimento: ela grava uma por peça, com chave própria. O encerramento da OS, que cancela as separações em aberto dela, faz o mesmo. A oferta apaga as que leu, na transação dela (`PartOfferService`). Ou a peça foi oferecida, ou a linha continua lá.
 - Depois do commit, `PartAutoReservation` lê as pendentes da fábrica numa consulta só, com qualquer número de peças na entrada, e oferece cada peça·etapa uma vez. As da entrada vão primeiro (`PartsToOffer`), para não esperar pelas que falham; as que sobraram de antes saem na mesma passada, seja qual for a peça que entrou.
 - Ao fim da partida, enquanto a API já pode receber pedidos, o sistema faz as de todas as fábricas (`ApplicationRunner`), uma vez. A falha vai ao log e não impede o arranque. É seguro correr junto com os pedidos: a oferta da partida toma as mesmas travas que a de uma entrada e decide pelo saldo lido depois delas, então as duas nunca reservam a mesma peça.
 - Cada peça·etapa tem a própria transação. A que falha vai ao log, continua pendente e não segura as outras. Cada passada tenta cada uma uma vez: quem repete é a próxima entrada ou a próxima subida, nunca um laço.
 - O que se reserva não sai da linha, e sim do saldo e da necessidade lidos depois das travas. Por isso:
   - duas ofertas da mesma peça ao mesmo tempo reservam uma vez: a segunda espera a trava e não acha o que reservar;
   - a entrada estornada antes da oferta, ou a OS que deixou de esperar, não reserva nada, e a pendência sai.
-- A chave é a do movimento, ou uma própria no cancelamento, e não a peça·etapa. A entrada só inclui uma linha dela, sem esperar por ninguém, e a oferta apaga só as que leu: a entrada gravada no meio de uma oferta mantém a sua.
+- A chave é a do movimento, ou uma própria no cancelamento e no encerramento, e não a peça·etapa. A entrada só inclui uma linha dela, sem esperar por ninguém, e a oferta apaga só as que leu: a entrada gravada no meio de uma oferta mantém a sua.
 - A pendência é a última trava da oferta: OS → peças → materiais → pendência.
 
 ## Versão anterior e volta
@@ -27,7 +27,7 @@ A versão anterior, no ar durante a troca ou de volta depois dela, não conhece 
 - A OS que espera uma peça a recebe na próxima entrada de qualquer peça da fábrica, ou na próxima subida.
 - Cada transação que move peças faz a mais uma gravação em lote e uma leitura; cada peça·etapa oferecida, uma exclusão. Sem lançamento de peça, nada muda.
 - A oferta que falha sempre é tentada de novo a cada entrada da fábrica, e quem lançou espera por essa tentativa. O log diz qual peça é. Não há limite de tentativas: a tabela só guarda o que falhou.
-- Testes que protegem a decisão: `PartStageStockTest` (`anOfferThatFailedIsMadeAgain`, `theStartMakesTheOfferThatFailedOnlyOnce`, `anEntryReversedBeforeItsOfferLeavesNothingPending`, `aCancelledSeparationOffersItsPartsToTheOrdersThatWait`), `CommandRacesTest.aCancelledSeparationAndAReleaseNeverLeaveThePartIdle` e `PartAutoReservationTest` (`anOfferThatAlwaysFailsStaysAndNeverHoldsTheOthers`, `anEntryOffersItsPlantAndTheStartOffersEveryPlant`, `whatJustEnteredIsOfferedFirst`, `aQueueThatCannotBeReadNeverStopsTheStart`).
+- Testes que protegem a decisão: `PartStageStockTest` (`anOfferThatFailedIsMadeAgain`, `theStartMakesTheOfferThatFailedOnlyOnce`, `anEntryReversedBeforeItsOfferLeavesNothingPending`, `aCancelledSeparationOffersItsPartsToTheOrdersThatWait`, `aClosedOrderOffersTheSeparatedPartsToTheOrdersThatWait`), `CommandRacesTest` (`aCancelledSeparationAndAReleaseNeverLeaveThePartIdle`, `aClosedOrderAndAReleaseNeverLeaveThePartIdle`) e `PartAutoReservationTest` (`anOfferThatAlwaysFailsStaysAndNeverHoldsTheOthers`, `anEntryOffersItsPlantAndTheStartOffersEveryPlant`, `whatJustEnteredIsOfferedFirst`, `aQueueThatCannotBeReadNeverStopsTheStart`).
 
 ## Justificativa na documentação
 

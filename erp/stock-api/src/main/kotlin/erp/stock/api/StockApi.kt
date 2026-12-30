@@ -272,8 +272,11 @@ interface AssemblyStock {
     /** Trava as peças da separação, cancela-a e as oferece às OS que esperam (ADR 0044). */
     fun cancel(group: GroupId, plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
-    /** Cancela as separações em aberto da OS; dali em diante, o que todas usaram conta pelo total dela ([used]), e não no [effects]. */
-    fun close(plant: PlantId, order: UUID)
+    /**
+     * Cancela as separações em aberto da OS, com as peças dela já travadas, e oferece o que soltaram às OS que esperam (ADR 0044);
+     * dali em diante, o que todas usaram conta pelo total dela ([used]), e não no [effects].
+     */
+    fun close(group: GroupId, plant: PlantId, order: UUID)
 
     /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos. */
     fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>)

@@ -140,6 +140,15 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         key,
     ).filterNotNull()
 
+    override fun openParts(plant: PlantId, order: UUID): List<UUID> = db.queryForList(
+        """select distinct c.part_id from assembly_separation_balance s join assembly_component c
+          on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
+        where s.plant_id=? and s.order_id=? and not s.cancelled and s.consumed<s.quantity""",
+        UUID::class.java,
+        plant.value,
+        order,
+    ).filterNotNull()
+
     override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) {
         db.update(
             """update assembly_separation set cancelled=true,cancelled_at=utc_timestamp(6),cancelled_issuer=?,cancelled_by=?

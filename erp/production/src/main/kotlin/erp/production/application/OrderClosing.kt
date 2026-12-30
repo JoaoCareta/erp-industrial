@@ -44,7 +44,8 @@ class OrderClosing(
     /**
      * Encerra a OS, recusada com kits ou peças ainda com terceiros: devolve ao estoque as peças do estoque que
      * sobraram e lança a sobra do lote, baixa a perda de cada material conferido ([losses], Economia) com o custo médio do
-     * momento, grava as perdas e devolve a reserva restante ([ClosureStock.giveBack]), e cancela separações abertas. Intermediários registram o custo final: o informado
+     * momento, grava as perdas e devolve a reserva restante ([ClosureStock.giveBack]), e cancela as separações abertas, cujas
+     * peças o Estoque oferece às OS que esperam (ADR 0044). Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost]). Os inícios abertos da OS
      * somem, sem fato: ninguém mais aponta nela. A repetição só vale com os mesmos dados ([ClosureCosts.recorded]) e não grava de novo. As
      * peças da OS travam antes dos materiais, e o custo é lido com os dois travados ([ClosureStock.lock]). Com ela já encerrada, as
@@ -71,7 +72,7 @@ class OrderClosing(
         costs.settle(plant, inWork, typed, lost)
         work.requireClosable(plant, inWork)
         stock.giveBack(reading.group, plant, inWork, lost, actor)
-        work.cancel(plant, id)
+        work.cancel(reading.group, plant, id)
         orders.markClosed(plant, id, actor, reason.text)
         stock.settle(plant, id)
         audit.record(actor, ProductionOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
@@ -140,8 +141,8 @@ class OpenWork(
 
     fun requireClosable(plant: PlantId, work: OrderInWork) = SeparatedKits.requireClosable(work, reports.forOrder(plant, work.order.id))
 
-    fun cancel(plant: PlantId, id: UUID) {
-        assembly.close(plant, id)
+    fun cancel(group: GroupId, plant: PlantId, id: UUID) {
+        assembly.close(group, plant, id)
         starts.removeAll(plant, id)
     }
 }

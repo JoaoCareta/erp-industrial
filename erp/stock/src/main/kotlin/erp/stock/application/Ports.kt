@@ -267,6 +267,9 @@ interface Separations {
     /** As peças da separação [key]; nenhuma na de kit de produtos. */
     fun parts(plant: PlantId, order: UUID, key: UUID): List<UUID>
 
+    /** As peças que as separações em aberto da OS ainda seguram, cada uma uma vez. */
+    fun openParts(plant: PlantId, order: UUID): List<UUID>
+
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
     /** Cancela as separações em aberto da OS que se encerra e tira todas do [effects]: o que usaram entra no total dela (ADR 0045). */
@@ -310,8 +313,9 @@ interface PieceMovements {
 data class PartOffer(val plant: PlantId, val group: GroupId, val partId: UUID, val stage: String?)
 
 /**
- * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça e cada separação cancelada deixa a
- * sua, na própria transação, e quem faz a oferta apaga as que tinha lido. A tabela só guarda o que ainda não foi oferecido.
+ * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça e cada separação cancelada, sozinha ou com o
+ * encerramento da OS, deixa a sua, na própria transação, e quem faz a oferta apaga as que tinha lido. A tabela só guarda o que
+ * ainda não foi oferecido.
  */
 interface PartOffers {
     /** As peças que entraram ([entered]), pela chave de cada oferta: a do movimento ou, sem movimento, uma própria. */
