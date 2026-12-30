@@ -51,14 +51,18 @@ class AssemblyStockService(
         val parts = separations.parts(plant, order, key)
         lockParts(plant, parts)
         synced(plant, order) { separations.cancel(plant, order, key, actor) }
-        movedParts.freed(group, plant, parts)
+        movedParts.announce(group, plant, emptyList(), parts)
     }
 
+    /**
+     * Cancela as separações em aberto da OS que encerra, com as peças dela já travadas, e devolve as que elas soltaram, para quem
+     * chama oferecer; dali em diante, o que todas usaram conta só pelo total dela ([used]).
+     */
     @Transactional(propagation = MANDATORY)
-    override fun close(group: GroupId, plant: PlantId, order: UUID) {
+    fun close(plant: PlantId, order: UUID): List<UUID> {
         val parts = separations.openParts(plant, order)
         synced(plant, order) { separations.settleAll(plant, order) }
-        movedParts.freed(group, plant, parts)
+        return parts
     }
 
     @Transactional(propagation = MANDATORY)

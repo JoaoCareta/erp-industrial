@@ -28,19 +28,17 @@ data class PartsToOffer(val plant: PlantId, val entered: Set<PartOffer>)
 /** Fecha a transação que aumentou o livre de peças: deixa a oferta de cada uma e publica [PartMoved] e, uma vez, [PartsToOffer]. */
 @Component
 class MovedParts(private val offers: PartOffers, private val events: ApplicationEventPublisher) {
+    /**
+     * As que os movimentos [moved] puseram no livre e as prontas das [freed], que voltaram a ele sem movimento, quando a separação
+     * solta o que tinha: a oferta destas tem chave própria.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    fun announce(group: GroupId, plant: PlantId, moved: List<PartEvent>) =
-        leave(group, plant, moved.associate { it.id to PartStage(it.partId, it.stage) })
-
-    /** As prontas das [parts] que voltaram ao livre sem movimento, quando a separação solta o que tinha: cada oferta tem chave própria. */
-    @Transactional(propagation = Propagation.MANDATORY)
-    fun freed(group: GroupId, plant: PlantId, parts: Collection<UUID>) =
-        leave(group, plant, parts.associate { UUID.randomUUID() to PartStage(it, null) })
-
-    private fun leave(group: GroupId, plant: PlantId, moved: Map<UUID, PartStage>) {
-        if (moved.isEmpty()) return
-        offers.add(group, plant, moved)
-        val entered = moved.values.map { PartOffer(plant, group, it.partId, it.stage) }.toSet()
+    fun announce(group: GroupId, plant: PlantId, moved: List<PartEvent>, freed: Collection<UUID> = emptyList()) {
+        val left = moved.associate { it.id to PartStage(it.partId, it.stage) } +
+            freed.associate { UUID.randomUUID() to PartStage(it, null) }
+        if (left.isEmpty()) return
+        offers.add(group, plant, left)
+        val entered = left.values.map { PartOffer(plant, group, it.partId, it.stage) }.toSet()
         entered.forEach { events.publishEvent(PartMoved(plant, group, it.partId, it.stage)) }
         events.publishEvent(PartsToOffer(plant, entered))
     }

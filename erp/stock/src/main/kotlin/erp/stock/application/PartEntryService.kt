@@ -3,7 +3,6 @@ package erp.stock.application
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyStock
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.planning.PartStock
 import erp.stock.api.production.PartStockEntries
@@ -46,7 +45,7 @@ const val AUTO_RESERVATION_REASON = "Reserva automática para a OS"
  */
 @Service
 class PartEntryService(
-    private val assembly: AssemblyStock,
+    private val assembly: AssemblyStockService,
     private val movements: PieceMovements,
     private val stock: PartStock,
     private val movedParts: MovedParts,
@@ -86,24 +85,35 @@ class PartEntryService(
     }
 
     /**
-     * Um `GIVE_BACK` por devolução, com a etapa, a OS e o custo da reserva, e um `LEFTOVER` por sobra do lote; trava as peças
-     * uma vez, em ordem. A entrada não tira do livre, que não decide.
+     * Um `GIVE_BACK` por devolução, com a etapa, a OS e o custo da reserva, e um `LEFTOVER` por sobra do lote, e as separações
+     * canceladas ([AssemblyStockService.close]), num aviso só.
      */
     @Transactional(propagation = MANDATORY)
-    override fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor, leftovers: List<StockedParts>) {
+    override fun giveBack(
+        group: GroupId,
+        plant: PlantId,
+        order: UUID,
+        parts: List<StockedParts>,
+        leftovers: List<StockedParts>,
+        actor: Actor,
+    ) {
         val entries = parts.map { it to PartMoveKind.GIVE_BACK } + leftovers.map { it to PartMoveKind.LEFTOVER }
-        if (entries.isEmpty()) return
+        movedParts.announce(group, plant, entered(plant, entries, actor), assembly.close(plant, order))
+    }
+
+    /** Trava as peças das [entries] uma vez, em ordem, e grava as que faltam. A entrada não tira do livre, que não decide. */
+    private fun entered(plant: PlantId, entries: List<Pair<StockedParts, PartMoveKind>>, actor: Actor): List<PartEvent> {
+        if (entries.isEmpty()) return emptyList()
         val ids = entries.mapTo(HashSet()) { it.first.partId }
         assembly.lockParts(plant, ids)
         var ledger = movements.ledger(plant, entries.map { it.first.request }, ids)
-        val entered = entries.mapNotNull { (returned, kind) ->
+        return entries.mapNotNull { (returned, kind) ->
             val (event, isNew) = ledger.move(closing(returned, kind), PartBalance())
             event.takeIf { isNew }?.also {
                 movements.insert(plant, it, actor)
                 ledger += it
             }
         }
-        movedParts.announce(group, plant, entered)
     }
 
     private fun closing(returned: StockedParts, kind: PartMoveKind) = with(returned) {

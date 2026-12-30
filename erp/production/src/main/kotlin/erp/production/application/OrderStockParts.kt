@@ -43,16 +43,16 @@ class OrderStockParts(
 
     /**
      * No encerramento, com a OS travada e antes do material (OS → peças → materiais): devolve ao estoque as peças recebidas
-     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva, e lança na pronta a
-     * sobra do lote ([leftovers], peça → quantidade). A chave de cada devolução sai da OS e do movimento que
-     * reservou a peça; a da sobra, da OS e da peça.
+     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva, lança na pronta a
+     * sobra do lote ([leftovers], peça → quantidade) e cancela as separações em aberto. A chave de cada devolução sai da OS e do
+     * movimento que reservou a peça; a da sobra, da OS e da peça.
      */
     fun giveBack(group: GroupId, plant: PlantId, work: OrderInWork, leftovers: Map<UUID, Long>, actor: Actor) {
         val order = work.order
         val left = leftovers.map { (part, quantity) ->
             StockedParts(UUID.nameUUIDFromBytes("leftover:${order.id}:$part".toByteArray()), order.id, part, null, quantity.toInt(), null)
         }
-        entries.giveBack(group, plant, returned(group, plant, work), actor, left)
+        entries.giveBack(group, plant, order.id, returned(group, plant, work), left, actor)
     }
 
     /** As peças recebidas que ainda esperam na etapa; sem peças do estoque, nem lê os apontamentos. */
