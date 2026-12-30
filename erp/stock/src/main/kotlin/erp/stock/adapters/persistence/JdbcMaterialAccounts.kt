@@ -6,13 +6,13 @@ import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.stored
-import erp.stock.api.Movement
-import erp.stock.api.MovementKind
-import erp.stock.api.ReservationRelease
 import erp.stock.application.MaterialAccounts
 import erp.stock.application.NewMovement
 import erp.stock.domain.LedgerEntry
+import erp.stock.domain.Movement
+import erp.stock.domain.MovementKind
 import erp.stock.domain.ReservableAccount
+import erp.stock.domain.ReservationRelease
 import erp.stock.domain.StockAccount
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper

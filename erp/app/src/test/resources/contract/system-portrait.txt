@@ -1642,7 +1642,6 @@ class|erp.stock.adapters.web.StockJson
 class|erp.stock.api.AssemblyStock
 class|erp.stock.api.AssemblyStock$DefaultImpls
 class|erp.stock.api.AvailableMaterials
-class|erp.stock.api.Balance
 class|erp.stock.api.FinishedStock
 class|erp.stock.api.InternalProductionStock
 class|erp.stock.api.InternalReceipt
@@ -1651,8 +1650,6 @@ class|erp.stock.api.InternalUse
 class|erp.stock.api.KitBalance
 class|erp.stock.api.MaterialStock
 class|erp.stock.api.MaterialUnits
-class|erp.stock.api.Movement
-class|erp.stock.api.MovementKind
 class|erp.stock.api.NegativeStock
 class|erp.stock.api.PriceInUse
 class|erp.stock.api.PriceInUse$Companion
@@ -1660,7 +1657,6 @@ class|erp.stock.api.PriceSource
 class|erp.stock.api.PricesInUse
 class|erp.stock.api.PurchaseOrigin
 class|erp.stock.api.PurchaseOrigins
-class|erp.stock.api.ReservationRelease
 class|erp.stock.api.Separation
 class|erp.stock.api.StockAlert
 class|erp.stock.api.StockMaterial
@@ -1747,6 +1743,7 @@ class|erp.stock.application.UsedIn
 class|erp.stock.domain.Allocation
 class|erp.stock.domain.AllocationKt
 class|erp.stock.domain.AssemblyEffect
+class|erp.stock.domain.Balance
 class|erp.stock.domain.BundleComponent
 class|erp.stock.domain.BundleShift
 class|erp.stock.domain.Bundles
@@ -1762,6 +1759,8 @@ class|erp.stock.domain.MaterialLedger
 class|erp.stock.domain.MaterialLedger$Companion
 class|erp.stock.domain.MaterialTotals
 class|erp.stock.domain.MaterialTotals$Companion
+class|erp.stock.domain.Movement
+class|erp.stock.domain.MovementKind
 class|erp.stock.domain.PartBalances
 class|erp.stock.domain.PartCost
 class|erp.stock.domain.PartDetail
@@ -1802,6 +1801,7 @@ class|erp.stock.domain.ReservableAccountKt$consumable$debits$2$1
 class|erp.stock.domain.ReservableAccountKt$reservable$$inlined$sortedBy$1
 class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$1
 class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$2
+class|erp.stock.domain.ReservationRelease
 class|erp.stock.domain.ShortageCover
 class|erp.stock.domain.StagedStock
 class|erp.stock.domain.StagedStock$rows$$inlined$compareBy$1

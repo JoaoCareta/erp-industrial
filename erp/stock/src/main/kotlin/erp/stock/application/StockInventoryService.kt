@@ -11,12 +11,12 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
-import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
 import erp.stock.api.PricesInUse
 import erp.stock.api.PurchaseOrigins
 import erp.stock.api.StockMaterial
+import erp.stock.domain.Balance
 import erp.stock.domain.MaterialTotals
 import erp.stock.domain.StockValue
 import erp.stock.domain.purchasedEntries

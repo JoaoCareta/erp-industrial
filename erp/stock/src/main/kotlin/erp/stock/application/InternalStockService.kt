@@ -7,7 +7,7 @@ import erp.stock.api.InternalProductionStock
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
-import erp.stock.api.MovementKind
+import erp.stock.domain.MovementKind
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional

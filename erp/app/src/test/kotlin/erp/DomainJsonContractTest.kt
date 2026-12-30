@@ -7,7 +7,7 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
-import erp.stock.api.MovementKind
+import erp.stock.domain.MovementKind
 import erp.stock.domain.Posting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.fail

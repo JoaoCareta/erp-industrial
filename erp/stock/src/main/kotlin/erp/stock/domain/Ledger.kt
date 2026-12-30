@@ -8,8 +8,6 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
-import erp.stock.api.Movement
-import erp.stock.api.MovementKind
 import erp.stock.api.PurchaseOrigin
 import java.math.BigDecimal
 import java.util.UUID

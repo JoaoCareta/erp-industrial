@@ -8,7 +8,6 @@ import erp.shared.kernel.Quantity
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
-import erp.stock.api.MovementKind
 import erp.stock.api.NegativeStock
 import erp.stock.api.StockAlert
 import erp.stock.api.production.OrderDebit
@@ -18,6 +17,7 @@ import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
 import erp.stock.domain.InternalLot
+import erp.stock.domain.MovementKind
 import erp.stock.domain.PartSaving
 import erp.stock.domain.ReportDebit
 import erp.stock.domain.ReservableAccount

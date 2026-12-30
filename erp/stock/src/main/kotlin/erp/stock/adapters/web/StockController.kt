@@ -10,12 +10,12 @@ import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.shared.kernel.Quantity
 import erp.shared.web.materialQuantity
-import erp.stock.api.Balance
 import erp.stock.application.InventoryMaterial
 import erp.stock.application.InventoryProduct
 import erp.stock.application.ListedProduct
 import erp.stock.application.MaterialLedgerService
 import erp.stock.application.StockInventoryService
+import erp.stock.domain.Balance
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping

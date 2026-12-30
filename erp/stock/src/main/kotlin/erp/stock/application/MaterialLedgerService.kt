@@ -11,17 +11,17 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
-import erp.stock.api.Balance
 import erp.stock.api.MaterialStock
 import erp.stock.api.MaterialUnits
-import erp.stock.api.MovementKind
 import erp.stock.api.StockMaterial
 import erp.stock.api.planning.ItemUse
 import erp.stock.api.planning.MaterialBalance
 import erp.stock.api.planning.MaterialBalances
 import erp.stock.api.production.OrderNumbers
+import erp.stock.domain.Balance
 import erp.stock.domain.Holding
 import erp.stock.domain.MaterialLedger
+import erp.stock.domain.MovementKind
 import erp.stock.domain.Posting
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
@@ -68,7 +68,7 @@ class AccountUnits(private val catalog: StockCatalog, private val windows: Mater
         catalog.units(group, materials) + windows.units(plant, materials)
 }
 
-/** Abertura, entradas e estornos de matéria-prima, com o extrato devolvido após cada lançamento. */
+/** Abertura, entradas e estornos de matéria-prima, e o extrato do material, que só a tela do Estoque lê ([balance]). */
 @Service
 class MaterialLedgerService(
     private val catalog: StockCatalog,
@@ -94,34 +94,38 @@ class MaterialLedgerService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun open(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
+    fun open(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) {
         post(group, plant, material, Posting.Incoming(request, MovementKind.OPENING, Quantity.of(quantity), unit), actor)
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) =
+    override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) {
         post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, quantity, unit), actor)
+    }
 
     /** O estorno da entrada de uma compra: Compras registra o estorno da compra no histórico, numa linha só. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
+    override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): String =
         post(group, plant, material, Posting.Reversal(request, source, audited = false), actor)
 
     /** O estorno pedido no Estoque, que vai ao histórico de acessos com o material e a quantidade. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun reverseEntry(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
+    fun reverseEntry(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID) {
         post(group, plant, material, Posting.Reversal(request, source), actor)
+    }
 
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
 
     /**
      * O bloqueio da conta serializa os lançamentos do material. A chave da requisição tem escopo de fábrica e a comparação
      * da repetição acontece sob o mesmo bloqueio. Outra transação pode ter aberto a conta com outro cadastro: vale o gravado.
+     * Devolve o código da unidade da conta.
      */
-    private fun post(group: GroupId, plant: PlantId, material: UUID, posting: Posting, actor: Actor): Balance {
+    private fun post(group: GroupId, plant: PlantId, material: UUID, posting: Posting, actor: Actor): String {
         val active = catalog.lockForReceipt(group, material)
         val account = opened(plant, material, active)
         requireFreeKey(accounts.requestUsedByOtherMaterial(plant, posting.request, material))
-        val delta = ledger(plant, account, posting).post(posting, active?.unitId) ?: return statement(plant, account)
+        val delta = ledger(plant, account, posting).post(posting, active?.unitId) ?: return account.unitCode
         accounts.append(
             NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
@@ -137,7 +141,7 @@ class MaterialLedgerService(
         }
         coverage.cover(plant, listOf(material))
         events.publishEvent(MaterialPosted(plant, material))
-        return statement(plant, account)
+        return account.unitCode
     }
 
     /** O cadastro ativo trava o recebimento; sem ele, vale a conta já gravada na fábrica. */
@@ -171,7 +175,7 @@ class MaterialLedgerService(
      * Saldo somado no banco, uma página do extrato, a partir da sequência [before], e uma das reservas liberadas, depois da OS
      * [releasedAfter]; nulos, a primeira de cada uma.
      */
-    private fun statement(plant: PlantId, account: StockAccount, before: Long? = null, releasedAfter: UUID? = null): Balance {
+    private fun statement(plant: PlantId, account: StockAccount, before: Long?, releasedAfter: UUID?): Balance {
         val material = account.materialId
         val physical = Quantity.of(accounts.physical(plant, material))
         val reserved = total(accounts.reserved(plant, material))
