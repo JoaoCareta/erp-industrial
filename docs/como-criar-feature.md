@@ -71,7 +71,7 @@ O código é em inglês. A tela, as mensagens, os comentários e a documentaçã
 
 - `Machine.of(...)` recebe o que foi digitado, confere e devolve o objeto válido. É o único jeito de criar um a partir da tela.
 - A recusa usa as funções do kernel: `ensure` (400), `ensureNoConflict` (409), `notFound` (404), `forbidden` (403). A mensagem é a que a tela mostra.
-- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`. Nome de cadastro usa `Limits.NAME` (160), se ninguém pediu outro tamanho. Se pediram, crie em `Limits` uma constante com o nome do conceito e um comentário, como `SALE_CHANNEL`. Não use a de outro conceito só porque o número é igual. A coluna do banco tem o mesmo tamanho.
+- Texto digitado passa por `Text.of(texto, Limits.NAME) { "mensagem" }`. O tamanho vem de `Limits`, e o teto de valor, de `Caps`. Nome de cadastro usa `Limits.NAME` (160), se ninguém pediu outro tamanho. Se pediram, crie em `Limits` uma constante com o nome do conceito e um comentário, como `SALE_CHANNEL`. Não use a de outro conceito só porque o número é igual. A coluna do banco e o `maxLength` do contrato têm o mesmo tamanho, e a tabela do `TextLimitsTest` ganha a coluna e o campo.
 - Fábrica é `PlantId` e grupo é `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Reais são `Money`, com duas casas; dinheiro digitado passa por `moneyText` ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Quantidade decimal é `Quantity`. Valor de lista fechada é um enum com chave (`Keyed`).
 - **Cadastro que se edita tem `revision`** ([ADR 0043](adr/0043-edicao-pela-revisao-da-tela.md)). Copie `Machine.over(before, read)`. Ela faz três coisas, nesta ordem: devolve nulo se nada mudou (é uma repetição), recusa com `requireUnchanged` se a revisão lida pela tela não é a gravada, e avança a revisão.
 
@@ -249,6 +249,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 |---|---|---|
 | `git diff` do `schema.d.ts` (Fast) | Contrato mudado sem gerar os tipos | `npm run api:types` e commit |
 | `openApiMatchesHandlers`, `declaredResponsesAreTheOnesTheRoutesProduce` (`ContractTest`, integração) | Rota do código fora do contrato, ou o contrário; resposta que a rota não dá | Acerte o `openapi.json` |
+| `TextLimitsTest` (integração) | Coluna de texto ou texto de pedido fora da tabela do teste; limite diferente entre o domínio, a coluna e o `maxLength` | Ponha o campo na tabela com a constante do domínio. Se não é texto livre, ponha `tabela.coluna` ou `Esquema.campo` no grupo do motivo |
 | `test_the_contract_writes_null_as_nullable` (`scripts/test_code_rules.py`) | `"type": ["string", "null"]` no contrato, a forma do OpenAPI 3.1 | Escreva `"nullable": true` |
 | `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active` | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
 | `test_every_command_of_the_repository_races` (`scripts/test_inventory.py`) | Rota `POST`, `PUT`, `PATCH` ou `DELETE` sem corrida | Escreva a corrida ([passo 7](#7-testes-de-integração)) |
@@ -263,6 +264,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 | `domain/machines.ts` | Tipos tirados do contrato (`components["schemas"]`), campos do formulário e textos. Sem React |
 | `api.ts` | Os caminhos, com `urlPath`, e uma função por comando |
 | `components/ProductivityPage.tsx`, `Machines.tsx`, `MachineForm.tsx` | A página, a leitura e o formulário |
+| `components/Registered.tsx` | O cadastro da lista, com Editar pela revisão e Excluir |
 | `index.ts` | Só o que outro pacote usa: a página |
 
 **Testes:** `frontend/tests/productivity.test.tsx` (tela, com `support/renderWithPlant`), `frontend/tests/domain-productivity.test.ts` (regras) e `frontend/e2e/productivity.spec.ts` (jornada no navegador). Nenhuma regra exige jornada para tela nova. Escreva uma quando o fluxo passa por mais de uma tela ou depende do servidor de verdade; senão, o teste da tela basta.
@@ -278,7 +280,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 
 - a recusa do servidor deixa o formulário aberto, com os valores e o motivo;
 - o envio que ficou sem resposta fica guardado, e a pessoa o reenvia com o mesmo id;
-- na edição, `capture` manda a `revision` de quando ela abriu o cadastro, mesmo que a lista tenha sido relida. `Registered`, em `MachineForm.tsx`, faz isso, mas não é exportado. Copie dele `opened`, `saved`, `toggle`, o botão Editar e o `EntryForm` inteiro (`capture`, `submit`, `done`). Sem exclusão, tire o `ConfirmedAction` e as propriedades `remove`, `excluded` e `children`;
+- na edição, `capture` manda a `revision` de quando ela abriu o cadastro, mesmo que a lista tenha sido relida. `Registered`, em `packages/productivity/src/components/Registered.tsx`, faz isso com o botão Editar, a exclusão e as mensagens; `MachineForm.tsx` o usa em Máquinas e em Preventivas. Use-o, não copie. Se a sua tela é de outro pacote, leve no mesmo PR o arquivo e o `ConfirmedAction` para `packages/shared/src/ui/`; sem exclusão, torne `remove`, `excluded` e `children` opcionais nele;
 - `EntryForm` não tem caixa de marcar. Para `active`, use um campo com `options` (Ativo e Inativo) e converta o texto em `api.ts`;
 - no conflito (`isConflict`), releia a lista e deixe o formulário aberto;
 - trocar de tela com algo digitado pergunta antes. Isso vale sozinho para todo `<form>`. O formulário que só calcula leva `data-calculates`.
@@ -298,6 +300,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 | ESLint, dinheiro | Formatar ou calcular reais e percentual fora de `@erp/shared` | Use as funções de `@erp/shared` |
 | ESLint, acesso direto | `fetch`, `sessionStorage` ou `localStorage` | Use `useApi` e `EntryForm` |
 | ESLint, não nulo | `!` depois de um valor | Trate o nulo |
+| ESLint, limite de texto; `text-limits.test.ts` | `maxLength` escrito na tela; limite de `textLimits` diferente do contrato | Use `textLimits`, de `@erp/shared/domain/textLimits` |
 | ESLint, tipo da resposta (`contract/types`) | Tipo escrito à mão no que `useRead`, `usePagedRead` ou `useApi` devolvem, leitura sem o tipo, ou `as` sobre a chamada | Use `components["schemas"]`; o tipo mais estreito deriva dele |
 | `package-graph.test.ts` | Import de outro pacote fora do `index.ts`; dependência diferente no `package.json` ou no `tsconfig.json`; arquivo do `shared` usado por um pacote só | Importe de `@erp/<contexto>`, declare nos dois arquivos, ou traga o arquivo para o seu pacote |
 | Prettier (`npm run lint`) | Formatação | `npm run format` |
@@ -382,8 +385,9 @@ No PR, diga o que não rodou.
 | `noNotNullAssertion` | `!!` no Kotlin | `checkNotNull(x) { "mensagem" }`, ou `one(...)` na consulta que sempre devolve valor |
 | `lintIsNeverSilenced`, `test_sonar_is_never_silenced` (`test_code_rules.py`), `noInlineConfig` (ESLint) | `@Suppress` de lint, comentário que cala o Sonar, `eslint-disable` | Corrija o código. Se a regra está errada, mude-a por ADR |
 | `test_comments_explain_the_rule_and_not_the_finding` (`test_code_rules.py`) | Comentário de produção com código de achado, como uma letra e um número, ou "decisão 3" | Escreva a regra. ADR e OS podem ser citados |
-| Revisão | Comentário com data, com quem pediu ou com o que o código fazia antes | Diga o que a regra é hoje. A história fica no git e no ADR |
-| `docsSitOnTheirDeclaration` | KDoc separado da declaração, ou colado na declaração errada | Ponha o KDoc logo acima do que ele descreve. Função nova entra depois do par KDoc e função, nunca no meio |
+| `test_comments_leave_the_date_of_the_decision_to_the_adr` (`test_code_rules.py`) | Comentário de produção com a data de uma decisão, de um pedido ou de uma validação | Escreva a regra. A data fica no ADR |
+| Revisão | Comentário com quem pediu ou com o que o código fazia antes | Diga o que a regra é hoje. A história fica no git e no ADR |
+| `docsSitOnTheirDeclaration`; no front, `test_front_docs_sit_on_their_declaration` (`test_code_rules.py`) | KDoc separado da declaração, ou colado na declaração errada | Ponha o KDoc logo acima do que ele descreve. Função nova entra depois do par KDoc e função, nunca no meio |
 | `test_constants_have_one_home_and_reuse_the_kernel`, `test_caps_in_messages_come_from_the_kernel` (`test_code_rules.py`) | Constante repetida em dois módulos, ou que copia um teto do kernel; teto escrito à mão na mensagem | Use a do kernel (`Limits`, `Caps`), ou leve a sua para lá |
 | `test_gradle_dependency_versions_live_in_the_catalog` (`test_code_rules.py`) | Versão escrita no `build.gradle.kts` | Ponha em `gradle/libs.versions.toml` |
 | detekt | Complexidade cognitiva acima de 15, mais de 7 parâmetros, mais de 15 funções por arquivo ou classe | Separe por assunto |

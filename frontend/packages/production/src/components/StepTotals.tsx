@@ -41,7 +41,7 @@ const Total = ({ label, value }: Readonly<{ label: string; value: string }>) => 
   </div>
 );
 
-/** De onde sai o que há para fazer quando o estoque cobre parte do lote: o pedido menos o que já tem (pedido do cliente, 22/12). */
+/** De onde sai o que há para fazer quando o estoque cobre parte do lote: o pedido menos o que já tem. */
 function StockDeduction({ piece, step }: Readonly<{ piece: PieceProgress; step: StepProgress }>) {
   const stock = coveredByStock(step);
   if (!stock) return null;

@@ -1,6 +1,6 @@
 import { DECIMAL } from "../domain/decimal";
 
-/** Validadores das intenções guardadas no navegador. Só campos aceitos pelo comando voltam a ser enviados. */
+/* Validadores das intenções guardadas no navegador. Só campos aceitos pelo comando voltam a ser enviados. */
 
 export type Fields = Record<string, unknown>;
 

@@ -23,6 +23,21 @@ const SILENT_READS = [
   `ConditionalExpression[test.operator='!=='][test.right.value='error']${NO_ROWS}`,
   "LogicalExpression[right.type='ArrayExpression'][right.elements.length=0] BinaryExpression[operator='!=='][right.value='error']",
 ].map((selector) => ({ selector, message: SILENT_READ }));
+// Limite de texto escrito na tela, em número ou numa constante dela: ele repetiria o do servidor, e ninguém o compararia
+// com o contrato. Quem só repassa o limite recebido (`maxLength={maxLength}`) está certo.
+const TYPED_LIMIT = "=/^[A-Z][A-Z0-9_]*$/]";
+const TEXT_LIMITS = [
+  "Property[key.name='maxLength'] > Literal.value",
+  `Property[key.name='maxLength'][value.name${TYPED_LIMIT}`,
+  "JSXAttribute[name.name='maxLength'] Literal",
+  `JSXAttribute[name.name='maxLength'] Identifier[name${TYPED_LIMIT}`,
+  "JSXOpeningElement[name.name='TextInput'] > JSXAttribute[name.name='max'] Literal",
+  `JSXOpeningElement[name.name='TextInput'] > JSXAttribute[name.name='max'] Identifier[name${TYPED_LIMIT}`,
+  `JSXAttribute[name.name='pattern'] TemplateLiteral > Identifier[name${TYPED_LIMIT}`,
+  `CallExpression[callee.name='isText'][arguments.1.name${TYPED_LIMIT}`,
+  `BinaryExpression[left.property.name='length'][left.object.callee.property.name='trim'][right.name${TYPED_LIMIT}`,
+  "VariableDeclarator[id.name=/(NAME|NOTE|REASON|SEARCH|TEXT|INFO|CODE)_MAX$/]",
+].map((selector) => ({ selector, message: "O limite do texto vem de textLimits, de @erp/shared." }));
 // Conta entre dois valores; um texto de um lado faz da expressão uma concatenação.
 const ARITHMETIC = "BinaryExpression[operator=/^[-+*/%]$/][left.type!='Literal'][right.type!='Literal']";
 
@@ -147,6 +162,7 @@ export default defineConfig(
           message: "Percentual se formata com @erp/shared.",
         },
         ...SILENT_READS,
+        ...TEXT_LIMITS,
       ],
     },
   },

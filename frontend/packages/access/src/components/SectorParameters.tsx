@@ -1,14 +1,14 @@
 import React, { useId, useState } from "react";
 import { parameterKinds, type ParameterKind, type SectorParameter } from "@erp/shared/domain/parameters";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { stageName } from "@erp/shared/navigation/routes";
 import { itemAt } from "@erp/shared/domain/itemAt";
 import type { DirectorySector } from "../domain/administration";
 import { nameProblem } from "./EditorParts";
 import type { Administration } from "./useAdministration";
 
-/** Os limites do servidor: até 20 parâmetros por setor, nomes de até 80 caracteres. */
+/** O limite do servidor de parâmetros por setor. */
 const PARAMETERS_MAX = 20;
-const NAME_MAX = 80;
 const REPEATED = "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.";
 
 type Row = SectorParameter & { key: number };
@@ -29,7 +29,7 @@ function rowProblems(rows: Row[], tried: boolean) {
   const repeated = (key: string) => tried && keys.indexOf(key) !== keys.lastIndexOf(key);
   return rows.map(
     (row, index) =>
-      nameProblem(row.name, `do parâmetro ${index + 1}`, tried, NAME_MAX) ||
+      nameProblem(row.name, `do parâmetro ${index + 1}`, tried, textLimits.stepName) ||
       (repeated(itemAt(keys, index)) ? REPEATED : ""),
   );
 }

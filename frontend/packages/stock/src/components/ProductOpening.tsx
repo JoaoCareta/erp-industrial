@@ -1,4 +1,5 @@
 import React from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { kits, KITS_MAX } from "@erp/shared/format/quantity";
 import { useAllowed, useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
@@ -48,7 +49,7 @@ export function ProductOpening({ product, changed }: Readonly<{ product: StockPr
             label="Corrigir inventário"
             fields={[
               { name: "quantity", label: "Saldo inicial correto (unidades)", kind: "integer", min: "0", max },
-              { name: "reason", label: "Motivo da correção", maxLength: 500 },
+              { name: "reason", label: "Motivo da correção", maxLength: textLimits.note },
             ]}
             check={coversSales(committed(product))}
             confirmation="Inventário inicial corrigido."

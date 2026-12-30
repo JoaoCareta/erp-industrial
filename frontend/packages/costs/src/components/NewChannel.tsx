@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ApiError, Status } from "@erp/shared/api/http";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { channelNameKey, type Channel } from "../domain/pricing";
 
 type Props = {
@@ -11,10 +12,9 @@ type Props = {
 };
 
 /** O limite do nome, que o servidor também confere depois de limpar o texto (`SalesChannel`). */
-const CHANNEL_NAME_MAX = 70;
 const NAME_MISSING = "Informe o nome do canal.";
 const NAME_TAKEN = "Já existe um canal com esse nome.";
-const NAME_LONG = "Informe um nome de até " + CHANNEL_NAME_MAX + " caracteres.";
+const NAME_LONG = "Informe um nome de até " + textLimits.channelName + " caracteres.";
 
 /**
  * O identificador nasce com o formulário: um reenvio após resposta perdida grava o mesmo canal. O campo não tem `required` nem
@@ -25,7 +25,7 @@ export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>)
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
-  const long = name.trim().length > CHANNEL_NAME_MAX;
+  const long = name.trim().length > textLimits.channelName;
   const message = error || (long ? NAME_LONG : "");
   function refuse(text: string) {
     setError(text);
