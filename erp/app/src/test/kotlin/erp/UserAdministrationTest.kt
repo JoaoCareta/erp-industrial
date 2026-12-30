@@ -470,6 +470,31 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         assertEquals(2, events.stream(AdministrationChanged::class.java).count())
     }
 
+    /** Duas pessoas com o mesmo setor aberto: a segunda a salvar é avisada; repetir o que já está gravado não é conflito. */
+    @Test fun theSecondEditOfTheSameSectorRevisionIsRefused() {
+        fun edit(change: String) = mvc.put("$path/sectors/solda") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = "{$change}"
+        }
+        mvc.post("$path/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Solda"}"""
+        }.andExpect { jsonPath("$.revision") { value(1) } }
+        repeat(2) { edit(""""productionStep":false,"revision":1""").andExpect { jsonPath("$.revision") { value(2) } } }
+        for (stale in listOf(""","revision":1""", "")) {
+            edit(""""parameters":[{"kind":"info","name":"Cor"}]$stale""").andExpect {
+                status { isConflict() }
+                jsonPath("$.error") { value("Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.") }
+            }
+        }
+        mvc.get(path) { with(principal(admin)) }.andExpect {
+            jsonPath("$.sectors[?(@.id == 'solda')].revision") { value(2) }
+            jsonPath("$.sectors[?(@.id == 'solda')].parameters[*]") { isEmpty() }
+        }
+    }
+
     /** Terceiro dia, Q2-07: quem só consulta a Engenharia (sem "Nomes dos responsáveis") lê os setores do roteiro. */
     @Test fun aProfileWithOnlyEngineeringOpenReadsTheRouteSteps() {
         fun person(vararg keys: String): String {

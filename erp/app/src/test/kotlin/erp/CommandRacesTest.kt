@@ -186,7 +186,8 @@ class CommandRacesTest @Autowired constructor(
         val id = catalog.save(GroupId(group), Kind.PART, ItemInput(code, "Roda"), null).id
         val path = "$unitPath/catalog/part/$id"
         val names = listOf("Roda pintada", "Roda lixada")
-        assertEquals(listOf(200, 200), race(*names.map { putting(path, mapOf("code" to code, "name" to it)) }.toTypedArray()))
+        val edits = names.map { putting(path, mapOf("code" to code, "name" to it, "revision" to 1)) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertTrue(db.one("select name from item where id=?", String::class.java, id) in names)
         assertEquals(listOf(204, 404), twice(deleting(path)))
         assertEquals(0, count("select count(*) from item where id=?", id))
@@ -450,7 +451,13 @@ class CommandRacesTest @Autowired constructor(
         val category = item(Kind.CATEGORY, "Madeira")
         repeat(5) {
             val board = item(Kind.MATERIAL, "Placa de MDF", category, unit)
-            val swapped = mapOf("code" to board.toString(), "name" to "Placa de MDF", "categoryId" to category, "unitId" to kilo)
+            val swapped = mapOf(
+                "code" to board.toString(),
+                "name" to "Placa de MDF",
+                "categoryId" to category,
+                "unitId" to kilo,
+                "revision" to 1,
+            )
             val outcome = race(
                 putting("$unitPath/purchases/prices/$board", mapOf("unitId" to unit, "unitPrice" to "7.90")),
                 putting("$unitPath/catalog/material/$board", swapped),
@@ -1177,7 +1184,10 @@ class CommandRacesTest @Autowired constructor(
         val created = listOf("Acabamento", "acabamento").map { posting("$administration/sectors", mapOf("name" to it)) }
         assertEquals(listOf(200, 409), race(*created.toTypedArray()))
         val sector = "$administration/sectors/acabamento"
-        assertEquals(listOf(200, 200), twice(putting(sector, mapOf("productionStep" to false))))
+        assertEquals(listOf(200, 200), twice(putting(sector, mapOf("productionStep" to false, "revision" to 1))))
+        val fields = listOf(mapOf("kind" to "info", "name" to "Cor"))
+        val edits = listOf(mapOf("productionStep" to true), mapOf("parameters" to fields)).map { putting(sector, it + ("revision" to 2)) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertEquals(listOf(204, 404), twice(deleting(sector)))
         assertEquals(0, count("select count(*) from sector where plant_id=?", plant))
     }

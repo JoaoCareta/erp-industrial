@@ -1573,6 +1573,33 @@ test("excluir o setor e mudar a marca de etapa da produção só gravam depois d
   );
 });
 
+test("o setor alterado por outra pessoa avisa, mantém os parâmetros digitados e leva a revisão da tela", async () => {
+  const conflict = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.";
+  const sectors = [{ id: "s1", name: "Pintura", productionStep: true, parameters: [], revision: 3 }];
+  const api = server((_, method) => {
+    if (method === "PUT") throw new ApiError(409, conflict);
+    return { ...directory, sectors };
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("tab", { name: "Equipes e setores" }));
+  fireEvent.click(screen.getByRole("button", { name: "Parâmetros de Pintura" }));
+  const form = screen.getByRole("form", { name: "Parâmetros de Pintura" });
+  fireEvent.click(within(form).getByRole("button", { name: "Incluir parâmetro" }));
+  fireEvent.change(within(form).getByLabelText("Nome do parâmetro 1"), { target: { value: "Cor" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Salvar parâmetros" }));
+  expect(await screen.findByText(conflict)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Recarregar cadastros" })).toBeDefined();
+  expect((within(form).getByLabelText("Nome do parâmetro 1") as HTMLInputElement).value).toBe("Cor");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Pintura é etapa da produção" }));
+  inDialog(/^Tirar das etapas$/);
+  await waitFor(() =>
+    expect(api.mock.calls.filter(([, m]) => m === "PUT").map(([, , body]) => body)).toEqual([
+      { parameters: [{ kind: "info", name: "Cor" }], revision: 3 },
+      { productionStep: false, revision: 3 },
+    ]),
+  );
+});
+
 test("o setor cadastra os parâmetros do cartão da etapa", async () => {
   const sectors = [
     { id: "s1", name: "Pintura", productionStep: true, parameters: [{ kind: "info", name: "Cor" }] },

@@ -89,6 +89,44 @@ test("mostra o erro do servidor no painel e mantém o que foi digitado", async (
   expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Quilo");
 });
 
+test("o cadastro que mudou enquanto se editava mantém o digitado e vai com a revisão da tela em que a edição começou", async () => {
+  const conflict = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.";
+  const value = { code: "PIN", name: "Pinus", active: true, dimension: "", unitId: "un", categoryId: "cat" };
+  let revision = 3;
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "POST") return { id: "kg", kind: "unit", value: body };
+    if (method === "PUT") throw new Error(conflict);
+    if (path === "catalog/unit") return [unit];
+    if (path === "catalog/category") return [category];
+    return path === "catalog/material" ? [{ id: "pinus", kind: "material", value, revision }] : [];
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  type("Tipo", "material");
+  fireEvent.click(screen.getByRole("button", { name: "PIN · Pinus" }));
+  type("Descrição", "Pinus claro");
+  // A unidade cadastrada no meio relê o catálogo, que já traz a alteração de outra pessoa.
+  revision = 4;
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova unidade" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Nova unidade de referência" }));
+  fireEvent.change(dialog.getByLabelText("Código"), { target: { value: "KG" } });
+  fireEvent.change(dialog.getByLabelText("Descrição"), { target: { value: "Quilograma" } });
+  await act(async () => {
+    fireEvent.click(dialog.getByRole("button", { name: "Salvar e usar" }));
+  });
+  expect(api.mock.calls.filter(([path]) => path === "catalog/material")).toHaveLength(2);
+  await submit("Salvar alterações");
+  expect(screen.getByRole("alert").textContent).toBe(conflict);
+  expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Pinus claro");
+  const [path, , body] = api.mock.calls.find(([, method]) => method === "PUT") ?? [];
+  expect([path, body]).toEqual([
+    "catalog/material/pinus",
+    expect.objectContaining({ name: "Pinus claro", unitId: "kg", revision: 3 }),
+  ]);
+  await settled();
+});
+
 test("a recusa acompanha o valor do campo: trocar o código tira a mensagem antiga, e só uma mensagem fica", async () => {
   const api = catalogApi(() => {
     throw new Error("Código já cadastrado.");

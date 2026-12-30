@@ -301,6 +301,42 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
         assertEquals(listOf(204, 409), mvc.race(admin, change(), change()))
     }
 
+    /** Duas pessoas com o mesmo cadastro aberto: a segunda a salvar é avisada; repetir o que já está gravado não é conflito. */
+    @Test fun theSecondEditOfTheSameRevisionIsRefused() {
+        fun refused(path: String, body: Map<String, Any>) {
+            for (stale in listOf(body + ("revision" to 1), body)) {
+                assertEquals(
+                    "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.",
+                    ask(HttpMethod.PUT, path, stale, status = 409)["error"].stringValue(),
+                )
+            }
+        }
+        val renamed = mapOf("name" to "Laser grande", "sectorId" to "corte")
+        repeat(2) { ask(HttpMethod.PUT, "/machines/$laser", renamed + ("revision" to 1)) }
+        refused("/machines/$laser", renamed + ("name" to "Laser velho"))
+        val cleaning = mapOf("service" to "Limpeza das lentes", "everyDays" to 15, "lastDone" to today)
+        repeat(2) { ask(HttpMethod.PUT, "/machines/$laser/preventives/$lenses", cleaning + ("revision" to 1)) }
+        refused("/machines/$laser/preventives/$lenses", cleaning + ("everyDays" to 30))
+        val saved = board().machine(laser)
+        val kept = saved["preventives"].values().single()
+        assertEquals("Laser grande" to 2, saved["name"].stringValue() to saved["revision"].intValue())
+        assertEquals(15 to 2, kept["everyDays"].intValue() to kept["revision"].intValue())
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/productivity/machines/{id}",
+        "PUT /api/units/{plant}/productivity/machines/{id}/preventives/{preventive}",
+    )
+    fun rivalEditsOfTheSameRevisionHaveOneWinner() {
+        val names = listOf("Laser grande", "Laser velho").map { mapOf("name" to it, "sectorId" to "corte", "revision" to 1) }
+        assertEquals(listOf(204, 409), mvc.race(admin, *names.map { putting("/machines/$laser", it) }.toTypedArray()))
+        val cleaning = mapOf("service" to "Limpeza das lentes", "lastDone" to today, "revision" to 1)
+        val rivals = listOf(15, 30).map { putting("/machines/$laser/preventives/$lenses", cleaning + ("everyDays" to it)) }
+        assertEquals(listOf(204, 409), mvc.race(admin, *rivals.toTypedArray()))
+    }
+
     @Test
     @Tag("concurrency")
     @Races(

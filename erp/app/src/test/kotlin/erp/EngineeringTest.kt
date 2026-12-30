@@ -240,6 +240,28 @@ class EngineeringTest @Autowired constructor(
         assertEquals(List(6) { GroupId("mundo-eduk") }, events.stream(CatalogChanged::class.java).map { it.group }.toList())
     }
 
+    /** Duas pessoas com o mesmo cadastro aberto: a segunda a salvar é avisada e nada do que a primeira gravou se perde. */
+    @Test fun theSecondEditOfTheSameItemRevisionIsRefused() {
+        val id = item(Kind.PRODUCT).id
+        fun edit(name: String, revision: Int?) = mvc.put("/api/units/eduk/catalog/product/$id") {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf("code" to "PA", "name" to name, "revision" to revision))
+        }
+        edit("Quadro azul", 1).andExpect { status { isOk() } }
+        for (stale in listOf(1, null)) {
+            edit("Quadro verde", stale).andExpect {
+                status { isConflict() }
+                jsonPath("$.error") { value("Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.") }
+            }
+        }
+        mvc.get("/api/units/eduk/catalog/product") { with(actor) }.andExpect {
+            jsonPath("$[?(@.id=='$id')].value.name") { value("Quadro azul") }
+            jsonPath("$[?(@.id=='$id')].revision") { value(2) }
+        }
+        edit("Quadro verde", 2).andExpect { status { isOk() } }
+    }
+
     /** Só o administrador do grupo exclui, e só o que nada usa: ficha, estoque ou outro cadastro barram com 409. */
     @Test fun administratorRemovesOnlyUnusedItems() {
         val remove = { path: String, who: RequestPostProcessor ->
