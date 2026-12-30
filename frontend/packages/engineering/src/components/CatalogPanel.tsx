@@ -25,7 +25,7 @@ import { useMaterialPrice } from "./MaterialPriceField";
 import { CatalogList } from "./CatalogList";
 import { PanelActions } from "./PanelActions";
 import { SaveFeedback, useSaveFeedback } from "./saveFeedback";
-import { CodeInput, TextInput } from "./TextInput";
+import { CodeInput, NameInput } from "./TextInput";
 
 /** O cadastro aceito, já com o preço: o tipo escolhido, se é novo e o texto da confirmação. */
 export type Saved = { item: Item; kind: FormKind; created: boolean; text: string };
@@ -131,7 +131,7 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
         {canEdit && (
           <>
             <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
-            <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
+            <NameInput value={value.name} set={(name) => setValue({ ...value, name })} />
             {kind === "unit" && (
               <DimensionSelect value={value.dimension} set={(dimension) => setValue({ ...value, dimension })} />
             )}

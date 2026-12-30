@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { todayIn } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
@@ -33,7 +34,7 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
       label="Registrar compra"
       fields={[
         { name: "material", label: "Matéria-prima", options },
-        { name: "supplier", label: "Fornecedor", maxLength: 160 },
+        { name: "supplier", label: "Fornecedor", maxLength: textLimits.name },
         // A data começa em hoje, no calendário da fábrica.
         { name: "date", label: "Data da compra", kind: "date", defaultValue: todayIn(timeZone) },
         { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.01" },

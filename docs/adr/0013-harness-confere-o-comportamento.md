@@ -46,6 +46,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 9 | Nenhum teste some, é pulado ou falha, e o que passa está no inventário. O que só roda com uma variável de ambiente está em `ON_DEMAND`, pelo nome | `scripts/inventory.py --check` |
 | 10 | Toda resposta que os testes de integração recebem é a do `openapi.json`: status documentado, campos obrigatórios, tipo, enum e nulo do esquema, e nenhum campo a mais. Palavra de esquema que o harness não conhece reprova | `ResponseContract`, em toda a integração; os casos errados estão no `ResponseContractTest` |
 | 10 | O limite de cada texto digitado é o mesmo no domínio, na coluna do banco e no `maxLength` do contrato. Coluna ou texto de pedido fora da tabela do teste reprova; o que não é texto livre está nela com o motivo, e a largura diferente, com o número | `TextLimitsTest` |
+| 10 | A tela não escreve limite de texto: ele vem de `textLimits`, comparado com o `maxLength` do contrato | ESLint `no-restricted-syntax` e `frontend/tests/text-limits.test.ts` |
 | 10 | O tipo do que a API devolve ao front sai de `components["schemas"]`, gerado do contrato | `contract/types` (`frontend/contract-types.mjs`), que também reprova a leitura sem o tipo e a conversão `as` sobre a chamada |
 
 O que nenhuma regra alcança (nome ruim, regra óbvia sem teste unitário) fica com a revisão por IA no CI, que comenta o PR e não reprova, e com a revisão humana da diferença nos retratos.

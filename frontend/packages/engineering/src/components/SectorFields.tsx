@@ -1,6 +1,7 @@
 import React, { useContext } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import type { SectorParameter } from "@erp/shared/domain/parameters";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
 import { ItemSearch } from "./ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
@@ -8,7 +9,7 @@ import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Kind } from "../domain/catalog";
 import { perOne } from "../domain/cycle";
 import { fieldValue, withField, type FieldValue } from "../domain/sectorFields";
-import { cleanText, INFO_MAX, type RouteSector, type RouteStep } from "../domain/sheet";
+import { cleanText, type RouteSector, type RouteStep } from "../domain/sheet";
 import { PartInputs, StepUnit } from "./StepUnit";
 import { TimeField } from "./TimeField";
 
@@ -29,7 +30,7 @@ function SimpleField({ step, field, set }: Readonly<FieldProps>) {
       <label>
         {field.name}{" "}
         <input
-          maxLength={INFO_MAX}
+          maxLength={textLimits.stepText}
           value={saved?.text ?? ""}
           onChange={(e) => set(e.target.value ? { text: e.target.value } : undefined)}
           onBlur={(e) => set(cleanText(e.target.value) ? { text: cleanText(e.target.value) } : undefined)}

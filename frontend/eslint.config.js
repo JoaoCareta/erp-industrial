@@ -23,6 +23,14 @@ const SILENT_READS = [
   `ConditionalExpression[test.operator='!=='][test.right.value='error']${NO_ROWS}`,
   "LogicalExpression[right.type='ArrayExpression'][right.elements.length=0] BinaryExpression[operator='!=='][right.value='error']",
 ].map((selector) => ({ selector, message: SILENT_READ }));
+// Limite de texto escrito na tela: ele repetiria o do servidor, e ninguém o compararia com o contrato.
+const TEXT_LIMITS = [
+  "Property[key.name='maxLength'][value.object.name!='textLimits']",
+  "JSXAttribute[name.name='maxLength'][value.expression.object.name!='textLimits']",
+  "JSXOpeningElement[name.name='TextInput'] > JSXAttribute[name.name='max'][value.expression.object.name!='textLimits']",
+  "CallExpression[callee.name='isText'][arguments.1.object.name!='textLimits']",
+  "VariableDeclarator[id.name=/(NAME|NOTE|REASON|SEARCH|TEXT|INFO|CODE|UNIT)_MAX$/]",
+].map((selector) => ({ selector, message: "O limite do texto vem de textLimits, de @erp/shared." }));
 // Conta entre dois valores; um texto de um lado faz da expressão uma concatenação.
 const ARITHMETIC = "BinaryExpression[operator=/^[-+*/%]$/][left.type!='Literal'][right.type!='Literal']";
 
@@ -147,6 +155,7 @@ export default defineConfig(
           message: "Percentual se formata com @erp/shared.",
         },
         ...SILENT_READS,
+        ...TEXT_LIMITS,
       ],
     },
   },
