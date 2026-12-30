@@ -15,6 +15,7 @@ import erp.outsourcing.domain.LotState
 import erp.outsourcing.domain.PeriodOf
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
+import erp.outsourcing.domain.stepTarget
 import erp.production.api.PartnerStep
 import erp.shared.adapters.persistence.authors
 import erp.shared.adapters.persistence.one
@@ -173,22 +174,21 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     /**
      * As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros e o serviço reconhecido (preço
-     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa. Os lotes da remessa por kit vêm
-     * juntos, na peça -1 e etapa 0: os kits mandados levam as prontas da OS. O lote antigo por peça fica de fora.
+     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS e etapa ([stepTarget]). Os lotes do kit
+     * inteiro vêm juntos: os kits mandados levam as prontas da OS. O lote antigo por peça fica de fora.
      */
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
-                """select order_id,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,sum(service) service
-                from (select s.order_id,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,$DELIVERED returned,$LOST lost,
-                    s.unit_price*$DELIVERED service
+                """select order_id,contract_unit,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,
+                sum(service) service from (select s.order_id,s.contract_unit,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,
+                    $DELIVERED returned,$LOST lost,s.unit_price*$DELIVERED service
                     from external_shipment s where s.plant_id=? and (s.step_index is not null or s.contract_unit='kit')
                     and s.order_id in (${chunk.joinToString(",") { "?" }})) b
-                group by order_id,piece_index,step_index""",
+                group by order_id,contract_unit,piece_index,step_index""",
                 { row, _ ->
                     row.getObject("order_id", UUID::class.java) to PartnerStep(
-                        row.getInt("piece_index"),
-                        row.getInt("step_index"),
+                        checkNotNull(row.step()) { "Lote por peça sem etapa entre as etapas de terceiros" },
                         row.getLong("sent"),
                         row.getLong("returned"),
                         row.getLong("lost"),
@@ -289,6 +289,9 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         )
     }
 }
+
+private fun ResultSet.step() =
+    stepTarget(stored<ContractUnit>(getString("contract_unit")), getInt("piece_index"), getObject("step_index", Int::class.javaObjectType))
 
 private fun head(row: ResultSet): ExternalLot {
     val material = row.getObject("material_id", UUID::class.java)

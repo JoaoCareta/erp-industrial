@@ -99,8 +99,9 @@ class SalesController(private val sales: SalesService, private val authorizer: A
     @RequiresAction(Permission.SALES_OPEN)
     fun products(access: PlantAccess): List<ProductBalance> = sales.products(access.group, access.plant)
 
+    /** Só administrador lança o inventário inicial (ADR 0054). */
     @PutMapping("/products/{product}/opening/{id}")
-    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE)
+    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
     fun open(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody input: OpeningInput): KitBalance =
         sales.open(access.group, access.plant, product, id, input.quantity.kits(0), access.actor)
 

@@ -77,8 +77,8 @@ interface ExternalLotRepository {
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
     /**
-     * As etapas feitas por terceiros em cada uma das [orders]: mandadas, devolvidas e perdidas por peça e etapa, e as
-     * remessas por kit na peça -1.
+     * O que terceiros fazem em cada uma das [orders]: mandadas, devolvidas e perdidas por etapa, da peça ou do produto, e as
+     * remessas do kit inteiro.
      */
     fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
 
@@ -237,7 +237,7 @@ class OutsourcingService(
      * feita pelo terceiro, contadas pela Produção já sem as que estão com eles nela.
      */
     private fun capacity(plant: PlantId, order: OrderView, dispatch: Dispatch): Long {
-        val waiting = orders.waitingAt(plant, order.id, dispatch.pieceIndex, dispatch.stepIndex)
+        val waiting = orders.waitingAt(plant, order.id, dispatch.target())
         if (dispatch.stepIndex != null) return waiting
         return minOf(waiting, kitsRoom(receipts.balance(plant, order).remaining.toLong(), lots.pendingKits(plant, order.id)))
     }
@@ -277,7 +277,7 @@ class OutsourcingService(
     fun supplement(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(supplement)) return Shipment.of(lot, order)
-        lot.requireAccepts(supplement, order) { orders.waitingAt(plant, order.id, lot.pieceIndex, it) }
+        lot.requireAccepts(supplement, order) { orders.waitingAt(plant, order.id, it) }
         receipts.revising(plant, lot.orderId) { lots.insert(plant, shipment, supplement, actor) }
         events.publishEvent(LotSupplemented(plant, shipment, supplement.quantity))
         return Shipment.of(lots.lots(plant, shipment).single(), order)

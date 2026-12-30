@@ -57,6 +57,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0051](0051-total-dos-lotes-de-terceiros-ja-liberados.md) | O lote de terceiros liberado entra uma vez num total da fábrica, a última trava do comando; o resumo e o Painel só leem um a um os outros |
 | [0052](0052-sobra-de-cada-entrada-do-intermediario-gravada.md) | O que as baixas usaram de cada entrada do intermediário fica gravado nela, pelo próprio banco; a baixa lê só as entradas que ainda têm sobra |
 | [0053](0053-movimentos-do-periodo-pela-data.md) | Cada ramo dos movimentos do período tem índice pela fábrica e pela data, e o estorno parte do próprio lançamento; o Painel de um dia não lê a história |
+| [0054](0054-contar-o-estoque-e-do-administrador.md) | Só o administrador lança e estorna o inventário inicial, nos três saldos, e o ajuste para mais de peças; as outras entradas e saídas continuam como estavam |
 
 ## Formato
 

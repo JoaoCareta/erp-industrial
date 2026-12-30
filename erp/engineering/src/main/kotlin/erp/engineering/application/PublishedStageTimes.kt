@@ -6,6 +6,7 @@ import erp.productivity.api.StageKey
 import erp.productivity.api.StageTimes
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.StepTarget
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
 
@@ -20,10 +21,8 @@ class PublishedStageTimes(private val products: SheetRepository, private val int
         return (kits + items).flatten().toMap()
     }
 
-    private fun keyed(stored: StoredPublication<*>, minutes: List<List<BigDecimal>>): List<Pair<StageKey, Quantity>> {
+    private fun keyed(stored: StoredPublication<*>, minutes: Map<StepTarget, BigDecimal>): List<Pair<StageKey, Quantity>> {
         val sheet = OrderSheet(stored.product, stored.version)
-        return minutes.flatMapIndexed { piece, steps ->
-            steps.mapIndexed { step, time -> StageKey(sheet, piece, step) to Quantity.of(time) }
-        }
+        return minutes.map { (target, time) -> StageKey(sheet, target) to Quantity.of(time) }
     }
 }

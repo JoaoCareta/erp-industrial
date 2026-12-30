@@ -39,6 +39,7 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.UnitCost
 import erp.stock.api.KitBalance
 import erp.stock.api.Separation
@@ -245,8 +246,8 @@ class ProductionRulesTest {
     @Test fun theRecognizedServiceOfThePartnersEntersTheClosureCost() {
         val painted = StageReport(id(), 0, 0, 14, emptyList(), null, now)
         val rows = mapOf(painted.requestId to listOf(ReportMaterial(id(), q("1"), q("1"), UnitCost.of("672.4849".toBigDecimal()))))
-        val painting = PartnerStep(0, 1, 4, 3, 1, Money.of("7.50".toBigDecimal()))
-        val sanding = PartnerStep(0, 2, 1, 1, 0, Money.of(BigDecimal(2)))
+        val painting = PartnerStep(StepTarget.Piece(0, 1), 4, 3, 1, Money.of("7.50".toBigDecimal()))
+        val sanding = PartnerStep(StepTarget.Piece(0, 2), 1, 1, 0, Money.of(BigDecimal(2)))
         val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
             .inWork(partner = listOf(painting, sanding))
         assertEquals("9.50", ClosureCost.service(order).toString())

@@ -328,7 +328,7 @@ test("a entrada que veio de compra diz a compra e abre Compras no lugar do Estor
   });
   const { navigate } = renderWithPlant(<StockPage materialId={material.id} />, {
     api,
-    actions: ["stock.write", "purchases.read"],
+    actions: ["stock.write", "purchases.read", "admin.open"],
   });
   // Dia na fábrica, A1-23: a data da compra (09/12), não a hora do lançamento (11/12).
   const row = checkNotNull(
@@ -749,7 +749,10 @@ test("erro de consulta permite nova tentativa e trata lista vazia ou material in
   await settled();
 });
 
-function portal(handler: (path: string, init: RequestInit) => unknown, actions = ["stock.read", "stock.write"]) {
+function portal(
+  handler: (path: string, init: RequestInit) => unknown,
+  actions = ["stock.read", "stock.write", "admin.open"],
+) {
   const units = [
     { id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [{ id: "corte", name: "Corte" }], actions },
   ];
@@ -795,6 +798,28 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
   expect(balances()).toEqual(["Físico 100 PL", "Reservado 0 PL", "Disponível 100 PL"]);
   expect(screen.queryByRole("button", { name: "Registrar inventário" })).toBeNull();
   expect(put).toHaveBeenCalledTimes(1);
+  await settled();
+});
+
+test("quem lança no estoque sem ser administrador começa por uma entrada e não estorna o inventário inicial", async () => {
+  const actions = ["stock.read", "stock.write"];
+  const app = portal((path) => (path === "stock/materials" ? [material] : empty), actions);
+  await openStock();
+  expect(await screen.findByText("Sem inventário inicial: só o administrador lança.")).toBeTruthy();
+  expect(screen.getByLabelText("Quantidade de entrada")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Registrar inventário" })).toBeNull();
+  app.unmount();
+  const received = { ...balance.movements[0], requestId: "received", kind: "receipt" };
+  portal(
+    (path) => (path === "stock/materials" ? [material] : { ...balance, movements: [...balance.movements, received] }),
+    actions,
+  );
+  await openStock();
+  const row = async (name: string) =>
+    within(checkNotNull((await screen.findByRole("cell", { name })).closest("tr"), "linha do extrato"));
+  expect((await row("Inventário inicial")).queryByRole("button")).toBeNull();
+  expect((await row("Entrada")).getByRole("button", { name: "Estornar" })).toBeTruthy();
+  expect(screen.queryByText(/Sem inventário inicial/)).toBeNull();
   await settled();
 });
 
@@ -1095,7 +1120,17 @@ test("administrador e responsável do estoque lançam peças; quem só consulta 
   cleanup();
   await openChale(partsApi(), ["stock.read", "stock.write"]);
   expect(screen.getByRole("button", { name: "Lançar movimento" })).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(2);
+  // ADR 0054: contar o estoque é do administrador; sobram as outras operações e o estorno da perda.
+  expect(optionsOf("Operação")).toEqual([
+    "Selecione",
+    "Reserva",
+    "Liberar reserva",
+    "Montagem",
+    "Montar peças reservadas",
+    "Perda confirmada",
+  ]);
+  expect(within(move(/Inventário inicial/)).queryByRole("button")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(1);
   cleanup();
   await openChale(partsApi(), ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
@@ -1107,9 +1142,12 @@ test("responsável do estoque sem administração lança e estorna peças", asyn
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
   const excess = move(/Excedente da OS-0019 · Corte 3 Excedente do apontamento/);
   expect(within(excess).queryByRole("button")).toBeNull();
-  await reverse(move(/Inventário inicial · Corte 10 Contagem do corte/), "Contagem dobrada");
+  expect(within(move(/Inventário inicial · Corte 10 Contagem do corte/)).queryByRole("button")).toBeNull();
+  enter("Etapa", "corte");
+  expect(optionsOf("Operação")).toEqual(["Selecione", "Perda confirmada"]);
+  await reverse(move(/Quebra no corte/), "Lançada dobrada");
   expect(sent.map((s) => s.body)).toEqual([
-    { kind: "reversal", quantity: 10, reason: "Contagem dobrada", origin: corteOpening.id, stage: "corte" },
+    { kind: "reversal", quantity: 5, reason: "Lançada dobrada", origin: chaleLoss.id, stage: null },
   ]);
 });
 
@@ -1151,7 +1189,7 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
 
 test("inventário inicial por etapa envia etapa e custo", async () => {
   const sent: Sent = [];
-  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
+  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write", "admin.open"]);
   expect(optionsOf("Etapa")).toEqual(["Selecione", "Pronta", "Corte", "Pintura"]);
   enter("Etapa", "corte");
   expect(optionsOf("Operação")).toEqual(["Selecione", "Inventário inicial", "Perda confirmada", "Ajuste para mais"]);
@@ -1200,7 +1238,7 @@ test("a perda da peça que uma OS guarda diz de onde ela saiu", async () => {
   // Outra operação tira o campo, e a escolha não volta com ele.
   enter("Operação", "loss");
   enter("De onde a peça saiu", "os-13");
-  enter("Operação", "gain");
+  enter("Operação", "assembly");
   expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
   enter("Operação", "loss");
   expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("");
@@ -1313,7 +1351,7 @@ test("sem OS guardando a peça, a perda sai das livres sem perguntar", async () 
 });
 
 test("quem não vê custos não vê a coluna Custo médio nem o campo de custo", async () => {
-  await openChale(partsApi([], partRows, { ...chaleDetail, stageNames: ["Corte"] }), ["stock.read", "stock.write"]);
+  await openChale(partsApi([], partRows, { ...chaleDetail, stageNames: ["Corte"] }), ["stock.read", "admin.open"]);
   enter("Operação", "opening");
   expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
   click("Voltar à lista");
@@ -1323,7 +1361,7 @@ test("quem não vê custos não vê a coluna Custo médio nem o campo de custo",
 
 test("custo com três casas tem a 3ª cortada enquanto se digita", async () => {
   const sent: Sent = [];
-  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
+  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write", "admin.open"]);
   enter("Operação", "opening");
   enter("Quantidade de peças", "10");
   enter("Custo unitário (R$)", "2,555");
@@ -1454,7 +1492,7 @@ test("o estorno de peças recusado diz o porquê, e a resposta perdida reenvia o
 test("o lançamento de peças que o servidor diz não se estornar fica sem Estornar", async () => {
   const given = { ...chaleEntry, id: "7a1d1f0e-0000-4000-8000-000000000005", kind: "gain", reason: "Ajuste dado" };
   const detail = { ...chaleDetail, history: { items: [chaleEntry, { ...given, reversible: false }], next: null } };
-  await openChale(partsApi([], partRows, detail), ["stock.read", "stock.write"]);
+  await openChale(partsApi([], partRows, detail), ["stock.read", "stock.write", "admin.open"]);
   expect(within(move(/Ajuste dado/)).queryByRole("button")).toBeNull();
   expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(1);
 });
@@ -1549,7 +1587,7 @@ async function openProduct(first: object, actions: Action[]) {
 }
 
 test("o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo muda na tela", async () => {
-  const sent = await openProduct({ opened: false }, ["stock.read", "stock.write"]);
+  const sent = await openProduct({ opened: false }, ["stock.read", "stock.write", "admin.open"]);
   expect(balances()).toEqual(["Físico Sem inventário inicial", "Reservado —", "Disponível —"]);
   enter("Saldo inicial (unidades)", "40");
   await act(async () => click("Registrar inventário inicial"));
@@ -1558,7 +1596,6 @@ test("o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo 
     expect(balances()).toEqual(["Físico 40 unidades", "Reservado 0 unidades", "Disponível 40 unidades"]),
   );
   expect(screen.queryByLabelText("Saldo inicial (unidades)")).toBeNull();
-  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
   await settled();
 });
 
@@ -1578,6 +1615,13 @@ test("o administrador corrige o inventário inicial do produto, com motivo e sem
   expect(sent).toEqual([
     { path: "sales/products/quadro/opening/correction", body: { quantity: 15, reason: "Contagem errada" } },
   ]);
+  await settled();
+});
+
+test("quem lança no estoque sem ser administrador vê o produto sem inventário inicial e não o lança", async () => {
+  await openProduct({ opened: false }, ["stock.read", "stock.write"]);
+  expect(balances()[0]).toBe("Físico Sem inventário inicial");
+  expect(screen.queryByRole("button", { name: "Registrar inventário inicial" })).toBeNull();
   await settled();
 });
 

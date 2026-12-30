@@ -17,44 +17,7 @@ import java.util.UUID
  * Os métodos marcados como "na transação do chamador" exigem uma transação aberta e o bloqueio da OS de origem.
  */
 
-enum class MovementKind(override val key: String) : Keyed {
-    OPENING("opening"),
-    RECEIPT("receipt"),
-    REVERSAL("reversal"),
-    CONSUMPTION("consumption"),
-    INTERNAL("internal"),
-
-    /** Devolução de uma baixa de apontamento: entra a quantidade baixada, com a origem, a OS e o apontamento da baixa. */
-    RETURN("return"),
-    ;
-
-    override fun toString() = key
-}
-
 data class StockMaterial(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String, val canReceive: Boolean)
-
-data class Movement(
-    val requestId: UUID,
-    val quantity: Quantity,
-    val occurredAt: Instant,
-    val kind: MovementKind,
-    val sourceId: UUID?,
-    val orderId: UUID?,
-    val reportId: UUID?,
-    val receiptId: UUID? = null,
-    val actorName: String? = null,
-    /** Já estornado: some a ação de estorno mesmo quando o estorno está em outra página. */
-    val reversed: Boolean = false,
-    /** Tipo e instante do movimento de origem de um estorno, para o rótulo da origem em qualquer página. */
-    val sourceKind: MovementKind? = null,
-    val sourceAt: Instant? = null,
-    /** O número da OS de [orderId] (`OrderNumbers`), para a tela dizer `OS-0001` e nunca o identificador. */
-    val orderNumber: Long? = null,
-    /** A compra que gerou a entrada ([PurchaseOrigins]); nula na entrada manual e nos outros movimentos. */
-    val purchase: PurchaseOrigin? = null,
-    /** No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página. */
-    val sourcePurchase: PurchaseOrigin? = null,
-)
 
 /** A compra de uma entrada do estoque: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */
 data class PurchaseOrigin(val id: UUID, val supplier: String, val date: LocalDate)
@@ -66,30 +29,6 @@ data class PurchaseOrigin(val id: UUID, val supplier: String, val date: LocalDat
 fun interface PurchaseOrigins {
     fun of(plant: PlantId, movements: Collection<UUID>): Map<UUID, PurchaseOrigin>
 }
-
-/** A reserva que a OS [orderId] devolveu ao livre, com o [number] da OS para a tela (`OrderNumbers`). */
-data class ReservationRelease(val orderId: UUID, val quantity: Quantity, val number: Long? = null)
-
-/** Extrato de um material na fábrica: físico, reservado para OS e disponível. */
-data class Balance(
-    val physical: Quantity,
-    val reserved: Quantity,
-    val available: Quantity,
-    val unitCode: String,
-    /** Uma página do extrato, do mais recente para o mais antigo; [next] pede a anterior. */
-    val movements: List<Movement>,
-    /** Uma página das reservas liberadas, em ordem fixa; [releasesNext] pede a seguinte. */
-    val releases: List<ReservationRelease>,
-    /** Já houve lançamento do material na fábrica, em qualquer página: o inventário inicial só entra antes do primeiro. */
-    val opened: Boolean = movements.isNotEmpty(),
-    val next: String? = null,
-    val releasesNext: String? = null,
-    /** Preço em uso da matéria-prima em Compras, só para leitura e só para quem vê `stock.data.costs` ([showsCosts]). */
-    val priceInUse: PriceInUse? = null,
-    /** O físico ao preço em uso ([priceInUse]), em reais; nulo sem preço, no custo calculado ou sem `stock.data.costs`. */
-    val stockValue: Money? = null,
-    val showsCosts: Boolean = false,
-)
 
 /**
  * De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. O produto intermediário com ficha
@@ -130,16 +69,17 @@ fun interface MaterialUnits {
     fun units(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UUID>
 }
 
-/** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
+/** Contas de matéria-prima por fábrica. O extrato é da tela do Estoque e fica no módulo dele. */
 interface MaterialStock {
     fun list(group: GroupId, plant: PlantId): List<StockMaterial>
 
     /** O [material] como a lista o mostra, lido sozinho; nulo quando nem o cadastro nem a fábrica o conhecem. */
     fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial?
 
-    fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID): Balance
+    fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID)
 
-    fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance
+    /** Estorna a entrada [source] e devolve o código da unidade da conta, para o histórico de quem estorna. */
+    fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): String
 
     /** Quais dos movimentos [among] da fábrica já foram estornados, pela chave da movimentação original. */
     fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID>

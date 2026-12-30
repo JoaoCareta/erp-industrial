@@ -91,6 +91,10 @@ class PartStageRulesTest {
         assertEquals(0 to -4, effect(ledgerOf(reserved).move(move(PartMoveKind.RELEASE, 4), PartBalance(10, 4)).first))
     }
 
+    @Test fun theOpeningAndTheGainCountTheStock() {
+        assertEquals(listOf(PartMoveKind.OPENING, PartMoveKind.GAIN), PartMoveKind.entries.filter { it.counting })
+    }
+
     @Test fun systemMovesAreNotManual() {
         val system = listOf(PartMoveKind.EXCESS, PartMoveKind.ALLOCATE, PartMoveKind.GIVE_BACK, PartMoveKind.LEFTOVER)
         assertEquals(system, PartMoveKind.entries.filterNot { it.manual })

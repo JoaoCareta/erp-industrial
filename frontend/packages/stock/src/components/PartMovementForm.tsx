@@ -1,6 +1,6 @@
 import React from "react";
 import { textLimits } from "@erp/shared/domain/textLimits";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
 import { movePart, type PartDetail, type PartMoveBody } from "../api";
 import { currentPlace, describeMove, FREE_PARTS, lossOrigins, movesAt, type Place } from "../domain/partMovements";
@@ -23,6 +23,7 @@ function originHint(left: boolean, sent: boolean): string {
  */
 export function PartMovementForm({ partId, part, done }: Readonly<Props>) {
   const api = useApi();
+  const administrator = usePermission("admin.open");
   /** A pronta perdida enquanto alguma OS a guarda: quem lança diz de onde ela saiu. */
   const asksOrigin = (values: Values) =>
     values.kind === "loss" && stageOf(values.stage) === null && (part.holders.length > 0 || left(values));
@@ -40,7 +41,7 @@ export function PartMovementForm({ partId, part, done }: Readonly<Props>) {
       : describeMove(values.kind ?? "", at(values), Number(values.quantity));
   const fields = (values: Values): EntryField[] => [
     { name: "stage", label: "Etapa", options: stageOptions(part.stageNames), defaultValue: READY },
-    { name: "kind", label: "Operação", options: movesAt(stageOf(values.stage)) },
+    { name: "kind", label: "Operação", options: movesAt(stageOf(values.stage), administrator) },
     ...(asksOrigin(values)
       ? [
           {

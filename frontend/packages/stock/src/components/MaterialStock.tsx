@@ -6,7 +6,7 @@ import { isCalculated, priceInUseText } from "@erp/shared/domain/priceInUse";
 import { money } from "@erp/shared/format/money";
 import { byName, PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useAllowed, useApi, usePermission, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -86,6 +86,7 @@ type Props = { material: StockMaterial; changed: () => void };
 export function MaterialStock({ material, changed }: Readonly<Props>) {
   const api = useApi();
   const canWrite = useAllowed("stock.write.unit", "stock.write");
+  const administrator = usePermission("admin.open");
   const timeZone = useTimeZone();
   const heading = useOpenedHeading();
   // Pilhas de cursores do extrato e das reservas liberadas: vazias na primeira página de cada um.
@@ -130,6 +131,7 @@ export function MaterialStock({ material, changed }: Readonly<Props>) {
             busy={busy}
             canReceive={material.canReceive}
             opened={balance.opened}
+            canOpen={administrator}
             unitCode={balance.unitCode}
             originLabels={originLabels}
             send={(operation) => void send(operation)}

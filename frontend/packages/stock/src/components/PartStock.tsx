@@ -3,7 +3,7 @@ import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { displayInteger } from "@erp/shared/format/quantity";
-import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useApi, usePermission, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
@@ -63,8 +63,10 @@ function PartHistory({
   reversal,
 }: Readonly<{ items: PartEntry[]; reversal?: Omit<ComponentProps<typeof ReversePart>, "entry"> }>) {
   const timeZone = useTimeZone();
+  const administrator = usePermission("admin.open");
   if (!items.length) return <p>Sem movimentos para esta peça.</p>;
-  const acts = !!reversal && items.some(canReverse);
+  const undoes = (entry: PartEntry) => canReverse(entry, administrator);
+  const acts = !!reversal && items.some(undoes);
   return (
     <DataTable
       label="Histórico da peça"
@@ -90,7 +92,7 @@ function PartHistory({
           displayInteger(entry.quantity),
           entry.reason,
           entry.actorName ?? "—",
-          ...(acts ? [canReverse(entry) ? <ReversePart key="act" entry={entry} {...reversal} /> : null] : []),
+          ...(acts ? [undoes(entry) ? <ReversePart key="act" entry={entry} {...reversal} /> : null] : []),
         ],
       }))}
     />

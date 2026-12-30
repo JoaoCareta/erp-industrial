@@ -50,6 +50,9 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     /** Os de sistema nascem só dos serviços, nunca da rota manual, e se desfazem pela OS. */
     val manual get() = this !in SYSTEM
 
+    /** Diz quantas peças há, em vez de o que aconteceu com elas: só o administrador lança e estorna (ADR 0054). */
+    val counting get() = this == OPENING || this == GAIN
+
     /** Vale fora da pronta; os demais (reserva e montagem) só na pronta. */
     val anyStage get() = this in STAGED || !manual
 

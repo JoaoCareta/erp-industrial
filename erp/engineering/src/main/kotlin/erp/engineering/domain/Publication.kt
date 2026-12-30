@@ -5,6 +5,7 @@ import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Limits
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.minutes
@@ -97,12 +98,16 @@ data class PublicationSnapshot(
     }
 
     /**
-     * Os minutos de cada etapa pelos índices da OS (ADR 0021): os de uma peça, por peça da ficha, e, no fim, os de um kit no
-     * roteiro do produto. A linha do formato antigo guarda o tempo por kit, que se divide pelas peças por kit.
+     * Os minutos de cada etapa (ADR 0021): os de uma peça, por peça da ficha, e os de um kit no roteiro do produto. A linha do
+     * formato antigo guarda o tempo por kit, que se divide pelas peças por kit.
      */
-    fun stepMinutes(): List<List<BigDecimal>> = sheet.pieces.map { piece ->
-        frozen(piece)?.sheet?.let { it.steps.timed(it.minutesPerPiece()) } ?: piece.steps.timed(piece.minutesPerPiece())
-    } + listOf(sheet.productSteps.map { it.minutes() })
+    fun stepMinutes(): Map<StepTarget, BigDecimal> {
+        val pieces = sheet.pieces.flatMapIndexed { index, piece ->
+            val times = frozen(piece)?.sheet?.let { it.steps.timed(it.minutesPerPiece()) } ?: piece.steps.timed(piece.minutesPerPiece())
+            times.mapIndexed { step, time -> StepTarget.Piece(index, step) to time }
+        }
+        return (pieces + sheet.productSteps.mapIndexed { index, step -> StepTarget.Product(index) to step.minutes() }).toMap()
+    }
 
     private fun List<RouteStep>.timed(minutes: Map<String, BigDecimal>) = map { minutes.getValue(it.name) }
 

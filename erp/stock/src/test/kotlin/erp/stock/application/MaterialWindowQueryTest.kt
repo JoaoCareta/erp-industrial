@@ -4,7 +4,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.stock.api.Balance
 import erp.stock.api.MaterialStock
 import erp.stock.api.StockAlert
 import erp.stock.api.StockMaterial
@@ -30,17 +29,10 @@ class MaterialWindowQueryTest {
 
         override fun listed(group: GroupId, plant: PlantId, material: UUID) = paper.takeIf { it.id == material }
 
-        override fun receive(
-            group: GroupId,
-            plant: PlantId,
-            material: UUID,
-            request: UUID,
-            actor: Actor,
-            quantity: Quantity,
-            unit: UUID,
-        ): Balance = error("fora do caso")
+        override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) =
+            error("fora do caso")
 
-        override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
+        override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): String =
             error("fora do caso")
 
         override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = error("fora do caso")

@@ -22,6 +22,7 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.StepTarget
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
@@ -67,7 +68,8 @@ class IntermediateProductSheetTest {
     /** ADR 0021: na OS do produto intermediário há uma peça só, com os minutos por unidade de cada etapa. */
     @Test fun eachStageHasTheMinutesOfOneUnit() {
         val steps = sheet.copy(steps = listOf(RouteStep("Pintura"), RouteStep("Secagem")))
-        assertEquals(listOf(listOf("10".toBigDecimal(), BigDecimal.ZERO)), snapshot(steps).stepMinutes())
+        val minutes = mapOf(StepTarget.Piece(0, 0) to "10".toBigDecimal(), StepTarget.Piece(0, 1) to BigDecimal.ZERO)
+        assertEquals(minutes, snapshot(steps).stepMinutes())
     }
 
     /** ADR 0016: o tempo digitado tem no máximo duas casas; a ficha antiga segue válida. */

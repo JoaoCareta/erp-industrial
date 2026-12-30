@@ -12,6 +12,7 @@ import erp.shared.web.integerAtLeast
 import erp.shared.web.optionalDecimalText
 import erp.stock.application.NumberedPartStock
 import erp.stock.application.PartStockService
+import erp.stock.application.StockCounting
 import erp.stock.domain.PartCost
 import erp.stock.domain.PartDetail
 import erp.stock.domain.PartMove
@@ -48,6 +49,7 @@ data class PartMoveInput(
 class PartStockController(
     private val parts: PartStockService,
     private val numbered: NumberedPartStock,
+    private val counting: StockCounting,
     private val authorizer: Authorizer,
 ) {
     @ScopedProjection
@@ -61,7 +63,7 @@ class PartStockController(
     fun detail(access: PlantAccess, @PathVariable partId: UUID, @RequestParam(required = false) after: String?): PartDetail =
         numbered.detail(access.group, access.plant, partId, after, costs(access)).people(people(access))
 
-    /** Lança quem tem `stock.write` ou é administrador (o administrador passa em toda ação, ADR 0017). */
+    /** Lança quem tem `stock.write` (ADR 0017); inventário inicial, ajuste para mais e o estorno deles, só o administrador (ADR 0054). */
     @ScopedProjection
     @PutMapping("/{partId}/movements/{key}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)
@@ -72,6 +74,7 @@ class PartStockController(
         val unitCost = PartCost.typed(kind, input.unitCost.optionalDecimalText(PartCost.INVALID_COST), costs)
         val reason = Reason.of(input.reason).text
         val move = PartMove(key, partId, kind, quantity, reason, input.origin, input.stage, unitCost, input.orderId)
+        counting.authorize(access, move)
         return numbered.move(access.group, access.plant, partId, move, access.actor, costs).people(people(access))
     }
 

@@ -28,11 +28,12 @@ export const movementTitles: Record<MovementKind, string> = {
 };
 
 /**
- * Só inventário inicial e entradas manuais podem ser estornados, uma única vez; a entrada que veio de compra se estorna em
- * Compras.
+ * Só inventário inicial e entradas manuais podem ser estornados, uma única vez, e o inventário só pelo administrador
+ * (ADR 0054); a entrada que veio de compra se estorna em Compras.
  */
-export function canReverse(movement: Movement): boolean {
-  return (movement.kind === "opening" || movement.kind === "receipt") && !movement.reversed && !movement.purchase;
+export function canReverse(movement: Movement, administrator: boolean): boolean {
+  const reversible = movement.kind === "receipt" || (movement.kind === "opening" && administrator);
+  return reversible && !movement.reversed && !movement.purchase;
 }
 
 /** "Compra · Ferragens Silva · 09/12/2026": a entrada que veio de compra, com a data da compra. */

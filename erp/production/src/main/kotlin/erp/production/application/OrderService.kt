@@ -19,6 +19,7 @@ import erp.production.domain.SeparatedKits
 import erp.production.domain.StageReport
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.StepTarget
 import erp.stock.api.AssemblyStock
 import erp.stock.api.InternalProductionStock
 import erp.stock.api.production.OrderNumbers
@@ -113,8 +114,8 @@ class OrderService(
     override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
-    override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int?): Long =
-        PartnerWork.waiting(progress.order(plant, id), reports.forOrder(plant, id), pieceIndex, stepIndex)
+    override fun waitingAt(plant: PlantId, id: UUID, target: StepTarget): Long =
+        PartnerWork.waiting(progress.order(plant, id), reports.forOrder(plant, id), target)
 }
 
 /** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação. */

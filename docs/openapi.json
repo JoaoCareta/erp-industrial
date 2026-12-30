@@ -1230,7 +1230,7 @@
     },
     "/api/units/{plant}/stock/materials/{materialId}/opening/{requestId}": {
       "put": {
-        "summary": "Registrar inventário inicial",
+        "summary": "Registrar inventário inicial (só administrador)",
         "parameters": [
           {
             "name": "plant",
@@ -1390,7 +1390,7 @@
     },
     "/api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}": {
       "put": {
-        "summary": "Estornar um lançamento pela origem",
+        "summary": "Estornar um lançamento pela origem (o inventário inicial, só administrador)",
         "parameters": [
           {
             "name": "plant",
@@ -1590,7 +1590,7 @@
             }
           }
         ],
-        "description": "Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
+        "description": "Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017); o inventário inicial, o ajuste para mais e o estorno deles, só o administrador (ADR 0054). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4135,7 +4135,7 @@
     },
     "/api/units/{plant}/sales/products/{product}/opening/{id}": {
       "put": {
-        "summary": "Inventário inicial",
+        "summary": "Inventário inicial (só administrador)",
         "parameters": [
           {
             "name": "plant",

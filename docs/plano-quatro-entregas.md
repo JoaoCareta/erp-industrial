@@ -1,5 +1,7 @@
 # Plano de implementação enquanto a fábrica valida a OS
 
+> **Registro.** Este plano já foi executado ou substituído, e os nomes de classe e de arquivo são os da época. O que o ERP faz hoje está no [mapa de comportamento](comportamento/), e as decisões que valem, nos [ADRs](adr/README.md); onde este texto disser outra coisa, valem eles.
+
 Proposta técnica de 26/11/2026. A revisão `2f8fd85` fornece a instalação de origem para o ensaio de atualização. A revisão `e2ea03d` reúne o portal por unidade e a Engenharia que servirão de ponto de partida para os quatro PRs. A equipe técnica responde pelos ensaios com dados sintéticos. A aprovação das regras industriais segue o [recorte de discovery](plano-fundacao-acesso-engenharia.md).
 
 | Ordem sugerida | Entrega demonstrável | Dependência para começar |

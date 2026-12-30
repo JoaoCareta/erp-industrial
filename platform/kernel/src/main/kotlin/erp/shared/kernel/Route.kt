@@ -37,6 +37,18 @@ data class SectorParameter(val kind: ParameterKind, val name: String)
 /** Etapa do roteiro. O JSON antigo guardava só o nome; ver o desserializador no `ValueJson`. */
 data class RouteStep(val name: String, val sectorId: String? = null, val parameters: List<StepParameter> = emptyList())
 
+/**
+ * O alvo de uma etapa, na ficha e na OS: a etapa [Piece.step] da peça [Piece.index], a etapa [Product.step] do roteiro do produto ou
+ * o kit inteiro, que o terceiro monta por fora do roteiro. É como os contextos se falam; os índices de cada tabela ficam nela.
+ */
+sealed interface StepTarget {
+    data class Piece(val index: Int, val step: Int) : StepTarget
+
+    data class Product(val step: Int) : StepTarget
+
+    data object WholeKit : StepTarget
+}
+
 /** Minutos do parâmetro por unidade da ficha: os do ciclo ÷ as unidades dele, com a precisão cheia; sem [StepParameter.every], os digitados. */
 fun StepParameter.minutesEach(): BigDecimal {
     val typed = minutes ?: BigDecimal.ZERO
