@@ -602,7 +602,9 @@ class KitSeparationFlowTest @Autowired constructor(
     @Test fun aLossOfThePartnersOwnUnitsStaysOutOfTheSeparation() {
         publish()
         val order = released(6)
-        back(dispatch(order, mapOf("contractUnit" to "kit", "quantity" to 3)), returned = 2, lost = 1)
+        val shipment = dispatch(order, mapOf("contractUnit" to "kit", "quantity" to 3))
+        back(shipment, returned = 2, lost = 1)
+        send("$shipment/closure/${UUID.randomUUID()}")
         report(order, 0, 0, 0, lost = 24)
         opening(8)
         send(separation(order), mapOf("quantity" to 2))

@@ -128,13 +128,16 @@ class SeparatedKitsTest {
 
     /**
      * As 3 unidades foram ao terceiro antes de haver peça pronta, e ele as montou com as peças dele: 2 voltaram e 1 se perdeu. A
-     * separação de 2 veio depois; a unidade que a Montagem toma dela não paga a perda dele.
+     * separação de 2 veio depois; a unidade que a Montagem toma dela não paga a perda dele. A que a separação perdeu na Embalagem
+     * volta a ela com o estorno.
      */
     @Test fun aLossOfTheUnitsThePartnerMadeIsOfNoSeparation() {
         val separated = separation(2, before = 3)
         val work = lot(6).inWork(listOf(separated), sent(kits = 3, returned = 2, lost = 1))
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(work, listOf(assembled(1)), received = 2))
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(work, listOf(packed(2, lost = 0), assembled(2)), received = 2))
+        val reversed = work.with(separated.copy(consumed = 1, lost = 1))
+        assertEquals(mapOf(separated.id to 0), SeparatedKits.lost(reversed, listOf(assembled(2)), received = 2))
     }
 
     /**
