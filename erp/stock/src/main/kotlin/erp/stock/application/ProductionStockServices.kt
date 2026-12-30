@@ -150,16 +150,12 @@ class ReservationService(
                     source = movement, order = orderId, report = reportId, occurredAt = occurredAt,
                 ),
             )
-            undoReservation(plant, material, orderId, draw)
+            if (draw.reserved.signum() > 0) {
+                check(reservations.releaseDraw(plant, material, orderId, draw)) { "A reserva travada da OS comporta a devolução" }
+            }
         }
         coverage.cover(plant, materials)
         materials.sorted().forEach { events.publishEvent(MaterialPosted(plant, it)) }
-    }
-
-    private fun undoReservation(plant: PlantId, material: UUID, order: UUID, draw: ConsumptionDraw) {
-        if (draw.reserved.signum() > 0) {
-            check(reservations.releaseDraw(plant, material, order, draw)) { "A reserva travada da OS comporta a devolução" }
-        }
     }
 
     override fun alerts(plant: PlantId): List<StockAlert> = windows.negative(plant)
