@@ -17,8 +17,9 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * O `@Races` vale pelo que o teste faz: todo contexto de teste do Spring anota a rota de cada requisição atendida por uma
  * thread da corrida (`MÉTODO /padrão`, como no `openapi.json`), e o teste que declara uma rota que não fez correr reprova.
- * A preparação e a conferência, feitas na thread do próprio teste, não contam. Sem isso, o `scripts/inventory.py`
- * aceitaria a anotação de um teste que corre por outro caminho, ou que só chama a rota uma vez por vez.
+ * A preparação e a conferência, feitas na thread do próprio teste, não contam, nem a corrida de um comando só: ele precisa de
+ * outro, da mesma corrida, na thread ao lado. Sem isso, o `scripts/inventory.py` aceitaria a anotação de um teste que corre por
+ * outro caminho, ou que só chama a rota uma vez por vez.
  */
 class RaceRoutes :
     ContextCustomizerFactory,
@@ -47,12 +48,19 @@ class RaceRoutes :
     }
 
     companion object {
-        private val called: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        /** A thread e a rota de cada comando atendido fora da thread do teste. */
+        private val called: MutableSet<Pair<String, String>> = ConcurrentHashMap.newKeySet()
 
         @Volatile private var test: Thread? = null
 
-        /** As rotas que as threads da corrida chamaram desde o [begin]. */
-        val raced: Set<String> get() = called
+        /**
+         * As rotas chamadas desde o [begin] em corrida de dois comandos ou mais. Cada corrida tem o seu `ExecutorService`, que
+         * chama as threads de `pool-N-thread-1`, `pool-N-thread-2`...: o começo do nome diz a corrida.
+         */
+        val raced: Set<String>
+            get() = called.groupBy { (thread) -> thread.substringBeforeLast('-') }.values
+                .filter { race -> race.distinctBy { it.first }.size > 1 }
+                .flatMapTo(mutableSetOf()) { race -> race.map { it.second } }
 
         /** Começa um teste: esquece as rotas do anterior e guarda a thread dele, cujas chamadas não são corrida. */
         fun begin() {
@@ -60,9 +68,9 @@ class RaceRoutes :
             test = Thread.currentThread()
         }
 
-        /** A [route] atendida conta só fora da thread do teste. */
+        /** A [route] atendida conta só fora da thread do teste, e a leitura não é rival de ninguém. */
         fun heard(route: String) {
-            if (Thread.currentThread() !== test) called += route
+            if (Thread.currentThread() !== test && !route.startsWith("GET ")) called += Thread.currentThread().name to route
         }
 
         /** As rotas [declared] no `@Races` que não estão entre as [called] pelo teste. */

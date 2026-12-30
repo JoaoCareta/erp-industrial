@@ -1185,10 +1185,6 @@ class CommandRacesTest @Autowired constructor(
      */
     @Test
     @Tag("concurrency")
-    @Races(
-        "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}",
-        "PUT /api/units/{plant}/production-orders/{id}/closure",
-    )
     fun theAverageCostCountsThePurchaseThatHeldTheMaterial() {
         val board = plate()
         val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), listOf(MaterialLine(board, unit, BigDecimal.ONE)))
