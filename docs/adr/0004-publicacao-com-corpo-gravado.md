@@ -10,7 +10,7 @@ Uma ficha publicada é imutável: a OS copia a versão no momento da criação. 
 
 - `engineering.application.PublicationRecord` carrega duas coisas: `snapshot` (o corpo lido para o tipo atual, usado pelas regras) e `body` (o texto gravado, intocado).
 - A rota que devolve a versão publicada parte do `body`: `ObjectMapper.publishedVersion` em `EngineeringControllers.kt` faz `readTree(body)` e só acrescenta `version`, `publishedAt` e, com acesso a `engineering.data.people`, `actor`.
-- Consultas que precisam de um campo do corpo usam `json_value`/`json_extract` sobre `publication.body` no `JdbcEngineering`, sem regravar.
+- Consultas que precisam de um campo do corpo usam `json_value`/`json_extract` sobre `publication.body` no `JdbcSheetRepository` e nos outros adaptadores de ficha da Engenharia, sem regravar.
 - Nenhuma migração reescreve `publication.body`.
 
 ## Consequências

@@ -1,5 +1,7 @@
 # Próximas entregas do ERP Industrial
 
+> **Registro.** Este plano já foi executado ou substituído, e os nomes de classe e de arquivo são os da época. O que o ERP faz hoje está no [mapa de comportamento](comportamento/), e as decisões que valem, nos [ADRs](adr/README.md); onde este texto disser outra coisa, valem eles.
+
 Plano de trabalho de 27/11/2026. O piloto abrange a fábrica toda. A primeira demonstração acompanha um produto desde a ficha técnica até a venda parcial. Escolher um produto torna possível conferir cada quantidade com quem fez o trabalho e percorrer vários setores numa mesma ordem.
 
 ## Ponto de partida
