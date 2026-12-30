@@ -14,6 +14,7 @@ O resumo de Terceiros mostra os totais de todos os lotes da fábrica, e o Painel
 - O lote sem `settled_at` é sempre contado. O caminho que liberar um lote sem passar pelo total custa linhas lidas, e o número continua certo.
 - O banco guarda o lote somado: a restrição `ck_external_shipment_settled_released` só aceita `settled_at` no lote liberado, e os gatilhos `*_settled_lot` recusam retorno e complemento nele e a mudança de `settled_at`.
 - O total é a **última trava** do comando, depois da ordem do ADR 0010: OS, peças, materiais, acabados, total. A linha dele é de todos os lotes da fábrica, e comandos de OS diferentes só se encontram nela. Nada é travado depois, então ela não fecha um ciclo.
+- A soma do lote é lida num comando e gravada em outro, com os valores prontos. Num `insert ... select`, o retrato do `select` é tirado antes da espera pela linha do total; quando outro lote a muda nesse meio tempo, o banco recusa com o erro 1020. `lotsOfTwoOrdersThatEndTogetherAreBothInTheTotal` pegou isso no CI, em `READ COMMITTED`.
 
 ### Alternativa recusada
 
@@ -70,6 +71,7 @@ commit;
 ## Justificativa na documentação
 
 - [MariaDB: INSERT ... ON DUPLICATE KEY UPDATE](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/inserting-loading-data/insert-on-duplicate-key-update): sem a chave, inclui; com ela, atualiza a linha que existe, e `VALUES()` dá o valor que seria incluído. É como o total nasce e cresce com a mesma instrução.
+- [MariaDB: erro 1020](https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1000-to-1099/e1020): com `innodb_snapshot_isolation`, ligada por padrão no 11.8, o banco recusa mudar a linha que outra transação mudou depois do retrato. A página só cita `REPEATABLE READ` e `SERIALIZABLE`; no `insert ... select`, o CI mostrou o mesmo erro em `READ COMMITTED`.
 - [MariaDB: CHECK](https://mariadb.com/docs/server/reference/sql-statements/data-definition/constraint): a restrição é avaliada antes de incluir ou atualizar a linha, e, se der falso, a linha não é gravada. É o que impede somar um lote em aberto ou desfazer a liberação de um somado.
 - [MariaDB: CREATE TRIGGER](https://mariadb.com/docs/server/server-usage/triggers-events/triggers/create-trigger): pode haver vários gatilhos para o mesmo momento e evento, e o novo roda por último. Os da `V9` convivem com os que já existiam.
 - [MariaDB: EXPLAIN](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain): `Using index` diz que só o índice foi lido, sem a linha da tabela. Não diz que menos entradas foram lidas, e é por isso que o índice de cobertura não resolve.

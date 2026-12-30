@@ -241,6 +241,9 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
      * O lote liberado não tem pendente nem recebe mais lançamento (os gatilhos da V9 o recusam): sai das leituras dos em aberto e
      * entra uma vez no total, que é a última trava do comando, por ser de todos os lotes da fábrica. O lote que não passar por aqui,
      * como o do contrato antigo, que nunca é liberado, segue contado um a um, com o mesmo resultado.
+     *
+     * A soma do lote é lida antes e vai pronta na gravação: com o `select` dentro do `insert`, o retrato dele ficaria mais velho que
+     * a linha do total que outro lote acabou de mudar, e o banco recusaria a gravação (erro 1020, ADR 0051).
      */
     override fun release(plant: PlantId, shipment: UUID, on: LocalDate, event: UUID) {
         val released = db.update(
@@ -252,13 +255,18 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             shipment,
         )
         if (released == 0) return
+        val sums = db.one(
+            "select s.contract_unit,s.quantity,$DELIVERED,$LOST from external_shipment s where s.plant_id=? and s.id=?",
+            { row, _ -> arrayOf<Any>(row.getString(1), row.getLong(2), row.getLong(3), row.getLong(4)) },
+            plant.value,
+            shipment,
+        )
         db.update(
-            """insert into external_settled_total(plant_id,contract_unit,lots,planned,delivered,lost)
-            select s.plant_id,s.contract_unit,1,s.quantity,$DELIVERED,$LOST from external_shipment s where s.plant_id=? and s.id=?
+            """insert into external_settled_total(plant_id,contract_unit,lots,planned,delivered,lost) values(?,?,1,?,?,?)
             on duplicate key update lots=lots+values(lots),planned=planned+values(planned),delivered=delivered+values(delivered),
             lost=lost+values(lost)""",
             plant.value,
-            shipment,
+            *sums,
         )
     }
 
