@@ -424,6 +424,7 @@ Um contexto só fala com outro pelo módulo `-api` dele.
 | `declaredDependenciesAreTheImportedOnes` (`ModuleGraphTest`) | `build.gradle.kts` diferente dos `import` | Acrescente ou tire a dependência |
 | `apiModulesStayPlain`, `platformNeverDependsOnErp`, `onlyTheAppDependsOnImplementations` (`ModuleGraphTest`) | Spring no `-api`; plataforma que usa o ERP; módulo que depende da implementação de outro | Leve o código para o módulo certo |
 | `contractsHoldOnlyWhatOthersUse` (`ModuleGraphTest`) | Tipo no `-api` que nenhum outro contexto usa | Traga-o para o módulo dono |
+| `contractMethodsServeOtherContexts` (`BoundariesTest`) | Método do `-api` que só o próprio contexto chama | Tire-o da interface e deixe-o na classe ou na porta do dono |
 | `wideContractsSplitByConsumer` (`ModuleGraphTest`) | `-api` com mais de 200 linhas e mais de um consumidor | Leve os tipos que a falha lista para `erp/<contexto>-<consumidor>-api`, no pacote `erp.<contexto>.api.<consumidor>`. Acrescente o `include`, a dependência de quem importa e a linha em `CONTEXTS`, de `scripts/coverage.py`. Exemplo: `erp/stock-production-api` |
 | `decimalsTravelTypedInContracts` | `BigDecimal`, ou quantidade em `String`, no `-api` | Use `Quantity`, `UnitCost` ou `Money` |
 

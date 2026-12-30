@@ -1634,7 +1634,6 @@ class|erp.stock.adapters.web.ProductStockController
 class|erp.stock.adapters.web.ReverseStock
 class|erp.stock.adapters.web.StockController
 class|erp.stock.adapters.web.StockJson
-class|erp.stock.api.AssemblyEffect
 class|erp.stock.api.AssemblyStock
 class|erp.stock.api.AssemblyStock$DefaultImpls
 class|erp.stock.api.AvailableMaterials
@@ -1646,7 +1645,6 @@ class|erp.stock.api.InternalReceiving
 class|erp.stock.api.InternalUse
 class|erp.stock.api.KitBalance
 class|erp.stock.api.MaterialStock
-class|erp.stock.api.MaterialStock$DefaultImpls
 class|erp.stock.api.MaterialUnits
 class|erp.stock.api.Movement
 class|erp.stock.api.MovementKind
@@ -1743,6 +1741,7 @@ class|erp.stock.application.StockWentNegative
 class|erp.stock.application.UsedIn
 class|erp.stock.domain.Allocation
 class|erp.stock.domain.AllocationKt
+class|erp.stock.domain.AssemblyEffect
 class|erp.stock.domain.BundleComponent
 class|erp.stock.domain.BundleShift
 class|erp.stock.domain.Bundles

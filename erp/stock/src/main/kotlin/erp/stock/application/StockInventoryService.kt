@@ -14,7 +14,6 @@ import erp.shared.kernel.notFound
 import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
-import erp.stock.api.MaterialStock
 import erp.stock.api.PricesInUse
 import erp.stock.api.PurchaseOrigins
 import erp.stock.api.StockMaterial
@@ -59,7 +58,7 @@ data class InventoryProduct(@get:JsonUnwrapped val balance: KitBalance, val inte
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class StockInventoryService(
-    private val stock: MaterialStock,
+    private val stock: MaterialLedgerService,
     private val finished: FinishedStock,
     private val accounts: FinishedAccounts,
     private val catalog: StockCatalog,

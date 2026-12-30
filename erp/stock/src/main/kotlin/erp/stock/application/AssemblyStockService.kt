@@ -3,9 +3,9 @@ package erp.stock.application
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.AssemblyStock
 import erp.stock.api.Separation
+import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleShift
 import erp.stock.domain.Bundles
 import erp.stock.domain.FinishedDebit
@@ -21,8 +21,6 @@ class AssemblyStockService(
     private val accounts: BundleAccounts,
     private val movedParts: MovedParts,
 ) : AssemblyStock {
-    override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = separations.effects(plant, parts)
-
     override fun used(plant: PlantId, order: UUID): Map<UUID, Long> = separations.used(plant, order)
 
     override fun forOrder(plant: PlantId, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()

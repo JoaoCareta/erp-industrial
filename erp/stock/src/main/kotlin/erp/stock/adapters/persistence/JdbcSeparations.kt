@@ -3,9 +3,9 @@ package erp.stock.adapters.persistence
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.Separation
 import erp.stock.application.Separations
+import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleComponent
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper

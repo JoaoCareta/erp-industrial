@@ -6,7 +6,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.UnitCost
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
@@ -18,6 +17,7 @@ import erp.stock.api.Separation
 import erp.stock.api.StockAlert
 import erp.stock.api.planning.ItemUse
 import erp.stock.api.planning.PartBalance
+import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleComponent
 import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.InternalLot
@@ -246,7 +246,7 @@ interface BundleAccounts {
 }
 
 interface Separations {
-    /** O efeito das separações que ainda contam por si ([AssemblyStock.effects]): as da OS encerrada estão no total dela ([settleAll]). */
+    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. As da OS encerrada ficam fora ([settleAll]). */
     fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect>
 
     /** O que as separações da OS usaram de cada peça ([AssemblyStock.used]). */

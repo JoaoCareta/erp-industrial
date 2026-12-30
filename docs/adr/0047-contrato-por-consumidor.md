@@ -19,6 +19,7 @@ A `stock-api` tinha 293 linhas, e quase um terço servia só à Produção. Vend
   - `stock-production-api`, entre ele e a Produção: as reservas (`StockReservations`, `ReservationLine`, `OrderDebit`), as entradas de peças (`PartStockEntries` e os tipos delas) e o que a Produção implementa (`PartDemand`, `CompletedParts`, `HeldParts`, `OrderNumbers`, `WaitingOrders`);
   - `stock-planning-api`, só do Planejamento: `PartStock`, `MaterialBalances` e os saldos deles;
   - `stock-api`, o que serve a mais de um contexto ou é pequeno demais para um módulo próprio (`PurchaseOrigins`, `PricesInUse` e `MaterialUnits`, de Compras; `NegativeStock`, do Painel).
+- O método segue o tipo: o que só o dono chama fica na classe ou na porta dele. O saldo do material com o extrato é do `MaterialLedgerService`, e o efeito das separações é lido na porta `Separations`.
 - O tipo que passa a ter um segundo consumidor volta ao contrato comum. Um contrato pequeno não se divide só por ter um tipo de consumidor único.
 
 ## Consequências
@@ -28,7 +29,7 @@ A `stock-api` tinha 293 linhas, e quase um terço servia só à Produção. Vend
 - O tipo volta ao `-api` no dia em que outro contexto precisar dele, no mesmo PR que cria o uso.
 - `ModuleGraphTest.contractsHoldOnlyWhatOthersUse` protege a decisão, e `ModuleGraphTest.wideContractsSplitByConsumer` avisa antes do teto e diz quais tipos têm um consumidor só; as duas têm o caso errado no `HarnessSelfTest`. `ExecutionJsonTest` fixa os campos que aparecem e os que somem em cada tipo da execução.
 - Os ADRs [0014](0014-estoque-de-pecas-no-estoque.md) e [0017](0017-etapa-e-reserva-automatica-no-estoque-de-pecas.md) citam na `stock-api` tipos que agora moram nos contratos divididos; a decisão deles continua.
-- A regra lê o texto: conta como uso o nome citado no corpo de uma declaração, mesmo num método que nenhum contexto chama.
+- A regra dos tipos lê o texto: conta como uso o nome citado no corpo de uma declaração, mesmo num método que nenhum contexto chama. O método tem a sua: `BoundariesTest.contractMethodsServeOtherContexts` lê as chamadas compiladas e reprova o de uma interface do contrato que só o próprio contexto chama. Fica fora dela a interface que outro contexto implementa, porque quem a chama é o dono.
 
 ## Justificativa na documentação
 

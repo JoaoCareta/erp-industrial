@@ -7,7 +7,6 @@ import erp.engineering.api.StockCatalog
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyStock
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.planning.PartStock
 import erp.stock.api.production.CompletedParts
@@ -38,7 +37,7 @@ class PartStockService(
     private val catalog: CatalogLookup,
     private val stockCatalog: StockCatalog,
     private val sheets: ProductionCatalog,
-    private val assembly: AssemblyStock,
+    private val separations: Separations,
     private val movements: PieceMovements,
     private val completed: CompletedParts,
     private val moves: PartMoves,
@@ -48,7 +47,7 @@ class PartStockService(
         balances(completed.completed(group, plant), plant, parts)
 
     private fun balances(made: Map<UUID, OrderParts>, plant: PlantId, parts: Set<UUID>?) =
-        PartBalances.all(made, movements.totals(plant, parts), assembly.effects(plant, parts), parts)
+        PartBalances.all(made, movements.totals(plant, parts), separations.effects(plant, parts), parts)
 
     /**
      * Peças ativas e as inativas com movimento na fábrica, com o saldo pronto, as etapas e onde são usadas; cada leitura uma
@@ -76,7 +75,7 @@ class PartStockService(
         val entry = catalog.part(group, part)
         val routes = sheets(group)
         val orders = moves.lock(plant, move)
-        assembly.lockParts(plant, listOf(part))
+        separations.touchParts(plant, listOf(part))
         val ledger = movements.ledger(plant, move.keys(), setOf(part))
         ledger.requireStage(move, routes.stages[part].orEmpty())
         val made = completed.completed(group, plant)
@@ -106,7 +105,7 @@ class PartStockService(
             part,
             completed.completed(group, plant)[part.id],
             movements.byKind(plant, part.id),
-            assembly.effects(plant, setOf(part.id))[part.id],
+            separations.effects(plant, setOf(part.id))[part.id],
             routes,
             staged(plant, setOf(part.id), costs),
             movements.page(plant, part.id, cursor),

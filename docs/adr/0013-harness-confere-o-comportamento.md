@@ -39,6 +39,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 8 | Front: número solto (salvo 0, 1, -1 e 100), dinheiro formatado ou calculado fora de `@erp/shared` (soma, desconto, `toFixed`, `"R$ " +` e percentual à mão), e nenhum comentário cala regra (`noInlineConfig`) | `frontend/eslint.config.js` |
 | 1 | A chave estrangeira e o gatilho só alcançam a tabela de outro contexto com o motivo escrito no ADR 0006 | `TableOwnershipTest.keysAndTriggersCrossOnlyWhereDeclared` |
 | 1 | O `-api` só guarda o que outro contexto importa ou alcança por um tipo que importa, e o fato também (ADR 0025 e ADR 0047) | `ModuleGraphTest.contractsHoldOnlyWhatOthersUse` |
+| 1 | O método de uma interface do `-api` é chamado por outro contexto (ADR 0047) | `BoundariesTest.contractMethodsServeOtherContexts` |
 | 1 | O `-api` com mais de 200 linhas de código não serve a mais de um contexto: divide-se por consumidor, e a falha diz os tipos que só um usa (ADR 0047) | `ModuleGraphTest.wideContractsSplitByConsumer` |
 | 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
 | 8 | Fora do kernel, nada de `throw DomainError.NotFound`, `Conflict` ou `Forbidden` (os atalhos `notFound`, `conflict` e `forbidden` já lançam) nem de `stripTrailingZeros().toPlainString()` (é o `plain()`) | `BoundariesTest.kernelHelpersAreReused` |
