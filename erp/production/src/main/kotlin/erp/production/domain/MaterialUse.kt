@@ -111,6 +111,30 @@ object MaterialUse {
     }
 
     /**
+     * Dos materiais [lines] do apontamento [report], o real que foi para a peça, pela ficha da OS: os insumos dela na etapa e o
+     * material da etapa, sem o item direto dos kits que ele terminou. [earlier] são os apontamentos vivos da etapa antes dele. O
+     * material dos dois usos sai numa linha só, e o real dela se reparte pelo previsto de cada uso; sem previsto, o que o
+     * operador informou é da peça.
+     */
+    internal fun ofPiece(
+        order: ProductionOrder,
+        report: StageReport,
+        earlier: List<StageReport>,
+        lines: List<ReportMaterial>,
+    ): List<Pair<ReportMaterial, BigDecimal>> {
+        val own = automatic(order, report.pieceIndex, report.stepIndex, earlier.pieces(), report.pieces())
+        return lines.mapNotNull { line ->
+            val piece = own[line.materialId]?.let { Quantity.of(it).value } ?: return@mapNotNull null
+            val planned = line.planned.value
+            when {
+                piece >= planned -> line to line.actual.value
+                piece.signum() == 0 -> null
+                else -> line to (line.actual.value * piece).divide(planned, MathContext.DECIMAL128)
+            }
+        }
+    }
+
+    /**
      * Correção 1 da Fase 7 (decisão do controlador): o item direto sai na última etapa, pelos kits que o roteiro terminou entre
      * [from] e [to], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS, em qualquer ordem de
      * entrega. Os dois lados são o acumulado de [RoutingProgress.boxed]: cada kit leva a caixa uma vez, com quem o completa. Os que
@@ -121,9 +145,6 @@ object MaterialUse {
         fun BigDecimal.consumed(kits: Long) = (this * kits.toBigDecimal()).divide(lot, Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
         return order.direct().mapValues { (_, total) -> total.consumed(to) - total.consumed(from) }.filterValues { it.signum() != 0 }
     }
-
-    private fun Map<UUID, BigDecimal>.plus(other: Map<UUID, BigDecimal>) =
-        (keys + other.keys).associateWith { (this[it] ?: BigDecimal.ZERO) + (other[it] ?: BigDecimal.ZERO) }
 
     /** O consumo automático de cada material da OS em todos os [reports]: o das peças em cada etapa e o dos kits terminados. */
     fun automatic(work: OrderInWork, reports: List<StageReport>): Map<UUID, BigDecimal> =
@@ -147,6 +168,10 @@ object MaterialUse {
             .plus(direct(work.order, RoutingProgress.boxed(work, reports), RoutingProgress.boxed(work, reports + reported)))
     }
 }
+
+/** Soma, material a material, dois consumos. */
+private fun Map<UUID, BigDecimal>.plus(other: Map<UUID, BigDecimal>) =
+    (keys + other.keys).associateWith { (this[it] ?: BigDecimal.ZERO) + (other[it] ?: BigDecimal.ZERO) }
 
 /** O previsto da baixa automática ([MaterialUse.planned]) com nome e unidade de cada material, como o Kanban o mostra. */
 object PlannedMaterials {

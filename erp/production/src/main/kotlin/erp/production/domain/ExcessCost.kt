@@ -4,7 +4,6 @@ import erp.production.api.StageReport
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.UnitCost
-import erp.shared.kernel.materials
 import erp.shared.kernel.minutes
 import java.math.BigDecimal
 import java.math.MathContext
@@ -24,10 +23,12 @@ data class ExcessLabor(val rates: Map<String, Money>, val minutesPerPiece: Map<S
 /**
  * Custo unitário com que o excedente entra no estoque de peças (Decisão 5 do plano do estoque de peças): por etapa até a de
  * entrada, o R$ dos materiais da peça nos apontamentos vivos dela (o insumo marcado na etapa e o material da etapa, nunca o
- * item direto do kit) ÷ as peças concluídas nela (lote + excedente), mais os minutos por peça ([ExcessLabor]) pelo R$/hora. A linha de material sem custo médio fica fora (como na [Economy]); a etapa sem R$/hora conta só o
- * material; a etapa sem peça concluída não soma. Nada valorado: nulo ("sem custo").
+ * item direto do kit, mesmo quando é o mesmo material: [MaterialUse.ofPiece]) ÷ as peças concluídas nela (lote + excedente),
+ * mais os minutos por peça ([ExcessLabor]) pelo R$/hora. A linha de material sem custo médio fica fora (como na [Economy]); a
+ * etapa sem R$/hora conta só o material; a etapa sem peça concluída não soma. Nada valorado: nulo ("sem custo").
  */
 object ExcessCost {
+    /** O custo com os [reports] da OS, do mais novo para o mais antigo, e os [materials] de cada um. */
     fun unitCost(
         order: ProductionOrder,
         reports: List<StageReport>,
@@ -43,9 +44,9 @@ object ExcessCost {
             val work = live.filter { it.stepIndex == index }
             val concluded = work.sumOf { it.quantity.toLong() + it.excess }.toBigDecimal()
             if (concluded.signum() == 0) return@flatMapIndexed emptyList()
-            val own = piece.inputs.filter { it.step == step.name }.map { it.materialId } + step.materials().mapNotNull { it.materialId }
-            val material = work.flatMap { materials[it.requestId].orEmpty() }.filter { it.materialId in own }
-                .mapNotNull { line -> line.unitCost?.let { line.actual.value * it.amount } }
+            val material = work.flatMapIndexed { at, report ->
+                MaterialUse.ofPiece(order, report, work.drop(at + 1), materials[report.requestId].orEmpty())
+            }.mapNotNull { (line, used) -> line.unitCost?.let { used * it.amount } }
                 .takeIf { it.isNotEmpty() }?.let { per(sum(it), concluded) }
             val minutes = labor.minutesPerPiece?.let { it[step.name] ?: BigDecimal.ZERO }
                 ?: step.minutes().divide(piece.perKit.toBigDecimal(), MathContext.DECIMAL128)
@@ -57,7 +58,7 @@ object ExcessCost {
 
     /**
      * O custo do excedente do [command] que entra agora no estoque, com a chave [request] e os [materials] dele, sobre os
-     * apontamentos gravados [before] e os materiais deles ([used]).
+     * apontamentos gravados [before], do mais novo para o mais antigo, e os materiais deles ([used]).
      */
     fun entering(
         order: ProductionOrder,
@@ -69,9 +70,12 @@ object ExcessCost {
         labor: ExcessLabor,
     ): UnitCost? {
         val reported = with(command) {
-            StageReport(request, pieceIndex, stepIndex, quantity, emptyList(), null, Instant.EPOCH, lost, excess = excess)
+            StageReport(
+                request, pieceIndex, stepIndex, quantity, emptyList(), null, Instant.EPOCH, lost,
+                excess = excess, excessLost = excessLost,
+            )
         }
-        return unitCost(order, before + reported, used + (request to materials), command.pieceIndex, command.stepIndex, labor)
+        return unitCost(order, listOf(reported) + before, used + (request to materials), command.pieceIndex, command.stepIndex, labor)
     }
 
     /** A etapa do estoque em que entra o excedente da etapa [stepIndex] da peça [pieceIndex]: a dela, ou nula (pronta) na última. */
