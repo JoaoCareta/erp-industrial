@@ -137,7 +137,13 @@ class HistoryReadsTest @Autowired constructor(
         db.update(
             """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,
             actor_subject,actor_issuer,contract_unit,release_on_completion) values(?,?,?,0,'Oficina',?,?,2,?,?,'piece',false)""",
-            plant.value, lot, order, SENT, quantity, "$account", issuer,
+            plant.value,
+            lot,
+            order,
+            SENT,
+            quantity,
+            "$account",
+            issuer,
         )
     }
 
@@ -209,7 +215,8 @@ class HistoryReadsTest @Autowired constructor(
         val few = measured()
         settle(MANY - FEW)
         val many = measured()
-        assertTrue(few.zip(many).all { (before, after) -> after - before < (MANY - FEW) / 2 }, "Linhas lidas: $few com $FEW, $many com $MANY")
+        val flat = few.zip(many).all { (before, after) -> after - before < (MANY - FEW) / 2 }
+        assertTrue(flat, "Linhas lidas: $few com $FEW, $many com $MANY")
         assertEveryLotCounts()
     }
 
@@ -270,22 +277,24 @@ class HistoryReadsTest @Autowired constructor(
         assertEquals(mapOf(lot to 2L, other to 3L), pending())
         assertEveryLotCounts()
         // Dois lotes que terminam juntos somam na mesma linha do total; a última volta repetida é recusada.
-        val last = arrayOf(putting("$lot/returns", returned(2)), putting("$lot/returns", returned(2)), putting("$other/returns", returned(3)))
-        assertEquals(listOf(200, 200, 409), mvc.race(admin, *last))
+        val last = listOf(lot to 2, lot to 2, other to 3).map { (key, quantity) -> putting("$key/returns", returned(quantity)) }
+        assertEquals(listOf(200, 200, 409), mvc.race(admin, *last.toTypedArray()))
         assertEquals(setOf(lot, other), settled())
         assertEveryLotCounts()
     }
 
     private fun buy(material: UUID, date: String, quantity: String, amount: String): UUID {
-        val bought = PurchaseOrder.of(UUID.randomUUID(), material, unit, quantity.toBigDecimal(), amount, LocalDate.parse(date), "Madeireira")
+        val (id, day) = UUID.randomUUID() to LocalDate.parse(date)
+        val bought = PurchaseOrder.of(id, material, unit, quantity.toBigDecimal(), amount, day, "Madeireira")
         return purchases.record(group, plant, bought, author).id
     }
 
     /** O preço médio e o da última compra pela conta feita em memória sobre todas as compras não estornadas. */
     private fun fromEveryPurchase(material: UUID, method: PriceMethod): BigDecimal {
         val rows = db.query(
-            """select quantity,amount from material_purchase p where plant_id=? and material_id=? and not exists(select 1 from
-            stock_reversal r where r.plant_id=p.plant_id and r.source_id=p.movement_id) order by purchase_date desc,created_at desc,id desc""",
+            """select quantity,amount from material_purchase p where plant_id=? and material_id=?
+            and not exists(select 1 from stock_reversal r where r.plant_id=p.plant_id and r.source_id=p.movement_id)
+            order by purchase_date desc,created_at desc,id desc""",
             { row, _ -> row.getBigDecimal("quantity") to row.getBigDecimal("amount") },
             plant.value,
             material,
@@ -311,8 +320,9 @@ class HistoryReadsTest @Autowired constructor(
         val stages = listOf("Dobra", "Montagem").map { mapOf("name" to it, "rate" to "0") }
         val estimate = mapOf("method" to "average", "stages" to stages, "external" to "0")
         val simulated = ask(HttpMethod.POST, "$units/costs/products/$product/versions/1/simulation", estimate)
-        val loaded = selects(simulated, "material_purchase").sumOf { (sql, parameters) -> db.query(sql, setting(parameters)) { _, _ -> 1 }.size }
-        assertEquals(1, loaded, "Compras do MDF trazidas para a memória")
+        val loaded = selects(simulated, "material_purchase")
+            .flatMap { (sql, parameters) -> db.query(sql, setting(parameters)) { _, _ -> 1 } }
+        assertEquals(1, loaded.size, "Compras do MDF trazidas para a memória")
     }
 
     @Test fun aDayOfProductivityReadsOnlyItsReports() {
@@ -339,7 +349,8 @@ class HistoryReadsTest @Autowired constructor(
                 listOf("table", "type", "key", "rows").joinToString(" ") { "$it=${row.getString(it)}" }
             }
         }
-        assertTrue(many - few < REPORTS / 2, "Linhas lidas: $few e, com mais $REPORTS apontamentos antigos, $many\n" + plans.joinToString("\n"))
+        val rows = "Linhas lidas: $few e, com mais $REPORTS apontamentos antigos, $many\n"
+        assertTrue(many - few < REPORTS / 2, rows + plans.joinToString("\n"))
     }
 
     private companion object {
