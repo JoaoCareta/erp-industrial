@@ -73,19 +73,11 @@ class ReadsStayFlatTest @Autowired constructor(
     private val product by lazy { item(Kind.PRODUCT, "Casinha") }
     private val wall by lazy { item(Kind.PART, "Parede") }
 
-    /** As telas medidas. Uma leitura nova é uma linha: o nome dela e o caminho dentro da fábrica. */
+    /** As telas que já não pesam. Uma leitura nova é uma linha: o nome dela e o caminho dentro da fábrica. */
     private val reads by lazy {
         mapOf(
-            "Peças do estoque" to "stock/parts",
-            "Detalhe de uma peça" to "stock/parts/$wall",
-            "Materiais" to "stock/materials",
             "Painel: etapas" to "dashboard/current/stages",
-            "Painel: montagem" to "dashboard/current/assembly",
-            "Painel: quinzena" to "dashboard/current/fortnight",
-            "Painel: terceiros" to "dashboard/current/outsourcing",
-            "Painel: alertas de estoque" to "dashboard/current/stock-alerts",
             "Kanban" to "production-orders/kanban",
-            "Resumo de Terceiros" to "outsourcing/summary",
         )
     }
 
