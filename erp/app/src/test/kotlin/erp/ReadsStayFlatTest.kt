@@ -92,15 +92,10 @@ class ReadsStayFlatTest @Autowired constructor(
 
     /** As que ainda crescem com a OS encerrada. O teste confere a lista por igualdade: a leitura corrigida sai daqui no mesmo commit. */
     private val stillGrowing = setOf(
-        "Peças do estoque",
-        "Detalhe de uma peça",
         "Materiais",
-        "Painel: etapas",
-        "Painel: montagem",
         "Painel: quinzena",
         "Painel: terceiros",
         "Painel: alertas de estoque",
-        "Kanban",
         "Resumo de Terceiros",
     )
 
@@ -290,7 +285,8 @@ class ReadsStayFlatTest @Autowired constructor(
     /**
      * Repete [times] vezes, no banco, tudo que a OS encerrada [order] gravou: cada chave dela vira outra, a mesma em toda tabela,
      * e as datas se espalham pelo ano até hoje. O total que não é por OS ([TOTALS]) é multiplicado, e só serve o que nasce todo das
-     * OS: o que inclui a abertura ou a compra, como o físico de um material, se recalcula aqui pela soma do razão.
+     * OS: o que inclui a abertura ou a compra, como o físico de um material, se recalcula aqui pela soma do razão. O dos movimentos
+     * de peças já acompanha cada cópia, pelo gatilho.
      */
     private fun repeatOrder(order: UUID, times: Int) = schemaOwner().execute(
         ConnectionCallback { connection ->
@@ -349,6 +345,10 @@ class ReadsStayFlatTest @Autowired constructor(
         const val PER_DAY = 6
         const val RUNS = 5
         val CATALOG = setOf("product_id", "part_id", "material_id", "unit_id", "material_unit")
-        val TOTALS = listOf("finished_stock" to "produced")
+        val TOTALS = listOf(
+            "finished_stock" to "produced",
+            "production_settled_part" to "completed",
+            "production_settled_part" to "assembled",
+        )
     }
 }

@@ -771,6 +771,57 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * ADR 0045: a OS de 10 kits terminou as 40 Rodas, separou 2 kits e conferiu 8, dois deles os separados: guarda 8 Rodas. No
+     * encerramento, que as solta e soma a OS no total, duas montagens avulsas de 8 e uma de 9 correm atrás delas: no máximo uma
+     * de 8 passa, e só depois do encerramento. A de 9 nunca passa: em momento nenhum há Roda livre a mais.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+    )
+    fun aClosureNeverShowsAPartFreeTwice() {
+        publish()
+        val order = finishedOrder(10)
+        val separations = "$unitPath/planning/orders/${order.substringAfterLast('/')}/separations"
+        put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 2))
+        put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 8))
+        val part = "$unitPath/stock/parts/$wheel"
+        val taking = listOf(8, 8, 9).map {
+            putting("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "assembly", "quantity" to it, "reason" to "Avulsa"))
+        }
+        val statuses = race(putting("$order/closure", mapOf("reason" to "Lote encerrado")), *taking.toTypedArray())
+        assertTrue(statuses == listOf(200, 200, 409, 409) || statuses == listOf(200, 409, 409, 409), statuses.toString())
+        val left = if (statuses[1] == 200) 0 else 8
+        val detail = get(part)
+        assertEquals(listOf(left, 0, left), listOf("physical", "reserved", "free").map { detail[it].intValue() })
+    }
+
+    /**
+     * Duas recontagens da mesma OS encerrada, de 10 para 8 e para 7 kits: só uma vale, e o total das peças usadas anda só por ela.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/corrections/{key}")
+    fun rivalRecountsOfAClosedOrderMoveTheTotalOnce() {
+        publish()
+        val order = finishedOrder(10)
+        val receipt = UUID.randomUUID()
+        put("$order/finished-receipts/$receipt", mapOf("quantity" to 10))
+        put("$order/closure", mapOf("reason" to "Lote encerrado"))
+        val recounts = listOf(8, 7).map {
+            val body = mapOf("receiptId" to receipt, "revision" to 0, "counted" to it, "reason" to "Recontagem física")
+            putting("$order/corrections/${UUID.randomUUID()}", body)
+        }
+        assertEquals(listOf(200, 409), race(*recounts.toTypedArray()))
+        val used = get("$order/finished-receipts")["received"].intValue() * 4
+        assertEquals(used, count("select assembled from production_settled_part where plant_id=? and part_id=?", plant, wheel))
+        val detail = get("$unitPath/stock/parts/$wheel")
+        assertEquals(listOf(40 - used, 40 - used), listOf("physical", "free").map { detail[it].intValue() })
+    }
+
+    /**
      * Duas OS de 10 kits já cortaram o lote e mandam 5 Rodas de excedente cada a Roda·Corte (com a placa que gastaram), um
      * inventário inicial põe 3 e a OS de 2 kits, que precisa de 8, é liberada, tudo ao mesmo tempo: a liberação e a reserva
      * depois de cada entrada travam OS, peças e materiais nessa ordem. Cada Roda é reservada uma vez: 8 para a OS nova, 5

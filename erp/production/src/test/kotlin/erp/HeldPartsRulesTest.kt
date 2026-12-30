@@ -196,5 +196,9 @@ class HeldPartsRulesTest {
         val routed = legacy.copy(productSteps = listOf(RouteStep("Embalagem")))
         assertEquals(listOf(part), progress.orders(PlantId("fabrica"), listOf(routed), emptyMap()).single().parts)
         assertEquals(listOf("ficha de grupo"), asked)
+        // Encerrada sem separação, não terá a primeira: a ficha fica fechada.
+        asked.clear()
+        progress.orders(PlantId("fabrica"), listOf(routed.copy(closedAt = later)), emptyMap())
+        assertEquals(emptyList<String>(), asked)
     }
 }
