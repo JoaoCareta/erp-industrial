@@ -90,15 +90,6 @@ class ReadsStayFlatTest @Autowired constructor(
         )
     }
 
-    /** As que ainda crescem com a OS encerrada. O teste confere a lista por igualdade: a leitura corrigida sai daqui no mesmo commit. */
-    private val stillGrowing = setOf(
-        "Materiais",
-        "Painel: quinzena",
-        "Painel: terceiros",
-        "Painel: alertas de estoque",
-        "Resumo de Terceiros",
-    )
-
     @BeforeEach fun factory() {
         db.createGroup(group.value)
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant.value, group.value, plant.value)
@@ -245,7 +236,7 @@ class ReadsStayFlatTest @Autowired constructor(
         val report = few.map { (name, rows) -> "${if (name in heavier) "CRESCE" else "plana "} $name: $rows -> ${many[name]}" }
             .joinToString("\n", "Linhas lidas com $FEW e com $MANY OS encerradas:\n")
         // A varredura de propósito tem de crescer: sem isso, o medidor ou o cenário deixou de ver as OS encerradas.
-        assertEquals(stillGrowing + SCAN, heavier, report)
+        assertEquals(setOf(SCAN), heavier, report)
         assertTrue(few.values.all { it > 0 }, report)
     }
 
@@ -275,23 +266,21 @@ class ReadsStayFlatTest @Autowired constructor(
     }.sorted()[RUNS / 2]
 
     /**
-     * As tabelas com linhas de uma OS e a condição que acha as dela, com a OS como parâmetro. A OS vem por último: a cópia já somada
-     * no total (ADR 0045) não aceitaria mais as voltas do terceiro.
+     * As tabelas com linhas de uma OS e a condição que acha as dela, com a OS como parâmetro. As voltas do terceiro vêm antes do lote,
+     * e a OS, por último: a cópia do lote ou da OS já somada no total (ADR 0045 e 0051) não as aceitaria mais.
      */
-    private fun orderTables(owner: JdbcTemplate): Map<String, String> = owner.queryForList(
+    private fun orderTables(owner: JdbcTemplate): Map<String, String> = listOf("external_return", "external_supplement", "external_closure")
+        .associateWith { "shipment_id in (select id from external_shipment where order_id=?)" } + owner.queryForList(
         """select c.table_name from information_schema.columns c join information_schema.tables t
         on t.table_schema=c.table_schema and t.table_name=c.table_name
         where c.table_schema=database() and c.column_name='order_id' and t.table_type='BASE TABLE'""",
         String::class.java,
-    ).filterNotNull().associateWith { "order_id=?" } +
-        listOf("external_return", "external_supplement", "external_closure")
-            .associateWith { "shipment_id in (select id from external_shipment where order_id=?)" } + ("production_order" to "id=?")
+    ).filterNotNull().associateWith { "order_id=?" } + ("production_order" to "id=?")
 
     /**
      * Repete [times] vezes, no banco, tudo que a OS encerrada [order] gravou: cada chave dela vira outra, a mesma em toda tabela,
      * e as datas se espalham pelo ano até hoje. O total que não é por OS ([TOTALS]) é multiplicado, e só serve o que nasce todo das
-     * OS: o que inclui a abertura ou a compra, como o físico de um material, se recalcula aqui pela soma do razão. O dos movimentos
-     * de peças já acompanha cada cópia, pelo gatilho.
+     * OS. O físico do material e o dos movimentos de peças já acompanham cada cópia, pelos gatilhos dos lançamentos.
      */
     private fun repeatOrder(order: UUID, times: Int) = schemaOwner().execute(
         ConnectionCallback { connection ->
@@ -357,6 +346,10 @@ class ReadsStayFlatTest @Autowired constructor(
             "finished_stock" to "produced",
             "production_settled_part" to "completed",
             "production_settled_part" to "assembled",
+            "external_settled_total" to "lots",
+            "external_settled_total" to "planned",
+            "external_settled_total" to "delivered",
+            "external_settled_total" to "lost",
         )
     }
 }

@@ -26,6 +26,7 @@ Cada termo do [glossário](../glossario.md) tem um contexto dono, mas alguns con
 | Estoque negativo | Estoque, na baixa que a Produção pede | Estoque (`stock_account`, `stock_movement`) | Painel (`NegativeStock`) |
 | Sobra | Produção (perda informada no encerramento) | Estoque (`stock_reservation`) | Produção (as OS com falta, pela cobertura) |
 | Sobra da OS | Produção (`ProductionOrder.leftoverParts`) | Estoque (`piece_movement`) | Produção (as outras OS, pela reserva automática) e Planejamento (`PartStock`) |
+| Peça guardada pela OS | Produção (`ProductionOrder.heldParts`, `HeldParts`) | Produção (`production_order`, os apontamentos e as conferências) | Estoque (`CompletedParts`) e Planejamento (`SeparableOrder`) |
 | Intermediário | Produção (conferência da OS) | Estoque (`internal_receipt`, `internal_consumption`) | Custos e Planejamento (`InternalProductionStock`) |
 | OS de produto intermediário | Engenharia, o que ela produz e leva; Produção, a OS | Produção (`production_order`) | Custos (estimativa e custo final) e Planejamento (em produção) |
 | Ficha técnica / versão publicada | Engenharia | Engenharia (`publication`); a OS copia a versão | Produção, Planejamento, Custos e Estoque (`ProductionCatalog`) e Produtividade (`StageTimes`) |

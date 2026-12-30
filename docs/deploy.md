@@ -186,11 +186,12 @@ O banco recusa o que não começa por `https://`. As telas abertas recebem o ite
 
 **Carregar o arquivo de saída.** Ele só se carrega num banco **sem gatilhos**, como a carga do corte: esquema, carga, gatilhos. Os totais já vêm somados no arquivo (o físico dos materiais, os movimentos de peças e as peças das OS encerradas), e com os gatilhos seriam somados de novo; as OS e as remessas ganhariam número novo, e parte da história seria recusada. A primeira instrução do arquivo confere isso e recusa o banco que tenha gatilhos, sem gravar nada. Use a conta de migração, que enxerga os gatilhos, e nunca `--force`, que passaria por cima da recusa.
 
-1. Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e aplique nele as migrações **da mesma versão que gerou o arquivo**, a de `/erp-release.json`, a partir do código dela: `ERP_CUTOVER=triggers`, com `DB_URL` no banco novo, em `./gradlew :erp:app:test --rerun --tests erp.CutoverTest`, o passo do [corte](#corte-das-migrações-adr-0011-e-0036) que completa as baselines. O `ERP_CUTOVER=schema` não serve aqui: ele para na `V2`, e as tabelas do arquivo têm as colunas das migrações seguintes.
-2. Guarde os gatilhos num arquivo, retire-os do banco, carregue os dados e crie os gatilhos de novo:
+1. Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e aplique nele as migrações **da mesma versão que gerou o arquivo**, a de `/erp-release.json`, a partir do código dela: `ERP_CUTOVER=triggers`, com `DB_URL` no banco novo, em `./gradlew :erp:app:test --rerun --tests erp.CutoverTest` (com as credenciais do banco, `OIDC_ISSUER` e `OIDC_JWKS`, sem as quais ele para com aviso), o passo do [corte](#corte-das-migrações-adr-0011-e-0036) que completa as baselines. O `ERP_CUTOVER=schema` não serve aqui: ele para na `V2`, e as tabelas do arquivo têm as colunas das migrações seguintes.
+2. Anote a contagem de `information_schema.triggers`, guarde os gatilhos num arquivo, retire-os do banco, carregue os dados e crie os gatilhos de novo. Rode com `set -e`: se `gatilhos.sql` sair vazio, nada pode ser retirado:
 
    ```sh
    mariadb-dump --no-data --no-create-info --triggers BANCO > gatilhos.sql
+   grep -q TRIGGER gatilhos.sql
    mariadb -N -e "select concat('drop trigger \`', trigger_name, '\`;') from information_schema.triggers where trigger_schema = database()" BANCO | mariadb BANCO
    zcat acme-<data>.sql.gz | mariadb --binary-mode BANCO
    mariadb BANCO < gatilhos.sql
