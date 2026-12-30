@@ -486,9 +486,9 @@ event|erp.production.application.StageReported
 event|erp.production.application.StageStartCancelled
 event|erp.production.application.StageStarted
 event|erp.production.application.StageWorkedCorrected
-event|erp.productivity.api.MachineChanged
-event|erp.productivity.api.MaintenanceRecorded
-event|erp.productivity.api.MaintenanceReversed
+event|erp.productivity.application.MachineChanged
+event|erp.productivity.application.MaintenanceRecorded
+event|erp.productivity.application.MaintenanceReversed
 event|erp.purchasing.api.MaterialPriceChanged
 event|erp.purchasing.api.PurchaseRecorded
 event|erp.purchasing.api.PurchaseReversed
@@ -529,6 +529,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__sto
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__production_settle_closed_order_parts.sql|357494168
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__stock_store_material_balance.sql|-1075107932
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__erp_bound_history_reads.sql|-737369781
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|10|V10__stock_store_lot_remainder.sql|-2146387244
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|792962034
 property|server.forward-headers-strategy=native
@@ -1118,6 +1119,7 @@ class|erp.plant.domain.TeamScheduleKt$sectorMinutes$2$2
 class|erp.production.adapters.persistence.JdbcKitReceipts
 class|erp.production.adapters.persistence.JdbcOrders
 class|erp.production.adapters.persistence.JdbcOrdersKt
+class|erp.production.adapters.persistence.JdbcOrdersKt$WhenMappings
 class|erp.production.adapters.persistence.JdbcRecounts
 class|erp.production.adapters.persistence.JdbcSettledParts
 class|erp.production.adapters.persistence.JdbcStageOutput
@@ -1381,9 +1383,6 @@ class|erp.productivity.adapters.web.MachineController
 class|erp.productivity.adapters.web.MachineInput
 class|erp.productivity.adapters.web.MaintenanceController
 class|erp.productivity.adapters.web.ProductivityController
-class|erp.productivity.api.MachineChanged
-class|erp.productivity.api.MaintenanceRecorded
-class|erp.productivity.api.MaintenanceReversed
 class|erp.productivity.api.OrderSheet
 class|erp.productivity.api.PersonReport
 class|erp.productivity.api.Reporter
@@ -1392,10 +1391,13 @@ class|erp.productivity.api.StageKey
 class|erp.productivity.api.StageOutput
 class|erp.productivity.api.StageTimes
 class|erp.productivity.application.MachineBoard
+class|erp.productivity.application.MachineChanged
 class|erp.productivity.application.MachineRepository
 class|erp.productivity.application.MachineService
 class|erp.productivity.application.MachineServiceKt
+class|erp.productivity.application.MaintenanceRecorded
 class|erp.productivity.application.MaintenanceRepository
+class|erp.productivity.application.MaintenanceReversed
 class|erp.productivity.application.MaintenanceService
 class|erp.productivity.application.ProductivityOperation
 class|erp.productivity.application.ProductivityQuery
@@ -1718,7 +1720,6 @@ class|erp.stock.application.OpenedMaterialAccounts
 class|erp.stock.application.PartAutoReservation
 class|erp.stock.application.PartAutoReservationKt
 class|erp.stock.application.PartEntryService
-class|erp.stock.application.PartEntryService$offer$1$1
 class|erp.stock.application.PartEntryServiceKt
 class|erp.stock.application.PartMoves
 class|erp.stock.application.PartOffer
@@ -1804,6 +1805,7 @@ class|erp.stock.domain.StockAccount
 class|erp.stock.domain.StockValue
 resource|application.properties|5a3761415d8ff1967609c4198eac0f6148057d5d48d93ef21f537031ea35dd3a
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
+resource|db/erp/V10__stock_store_lot_remainder.sql|75e3155db164155661a64a91144c2fb62925e989497bb02978869582cfc35140
 resource|db/erp/V1__erp_baseline_tables.sql|f377a34af6a29b36de600c4194545daf678f6fbdc736f44e602bd2be371549af
 resource|db/erp/V2__erp_baseline_views.sql|23879f08cbd1d5db259e9ccb07bc2a9e82a24c0dcd763858c59d3a03c0e0cb19
 resource|db/erp/V3__erp_baseline_triggers.sql|d55f96fe8420aea6575568c5def22fd6add50434a56c9d7c655e2e5d9156527c

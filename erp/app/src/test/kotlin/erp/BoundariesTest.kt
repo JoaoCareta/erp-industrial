@@ -439,9 +439,9 @@ class BoundariesTest {
             }
 
         /**
-         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`, lista juntada com `", "`) não é
-         * montado em `domain` nem em `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e da web, ou pelo
-         * front. Um teto citado numa mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um
+         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`, caminho de tela com ` › `, lista juntada
+         * com `", "`) não é montado em `domain` nem em `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e
+         * da web, ou pelo front. Um teto citado numa mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um
          * `Shown.Label`, nunca um texto fixo embrulhado em `Shown.Plain`.
          */
         fun screenTextStaysOutOfTheBack(files: List<File>): List<String> {
@@ -456,7 +456,7 @@ class BoundariesTest {
         private val joinedList = Regex("""\bjoinToString\(\s*["], ["]""")
 
         private val contextCore = Regex("""erp\.\w+\.(domain|application)""")
-        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$""")
+        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$| › """)
 
         private val plantTypes = Regex("""class (PlantUnit|WorkUnit)\(\s*val id: String\b""")
 
@@ -766,7 +766,9 @@ class BoundariesTest {
          * ADR 0045: o total dos movimentos de peças (`piece_movement_total`) só muda pelo gatilho do movimento, e nenhum comando do
          * código o grava; o das OS encerradas (`production_settled_part` e a marca `parts_settled_at`), só no `JdbcSettledParts`,
          * atrás do `SettledParts`, que soma e tira a mesma conta; e a marca das separações que ele já inclui
-         * (`assembly_separation.settled`), só no `JdbcSeparations`. Um segundo escritor deixaria o saldo diferente da história.
+         * (`assembly_separation.settled`), só no `JdbcSeparations`. O que as baixas usaram de cada entrada do intermediário
+         * (`internal_receipt.consumed`, ADR 0052) também é só dos gatilhos. Um segundo escritor deixaria o saldo diferente da
+         * história.
          */
         fun partTotalsHaveOneWriter(files: List<File>): List<String> = files.flatMap { file ->
             val foreign = storedPartTotals.filterValues { it != file.name }.keys
@@ -782,6 +784,7 @@ class BoundariesTest {
             "production_settled_part\\b" to "JdbcSettledParts.kt",
             "production_order\\b[^;]*\\bparts_settled_at\\b" to "JdbcSettledParts.kt",
             "assembly_separation\\b[^;]*\\bsettled\\b" to "JdbcSeparations.kt",
+            "internal_receipt\\b[^;]*\\bconsumed\\b" to null,
         ).mapKeys { (table, _) -> Regex(WRITE + table, RegexOption.IGNORE_CASE) }
 
         private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")

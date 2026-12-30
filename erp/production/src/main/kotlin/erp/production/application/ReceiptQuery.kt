@@ -7,6 +7,7 @@ import erp.production.api.FinishedBalance
 import erp.production.api.OrderView
 import erp.production.domain.KitCheck
 import erp.production.domain.OrderInWork
+import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageReport
@@ -75,6 +76,10 @@ class ReceiptQuery(
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun current(plant: PlantId, id: UUID): ReceiptTotals = totals(plant, progress.order(plant, id), reports.forOrder(plant, id))
+
+    /** O que falta conferir de cada uma das [orders] de intermediário, com uma leitura de cada coisa para todas. */
+    fun remaining(plant: PlantId, orders: List<ProductionOrder>): Map<UUID, Int> =
+        intermediates.remaining(plant, progress.orders(plant, orders), reports.forOrders(plant, orders.map { it.id }))
 
     /**
      * O saldo da conferência, o que já ficou pronto e, nos kits, o que a conferência interna aceita agora. Os kits prontos

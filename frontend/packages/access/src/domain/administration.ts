@@ -10,7 +10,7 @@ export type Rule = components["schemas"]["DirectoryRule"];
  * módulo que ela exige para valer, que a tela marca junto.
  */
 export type Permission = AccessModule["actions"][number];
-/** `bySector`: o módulo abre por setor (Ordens, Kanban, Equipe, Painel, Produtividade); os demais só na unidade inteira. */
+/** `bySector`: o módulo abre por setor (Ordens, Kanban, Pessoas do setor, Painel, Produtividade); os demais só na unidade inteira. */
 export type AccessModule = components["schemas"]["PermissionModule"];
 export type Person = components["schemas"]["DirectoryPerson"];
 /** Linha da lista paginada de pessoas; a ficha completa vem de `people/{id}`. */

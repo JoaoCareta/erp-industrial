@@ -3,9 +3,9 @@ package erp
 import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
-import erp.productivity.api.MachineChanged
-import erp.productivity.api.MaintenanceRecorded
-import erp.productivity.api.MaintenanceReversed
+import erp.productivity.application.MachineChanged
+import erp.productivity.application.MaintenanceRecorded
+import erp.productivity.application.MaintenanceReversed
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId

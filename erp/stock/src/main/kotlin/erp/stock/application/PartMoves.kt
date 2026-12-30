@@ -6,7 +6,6 @@ import erp.shared.kernel.PlantId
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.production.HeldLoss
 import erp.stock.api.production.HeldParts
-import erp.stock.api.production.PartHolder
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove
@@ -28,36 +27,21 @@ class PartMoves(private val held: HeldParts, private val movements: PieceMovemen
     fun lock(plant: PlantId, move: PartMove): List<UUID> =
         if (move.reachesHeld()) held.lock(plant, move.orderId, move.origin) else emptyList()
 
-    /**
-     * O [move] sobre o saldo [current], com o que ele tira da OS dele, entre as [holders], ou devolve às [orders] travadas; a
-     * repetição não grava nada.
-     */
+    /** O [event] novo, conferido no [ledger], com as [taken] peças que ele tira da OS dele ou o que devolve às [orders] travadas. */
     @Transactional(propagation = MANDATORY)
-    fun record(
-        group: GroupId,
-        plant: PlantId,
-        move: PartMove,
-        orders: List<UUID>,
-        current: PartBalance,
-        holders: List<PartHolder>,
-        actor: Actor,
-    ) {
-        val known = movements.forMove(plant, move.id, move.partId)
-        val taken = PartLedger(known).fromOrder(move, holders)
-        val (event, isNew) = PartLedger(known).move(move, current.released(taken))
-        if (!isNew) return
-        val leaving = listOfNotNull(leaving(group, plant, move, taken)).map { PartLedger(known).move(it, PartBalance()).first }
-        val returning = returned(plant, event, orders).map { PartLedger(known + event).move(it, PartBalance()).first }
+    fun record(group: GroupId, plant: PlantId, event: PartEvent, taken: Int, ledger: PartLedger, orders: List<UUID>, actor: Actor) {
+        val leaving = listOfNotNull(leaving(group, plant, event, taken)).map { ledger.move(it, PartBalance()).first }
+        val returning = returned(plant, event, orders).map { (ledger + event).move(it, PartBalance()).first }
         (leaving + event + returning).forEach { movements.insert(plant, it, actor) }
         movedParts.announce(group, plant, listOf(event))
     }
 
-    /** A saída das [quantity] peças que a perda [move] leva da OS dela; a que sai das livres não chama a Produção. */
-    private fun leaving(group: GroupId, plant: PlantId, move: PartMove, quantity: Int): PartMove? {
-        val order = move.orderId?.takeIf { quantity > 0 } ?: return null
-        held.lose(group, plant, HeldLoss(move.partId, move.id, quantity, order))
+    /** A saída das [quantity] peças que a perda [loss] leva da OS dela; a que sai das livres não chama a Produção. */
+    private fun leaving(group: GroupId, plant: PlantId, loss: PartEvent, quantity: Int): PartMove? {
+        val order = loss.orderId?.takeIf { quantity > 0 } ?: return null
+        held.lose(group, plant, HeldLoss(loss.partId, loss.id, quantity, order))
         val reason = "Perda de peça que a OS guardava"
-        return PartMove(keyOf(move.id, order), move.partId, PartMoveKind.LEFTOVER, quantity, reason, null, orderId = order)
+        return PartMove(keyOf(loss.id, order), loss.partId, PartMoveKind.LEFTOVER, quantity, reason, null, orderId = order)
     }
 
     /** A volta às [orders] do que a perda desfeita pelo [event] tirou delas; fora do estorno, nenhuma. */

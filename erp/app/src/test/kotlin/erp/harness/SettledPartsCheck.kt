@@ -15,7 +15,8 @@ import java.util.UUID
 
 /**
  * `settledPartsMatchTheHistory` (ADR 0045): ao fim de cada classe da integração, os totais gravados de peças são refeitos do zero e
- * têm de bater. O das OS encerradas é recontado pela história de cada OS somada, e o dos movimentos, pela soma deles. Um comando novo
+ * têm de bater. O das OS encerradas é recontado pela história de cada OS somada, e o dos movimentos, pela soma deles. O que as baixas
+ * usaram de cada entrada do intermediário (ADR 0052) é refeito junto, pelas baixas sem estorno. Um comando novo
  * que mude a história de uma OS encerrada sem passar pelo `SettledParts.revise` reprova aqui, na classe que o exercita, mesmo que
  * o teste dele não olhe o saldo das peças. Na instalação do ensaio de upgrade, com as migrações de outra revisão
  * (`ERP_MIGRATIONS_ROOT`), os totais ainda não existem; eles são conferidos na fase seguinte, com o banco já na versão atual.
@@ -30,8 +31,8 @@ class SettledPartsCheck : TestExecutionListener {
             "select distinct plant_id from production_order where parts_settled_at is not null",
             String::class.java,
         ).filterNotNull()
-        val violations = plants.flatMap { orders(context, it) } + separations(db) + movements(db)
-        if (violations.isNotEmpty()) throw AssertionError("Total de peças diferente da história:\n" + violations.joinToString("\n"))
+        val violations = plants.flatMap { orders(context, it) } + separations(db) + movements(db) + lots(db)
+        if (violations.isNotEmpty()) throw AssertionError("Total gravado diferente da história:\n" + violations.joinToString("\n"))
     }
 
     private fun orders(context: ApplicationContext, plant: String): List<String> {
@@ -68,6 +69,13 @@ class SettledPartsCheck : TestExecutionListener {
         )
         return differences("movimentos", stored, ledger)
     }
+
+    private fun lots(db: JdbcTemplate): List<String> = db.query(
+        """select r.plant_id,r.movement_id,r.consumed,coalesce(sum(if(x.request_id is null,c.quantity,0)),0) counted from internal_receipt r
+        left join internal_consumption c on c.plant_id=r.plant_id and c.receipt_movement=r.movement_id
+        left join stock_movement x on x.plant_id=c.plant_id and x.material_id=r.material_id and x.source_id=c.consumption_movement
+        group by r.plant_id,r.order_id,r.request_id having r.consumed<>counted""",
+    ) { row, _ -> "${row.getString(1)}, entrada ${row.getString(2)}: gravado ${row.getBigDecimal(3)}, contado ${row.getBigDecimal(4)}" }
 
     companion object {
         /** O que o total [stored] diz diferente da conta refeita [counted], chave a chave; a que falta num dos dois também. */

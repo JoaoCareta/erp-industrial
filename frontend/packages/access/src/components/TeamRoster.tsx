@@ -36,7 +36,7 @@ export function TeamRoster() {
   const read = useMemo(() => everyTeam(api, sectors) as ApiClient, [api, sectors]);
   const path = "sectors/" + sectors.map((sector) => sector.id).join();
   const { value, reload } = useRead<SectorTeam["members"][]>(read, path, revision);
-  const { rows, problem } = useRows({ value, reload }, "Não foi possível carregar a equipe.");
+  const { rows, problem } = useRows({ value, reload }, "Não foi possível carregar as pessoas do setor.");
   const [id, setId] = useState("");
   const [search, setSearch] = useState("");
   if (!sectors.length)
@@ -76,9 +76,11 @@ export function TeamRoster() {
         </label>
         <ManageTeams />
       </div>
-      {value === null && <Loading>Carregando equipe…</Loading>}
+      {value === null && <Loading>Carregando pessoas…</Loading>}
       {problem}
-      {failed.length > 0 && <ReadError retry={reload} message={`Não foi possível carregar a equipe${which}.`} />}
+      {failed.length > 0 && (
+        <ReadError retry={reload} message={`Não foi possível carregar as pessoas${which || " do setor"}.`} />
+      )}
       {teams.length > failed.length && <Members teams={teams} search={search} />}
     </>
   );
@@ -104,7 +106,7 @@ const plain = (text: string) =>
 /** Uma linha por pessoa em cada setor; os setores sem ninguém ficam juntos numa linha só. */
 function Members({ teams, search }: Readonly<{ teams: SectorTeam[]; search: string }>) {
   const rows = teams.flatMap(({ sector, members }) => (members ?? []).map((member) => ({ sector, member })));
-  if (!rows.length) return <StatusLine>Equipe vazia</StatusLine>;
+  if (!rows.length) return <StatusLine>Nenhuma pessoa nos setores</StatusLine>;
   const wanted = plain(search.trim());
   const found = rows.filter(({ member }) => plain(member.name).includes(wanted));
   const empty = teams.filter((team) => team.members?.length === 0).map(({ sector }) => stageName(sector.name));
@@ -114,7 +116,7 @@ function Members({ teams, search }: Readonly<{ teams: SectorTeam[]; search: stri
       {found.length > 0 ? (
         <div className="team-roster-table">
           <DataTable
-            label="Pessoas da equipe"
+            label="Pessoas do setor"
             columns={["Pessoa", { label: "Função", text: true }, { label: "Setor", text: true }]}
             rows={found.map(({ sector, member }) => ({
               id: sector.id + "|" + member.id,

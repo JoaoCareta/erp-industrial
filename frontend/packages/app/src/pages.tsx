@@ -101,7 +101,7 @@ function CostsPage({ sale }: Readonly<{ sale: SaleDraft }>) {
 /** Uma rota, uma tela. Os parâmetros da URL chegam tipados como propriedades. */
 const screens: Screens = {
   team: () => (
-    <section aria-label="Consulta de equipe">
+    <section aria-label="Consulta de pessoas do setor">
       <TeamRoster />
     </section>
   ),

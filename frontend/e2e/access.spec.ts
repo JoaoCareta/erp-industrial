@@ -23,7 +23,7 @@ async function checkModuleHeader(page: Page) {
     "Custos e preços",
     "Engenharia",
     "Produtividade",
-    "Equipe",
+    "Pessoas do setor",
     "Permissões",
   ];
   const menu = page.getByRole("navigation", { name: "Menu principal" });
@@ -34,7 +34,8 @@ async function checkModuleHeader(page: Page) {
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(menu).toBeHidden();
   await page.getByRole("button", { name: /^Menu · /, expanded: false }).click();
-  for (const width of [320, 736, 1572]) {
+  // Na CI a letra é mais larga que a Segoe UI do Windows, em que a linha única começa em 1340 px (base.css).
+  for (const width of [320, 736, 1680]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(menu).toBeVisible();
     const [context, logout, navigation, content] = (
@@ -69,7 +70,7 @@ async function checkModuleHeader(page: Page) {
       expect(module.right, module.label).toBeLessThanOrEqual(width);
     }
     const rows = new Set(modules.map((module) => module.top));
-    if (width === 1572) expect(rows.size).toBe(1);
+    if (width === 1680) expect(rows.size).toBe(1);
     else expect(rows.size).toBeGreaterThan(1);
   }
 }
@@ -82,9 +83,9 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   const headers = await (await req).allHeaders();
   await expect(page.getByText("Ana", { exact: true })).toBeVisible();
   await expect(page.getByRole("banner").locator('dt:text-is("Unidade") + dd')).toHaveText("Mundo Eduk");
-  await expect(page.getByRole("button", { name: "Equipe", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pessoas do setor", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Atualizar equipe" })).toHaveCount(0);
-  const member = page.getByRole("table", { name: "Pessoas da equipe" }).getByRole("row").filter({ hasText: "Ana" });
+  const member = page.getByRole("table", { name: "Pessoas do setor" }).getByRole("row").filter({ hasText: "Ana" });
   await expect(member.getByText("A", { exact: true })).toBeVisible();
   await expect(member.getByRole("cell", { name: "Líder", exact: true })).toBeVisible();
   const foreign = await page.request.get("/api/units/eduk/sectors/pintura/team", {
@@ -95,7 +96,7 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
     baseURL: process.env.WEB_ORIGIN || "http://localhost:18081",
   });
   await login(admin, "admin");
-  await admin.getByRole("button", { name: "Equipe", exact: true }).click();
+  await admin.getByRole("button", { name: "Pessoas do setor", exact: true }).click();
   const sector = admin.getByRole("combobox", { name: "Setor", exact: true });
   await expect(sector).toHaveCSS("width", "210px");
   // A busca e o botão ao lado ficam na linha do campo Setor, com a mesma altura.
@@ -197,7 +198,7 @@ test("regional escolhe e retoma a unidade", async ({ page }) => {
   await page.getByRole("button", { name: /Birigui/ }).click();
   const select = page.getByLabel("Trocar unidade");
   await expect(select).toHaveValue("birigui");
-  const team = page.getByRole("button", { name: "Equipe", exact: true });
+  const team = page.getByRole("button", { name: "Pessoas do setor", exact: true });
   await team.click();
   await expect(page.getByText("Líder Birigui", { exact: true })).toBeVisible();
   await select.selectOption("aracatuba");
@@ -212,7 +213,7 @@ test("regional escolhe e retoma a unidade", async ({ page }) => {
 test("troca de operador no mesmo posto", async ({ page }) => {
   await login(page, "regional");
   await page.getByRole("button", { name: /Araçatuba/ }).click();
-  await page.getByRole("button", { name: "Equipe", exact: true }).click();
+  await page.getByRole("button", { name: "Pessoas do setor", exact: true }).click();
   const previousMember = page.getByText("Líder Araçatuba", { exact: true });
   await expect(previousMember).toBeVisible();
   await page.getByRole("button", { name: "Sair" }).click();

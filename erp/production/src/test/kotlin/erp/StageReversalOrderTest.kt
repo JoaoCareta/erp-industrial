@@ -101,7 +101,7 @@ class StageReversalOrderTest {
         }
         assertEquals(
             "As peças prontas do estoque já completaram unidades com este apontamento, e essa entrada não se estorna: " +
-                "lance as peças que faltam em Estoque › Peças como Perda confirmada, " +
+                "lance no estoque de peças as que faltam, como Perda confirmada, " +
                 "e a diferença de material como perda ao encerrar a OS",
             refusal.message,
         )

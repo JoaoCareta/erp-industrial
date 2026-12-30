@@ -13,6 +13,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageReport
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.stock.api.InternalProductionStock
 import erp.stock.api.InternalReceiving
 import org.springframework.context.ApplicationEventPublisher
@@ -42,9 +43,22 @@ class IntermediateReceipts(
         val entries = internal.receipts(plant, order.id)
         val received = entries.sumOf { it.quantity }
         val lost = entries.sumOf { it.lost }
-        val ordered = (LotYield.attainable(work, reports) + RoutingProgress.readyExcess(work, reports)).toInt()
         val missing = order.closedAt == null && !costs.hasEstimate(plant, order.id)
-        return ReceiptPolicy.balance(ordered, received, internal.available(plant, output.materialId), lost).copy(estimateMissing = missing)
+        return ReceiptPolicy.balance(expected(work, reports), received, internal.available(plant, output.materialId), lost)
+            .copy(estimateMissing = missing)
+    }
+
+    private fun expected(work: OrderInWork, reports: List<StageReport>) =
+        (LotYield.attainable(work, reports) + RoutingProgress.readyExcess(work, reports)).toInt()
+
+    /** O que falta conferir de cada OS de [orders], pela conta do [balance], com o resolvido de todas numa leitura. */
+    fun remaining(plant: PlantId, orders: List<OrderInWork>, reports: Map<UUID, List<StageReport>>): Map<UUID, Int> {
+        val settled = internal.settled(plant, orders.map { it.order.id })
+        return orders.associate { work ->
+            val id = work.order.id
+            val checked = settled.getOrDefault(id, 0).toInt()
+            id to ReceiptPolicy.balance(expected(work, reports[id].orEmpty()), checked, Quantity.ZERO, 0).remaining
+        }
     }
 
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */

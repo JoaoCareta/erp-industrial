@@ -4,12 +4,12 @@
       "Compras",
       "Custos e preços",
       "Engenharia",
-      "Equipe",
       "Estoque",
       "Kanban",
       "Ordens de produção",
       "Painel do turno",
       "Permissões",
+      "Pessoas do setor",
       "Planejamento",
       "Produtividade",
       "Terceiros",
@@ -228,7 +228,7 @@
       },
       "team": {
         "headings": [
-          "Equipe"
+          "Pessoas do setor"
         ],
         "buttons": [
           "Gerenciar equipes"
@@ -285,12 +285,12 @@
   },
   "lider": {
     "menu": [
-      "Equipe"
+      "Pessoas do setor"
     ],
     "pages": {
       "team": {
         "headings": [
-          "Equipe"
+          "Pessoas do setor"
         ],
         "buttons": [],
         "columns": [
@@ -323,8 +323,8 @@
   "gerente-birigui": {
     "menu": [
       "Engenharia",
-      "Equipe",
       "Painel do turno",
+      "Pessoas do setor",
       "Terceiros",
       "Vendas"
     ],
@@ -391,7 +391,7 @@
       },
       "team": {
         "headings": [
-          "Equipe"
+          "Pessoas do setor"
         ],
         "buttons": [],
         "columns": [

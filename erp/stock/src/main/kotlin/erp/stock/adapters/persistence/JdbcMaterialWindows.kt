@@ -91,6 +91,15 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
     override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> =
         materials.distinct().chunked(IN_CHUNK).flatMap { db.freeBalances(plant, it).toList() }.toMap()
 
+    override fun units(plant: PlantId, materials: Collection<UUID>): Map<UUID, UUID> = materials.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select material_id,unit_id from stock_account where plant_id=? and material_id in (${chunk.marks()})",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getObject(2, UUID::class.java) },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
+
     /**
      * A OS é a da última baixa sem devolução. O índice é dirigido porque, sem ele, o banco segue a ordem da chave primária e percorre o
      * razão de todas as fábricas, do fim para o começo, até achar uma baixa do material (ADR 0046).

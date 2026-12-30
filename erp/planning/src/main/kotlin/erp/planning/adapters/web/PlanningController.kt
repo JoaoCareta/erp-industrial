@@ -88,5 +88,5 @@ class PlanningController(
     @PutMapping("/orders/{id}/separations/{key}/cancellation")
     @RequiresAction(Permission.PLANNING_OPEN, Permission.PLANNING_WRITE)
     fun cancel(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID): Separation =
-        separations.cancel(access.plant, id, key, access.actor)
+        separations.cancel(access.group, access.plant, id, key, access.actor)
 }

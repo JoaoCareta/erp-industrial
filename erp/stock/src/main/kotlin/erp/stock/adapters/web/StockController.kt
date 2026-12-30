@@ -50,8 +50,15 @@ class StockController(
     @ScopedProjection
     @GetMapping("/{materialId}")
     @RequiresAction(Permission.STOCK_OPEN)
-    fun balance(access: PlantAccess, @PathVariable materialId: UUID, @RequestParam(required = false) after: String?): Balance =
-        inventory.balance(authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant), access.plant, materialId, after)
+    fun balance(
+        access: PlantAccess,
+        @PathVariable materialId: UUID,
+        @RequestParam(required = false) after: String?,
+        @RequestParam(required = false) releasesAfter: String?,
+    ): Balance {
+        val scope = authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant)
+        return inventory.balance(scope, access.plant, materialId, after, releasesAfter)
+    }
 
     @PutMapping("/{materialId}/opening/{requestId}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)

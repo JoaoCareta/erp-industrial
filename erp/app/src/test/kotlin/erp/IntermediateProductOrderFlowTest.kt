@@ -9,6 +9,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
+import erp.harness.QueryLog
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.ParameterKind
@@ -320,6 +321,24 @@ class IntermediateProductOrderFlowTest @Autowired constructor(
         assertEquals(listOf(listOf("$second", "2", "draft", "2"), listOf("$first", "6", "released", "2")), listed())
         ok(put("$orders/$first/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2, "lost" to 0)))
         assertEquals(listOf(listOf("$second", "2", "draft", "2")), listed())
+    }
+
+    /** Cada leitura serve todas as OS abertas do produto: com três liberadas são as mesmas de uma. */
+    @Test fun theOpenOrdersOfAnIntermediateProductAreReadTogether() {
+        publishIntermediateProduct()
+        prices()
+        stockOf(raw, plate, "6")
+        stockOf(paint, liter, "1")
+        fun release() = ok(put("$orders/${createIntermediateProductOrder(2)}/release"))
+        fun reads(open: Int): Int {
+            val result = mvc.get("$orders/open?productId=${painted.id}") { with(admin) }.andReturn()
+            assertEquals(open, ok(result.response).size())
+            return QueryLog.of(result.request).size
+        }
+        release()
+        val one = reads(1)
+        repeat(2) { release() }
+        assertEquals(one, reads(3))
     }
 
     /**

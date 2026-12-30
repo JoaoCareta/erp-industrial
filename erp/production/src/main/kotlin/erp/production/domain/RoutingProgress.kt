@@ -274,7 +274,7 @@ object RoutingProgress {
         ensureNoConflict(undone.all { (material, boxes) -> (paid[material] ?: BigDecimal.ZERO) >= boxes }) {
             (if (fromStock) "As peças prontas do estoque" else "As peças devolvidas pelo terceiro") +
                 " já completaram unidades com este apontamento, e essa entrada não se estorna: " +
-                "lance as peças que faltam em Estoque › Peças como Perda confirmada, " +
+                "lance no estoque de peças as que faltam, como Perda confirmada, " +
                 "e a diferença de material como perda ao encerrar a OS"
         }
     }

@@ -13,7 +13,14 @@ import erp.harness.QueryLog
 import erp.harness.Races
 import erp.harness.race
 import erp.outsourcing.application.ExternalLotRepository
+import erp.outsourcing.application.LotQuery
+import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.LotState
+import erp.production.api.OrderStatus
+import erp.production.api.ProductionOrders
+import erp.production.application.OrderRepository
 import erp.production.application.StageReports
+import erp.production.domain.OrderFilter
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.application.PurchaseService
@@ -22,8 +29,15 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StageTarget
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockedParts
+import erp.stock.application.InternalLots
+import erp.stock.domain.InternalLot
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -68,6 +82,10 @@ class HistoryReadsTest @Autowired constructor(
     val transaction: TransactionTemplate,
     val stageReports: StageReports,
     val externalLots: ExternalLotRepository,
+    val partEntries: PartStockEntries,
+    val internalLots: InternalLots,
+    val orders: OrderRepository,
+    val production: ProductionOrders,
 ) {
     private val account = UUID.randomUUID()
     private val group = GroupId("history-group-$account")
@@ -158,6 +176,32 @@ class HistoryReadsTest @Autowired constructor(
             "$account",
             issuer,
         )
+    }
+
+    /** A liberação sem o total, como a versão anterior da API a grava: quantos lotes ela alcançou. */
+    private fun release(lot: UUID, event: UUID) = db.update(
+        "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
+        BACK,
+        event,
+        plant.value,
+        lot,
+    )
+
+    /** Um lote que voltou inteiro e foi liberado sem passar pelo total. */
+    private fun releasedOutside(quantity: Int): UUID = dispatch(quantity).also { lot ->
+        val event = UUID.randomUUID()
+        db.update(
+            """insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer)
+            values(?,?,?,?,?,0,'Volta',?,?)""",
+            plant.value,
+            lot,
+            event,
+            BACK,
+            quantity,
+            "$account",
+            issuer,
+        )
+        assertEquals(1, release(lot, event))
     }
 
     /**
@@ -297,30 +341,12 @@ class HistoryReadsTest @Autowired constructor(
      */
     @Test fun aLotReleasedOutsideTheTotalIsStillCounted() {
         val known = listOf(4, 5).map { quantity -> dispatch(quantity).also { receive(it, quantity) } }
-        val (lot, event) = dispatch(6) to UUID.randomUUID()
-        db.update(
-            """insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer)
-            values(?,?,?,?,6,0,'Volta',?,?)""",
-            plant.value,
-            lot,
-            event,
-            BACK,
-            "$account",
-            issuer,
-        )
-        fun released(id: UUID) = db.update(
-            "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
-            BACK,
-            event,
-            plant.value,
-            id,
-        )
-        assertEquals(1, released(lot))
+        val lot = releasedOutside(6)
         assertEquals(known.toSet(), settled())
         assertEveryLotCounts()
         ask(HttpMethod.PUT, "$lots/$lot/returns/${UUID.randomUUID()}", returned(1), status = 409)
         ask(HttpMethod.PUT, "$lots/$lot/supplements/${UUID.randomUUID()}", supplement, status = 409)
-        assertEquals(0, released(known.first()))
+        assertEquals(0, release(known.first(), UUID.randomUUID()))
         assertEquals(known.toSet(), settled())
         assertEveryLotCounts()
     }
@@ -401,6 +427,86 @@ class HistoryReadsTest @Autowired constructor(
             assertEquals(ended, settled())
             assertEveryLotCounts()
         }
+    }
+
+    /** A situação e o pendente do lote são contados no domínio e no SQL: as duas contas dão o mesmo em todo caminho do lote. */
+    @Test fun theDatabaseGivesEachLotTheStateOfTheDomain() {
+        dispatch(7)
+        receive(dispatch(6), 2, lost = 1)
+        receive(dispatch(6), 0, lost = 6)
+        receive(dispatch(10), 10)
+        dispatch(10).also { lot ->
+            receive(lot, 8, lost = 2)
+            ask(HttpMethod.PUT, "$lots/$lot/supplements/${UUID.randomUUID()}", supplement)
+        }
+        dispatch(5, kit = true).also { lot ->
+            receive(lot, 4, lost = 1)
+            ask(HttpMethod.PUT, "$lots/$lot/closure/${UUID.randomUUID()}")
+        }
+        legacy(10)
+        receive(legacy(10), 3)
+        receive(legacy(10), 0, lost = 4)
+        receive(legacy(10), 8, lost = 2)
+        val outside = releasedOutside(6)
+        val every = externalLots.lots(plant)
+        assertEquals(LotState.CLOSED, every.single { it.id == outside }.state)
+        val ever = LotPeriod.of("dispatch", null, null)
+        fun listed(vararg states: LotState) =
+            externalLots.page(plant, LotQuery(null, null, ever, states.toList()), null, null).items.map { it.id }
+        for (state in LotState.entries) {
+            val expected = every.filter { it.state == state }.map { it.id }
+            assertTrue(expected.isNotEmpty(), "Nenhum lote em $state")
+            assertEquals(expected, listed(state), "$state")
+        }
+        assertEquals(every.filter { it.state != LotState.CLOSED }.map { it.id }, listed(LotState.OPEN, LotState.PARTIAL))
+        val pending = every.filter { it.pending > 0 }.associate { it.id to it.pending }
+        assertEquals(pending, externalLots.pending(plant).associate { it.shipmentId to it.pending.toLong() })
+    }
+
+    /** A situação da OS também: a lista filtrada traz as que o domínio diz estarem nela, e só elas. */
+    @Test fun theDatabaseGivesEachOrderTheStatusOfTheDomain() {
+        ask(HttpMethod.PUT, "$units/production-orders/${UUID.randomUUID()}", mapOf("productId" to villa, "version" to 1, "quantity" to 1))
+        val closed = UUID.randomUUID().also { open(it) }
+        ask(HttpMethod.PUT, "$units/production-orders/$closed/closure", mapOf("reason" to "Lote encerrado"))
+        fun listed(status: OrderStatus?) = orders.page(plant, OrderFilter(status, null), null, MANY)
+        val every = listed(null)
+        assertEquals(OrderStatus.entries.toSet(), every.map { it.status }.toSet())
+        for (status in OrderStatus.entries) {
+            assertEquals(every.filter { it.status == status }.map { it.id }, listed(status).map { it.id }, "$status")
+        }
+        assertEquals(listOf(order), orders.released(plant).map { it.id })
+        assertEquals(every.filter { it.status != OrderStatus.CLOSED }.map { it.id }, orders.open(plant, villa).map { it.id })
+    }
+
+    /** A próxima data da preventiva olha só a última manutenção dela, e não todas as já feitas. */
+    @Test fun theNextPreventiveReadsOnlyItsLastMaintenance() {
+        val (machine, preventive) = UUID.randomUUID() to UUID.randomUUID()
+        val machines = "$units/productivity/machines"
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte')", plant.value)
+        ask(HttpMethod.PUT, "$machines/$machine", mapOf("name" to "Laser", "sectorId" to "corte"), status = 204)
+        val plan = mapOf("service" to "Limpeza", "everyDays" to 7, "lastDone" to "2020-01-01")
+        ask(HttpMethod.PUT, "$machines/$machine/preventives/$preventive", plan, status = 204)
+        fun done(times: Int) = schemaOwner().update(
+            """insert into machine_maintenance(plant_id,id,machine_id,plan_id,sector_id,event_date,stopped_minutes,note,actor_subject,
+            actor_issuer) select ?,uuid(),?,?,'corte',date_sub(?,interval seq-1 day),1,'Feito',?,? from seq_1_to_$times""",
+            plant.value,
+            machine,
+            preventive,
+            SENT,
+            "$account",
+            issuer,
+        )
+        fun measured(): Long {
+            schemaOwner().execute("analyze table machine_maintenance,machine_maintenance_reversal,machine_plan")
+            return rowsRead { get(machines) }
+        }
+        done(FEW)
+        val few = measured()
+        done(REPORTS)
+        val many = measured()
+        val shown = get(machines)["machines"].values().single()["preventives"].values().single()
+        assertEquals(SENT, shown["lastDone"].stringValue())
+        assertTrue(many - few < REPORTS / 2, "Linhas lidas: $few e, com mais $REPORTS manutenções, $many")
     }
 
     private fun buy(material: UUID, date: String, quantity: String, amount: String): UUID {
@@ -489,6 +595,26 @@ class HistoryReadsTest @Autowired constructor(
         )
     }
 
+    /** Quem separa uma OS lê só ela, também com muitas outras liberadas. */
+    @Test fun separatingAnOrderReadsNoOtherOrder() {
+        fun measured(): Long {
+            schemaOwner().execute("analyze table production_stage_report,production_order,external_shipment")
+            return rowsRead { assertEquals(setOf(order), production.separable(group, plant, listOf(order)).keys) }
+        }
+        val report = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, TOOK)
+        ask(HttpMethod.PUT, "$units/production-orders/$order/reports/${UUID.randomUUID()}", report)
+        val alone = measured()
+        shortOrders(MANY_ORDERS)
+        db.update(
+            """update production_order set released_at=utc_timestamp(6),released_by=created_by,released_issuer=created_issuer
+                where plant_id=? and released_at is null""",
+            plant.value,
+        )
+        assertEquals(MANY_ORDERS + 1, orders.released(plant).size)
+        val among = measured()
+        assertTrue(among - alone < MANY_ORDERS / 2, "Linhas lidas: $alone sozinha e, com outras $MANY_ORDERS liberadas, $among")
+    }
+
     /** O nome da etapa de um lote cheio de apontamentos lê os pedidos, e não os antigos da mesma OS nem os estornos dela. */
     @Test fun aFullChunkOfStageNamesReadsOnlyItsReports() {
         fun report(times: Int) = schemaOwner().update(
@@ -523,6 +649,139 @@ class HistoryReadsTest @Autowired constructor(
         )
         val many = measured()
         assertTrue(many - few < OLD_REPORTS / 2, "Linhas lidas: $few e, com mais $OLD_REPORTS apontamentos, $many")
+    }
+
+    /** Outros [times] cadastros do tipo de [item], iguais a ele: a média de linhas por peça ou material fica baixa. */
+    private fun others(item: UUID, times: Int) = schemaOwner().update(
+        """insert into item(id,group_id,kind,code,name,dimension,active,category_id,unit_id)
+        select uuid(),group_id,kind,concat('O',seq),concat('Outro ',seq),dimension,active,category_id,unit_id
+        from item join seq_1_to_$times where id=?""",
+        item,
+    )
+
+    /** Põe [times] movimentos em cada peça do grupo entre as [parts]. */
+    private fun moves(times: Int, parts: String, vararg arguments: Any) {
+        val chosen = "select id from item where group_id=? and kind='part' and $parts"
+        val account = "insert ignore into piece_account(plant_id,part_id) select ?,id from ($chosen) i"
+        schemaOwner().update(account, plant.value, group.value, *arguments)
+        schemaOwner().update(
+            """insert into piece_movement(plant_id,part_id,id,kind,quantity,physical_delta,reserved_delta,reason,actor_subject,
+            actor_issuer) select ?,id,uuid(),'gain',1,1,0,'Achada','a','b' from ($chosen) i join seq_1_to_$times""",
+            plant.value,
+            group.value,
+            *arguments,
+        )
+    }
+
+    /** O lançamento manual, a devolução do encerramento e a reserva automática leem as somas da peça, e não a história dela. */
+    @Test fun aPartEntryReadsOnlyWhatItsRulesUse() {
+        val part = item(Kind.PART, "Roda")
+        val path = "$units/stock/parts/$part/movements"
+        val need = StockNeed(UUID.randomUUID(), 0, part, 1, listOf(StageTarget(null, 0)))
+        fun back() = StockedParts(UUID.randomUUID(), order, part, null, 1, null)
+        val entries = mapOf<String, () -> Unit>(
+            "Lançamento" to {
+                ask(HttpMethod.PUT, "$path/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada"))
+            },
+            "Devolução" to { partEntries.giveBack(group, plant, List(2) { back() }, author) },
+            "Reserva automática" to { assertEquals(1, partEntries.offer(group, plant, listOf(need), author).size) },
+        )
+        fun measured(): Map<String, Long> {
+            schemaOwner().execute("analyze table piece_movement,piece_movement_total,piece_account")
+            return entries.mapValues { (_, entry) -> rowsRead(entry) }
+        }
+        others(part, MANY_ORDERS)
+        moves(1, "id<>?", part)
+        // Mais que uma página do histórico, que o lançamento devolve.
+        moves(2 * Page.SIZE, "id=?", part)
+        val few = measured()
+        moves(OLD_REPORTS, "id=?", part)
+        val many = measured()
+        val grown = many.filter { (entry, rows) -> rows - few.getValue(entry) > Page.SIZE }.keys
+        assertEquals(emptySet<String>(), grown, "Linhas lidas: $few e, com mais $OLD_REPORTS movimentos, $many")
+    }
+
+    /** [times] entradas do intermediário, de uma unidade cada, em cada material do grupo entre os [materials]; uma baixa usou todas. */
+    private fun spentLots(times: Int, materials: String, vararg arguments: Any) {
+        val chosen = "select id from item where group_id=? and kind='material' and $materials"
+        val received = "from stock_movement m where m.plant_id=? and m.kind='internal' and not exists(select 1 from"
+        for (sql in listOf(
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,actor_issuer,actor_subject)
+            select '$plant',id,uuid(),'internal',1,'a','b' from ($chosen) i join seq_1_to_$times""",
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,order_id,report_id,actor_issuer,actor_subject)
+            select '$plant',id,uuid(),'consumption',-$times,'$order',uuid(),'a','b' from ($chosen) i""",
+        )) {
+            schemaOwner().update(sql, group.value, *arguments)
+        }
+        schemaOwner().update(
+            """insert into internal_receipt(plant_id,order_id,request_id,material_id,unit_id,accepted,lost,movement_id,actor_name,
+            actor_subject,actor_issuer,received_at) select m.plant_id,?,uuid(),m.material_id,?,1,0,m.request_id,'a','a','b',m.occurred_at
+            $received internal_receipt r where r.plant_id=m.plant_id and r.movement_id=m.request_id)""",
+            order,
+            unit,
+            plant.value,
+        )
+        schemaOwner().update(
+            """insert into internal_consumption(plant_id,receipt_movement,consumption_movement,quantity)
+            select m.plant_id,m.request_id,(select max(u.request_id) from stock_movement u where u.plant_id=m.plant_id
+                and u.material_id=m.material_id and u.kind='consumption'),1
+            $received internal_consumption c where c.plant_id=m.plant_id and c.receipt_movement=m.request_id)""",
+            plant.value,
+        )
+    }
+
+    /** A baixa do intermediário lê as entradas que ainda têm sobra; as já usadas só voltam quando a baixa delas é desfeita. */
+    @Test fun spentLotsNeverMakeTheConsumptionHeavier() {
+        db.update(
+            """insert into internal_order_cost(plant_id,order_id,estimated_unit_cost,estimate_source,estimated_by,estimated_issuer)
+            values(?,?,1,'Ensaio','a','b')""",
+            plant.value,
+            order,
+        )
+        others(board, MANY_ORDERS)
+        schemaOwner().update(
+            """insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code)
+            select ?,id,code,name,unit_id,'PL' from item where group_id=? and kind='material'""",
+            plant.value,
+            group.value,
+        )
+        spentLots(1, "id<>?", board)
+        spentLots(FEW, "id=?", board)
+        fun measured(): Long {
+            schemaOwner().execute("analyze table internal_receipt,internal_consumption,stock_movement")
+            return rowsRead { assertEquals(emptyList<InternalLot>(), internalLots.remaining(plant, board)) }
+        }
+        val few = measured()
+        spentLots(REPORTS, "id=?", board)
+        val many = measured()
+        assertTrue(many - few < REPORTS / 2, "Linhas lidas: $few e, com mais $REPORTS entradas já usadas, $many")
+        val (first, quantity) = db.query(
+            """select request_id,-quantity from stock_movement where plant_id=? and material_id=? and kind='consumption'
+            order by sequence_id limit 1""",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getBigDecimal(2) },
+            plant.value,
+            board,
+        ).single()
+        db.update(
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,actor_issuer,
+            actor_subject) values(?,?,?,'return',?,?,?,?,'a','b')""",
+            plant.value,
+            board,
+            UUID.randomUUID(),
+            quantity,
+            first,
+            order,
+            UUID.randomUUID(),
+        )
+        val reopened = db.queryForList(
+            "select receipt_movement from internal_consumption where plant_id=? and consumption_movement=?",
+            UUID::class.java,
+            plant.value,
+            first,
+        ).toSet()
+        val back = internalLots.remaining(plant, board)
+        assertEquals(reopened, back.map { it.movement }.toSet())
+        assertEquals(List(reopened.size) { "1" }, back.map { it.remainder.toString() })
     }
 
     /** A regra das leituras (`QueryChecks`) no caso que a fez mudar: a quinzena sem o índice da data lê a fábrica inteira. */

@@ -80,10 +80,12 @@ class JdbcMaintenance(private val db: JdbcTemplate) : MaintenanceRepository {
     override fun authors(plant: PlantId, ids: Collection<UUID>): Map<UUID, String> =
         db.authors("select id,display_actor from machine_maintenance_author", plant, ids)
 
+    /** Por preventiva em uso, a primeira não estornada do índice dela (`ix_machine_maintenance_plan`), da data mais recente para trás. */
     override fun lastDone(plant: PlantId): Map<UUID, LocalDate> = db.query(
-        """select m.plan_id,max(m.event_date) as last_done from machine_maintenance m
-            where m.plant_id=? and m.plan_id is not null and $LIVE group by m.plan_id""",
-        { row, _ -> row.getObject("plan_id", UUID::class.java) to row.getObject("last_done", LocalDate::class.java) },
+        """select p.id,(select m.event_date from machine_maintenance m where m.plant_id=p.plant_id and m.plan_id=p.id and $LIVE
+                order by m.event_date desc limit 1) as last_done
+            from machine_plan p where p.plant_id=? and p.removed_at is null having last_done is not null""",
+        { row, _ -> row.getObject("id", UUID::class.java) to row.getObject("last_done", LocalDate::class.java) },
         plant.value,
     ).toMap()
 

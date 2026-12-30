@@ -31,7 +31,7 @@ class StockDomainTest {
         account,
         entries.toList(),
         entries.fold(Quantity.ZERO) { sum, entry -> sum + entry.quantity },
-        entries.size.toLong(),
+        entries.isNotEmpty(),
         q(reserved),
     ) { q(unspent) }
 
@@ -41,7 +41,7 @@ class StockDomainTest {
         assertEquals(6L, KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 3).unreserved)
     }
 
-    /** Volta ao 10/10, 3.1: o saldo e o tamanho do extrato vêm do banco; os lançamentos, só os das chaves do pedido. */
+    /** Volta ao 10/10, 3.1: o saldo e se já houve lançamento vêm do banco; os lançamentos, só os das chaves do pedido. */
     @Test fun theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys() {
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("10"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)
@@ -51,17 +51,17 @@ class StockDomainTest {
         assertNull(reversal.copy(audited = false).auditedSource())
         assertNull(Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).auditedSource())
         assertEquals(setOf(receipt.requestId), Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).keys())
-        val summed = { physical: String, movements: Long ->
-            MaterialLedger(account, listOf(receipt), q(physical), movements, q("0")) { q("0") }
+        val summed = { physical: String ->
+            MaterialLedger(account, listOf(receipt), q(physical), true, q("0")) { q("0") }
         }
-        assertEquals(-q("10"), summed("10", 1).post(reversal, unit))
+        assertEquals(-q("10"), summed("10").post(reversal, unit))
         assertEquals(
             "Não dá para estornar 10 PL: o disponível é 4 PL",
-            assertThrows<DomainError.Conflict> { summed("4", 3).post(reversal, unit) }.message,
+            assertThrows<DomainError.Conflict> { summed("4").post(reversal, unit) }.message,
         )
         val opening = Posting.Incoming(id(), MovementKind.OPENING, q("1"), unit)
-        assertEquals(q("1"), MaterialLedger(account, emptyList(), q("0"), 0, q("0")) { q("0") }.post(opening, unit))
-        assertThrows<DomainError.Conflict> { MaterialLedger(account, emptyList(), q("0"), 2, q("0")) { q("0") }.post(opening, unit) }
+        assertEquals(q("1"), MaterialLedger(account, emptyList(), q("0"), false, q("0")) { q("0") }.post(opening, unit))
+        assertThrows<DomainError.Conflict> { MaterialLedger(account, emptyList(), q("0"), true, q("0")) { q("0") }.post(opening, unit) }
     }
 
     /** Volta ao 10/10, 2.3: a baixa de acabados que não achou saldo no banco vira recusa, e a que gravou passa. */
@@ -265,11 +265,11 @@ class StockDomainTest {
 
     /** Economia: a entrada é aceita com o material negativo; o estorno de entrada continua sem deixar o livre negativo. */
     @Test fun receiptIsAcceptedWhileTheMaterialIsNegative() {
-        val negative = MaterialLedger(account, emptyList(), q("-5"), 3, q("0")) { q("0") }
+        val negative = MaterialLedger(account, emptyList(), q("-5"), true, q("0")) { q("0") }
         assertEquals(q("2"), negative.post(Posting.Incoming(id(), MovementKind.RECEIPT, q("2"), unit), unit))
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("2"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)
-        val refused = MaterialLedger(account, listOf(receipt), q("-3"), 4, q("0")) { q("0") }
+        val refused = MaterialLedger(account, listOf(receipt), q("-3"), true, q("0")) { q("0") }
         assertEquals(
             "Não dá para estornar 2 PL: o disponível é -3 PL",
             assertThrows<DomainError.Conflict> { refused.post(reversal, unit) }.message,
@@ -293,7 +293,7 @@ class StockDomainTest {
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("200"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)
         val refusal = { reserved: String, holders: List<Holding> ->
-            val ledger = MaterialLedger(account, listOf(receipt), q("200"), 1, q(reserved), { holders }) { q("0") }
+            val ledger = MaterialLedger(account, listOf(receipt), q("200"), true, q(reserved), { holders }) { q("0") }
             assertThrows<DomainError.Conflict> { ledger.post(reversal, unit) }.message
         }
         assertEquals(

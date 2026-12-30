@@ -30,7 +30,7 @@ const empty = {
   available: "0",
   unitCode: "PL",
   movements: [],
-  movementCount: 0,
+  opened: false,
   next: null,
 };
 const balance = {
@@ -46,7 +46,7 @@ const balance = {
       occurredAt: "2026-11-27T14:00:00Z",
     },
   ],
-  movementCount: 1,
+  opened: true,
 };
 
 afterEach(() => {
@@ -324,7 +324,7 @@ test("a entrada que veio de compra diz a compra e abre Compras no lugar do Estor
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [material];
     if (path.endsWith("/photo")) return { dataUrl: null };
-    return { ...balance, movements: [...balance.movements, bought], movementCount: 2 };
+    return { ...balance, movements: [...balance.movements, bought], opened: true };
   });
   const { navigate } = renderWithPlant(<StockPage materialId={material.id} />, {
     api,
@@ -419,6 +419,39 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
   await settled();
 });
 
+test("as reservas liberadas andam por páginas próprias, sem mover o extrato, e um lançamento volta à primeira", async () => {
+  const page = (number: number, releasesNext: string | null) => ({
+    ...balance,
+    next: "9",
+    releases: [{ orderId: "os-" + number, quantity: "1", number }],
+    releasesNext,
+  });
+  const read: string[] = [];
+  portal((path, init) => {
+    if (path === "stock/materials") return [material];
+    if (init.method === "PUT") return page(1, "os-1");
+    read.push(path);
+    return path.includes("releasesAfter=os-1") ? page(2, null) : page(1, "os-1");
+  });
+  await openStock();
+  expect(await screen.findByRole("row", { name: "OS-0001 1 PL" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
+  await vi.waitFor(() => expect(read.at(-1)).toMatch(/\?after=9$/));
+  fireEvent.click(await screen.findByRole("button", { name: "Próximos" }));
+  expect(await screen.findByRole("row", { name: "OS-0002 1 PL" })).toBeTruthy();
+  expect(read.at(-1)).toMatch(/\?after=9&releasesAfter=os-1$/);
+  expect(screen.queryByRole("button", { name: "Próximos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Anteriores" }));
+  expect(await screen.findByRole("row", { name: "OS-0001 1 PL" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Próximos" }));
+  await screen.findByRole("row", { name: "OS-0002 1 PL" });
+  enter("Quantidade de entrada", "1");
+  click("Registrar entrada");
+  expect(await screen.findByRole("row", { name: "OS-0001 1 PL" })).toBeTruthy();
+  expect(read.at(-1)).not.toContain("?");
+  await settled();
+});
+
 test("entrada decimal e estorno confirmado conservam valor e origem", async () => {
   const addition = {
     requestId: "addition",
@@ -432,7 +465,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     physical: "100.12",
     available: "100.12",
     movements: [...balance.movements, addition],
-    movementCount: 2,
+    opened: true,
   };
   portal((path, init) => {
     if (path === "stock/materials") return [material];
@@ -447,7 +480,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     // O servidor marca a entrada estornada e devolve a origem do estorno.
     return {
       ...balance,
-      movementCount: 3,
+      opened: true,
       movements: [
         balance.movements[0],
         { ...addition, reversed: true },
@@ -768,7 +801,7 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
 test("a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras", async () => {
   portal((path, init) => {
     if (path === "stock/materials") return [material];
-    if (init.method === "PUT") return { ...balance, movementCount: 2 };
+    if (init.method === "PUT") return { ...balance, opened: true };
     return balance;
   });
   await openStock();
@@ -789,10 +822,10 @@ test("extrato anda pelas páginas antigas e um lançamento volta para a mais rec
   const older = { ...balance.movements[0], requestId: "old", quantity: "7.000000", kind: "receipt" };
   portal((path, init) => {
     if (path === "stock/materials") return [material];
-    if (init.method === "PUT") return { ...balance, movementCount: 3 };
+    if (init.method === "PUT") return { ...balance, opened: true };
     return path.endsWith("?after=9")
-      ? { ...balance, movements: [older], movementCount: 2 }
-      : { ...balance, movementCount: 2, next: "9" };
+      ? { ...balance, movements: [older], opened: true }
+      : { ...balance, opened: true, next: "9" };
   });
   await openStock();
   fireEvent.click(await screen.findByRole("button", { name: "Mais antigos" }));
