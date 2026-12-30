@@ -61,7 +61,10 @@ class OrderCreationTest {
     }
 
     private val creation = OrderCreation(
-        orders, catalog, PlantLock { steps += "plant" }, ApplicationEventPublisher { steps += (it as OrderCreated).javaClass.simpleName },
+        orders,
+        catalog,
+        PlantLock { steps += "plant" },
+        ApplicationEventPublisher { steps += (it as OrderCreated).javaClass.simpleName },
     )
 
     private fun create(quantity: Int = 10) = creation.create(group, plant, order, product, 1, quantity, Actor("emissor", "pessoa"))
