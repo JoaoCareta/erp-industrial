@@ -72,23 +72,31 @@ def unraced(root):
     return sorted(command_routes(root) - raced_routes(root))
 
 
-def body_fields(contract, schema):
-    """Os campos do corpo, com `$ref` e `allOf` resolvidos."""
+def body_fields(contract, schema, key="properties"):
+    """Os campos do corpo, com `$ref` e `allOf` resolvidos; com `required`, só os obrigatórios."""
     if "$ref" in schema:
-        return body_fields(contract, contract["components"]["schemas"][schema["$ref"].rsplit("/", 1)[-1]])
-    return set(schema.get("properties", {})).union(*(body_fields(contract, part) for part in schema.get("allOf", [])))
+        return body_fields(contract, contract["components"]["schemas"][schema["$ref"].rsplit("/", 1)[-1]], key)
+    return set(schema.get(key, {})).union(*(body_fields(contract, part, key) for part in schema.get("allOf", [])))
 
 
 def unrevised(root):
     """Todo `PUT` de edição leva no corpo a `revision` que a tela mostrava (editsCarryTheRevision, ADR 0043). Edição é o do
     caminho que também tem `DELETE`, ou o que leva `active`, do cadastro que se desativa em vez de excluir; o que termina na
-    chave do próprio comando (`{requestId}`) é um lançamento, que não se edita."""
+    chave do próprio comando (`{requestId}`) é um lançamento, que não se edita. O `PATCH` com campo obrigatório manda o
+    formulário, e não só o que mudou: segue a mesma regra."""
     contract = json.loads((root / OPENAPI).read_text(encoding="utf-8"))
-    fields = {path: body_fields(contract, operations["put"].get("requestBody", {}).get("content", {})
-                                .get("application/json", {}).get("schema", {}))
-              for path, operations in contract["paths"].items() if "put" in operations and not path.endswith("/{requestId}")}
-    return sorted(f"PUT {path}" for path, names in fields.items()
-                  if "revision" not in names and ("delete" in contract["paths"][path] or "active" in names))
+    bodies = {(method, path): operations[method].get("requestBody", {}).get("content", {})
+              .get("application/json", {}).get("schema", {})
+              for path, operations in contract["paths"].items() if not path.endswith("/{requestId}")
+              for method in ("put", "patch") if method in operations}
+
+    def edits(method, path, body):
+        if method == "patch":
+            return body_fields(contract, body, "required")
+        return "delete" in contract["paths"][path] or "active" in body_fields(contract, body)
+
+    return sorted(f"{method.upper()} {path}" for (method, path), body in bodies.items()
+                  if "revision" not in body_fields(contract, body) and edits(method, path, body))
 
 
 def check(root):
