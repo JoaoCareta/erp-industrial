@@ -13,7 +13,7 @@ export function ProductLedger({
   const timeZone = useTimeZone();
   if (!adjustments.length) return null;
   return (
-    <section className="stock-history">
+    <section className="stock-history product-history">
       <h2>Extrato de movimentos</h2>
       <DataTable
         label="Extrato de movimentos"

@@ -13890,7 +13890,7 @@ export interface components {
              * @description Reservado para vendas
              */
             reserved: number;
-            /** @description Falso: sem inventário inicial */
+            /** @description Falso: sem inventário inicial nem ajuste do estoque */
             opened: boolean;
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {

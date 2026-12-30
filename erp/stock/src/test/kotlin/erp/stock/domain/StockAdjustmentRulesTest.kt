@@ -93,7 +93,7 @@ class StockAdjustmentRulesTest {
         assertEquals(listOf(1, 1), listOf(up.quantity, up.physical))
         assertEquals(cost("2.5"), up.average)
         conflict("O estoque atual mudou: confira o valor e ajuste de novo") { ledger.adjust(adjustment(40, 25), emptyList(), 39) }
-        // O médio só zera com o saldo: a peça que tinha saldo negativo volta sem custo inventado.
+        // A peça que nunca teve custo volta sem custo inventado.
         assertNull(parts().adjust(adjustment(-3, 5), emptyList(), -3).first.average)
     }
 
@@ -111,8 +111,7 @@ class StockAdjustmentRulesTest {
     @Test fun negativeFreePartsOnlyStopWhatTakesFromThem() {
         fun event(kind: PartMoveKind, quantity: Int, physical: Int, reserved: Int) =
             PartEvent(UUID(6, kind.ordinal.toLong()), part, kind, quantity, physical, reserved, "Contagem", null)
-        fun move(kind: PartMoveKind, quantity: Int, origin: UUID? = null) =
-            PartMove(UUID(7, 1), part, kind, quantity, "Contagem", origin)
+        fun move(kind: PartMoveKind, quantity: Int, origin: UUID? = null) = PartMove(UUID(7, 1), part, kind, quantity, "Contagem", origin)
         val loss = event(PartMoveKind.LOSS, 3, -3, 0)
         val ledger = parts(event(PartMoveKind.RESERVE, 8, 0, 8), loss)
         val none = PartBalance(0, 8)

@@ -95,7 +95,7 @@
 .stock-adjustment .entry-form > p {
   flex-basis: 100%;
 }
-.stock-history td small {
+.product-history td small {
   display: block;
 }
 /* Estornar e Abrir compra na mesma coluna: a mesma borda esquerda e a mesma largura. */

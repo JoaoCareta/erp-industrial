@@ -6,8 +6,8 @@ import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { registerOpening, type StockProduct } from "../api";
 
 /**
- * O inventário inicial do produto acabado, só do administrador (ADR 0054): lançado uma vez, mesmo com 0. Depois dele, o saldo se
- * corrige no ajuste do estoque (ADR 0055).
+ * O inventário inicial do produto acabado, só do administrador (ADR 0054): lançado uma vez, mesmo com 0. Depois dele, ou do primeiro
+ * ajuste do estoque, o saldo se corrige no ajuste (ADR 0055).
  */
 export function ProductOpening({ product, changed }: Readonly<{ product: StockProduct; changed: () => void }>) {
   const api = useApi();

@@ -83,14 +83,14 @@ class PartStockService(
         val ready = balances(made, plant, setOf(part))[part]
         val current = PartStages.current(part, move.stage, ready, ledger.totals)
         val taken = ledger.fromOrder(move, made[part]?.holders.orEmpty().inStock(current))
-        val (event, isNew) = ledger.move(move, current.released(taken))
+        val (event, isNew) = ledger.move(move, current, taken)
         if (isNew) moves.record(group, plant, event, taken, ledger, orders, actor)
         return detail(group, plant, entry, routes, null, costs)
     }
 
     /**
      * O ajuste do administrador (ADR 0055), com as mesmas leituras e travas do lançamento manual. Não mexe no que as OS guardam: abaixo
-     * do reservado, o livre fica negativo.
+     * do reservado, o delas incluído, o livre fica negativo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun adjust(group: GroupId, plant: PlantId, adjustment: PartAdjustment, actor: Actor) {

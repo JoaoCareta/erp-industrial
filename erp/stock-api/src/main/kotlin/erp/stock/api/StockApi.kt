@@ -94,8 +94,8 @@ fun interface AvailableMaterials {
 }
 
 /**
- * Saldo de kits acabados de um produto na fábrica; [opened] diz se o inventário inicial já foi registrado, mesmo com 0. O
- * produto separado para um kit de produtos ([bundleSeparated], ADR 0028) sai do disponível; o usado na conferência do kit
+ * Saldo de kits acabados de um produto na fábrica; [opened] diz se o saldo já foi contado, no inventário inicial, mesmo com 0, ou num
+ * ajuste. O produto separado para um kit de produtos ([bundleSeparated], ADR 0028) sai do disponível; o usado na conferência do kit
  * ([bundleUsed]) sai também do físico. [adjusted] é a soma das diferenças que o administrador ajustou (ADR 0055), para mais ou para
  * menos.
  */

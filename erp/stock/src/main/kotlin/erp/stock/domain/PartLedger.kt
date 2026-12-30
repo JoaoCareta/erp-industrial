@@ -130,8 +130,9 @@ internal fun counted(count: Long, one: String, many: String) = "$count ${if (cou
 /**
  * Movimentos de peças, por peça·etapa ([PartMove.stage]; nulo é a pronta). Abertura uma única vez por peça·etapa; fora da
  * pronta só os tipos [PartMoveKind.anyStage]; estorno exige a origem na mesma etapa, devolve exatamente o seu efeito, não
- * pode ser estornado e, se a origem é de sistema, só pela OS ([PartMove.orderId]). O reservado nunca fica negativo e o
- * livre ([PartLedger.move] recebe o saldo da peça·etapa) nunca fica abaixo de zero. Cada evento leva o custo médio depois dele.
+ * pode ser estornado e, se a origem é de sistema, só pela OS ([PartMove.orderId]). O reservado nunca fica negativo, e nenhum
+ * lançamento tira do livre ([PartLedger.move] recebe o saldo da peça·etapa) o que ele não tem: com ele negativo por um ajuste, o que
+ * não tira dele continua valendo. Cada evento leva o custo médio depois dele.
  *
  * A história não vem inteira, porque cresce com o uso: [keyed] traz só os movimentos cujo id ou cuja origem é uma das
  * [PartMove.keys] (a repetição, a origem do estorno e o estorno já feito); [totals], a soma de cada peça·etapa, e [averages], o
@@ -169,8 +170,8 @@ class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageT
 
     /**
      * O ajuste do administrador (ADR 0055), do [physical] da peça·etapa ao contado: não confere o livre, que pode ficar negativo, e
-     * mantém o custo médio. Vale nas etapas dos roteiros vigentes ([stages]) e nas que já têm movimento. Devolve o evento existente
-     * numa repetição idêntica, ou o novo a gravar.
+     * mantém o custo médio de antes, também indo a zero. Vale nas etapas dos roteiros vigentes ([stages]) e nas que já têm movimento.
+     * Devolve o evento existente numa repetição idêntica, ou o novo a gravar.
      */
     fun adjust(adjustment: PartAdjustment, stages: List<String>, physical: Long): Pair<PartEvent, Boolean> {
         val (id, part, stage, to) = adjustment
@@ -184,12 +185,15 @@ class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageT
         ensureNoConflict(stage == null || stage in stages || total in totals) { ABSENT_STAGE }
         to.requireSeen(physical)
         val change = adjustment.change
-        val average = PartCost.after(maxOf(0L, total.physical), average(part, stage), change, null, null)
+        val average = average(part, stage)
         return PartEvent(id, part, PartMoveKind.ADJUST, maxOf(change, -change), change, 0, reason, null, stage, average = average) to true
     }
 
-    /** Devolve o evento existente numa repetição idêntica, ou o novo evento a gravar. */
-    fun move(move: PartMove, current: PartBalance): Pair<PartEvent, Boolean> {
+    /**
+     * Devolve o evento existente numa repetição idêntica, ou o novo evento a gravar. As [fromOrder] peças que a OS dele solta
+     * ([PartLedger.fromOrder]) não saem do livre.
+     */
+    fun move(move: PartMove, current: PartBalance, fromOrder: Int = 0): Pair<PartEvent, Boolean> {
         keyed.find { it.id == move.id }?.let {
             ensureNoConflict(
                 it.kind == move.kind && it.quantity == move.quantity && it.reason == move.reason && it.origin == move.origin &&
@@ -209,8 +213,11 @@ class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageT
         }
         // Antes do livre: a pronta dada a uma OS aberta já saiu dele, e a recusa diz o motivo de verdade.
         requireNotGiven(source, total, physical)
-        val taken = reserved - physical
-        ensureNoConflict(current.free - taken >= 0) { shortage(move.kind, current, taken) }
+        val taken = reserved - physical - fromOrder
+        ensureNoConflict(taken <= 0 || current.free - taken >= 0) { shortage(move.kind, current, taken) }
+        ensureNoConflict(physical >= 0 || current.physical + physical >= 0) {
+            "Estoque insuficiente: ${current.physical} em estoque, ${counted(-physical.toLong(), "pedida", "pedidas")}"
+        }
         // Na pronta, perdas e montagens podem levar peças do lote, que não estão nos movimentos: o peso nunca fica negativo.
         val moved = maxOf(0L, total.physical)
         val average = PartCost.after(moved, average(move.partId, move.stage), physical, move.unitCost, source)

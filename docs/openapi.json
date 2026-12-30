@@ -11276,7 +11276,7 @@
           {"type":"object","required":["physical","reserved","opened"],"properties":{
             "physical":{"type":"integer","format":"int64"},
             "reserved":{"type":"integer","format":"int64","description":"Reservado para vendas"},
-            "opened":{"type":"boolean","description":"Falso: sem inventário inicial"}
+            "opened":{"type":"boolean","description":"Falso: sem inventário inicial nem ajuste do estoque"}
           }}
         ]
       },

@@ -10,16 +10,20 @@ import java.util.UUID
 /**
  * Saldo de uma peça na fábrica: físico e a parte reservada (manual, separações em aberto e as que as OS abertas guardam). Das
  * guardadas, as [unbacked] já tinham saído do estoque, separadas ou montadas antes de a OS as guardar: não contam na reserva.
- * [holders] dá quantas cada OS guarda, pelo número dela, para a recusa dizer onde a peça está.
+ * [holders] dá quantas cada OS guarda, pelo número dela, para a recusa dizer onde a peça está. [writtenOff] são as que os ajustes do
+ * estoque já tiraram (ADR 0055).
  */
-data class PartBalance(val physical: Long = 0, val reserved: Long = 0, val unbacked: Long = 0, val holders: Map<Long, Long> = emptyMap()) {
+data class PartBalance(
+    val physical: Long = 0,
+    val reserved: Long = 0,
+    val unbacked: Long = 0,
+    val holders: Map<Long, Long> = emptyMap(),
+    val writtenOff: Long = 0,
+) {
     val free: Long get() = physical - reserved
 
     /** As que as OS abertas guardam e seguem no estoque. */
     val held: Long get() = backed(holders.values.sum())
-
-    /** O saldo depois que as OS abertas soltam [quantity] das que guardam. */
-    fun released(quantity: Int) = copy(reserved = reserved - quantity)
 
     /** O rótulo das OS que guardam a peça no estoque, fora a [own], a que pede. */
     fun keepers(own: Long? = null): List<String> =

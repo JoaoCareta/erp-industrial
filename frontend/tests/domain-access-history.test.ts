@@ -130,7 +130,6 @@ test("a perda depois do roteiro diz a OS e quantas unidades", () => {
 test("o ajuste do estoque diz o item e de quanto para quanto", () => {
   const names: HistoryNames = { plant: "eduk", cited: {}, teams: [], profiles: [], sectors: [], modules: [] };
   expect(historyLabel("stock.adjust", [])).toBe("Ajustou o estoque");
-  expect(historyLabel("stock.adjust", [], "denied")).toBe("Ajustar o estoque");
   expect(historyTarget("eduk/0b6f8d1e-6f1a-4c7e-9a52-3c1d2e4f5a6b", names, "stock.adjust")).toBe("—");
   const reason = (text: string) => historyReason(text, names, "stock.adjust");
   expect(reason("Lateral · Pronta: de 40 para 25 peças")).toBe("Lateral · Pronta: de 40 para 25 peças");
