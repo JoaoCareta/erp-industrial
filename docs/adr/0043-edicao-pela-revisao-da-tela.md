@@ -11,7 +11,7 @@ Setores, itens do cadastro da Engenharia, máquinas e preventivas gravavam o for
 - `sector`, `item`, `machine` e `machine_plan` têm `revision int not null default 1`, que avança em toda gravação que muda a linha. A leitura devolve a revisão, e a edição a manda no corpo.
 - O comando trava a linha, lê a revisão gravada e só então decide. Diferente da enviada, ou sem revisão no pedido, a resposta é 409 com "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual". A regra é uma função só, `requireUnchanged`, no kernel.
 - No setor, na máquina e na preventiva, a edição que não muda nada é aceita com qualquer revisão: é o que faz o reenvio depois de uma queda de rede responder como o primeiro envio. No item, como em perfis e equipes, o reenvio recebe o 409.
-- A tela manda a revisão que mostrava quando a edição começou, mesmo que a lista tenha sido relida no meio, e mantém o que foi digitado depois da recusa.
+- A tela manda a revisão que mostrava quando a edição começou, mesmo que a lista tenha sido relida no meio ou que o envio tenha ficado sem resposta e seja repetido depois de recarregar a página, e mantém o que foi digitado depois da recusa.
 - O `PUT` da máquina e da preventiva também cadastra. O cadastro novo vai sem revisão.
 - A foto e a família do item vão no mesmo `PUT` e avançam a mesma revisão. O preço da matéria-prima é de Compras, por fábrica, e não a avança; o uso do setor (equipes, regras) e a manutenção registrada também não, porque não mudam o cadastro.
 - O item copiado para dentro de uma ficha publicada não leva a revisão: o corpo das versões não muda.

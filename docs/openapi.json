@@ -6545,7 +6545,7 @@
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
           "404": {"description": "Máquina excluída"},
-          "409": {"description": "Nome já usado no setor"}
+          "409": {"description": "Nome já usado no setor ou cadastro alterado depois da revisão enviada"}
         }
       },
       "delete": {
@@ -6579,7 +6579,7 @@
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
           "404": {"description": "Máquina ou preventiva excluída"},
-          "409": {"description": "Serviço já cadastrado na máquina"}
+          "409": {"description": "Serviço já cadastrado na máquina ou cadastro alterado depois da revisão enviada"}
         }
       },
       "delete": {
@@ -9159,9 +9159,10 @@
             "description": "Da que vence antes à que vence depois"
           },
           "canMaintain": {"type": "boolean", "description": "Quem consulta registra manutenção nela"},
-          "canEdit": {"type": "boolean", "description": "Quem consulta altera o cadastro dela"}
+          "canEdit": {"type": "boolean", "description": "Quem consulta altera o cadastro dela"},
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava."}
         },
-        "required": ["id", "name", "sectorId", "sector", "preventives", "canMaintain", "canEdit"]
+        "required": ["id", "name", "sectorId", "sector", "preventives", "canMaintain", "canEdit", "revision"]
       },
       "Preventive": {
         "type": "object",
@@ -9172,13 +9173,18 @@
           "informed": {"type": "string", "format": "date", "description": "Última vez informada no cadastro"},
           "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, pelo cadastro ou por uma manutenção não estornada"},
           "next": {"type": "string", "format": "date", "description": "Quando vence"},
-          "dueIn": {"type": "integer", "format": "int64", "description": "Dias que faltam; negativo na vencida"}
+          "dueIn": {"type": "integer", "format": "int64", "description": "Dias que faltam; negativo na vencida"},
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava."}
         },
-        "required": ["id", "service", "everyDays", "informed", "lastDone", "next", "dueIn"]
+        "required": ["id", "service", "everyDays", "informed", "lastDone", "next", "dueIn", "revision"]
       },
       "MachineInput": {
         "type": "object",
-        "properties": {"name": {"type": "string", "maxLength": 160}, "sectorId": {"type": "string"}},
+        "properties": {
+          "name": {"type": "string", "maxLength": 160},
+          "sectorId": {"type": "string"},
+          "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma."}
+        },
         "required": ["name", "sectorId"]
       },
       "PreventiveInput": {
@@ -9186,7 +9192,8 @@
         "properties": {
           "service": {"type": "string", "maxLength": 160},
           "everyDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 3650},
-          "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, até hoje"}
+          "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, até hoje"},
+          "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma."}
         },
         "required": ["service", "everyDays", "lastDone"]
       },

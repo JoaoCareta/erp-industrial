@@ -57,6 +57,32 @@ class MachineryTest {
         laser.requireFreeName(others)
     }
 
+    /** ADR 0043: a edição sobre outra revisão é conflito; a que nada muda é repetição, e o cadastro novo não tem revisão a conferir. */
+    @Test fun anEditStartsFromTheRevisionTheScreenShowed() {
+        val message = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual"
+        val machine = laser.copy(revision = 3)
+        val renamed = laser.copy(name = "Laser grande")
+        assertEquals(renamed, renamed.over(null, null))
+        assertEquals(renamed.copy(revision = 4), renamed.over(machine, 3))
+        val preventive = lenses.copy(revision = 3)
+        val longer = lenses.copy(everyDays = 15)
+        assertEquals(longer, longer.over(null, null))
+        assertEquals(longer.copy(revision = 4), longer.over(preventive, 3))
+        for (stale in listOf(2, null)) {
+            assertEquals(message, conflict { renamed.over(machine, stale) })
+            assertEquals(message, conflict { longer.over(preventive, stale) })
+            assertEquals(null, laser.over(machine, stale))
+            assertEquals(null, lenses.over(preventive, stale))
+        }
+    }
+
+    /** A tela lê a revisão junto do cadastro, na máquina e em cada preventiva. */
+    @Test fun theScreenReadsTheRevisions() {
+        val view = Machinery(listOf(laser.copy(revision = 3)), listOf(lenses.copy(revision = 5)), emptyMap())
+            .views(mapOf("corte" to "Corte"), today).single()
+        assertEquals(3 to 5, view.revision to view.preventives.single().revision)
+    }
+
     @Test fun thePreventiveHasAServiceAnIntervalAndALastDate() {
         fun of(service: String = "Troca do filtro", days: Int = 90, last: LocalDate = today) =
             Preventive.of(lenses.id, laser.id, Preventive.Request(service, days, last), today)
@@ -78,7 +104,7 @@ class MachineryTest {
     @Test fun theNextDateFollowsTheLastOneDone() {
         fun upkeep(done: LocalDate?) = Upkeep.of(lenses, done, today)
         assertEquals(
-            Upkeep(lenses.id, "Limpeza das lentes", 7, today.minusDays(14), today.minusDays(14), today.minusDays(7), -7),
+            Upkeep(lenses.id, "Limpeza das lentes", 7, today.minusDays(14), today.minusDays(14), today.minusDays(7), -7, 1),
             upkeep(null),
         )
         val done = today.minusDays(7)

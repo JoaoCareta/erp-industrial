@@ -25,7 +25,9 @@ type RegisteredProps = {
   /** O nome na lista; nos botões, diz a quem só ouve a tela de qual cadastro eles são. */
   name: string;
   fields: EntryField[];
-  save: (values: EntryValues) => Promise<unknown>;
+  /** A do cadastro na lista; a edição manda a de quando começou (ADR 0043). */
+  revision: number;
+  save: (values: EntryValues & { revision: number }) => Promise<unknown>;
   remove: () => Promise<unknown>;
   /** O que a exclusão tira e o que ela mantém. */
   children: ReactNode;
@@ -33,8 +35,10 @@ type RegisteredProps = {
 
 /** Um cadastro da lista, com a edição no lugar e a exclusão; salvo, o formulário fecha e fica a confirmação. */
 function Registered(props: Readonly<RegisteredProps>) {
-  const { id, kind, name, fields, save, remove, children, changed, excluded } = props;
+  const { id, kind, name, fields, revision, save, remove, children, changed, excluded } = props;
   const [editing, setEditing] = useState(false);
+  // A de quando a edição começou, mesmo com a lista relida no meio; vai junto do envio guardado, e o reenvio a repete.
+  const [opened, setOpened] = useState(revision);
   // O formulário também avisa na recusa: só a alteração gravada o fecha e relê a lista, que poderia tirar da tela, com a linha, o
   // que foi digitado e o motivo.
   const saved = useRef(false);
@@ -44,7 +48,15 @@ function Registered(props: Readonly<RegisteredProps>) {
     <>
       <div className="row">
         <span>{name}</span>
-        <button ref={toggle} type="button" aria-label={label + " " + name} onClick={() => setEditing(!editing)}>
+        <button
+          ref={toggle}
+          type="button"
+          aria-label={label + " " + name}
+          onClick={() => {
+            setOpened(revision);
+            setEditing(!editing);
+          }}
+        >
           {label}
         </button>
         <ConfirmedAction
@@ -68,9 +80,10 @@ function Registered(props: Readonly<RegisteredProps>) {
           label={"Salvar " + kind}
           fields={fields}
           confirmation={"Alteração da " + kind + " salva."}
+          capture={(values) => ({ ...values, revision: String(opened) })}
           submit={async (_, values) => {
             saved.current = false;
-            await save(values);
+            await save({ ...values, revision: Number(values.revision) });
             saved.current = true;
           }}
           done={() => {
@@ -95,6 +108,7 @@ function RegisteredPreventive({ machine, preventive, ...changes }: Readonly<Prev
       kind="preventiva"
       name={preventiveName(preventive)}
       fields={preventiveFields(preventive)}
+      revision={preventive.revision}
       save={(values) => savePreventive(api, machine.id, preventive.id, values)}
       remove={() => removePreventive(api, machine.id, preventive.id)}
       {...changes}
@@ -115,6 +129,7 @@ function RegisteredMachine({ machine, sectors, ...changes }: Readonly<MachinePro
         kind="máquina"
         name={machineName(machine)}
         fields={machineFields(sectors, machine)}
+        revision={machine.revision}
         save={(values) => saveMachine(api, machine.id, values)}
         remove={() => removeMachine(api, machine.id)}
         {...changes}

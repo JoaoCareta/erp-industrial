@@ -380,11 +380,11 @@ erp.production.domain.Worked
   {"startedAt":"2026-11-20T08:30:00","minutes":7,"typed":true}
   {"startedAt":"2026-11-21T08:30:00","minutes":3,"typed":false}
 erp.productivity.domain.Machine
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a"}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b"}
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a","revision":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","revision":3}
 erp.productivity.domain.MachineView
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a","sector":"sector-a","preventives":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","service":"service-a","everyDays":7,"informed":"2026-11-20","lastDone":"2026-11-20","next":"2026-11-20","dueIn":7}],"canMaintain":true,"canEdit":true}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","sector":"sector-b","preventives":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","service":"service-b","everyDays":3,"informed":"2026-11-21","lastDone":"2026-11-21","next":"2026-11-21","dueIn":3}],"canMaintain":false,"canEdit":false}
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a","sector":"sector-a","preventives":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","service":"service-a","everyDays":7,"informed":"2026-11-20","lastDone":"2026-11-20","next":"2026-11-20","dueIn":7,"revision":7}],"canMaintain":true,"canEdit":true,"revision":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","sector":"sector-b","preventives":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","service":"service-b","everyDays":3,"informed":"2026-11-21","lastDone":"2026-11-21","next":"2026-11-21","dueIn":3,"revision":3}],"canMaintain":false,"canEdit":false,"revision":3}
 erp.productivity.domain.Maintenance
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","machineId":"371b69c4-bbf3-362e-aa58-b5b075ece444","preventiveId":"29ece37d-b1df-374b-944c-1882122b960a","day":"2026-11-20","stoppedMinutes":7,"note":"note-a"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","machineId":"67ca9662-daee-36e5-b31c-82be2dcf6a3b","preventiveId":"ae68bb44-babc-3d86-bf43-386f2efb6de4","day":"2026-11-21","stoppedMinutes":3,"note":"note-b"}
@@ -401,11 +401,11 @@ erp.productivity.domain.PersonProductivity
   {"id":"id-a","name":"name-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7,"measuredMinutes":7,"efficiency":7,"typed":7,"unmeasured":7},"sectors":[{"sectorId":"sectorId-a","sector":"sector-a","output":{"good":7,"lost":7,"days":7,"averagePerDay":7,"producedMinutes":7,"untimed":7,"measuredMinutes":7,"efficiency":7,"typed":7,"unmeasured":7}}]}
   {"id":"id-b","name":"name-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3,"measuredMinutes":3,"efficiency":3,"typed":3,"unmeasured":3},"sectors":[{"sectorId":"sectorId-b","sector":"sector-b","output":{"good":3,"lost":3,"days":3,"averagePerDay":3,"producedMinutes":3,"untimed":3,"measuredMinutes":3,"efficiency":3,"typed":3,"unmeasured":3}}]}
 erp.productivity.domain.Preventive
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","machineId":"371b69c4-bbf3-362e-aa58-b5b075ece444","service":"service-a","everyDays":7,"lastDone":"2026-11-20"}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","machineId":"67ca9662-daee-36e5-b31c-82be2dcf6a3b","service":"service-b","everyDays":3,"lastDone":"2026-11-21"}
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","machineId":"371b69c4-bbf3-362e-aa58-b5b075ece444","service":"service-a","everyDays":7,"lastDone":"2026-11-20","revision":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","machineId":"67ca9662-daee-36e5-b31c-82be2dcf6a3b","service":"service-b","everyDays":3,"lastDone":"2026-11-21","revision":3}
 erp.productivity.domain.Preventive.Request
-  {"service":"service-a","everyDays":7,"lastDone":"2026-11-20"}
-  {"service":"service-b","everyDays":3,"lastDone":"2026-11-21"}
+  {"service":"service-a","everyDays":7,"lastDone":"2026-11-20","revision":7}
+  {"service":"service-b","everyDays":3,"lastDone":"2026-11-21","revision":3}
 erp.productivity.domain.RecordedMaintenance
   {"maintenance":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","machineId":"371b69c4-bbf3-362e-aa58-b5b075ece444","preventiveId":"29ece37d-b1df-374b-944c-1882122b960a","day":"2026-11-20","stoppedMinutes":7,"note":"note-a"},"sectorId":"sectorId-a","machine":"machine-a","reversed":true}
   {"maintenance":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","machineId":"67ca9662-daee-36e5-b31c-82be2dcf6a3b","preventiveId":"ae68bb44-babc-3d86-bf43-386f2efb6de4","day":"2026-11-21","stoppedMinutes":3,"note":"note-b"},"sectorId":"sectorId-b","machine":"machine-b","reversed":false}
@@ -419,8 +419,8 @@ erp.productivity.domain.Stop
   {"sectorId":"sectorId-a","day":"2026-11-20","minutes":7}
   {"sectorId":"sectorId-b","day":"2026-11-21","minutes":3}
 erp.productivity.domain.Upkeep
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","service":"service-a","everyDays":7,"informed":"2026-11-20","lastDone":"2026-11-20","next":"2026-11-20","dueIn":7}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","service":"service-b","everyDays":3,"informed":"2026-11-21","lastDone":"2026-11-21","next":"2026-11-21","dueIn":3}
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","service":"service-a","everyDays":7,"informed":"2026-11-20","lastDone":"2026-11-20","next":"2026-11-20","dueIn":7,"revision":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","service":"service-b","everyDays":3,"informed":"2026-11-21","lastDone":"2026-11-21","next":"2026-11-21","dueIn":3,"revision":3}
 erp.purchasing.domain.MaterialPrice
   {"unitPrice":"7.25","setAt":"2026-11-20T08:30:00"}
   {"unitPrice":"3.50","setAt":"2026-11-21T08:30:00"}

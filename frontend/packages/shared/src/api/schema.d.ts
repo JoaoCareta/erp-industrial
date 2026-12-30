@@ -9269,7 +9269,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Nome já usado no setor */
+                /** @description Nome já usado no setor ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9381,7 +9381,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Serviço já cadastrado na máquina */
+                /** @description Serviço já cadastrado na máquina ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -12087,6 +12087,11 @@ export interface components {
             canMaintain: boolean;
             /** @description Quem consulta altera o cadastro dela */
             canEdit: boolean;
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava.
+             */
+            revision: number;
         };
         Preventive: {
             /** Format: uuid */
@@ -12114,10 +12119,20 @@ export interface components {
              * @description Dias que faltam; negativo na vencida
              */
             dueIn: number;
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava.
+             */
+            revision: number;
         };
         MachineInput: {
             name: string;
             sectorId: string;
+            /**
+             * Format: int32
+             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma.
+             */
+            revision?: number;
         };
         PreventiveInput: {
             service: string;
@@ -12128,6 +12143,11 @@ export interface components {
              * @description Última vez feita, até hoje
              */
             lastDone: string;
+            /**
+             * Format: int32
+             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma.
+             */
+            revision?: number;
         };
         MaintenanceInput: {
             /** Format: uuid */

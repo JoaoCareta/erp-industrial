@@ -37,7 +37,7 @@ interface MachineRepository {
     /** A chave é de uma máquina ou preventiva da fábrica, em uso ou excluída. */
     fun taken(plant: PlantId, id: UUID): Boolean
 
-    /** Inclui ou altera. */
+    /** Inclui ou altera, com a revisão que vem no cadastro. */
     fun save(plant: PlantId, machine: Machine)
 
     fun save(plant: PlantId, preventive: Preventive)
@@ -75,16 +75,16 @@ class MachineService(
         )
     }
 
-    /** Cadastra a máquina ou a altera; quem a muda de setor precisa alcançar os dois. */
+    /** Cadastra a máquina ou a altera sobre a [revision] que a tela mostrava; quem a muda de setor precisa alcançar os dois. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun save(actor: Actor, plant: PlantId, id: UUID, name: String, sectorId: String) {
+    fun save(actor: Actor, plant: PlantId, id: UUID, name: String, sectorId: String, revision: Int? = null) {
         lock(actor, plant)
         val active = machines.machines(plant)
-        val machine = Machine.of(id, name, sectorId, sectors.sectors(plant).map { it.id }.toSet())
-        val before = inUse(plant, id, active) ?: machine
-        requireSector(actor, plant, before)
-        requireSector(actor, plant, machine)
-        if (machine in active) return
+        val typed = Machine.of(id, name, sectorId, sectors.sectors(plant).map { it.id }.toSet())
+        val before = inUse(plant, id, active)
+        requireSector(actor, plant, before ?: typed)
+        requireSector(actor, plant, typed)
+        val machine = typed.over(before, revision) ?: return
         machine.requireFreeName(active)
         machines.save(plant, machine)
         events.publishEvent(MachineChanged(plant, id))
@@ -104,9 +104,9 @@ class MachineService(
     fun savePreventive(actor: Actor, plant: PlantId, machineId: UUID, id: UUID, request: Preventive.Request) {
         requireMachine(actor, plant, machineId)
         val active = preventives(plant, machineId)
-        val preventive = Preventive.of(id, machineId, request, directory.today(plant))
+        val typed = Preventive.of(id, machineId, request, directory.today(plant))
         val before = active.find { it.id == id } ?: unused(plant, id, PREVENTIVE_MISSING)
-        if (before == preventive) return
+        val preventive = typed.over(before, request.revision) ?: return
         preventive.requireFreeService(active)
         machines.save(plant, preventive)
         events.publishEvent(MachineChanged(plant, machineId))
