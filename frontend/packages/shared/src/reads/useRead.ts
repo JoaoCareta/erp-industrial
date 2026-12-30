@@ -16,12 +16,18 @@ export function readRefusal(error: unknown): string | null {
 /**
  * Leitura que pertence à tela montada: respostas atrasadas, de outro caminho ou de uma tela já
  * desmontada são descartadas. `null` enquanto carrega, `"error"` quando falha; `refusal` traz o motivo de uma recusa.
+ * Um `refreshKey` novo com a leitura em andamento espera a resposta e lê uma vez depois dela: o servidor lento não
+ * acumula pedidos, e o último aviso não se perde.
  */
 export function useRead<T>(api: ApiClient, path: string | null, refreshKey = 0) {
   const [result, setResult] = useState<Result<T> | null>(null);
   const current = result?.path === path ? result : null;
   const value = current ? current.value : null;
   const [generation, setGeneration] = useState(0);
+  const [applied, setApplied] = useState(refreshKey);
+  const [settled, setSettled] = useState("");
+  const request = `${generation}:${applied}:${path}`;
+  if (applied !== refreshKey && (path === null || settled === request)) setApplied(refreshKey);
   const setValue = useCallback((next: Value<T>) => setResult({ path, value: next, refusal: null }), [path]);
   useEffect(() => {
     if (path === null) return;
@@ -29,14 +35,18 @@ export function useRead<T>(api: ApiClient, path: string | null, refreshKey = 0) 
     const { signal } = controller;
     api<T>(path, "GET", undefined, signal).then(
       (next) => {
-        if (!signal.aborted) setResult({ path, value: next, refusal: null });
+        if (signal.aborted) return;
+        setSettled(request);
+        setResult({ path, value: next, refusal: null });
       },
       (error: unknown) => {
-        if (!signal.aborted) setResult({ path, value: "error", refusal: readRefusal(error) });
+        if (signal.aborted) return;
+        setSettled(request);
+        setResult({ path, value: "error", refusal: readRefusal(error) });
       },
     );
     return () => controller.abort();
-  }, [api, path, generation, refreshKey]);
+  }, [api, path, request]);
   /** Volta ao estado de consulta (`null`) e lê de novo: para o botão Tentar novamente. */
   const reload = useCallback(() => {
     setResult({ path, value: null, refusal: null });

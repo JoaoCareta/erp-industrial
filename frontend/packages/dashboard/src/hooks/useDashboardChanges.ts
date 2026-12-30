@@ -5,6 +5,8 @@ import { ApiError, type ApiClient, Status } from "@erp/shared/api/http";
 const CROWDED_RETRY_MS = 30_000;
 /** Pausa depois de uma falha comum, antes de pedir as mudanças de novo. */
 const RETRY_MS = 3000;
+/** Janela que junta os avanços de uma rajada numa releitura só, feita no fim dela. */
+const BURST_MS = 1000;
 
 /** Pausa depois de uma falha: a recusa por telas demais (409) marca a tela e espera a releitura de 30 s. */
 function failureDelay(error: unknown, crowd: (crowded: boolean) => void): number {
@@ -14,9 +16,9 @@ function failureDelay(error: unknown, crowd: (crowded: boolean) => void): number
 }
 
 /**
- * Revalida o painel quando o cursor da fábrica avança. O primeiro cursor da abertura só marca o ponto de partida: os blocos
- * acabaram de ler, e reler ali dobrava todas as consultas (o que mudar nesse instante chega na releitura de 30 s).
- * A pausa entre pedidos agrupa lançamentos sucessivos.
+ * Revalida o painel quando o cursor da fábrica avança. O primeiro cursor, na abertura e na volta à aba, só marca o ponto de
+ * partida: os blocos acabaram de ler, e reler ali dobrava todas as consultas (o que mudar nesse instante chega na releitura
+ * de 30 s). Os avanços de uma mesma janela de 1 s viram uma releitura só, depois do último.
  * Com o painel aberto em telas demais, o servidor recusa a espera (409): esta tela continua com a releitura de 30 s,
  * tenta a espera de novo no mesmo intervalo e devolve `true` enquanto estiver nessa situação.
  */
@@ -26,10 +28,19 @@ export function useDashboardChanges(api: ApiClient, update: () => void, enabled 
     if (!enabled) return;
     let controller: AbortController | undefined;
     let timer: number | undefined;
+    let burst: number | undefined;
     let revision = "";
     let opening = true;
+    function changed() {
+      burst ??= window.setTimeout(() => {
+        burst = undefined;
+        update();
+      }, BURST_MS);
+    }
     function stop() {
       window.clearTimeout(timer);
+      window.clearTimeout(burst);
+      burst = undefined;
       controller?.abort();
     }
     async function poll(signal: AbortSignal) {
@@ -42,7 +53,7 @@ export function useDashboardChanges(api: ApiClient, update: () => void, enabled 
         setCrowded(false);
         if (next.revision !== revision) {
           revision = next.revision;
-          if (!opening) update();
+          if (!opening) changed();
         }
       } catch (error) {
         delay = failureDelay(error, setCrowded);
@@ -53,6 +64,7 @@ export function useDashboardChanges(api: ApiClient, update: () => void, enabled 
     function connect() {
       stop();
       if (document.visibilityState !== "visible") return;
+      opening = true;
       controller = new AbortController();
       void poll(controller.signal);
     }

@@ -904,6 +904,8 @@ ui|tests/dashboard-access.test.tsx#painel acompanha concessões de módulo, seto
 ui|tests/dashboard-access.test.tsx#sem nenhum movimento liberado, o painel avisa no lugar das datas e não consulta os movimentos
 ui|tests/dashboard-access.test.tsx#trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos
 ui|tests/dashboard-access.test.tsx#uma sessão aberta recebe e perde módulos e campos quando o administrador altera as permissões
+ui|tests/dashboard-live.test.tsx#a burst of facts refreshes once
+ui|tests/dashboard-live.test.tsx#a slow read is not stacked, and the last refresh is read after it
 ui|tests/dashboard-live.test.tsx#além do limite de telas, a espera tenta de novo a cada 30 s e avisa até voltar
 ui|tests/dashboard-live.test.tsx#o cursor cobre alterações entre consultas, falha temporária e saída do posto
 ui|tests/dashboard-live.test.tsx#o cursor que só chega depois de uma falha relê: os blocos já podem estar velhos
