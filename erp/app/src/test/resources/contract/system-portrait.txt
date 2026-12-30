@@ -1718,7 +1718,6 @@ class|erp.stock.application.OpenedMaterialAccounts
 class|erp.stock.application.PartAutoReservation
 class|erp.stock.application.PartAutoReservationKt
 class|erp.stock.application.PartEntryService
-class|erp.stock.application.PartEntryService$offer$1$1
 class|erp.stock.application.PartEntryServiceKt
 class|erp.stock.application.PartMoves
 class|erp.stock.application.PartOffer

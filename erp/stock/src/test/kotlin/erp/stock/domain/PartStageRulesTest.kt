@@ -29,6 +29,9 @@ import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
 import java.util.UUID
 
+/** O livro de quem só tem estes movimentos: as somas e o médio que o banco devolveria saem de cada lançamento. */
+internal fun ledgerOf(events: List<PartEvent>) = events.fold(PartLedger(emptyList(), emptyList(), emptyMap()), PartLedger::plus)
+
 /** Saldo de peças por etapa e custo médio, sem banco. */
 @Tag("unit")
 class PartStageRulesTest {
@@ -49,8 +52,7 @@ class PartStageRulesTest {
     ) = PartMove(UUID.randomUUID(), part, kind, quantity, "Inventário", origin, stage, unitCost, orderId)
 
     /** Grava o movimento sobre os eventos anteriores, como o serviço faria. */
-    private fun record(events: List<PartEvent>, move: PartMove, current: PartBalance) =
-        events + PartLedger(events).move(move, current).first
+    private fun record(events: List<PartEvent>, move: PartMove, current: PartBalance) = events + ledgerOf(events).move(move, current).first
 
     private fun effect(event: PartEvent) = event.physical to event.reserved
 
@@ -59,14 +61,14 @@ class PartStageRulesTest {
         val both = record(cut, move(PartMoveKind.OPENING, 4), PartBalance())
         assertEquals(listOf("Corte", null), both.map { it.stage })
         conflict("O inventário inicial desta peça já foi registrado") {
-            PartLedger(both).move(move(PartMoveKind.OPENING, 1, "Corte"), PartBalance(5))
+            ledgerOf(both).move(move(PartMoveKind.OPENING, 1, "Corte"), PartBalance(5))
         }
         val gained = record(both, move(PartMoveKind.GAIN, 2, "Dobra"), PartBalance())
-        assertEquals(3 to 0, effect(PartLedger(gained).move(move(PartMoveKind.OPENING, 3, "Dobra"), PartBalance(2)).first))
+        assertEquals(3 to 0, effect(ledgerOf(gained).move(move(PartMoveKind.OPENING, 3, "Dobra"), PartBalance(2)).first))
     }
 
     @Test fun stagesOtherThanReadyRefuseAssemblyMoves() {
-        val ledger = PartLedger(emptyList())
+        val ledger = ledgerOf(emptyList())
         val assembly = listOf(PartMoveKind.RESERVE, PartMoveKind.RELEASE, PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
         for (kind in assembly) {
             conflict("Esta operação vale só para peças prontas") { ledger.move(move(kind, 1, "Corte"), PartBalance(10)) }
@@ -79,14 +81,14 @@ class PartStageRulesTest {
         val ready = record(emptyList(), move(PartMoveKind.OPENING, 10), PartBalance())
         val events = record(ready, move(PartMoveKind.OPENING, 2, "Corte"), PartBalance())
         conflict("Saldo livre insuficiente: 2 livres, 3 pedidas") {
-            PartLedger(events).move(move(PartMoveKind.LOSS, 3, "Corte"), PartBalance(2))
+            ledgerOf(events).move(move(PartMoveKind.LOSS, 3, "Corte"), PartBalance(2))
         }
-        assertEquals(-2 to 0, effect(PartLedger(events).move(move(PartMoveKind.LOSS, 2, "Corte"), PartBalance(2)).first))
+        assertEquals(-2 to 0, effect(ledgerOf(events).move(move(PartMoveKind.LOSS, 2, "Corte"), PartBalance(2)).first))
         val reserved = record(events, move(PartMoveKind.RESERVE, 4), PartBalance(10))
         conflict("Reserva manual insuficiente: 0 reservadas, 1 pedida") {
-            PartLedger(events).move(move(PartMoveKind.RELEASE, 1), PartBalance(10, 4))
+            ledgerOf(events).move(move(PartMoveKind.RELEASE, 1), PartBalance(10, 4))
         }
-        assertEquals(0 to -4, effect(PartLedger(reserved).move(move(PartMoveKind.RELEASE, 4), PartBalance(10, 4)).first))
+        assertEquals(0 to -4, effect(ledgerOf(reserved).move(move(PartMoveKind.RELEASE, 4), PartBalance(10, 4)).first))
     }
 
     @Test fun systemMovesAreNotManual() {
@@ -99,24 +101,24 @@ class PartStageRulesTest {
         val excess = move(PartMoveKind.EXCESS, 5, "Corte", cost("4"), orderId = order)
         val events = record(emptyList(), excess, PartBalance())
         conflict("Este movimento se desfaz pela OS") {
-            PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id), PartBalance(5))
+            ledgerOf(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id), PartBalance(5))
         }
-        val undone = PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = order), PartBalance(5))
+        val undone = ledgerOf(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = order), PartBalance(5))
         assertEquals(-5 to 0, effect(undone.first))
         assertEquals(order, undone.first.orderId)
         conflict("Este movimento se desfaz pela OS") {
             val other = UUID.randomUUID()
-            PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = other), PartBalance(5))
+            ledgerOf(events).move(move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = other), PartBalance(5))
         }
         val gained = record(events, move(PartMoveKind.GAIN, 2, "Corte"), PartBalance(5))
         val lost = record(gained, move(PartMoveKind.LOSS, 1, "Corte"), PartBalance(7))
         val loss = move(PartMoveKind.REVERSAL, 1, "Corte", origin = lost.last().id)
-        val withLoss = PartLedger(record(lost, loss, PartBalance(6)))
+        val withLoss = ledgerOf(record(lost, loss, PartBalance(6)))
         val reversal = move(PartMoveKind.REVERSAL, 5, "Corte", origin = excess.id, orderId = order)
         assertEquals(-5, withLoss.move(reversal, PartBalance(7)).first.physical)
         assertNull(undone.first.average)
         conflict("Confira o saldo, a origem e os dados do movimento") {
-            PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, origin = excess.id, orderId = order), PartBalance(5))
+            ledgerOf(events).move(move(PartMoveKind.REVERSAL, 5, origin = excess.id, orderId = order), PartBalance(5))
         }
     }
 
@@ -134,7 +136,7 @@ class PartStageRulesTest {
         val events = record(emptyList(), move(PartMoveKind.OPENING, 10, "Corte", cost("2")), PartBalance())
         val valued = record(events, move(PartMoveKind.EXCESS, 10, "Corte", cost("4"), orderId = order), PartBalance(10))
         assertEquals(listOf(cost("2"), cost("3")), valued.map { it.average })
-        assertEquals(cost("3"), PartLedger(valued).move(move(PartMoveKind.LOSS, 5, "Corte"), PartBalance(20)).first.average)
+        assertEquals(cost("3"), ledgerOf(valued).move(move(PartMoveKind.LOSS, 5, "Corte"), PartBalance(20)).first.average)
     }
 
     /** Na pronta, perdas e montagens podem levar peças do lote (fora dos movimentos): o peso do médio nunca fica negativo. */
@@ -142,23 +144,23 @@ class PartStageRulesTest {
         val opening = record(emptyList(), move(PartMoveKind.OPENING, 10, unitCost = cost("3")), PartBalance())
         val lost = record(opening, move(PartMoveKind.LOSS, 15), PartBalance(20))
         assertEquals(-5L, lost.sumOf { it.physical.toLong() })
-        val back = PartLedger(lost).move(move(PartMoveKind.GIVE_BACK, 10, unitCost = cost("4"), orderId = order), PartBalance(5)).first
+        val back = ledgerOf(lost).move(move(PartMoveKind.GIVE_BACK, 10, unitCost = cost("4"), orderId = order), PartBalance(5)).first
         assertEquals(cost("4"), back.average)
-        val few = PartLedger(lost).move(move(PartMoveKind.GIVE_BACK, 3, unitCost = cost("4"), orderId = order), PartBalance(5)).first
+        val few = ledgerOf(lost).move(move(PartMoveKind.GIVE_BACK, 3, unitCost = cost("4"), orderId = order), PartBalance(5)).first
         assertEquals(cost("4"), few.average)
     }
 
     @Test fun gainEntersAtTheCurrentAverage() {
         assertEquals(cost("2.5"), PartCost.after(4, cost("2.5"), 6, null, null))
         val events = record(emptyList(), move(PartMoveKind.OPENING, 4, "Corte", cost("2.5")), PartBalance())
-        val gain = PartLedger(events).move(move(PartMoveKind.GAIN, 6, "Corte"), PartBalance(4)).first
+        val gain = ledgerOf(events).move(move(PartMoveKind.GAIN, 6, "Corte"), PartBalance(4)).first
         assertEquals(cost("2.5"), gain.average)
         assertNull(gain.unitCost)
     }
 
     @Test fun unvaluedOpeningKeepsTheAverageNull() {
         assertNull(PartCost.after(0, null, 10, null, null))
-        val opening = PartLedger(emptyList()).move(move(PartMoveKind.OPENING, 10, "Corte"), PartBalance()).first
+        val opening = ledgerOf(emptyList()).move(move(PartMoveKind.OPENING, 10, "Corte"), PartBalance()).first
         assertNull(opening.average)
         assertEquals(cost("5"), PartCost.after(10, null, 10, cost("5"), null))
         assertNull(PartCost.after(10, null, -4, null, opening.copy(unitCost = cost("5"))))
@@ -177,27 +179,64 @@ class PartStageRulesTest {
 
     @Test fun readyAllocationKeepsThePhysical() {
         val events = record(emptyList(), move(PartMoveKind.OPENING, 10), PartBalance())
-        val ready = PartLedger(events).move(move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(10)).first
+        val ready = ledgerOf(events).move(move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(10)).first
         assertEquals(Triple(3, 0, 0), Triple(ready.quantity, ready.physical, ready.reserved))
         val moved = events.sumOf { it.physical.toLong() } - ready.quantity
         assertEquals(7, PartStages.offerable(null, free = 10, moved = moved))
         val cut = record(emptyList(), move(PartMoveKind.OPENING, 10, "Corte"), PartBalance())
-        assertEquals(-3, PartLedger(cut).move(move(PartMoveKind.ALLOCATE, 3, "Corte", orderId = order), PartBalance(10)).first.physical)
+        assertEquals(-3, ledgerOf(cut).move(move(PartMoveKind.ALLOCATE, 3, "Corte", orderId = order), PartBalance(10)).first.physical)
         conflict("Saldo livre insuficiente: 2 livres, 3 pedidas") {
-            PartLedger(cut).move(move(PartMoveKind.ALLOCATE, 3, "Corte", orderId = order), PartBalance(2))
+            ledgerOf(cut).move(move(PartMoveKind.ALLOCATE, 3, "Corte", orderId = order), PartBalance(2))
         }
     }
 
     @Test fun replayComparesStageAndCost() {
         val opening = move(PartMoveKind.OPENING, 10, "Corte", cost("2"))
         val events = record(emptyList(), opening, PartBalance())
-        val (same, created) = PartLedger(events).move(opening, PartBalance(10))
+        val (same, created) = ledgerOf(events).move(opening, PartBalance(10))
         assertFalse(created)
         assertEquals(opening.id, same.id)
-        assertTrue(PartLedger(emptyList()).move(opening, PartBalance()).second)
+        assertTrue(ledgerOf(emptyList()).move(opening, PartBalance()).second)
         for (other in listOf(opening.copy(stage = "Dobra"), opening.copy(unitCost = cost("3")), opening.copy(orderId = order))) {
-            conflict("Confira o saldo, a origem e os dados do movimento") { PartLedger(events).move(other, PartBalance(10)) }
+            conflict("Confira o saldo, a origem e os dados do movimento") { ledgerOf(events).move(other, PartBalance(10)) }
         }
+    }
+
+    /** O livro confere o que o banco somou, sem a história: o inventário inicial, o médio e a reserva já dada vêm prontos. */
+    @Test fun theLedgerTrustsTheStoredTotals() {
+        val totals = listOf(PartStageTotal(part, "Corte", 4, 0, 0, opened = true), PartStageTotal(part, null, 5, 0, 5))
+        val ledger = PartLedger(emptyList(), totals, mapOf(PartStage(part, "Corte") to cost("2")))
+        conflict("O inventário inicial desta peça já foi registrado") {
+            ledger.move(move(PartMoveKind.OPENING, 1, "Corte"), PartBalance(4))
+        }
+        assertEquals(cost("2"), ledger.average(part, "Corte"))
+        assertNull(ledger.average(part, null))
+        assertEquals(cost("3"), ledger.move(move(PartMoveKind.GIVE_BACK, 4, "Corte", cost("4")), PartBalance(4)).first.average)
+        val source = move(PartMoveKind.GAIN, 5)
+        val gain = ledgerOf(emptyList()).move(source, PartBalance()).first
+        conflict("As peças deste lançamento já foram reservadas para uma OS") {
+            PartLedger(listOf(gain), totals, emptyMap()).move(move(PartMoveKind.REVERSAL, 5, origin = gain.id), PartBalance(9))
+        }
+    }
+
+    /** Cada lançamento da mesma transação confere as somas com os anteriores dela; a etapa que zera fica sem médio. */
+    @Test fun theLedgerFollowsWhatTheTransactionRecords() {
+        val opening = ledgerOf(emptyList()).move(move(PartMoveKind.OPENING, 5, unitCost = cost("2")), PartBalance()).first
+        val opened = ledgerOf(emptyList()) + opening
+        val given = opened + opened.move(move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(5)).first
+        assertEquals(listOf(PartStageTotal(part, null, 5, 0, 3, opened = true)), given.totals)
+        val reserved = given + given.move(move(PartMoveKind.RESERVE, 1), PartBalance(5)).first
+        assertEquals(listOf(PartStageTotal(part, null, 5, 1, 3, opened = true)), reserved.totals)
+        assertEquals(cost("2"), opened.average(part, null))
+        assertNull((opened + opened.move(move(PartMoveKind.LOSS, 5), PartBalance(5)).first).average(part, null))
+    }
+
+    /** A etapa pode sair do roteiro depois do lançamento: a repetição dele não a confere de novo, e o lançamento novo confere. */
+    @Test fun aRepeatedMoveKeepsAStageThatLeftTheRoute() {
+        val opening = move(PartMoveKind.OPENING, 5, "Pintura")
+        val ledger = ledgerOf(record(emptyList(), opening, PartBalance()))
+        ledger.requireStage(opening, listOf("Corte"))
+        conflict("Etapa ausente no roteiro da peça") { ledger.requireStage(move(PartMoveKind.GAIN, 1, "Pintura"), listOf("Corte")) }
     }
 
     @Test fun historyShowsStageCostAndOrderOnlyWhenPresent() {
@@ -256,11 +295,11 @@ class PartStageRulesTest {
         val given = record(opened, move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(5))
         val reversal = move(PartMoveKind.REVERSAL, 5, origin = opening.id)
         conflict("As peças deste lançamento já foram reservadas para uma OS") { record(given, reversal, PartBalance(5)) }
-        assertEquals(-5, PartLedger(opened).move(reversal, PartBalance(5)).first.physical)
+        assertEquals(-5, ledgerOf(opened).move(reversal, PartBalance(5)).first.physical)
         // O ajuste de 4 depois da reserva de 3: sobram 6 que a reserva não deu, e o ajuste se estorna.
         val gain = move(PartMoveKind.GAIN, 4)
         val more = record(given, gain, PartBalance(5))
-        assertEquals(-4, PartLedger(more).move(move(PartMoveKind.REVERSAL, 4, origin = gain.id), PartBalance(9)).first.physical)
+        assertEquals(-4, ledgerOf(more).move(move(PartMoveKind.REVERSAL, 4, origin = gain.id), PartBalance(9)).first.physical)
         val excess = PartMove(UUID.randomUUID(), part, PartMoveKind.EXCESS, 5, "Excedente", null, orderId = order)
         val stocked = record(emptyList(), excess, PartBalance())
         val taken = record(stocked, move(PartMoveKind.ALLOCATE, 5, orderId = UUID.randomUUID()), PartBalance(5))
@@ -280,12 +319,12 @@ class PartStageRulesTest {
     @Test fun aClosedOrdersLeftoverIsOfferedWithoutTouchingThePhysical() {
         val opening = move(PartMoveKind.OPENING, 5)
         val given = record(record(emptyList(), opening, PartBalance()), move(PartMoveKind.ALLOCATE, 3, orderId = order), PartBalance(5))
-        val left = PartLedger(given).move(move(PartMoveKind.LEFTOVER, 4, orderId = order), PartBalance()).first
+        val left = ledgerOf(given).move(move(PartMoveKind.LEFTOVER, 4, orderId = order), PartBalance()).first
         assertEquals(Triple(4, 0, 0), Triple(left.quantity, left.physical, left.reserved))
         val events = given + left
         val moved = events.sumOf { it.physical.toLong() - it.kind.given(it.quantity) }
         assertEquals(6L, PartStages.offerable(null, free = 9, moved = moved))
-        assertEquals(-5, PartLedger(events).move(move(PartMoveKind.REVERSAL, 5, origin = opening.id), PartBalance(9)).first.physical)
+        assertEquals(-5, ledgerOf(events).move(move(PartMoveKind.REVERSAL, 5, origin = opening.id), PartBalance(9)).first.physical)
     }
 
     /**
@@ -314,7 +353,7 @@ class PartStageRulesTest {
     @Test fun aReadyReversalWithoutAutomaticReservationFollowsTheFree() {
         val opening = move(PartMoveKind.OPENING, 5)
         val assembled = record(record(emptyList(), opening, PartBalance(100)), move(PartMoveKind.ASSEMBLY, 50), PartBalance(105))
-        val reversal = PartLedger(assembled).move(move(PartMoveKind.REVERSAL, 5, origin = opening.id), PartBalance(55)).first
+        val reversal = ledgerOf(assembled).move(move(PartMoveKind.REVERSAL, 5, origin = opening.id), PartBalance(55)).first
         assertEquals(-5, reversal.physical)
     }
 

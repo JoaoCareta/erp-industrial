@@ -25,6 +25,8 @@ import erp.stock.domain.LedgerEntry
 import erp.stock.domain.MaterialTotals
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
+import erp.stock.domain.PartLedger
+import erp.stock.domain.PartMove
 import erp.stock.domain.PartMoveTotal
 import erp.stock.domain.PartStage
 import erp.stock.domain.PartStageTotal
@@ -269,11 +271,12 @@ interface Separations {
 
 /** Lançamentos manuais de peças; quem grava já travou a conta da peça. */
 interface PieceMovements {
-    /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.stock.domain.PartLedger] confere. */
-    fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
+    /** Os movimentos cujo id ou cuja origem está entre [keys], sem ler o resto da história. */
+    fun keyed(plant: PlantId, keys: Collection<UUID>): List<PartEvent>
 
-    /** Os movimentos com id entre [ids] (repetição) e todos os das [parts], numa leitura só: o que cada [erp.stock.domain.PartLedger] confere. */
-    fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent>
+    /** O livro das [parts] para lançar os movimentos das [keys] ([PartMove.keys]). */
+    fun ledger(plant: PlantId, keys: Collection<UUID>, parts: Set<UUID>) =
+        PartLedger(keyed(plant, keys), stages(plant, parts), averages(plant, parts))
 
     /** Histórico da peça [part], do mais novo para o mais antigo. */
     fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>
