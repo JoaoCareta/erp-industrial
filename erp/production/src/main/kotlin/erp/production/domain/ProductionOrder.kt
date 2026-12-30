@@ -1,6 +1,5 @@
 package erp.production.domain
 
-import com.fasterxml.jackson.annotation.JsonIgnore
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.production.api.MaterialShortage
@@ -78,11 +77,11 @@ data class ProductionOrder(
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit, que a OS recebe só pela separação ([SeparatedKits]). */
     val bundleLines: List<OrderBundleLine> = emptyList(),
     /** As peças que quebraram no estoque enquanto a OS as guardava ([LostParts]): os kits que dependiam delas não fecham. */
-    @get:JsonIgnore val lostParts: List<LostPart> = emptyList(),
+    val lostParts: List<LostPart> = emptyList(),
     /** O grupo da fábrica da OS, onde está a ficha publicada de uma OS antiga. */
-    @get:JsonIgnore val groupId: GroupId? = null,
+    val groupId: GroupId? = null,
     /** Quando as peças da OS encerrada entraram no total gravado (ADR 0045); nulo na aberta e na encerrada antes dele. */
-    @get:JsonIgnore val partsSettledAt: Instant? = null,
+    val partsSettledAt: Instant? = null,
 ) {
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
