@@ -65,13 +65,7 @@ class ReadPlan(plan: JsonNode, trace: JsonNode) {
     private data class Use(val alias: String, val needs: Set<String>)
 
     /** [derived]: o plano a mostra como o resultado de outro `select` (`<derived2>`) ou de uma função (`json_table`). */
-    private data class Read(
-        val select: Int,
-        val alias: String,
-        val access: String?,
-        val keyParts: List<String>?,
-        val derived: Boolean,
-    ) {
+    private data class Read(val select: Int, val alias: String, val access: String?, val keyParts: List<String>?, val derived: Boolean) {
         val byKey get() = access != "ALL"
         val wide get() = !byKey || access == "index" || (keyParts != null && SCOPE.containsAll(keyParts))
     }
