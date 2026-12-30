@@ -16,7 +16,7 @@ import { SheetChoice } from "./SheetChoice";
 import { SheetEditor } from "./SheetEditor";
 import { SheetHeading } from "./SheetHeading";
 import { SheetOutcome } from "./SheetOutcome";
-import { productModel, useItemSheet } from "./useItemSheet";
+import { productModel, useItemSheet, type ItemSheet } from "./useItemSheet";
 import { useRequestedSheet } from "./useRequestedSheet";
 import type { Run } from "./useRun";
 
@@ -35,7 +35,7 @@ type Props = {
   bundle?: boolean;
 };
 
-type State = ReturnType<typeof useItemSheet<EditableSheet, SheetBody, Snapshot>>;
+type State = ItemSheet<EditableSheet, SheetBody, Snapshot>;
 type SheetProps = Readonly<Pick<Props, "all" | "onCatalog" | "bundle"> & { state: State }>;
 
 /** A última versão em consulta, ainda no formato antigo: alguma peça com roteiro na linha (composição, 4.7). */

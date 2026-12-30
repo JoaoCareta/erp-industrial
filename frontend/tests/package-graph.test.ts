@@ -92,8 +92,8 @@ function packageProblems(root: string): string[] {
 }
 
 /**
- * O `@erp/shared` guarda o que mais de um pacote usa (ou o próprio `shared`): módulo com um só pacote usuário mora nele.
- * A folha de estilo global, que só o shell importa, não é módulo.
+ * O `@erp/shared` guarda o que mais de um pacote usa (ou o próprio `shared`): módulo com um só pacote usuário mora
+ * nele. A folha de estilo global, que só o shell importa, não é módulo.
  */
 function loneModules(root: string): string[] {
   const folder = join(root, "packages");
