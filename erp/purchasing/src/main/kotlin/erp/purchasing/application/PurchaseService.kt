@@ -196,7 +196,7 @@ class PurchaseService(
 
     /**
      * O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada.
-     * Só matéria-prima se compra ([PurchaseOrder.requireRaw]), e a regra vale para todo caminho que registra compra.
+     * Só matéria-prima se compra ([PurchaseOrder.requireRaw]), e a regra vale para qualquer caminho que registra compra.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun record(group: GroupId, plant: PlantId, order: PurchaseOrder, actor: Actor): Purchase {

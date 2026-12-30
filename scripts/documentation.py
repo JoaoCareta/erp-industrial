@@ -31,7 +31,7 @@ ADRS = Path("docs/adr")
 GLOSSARY = Path("docs/glossario.md")
 CONTEXT_MAP = ADRS / "0050-mapa-de-contextos.md"
 COLUMNS = 4  # do glossário (termo, código, dono, observação) e do mapa (conceito, quem decide, quem guarda, quem consome)
-OWNERS = re.compile(r"\s*[/,;+]\s*|\s+e\s+")
+OWNERS = re.compile(r"[/,;+]|\be\b")
 JUSTIFICATION = "## Justificativa na documentação"
 CITATION = re.compile(r"^- \[[^\]]+\]\((https://[^)\s]+)\):.*\w", re.MULTILINE)
 OURS = "https://github.com/JoaoCareta/"
@@ -167,7 +167,7 @@ def unmapped(root):
     for cells in table(root / GLOSSARY):
         if len(cells) != COLUMNS:
             raise SystemExit(f"{GLOSSARY.as_posix()}: a linha de '{cells[0]}' precisa de {COLUMNS} colunas")
-        owners.setdefault(cells[0], set()).update(OWNERS.split(cells[2]))
+        owners.setdefault(cells[0], set()).update(owner.strip() for owner in OWNERS.split(cells[2]))
     rows = table(root / CONTEXT_MAP)[2:]  # Sem o cabeçalho e o traço da única tabela do ADR.
     broken = {cells[0] or "(linha sem conceito)" for cells in rows
               if len(cells) != COLUMNS or not all(cells) or cells[0] not in owners}

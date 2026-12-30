@@ -91,8 +91,7 @@ class PartAutoReservationTest {
     }
 
     /** A devolução repetida não grava movimento: nenhuma oferta fica pendente e ninguém é avisado. */
-    @Test fun aRepeatThatMovedNothingLeavesNoOffer() =
-        MovedParts(unused()) { error("nada a publicar") }.announce(group, plant, emptyList())
+    @Test fun aRepeatThatMovedNothingLeavesNoOffer() = MovedParts(unused()) { error("nada a publicar") }.announce(group, plant, emptyList())
 
     @Test fun aQueueThatCannotBeReadNeverStopsTheStart() = reservation(unused()).run(DefaultApplicationArguments())
 }
