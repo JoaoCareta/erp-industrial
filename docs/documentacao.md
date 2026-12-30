@@ -431,6 +431,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Vite: servidor de desenvolvimento (host, proxy) - <https://vite.dev/config/server-options> · `arquivo:frontend/vite.config.ts`
 - npm: workspaces - <https://docs.npmjs.com/cli/v11/using-npm/workspaces> · `texto:"workspaces"`
 - Node: exports do package.json - <https://nodejs.org/docs/latest-v24.x/api/packages.html> · `texto:"exports"`
+- TypeScript: API do compilador - <https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API> · `typescript#ts`
 - openapi-typescript: CLI - <https://openapi-ts.dev/cli> · `texto:openapi-typescript`
 - openapi-typescript: preparação do tsconfig - <https://openapi-ts.dev/introduction>
 
