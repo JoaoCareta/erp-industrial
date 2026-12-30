@@ -235,7 +235,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 `docs/openapi.json` é escrito à mão. Copie o bloco de `/api/units/{plant}/productivity/machines` e os esquemas `MachineBoard`, `Machine` e `MachineInput`.
 
 - Cada rota tem `summary`, os parâmetros, o corpo e **todas as respostas que ela dá**: 200 ou 204, 400, 401, 403, 404, 409.
-- Campo que sempre vem entra em `required`. Campo que pode vir nulo tem `"type": ["string", "null"]`.
+- Campo que sempre vem entra em `required`. Campo que pode vir nulo tem `"type": "string", "nullable": true`, a forma do OpenAPI 3.0.3.
 - `revision` fica em `required` na leitura. No corpo do `PUT` que também cadastra, fica fora.
 - Depois, em `frontend/`, `npm run api:types`. Os dois arquivos vão no mesmo commit.
 
@@ -248,6 +248,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 |---|---|---|
 | `git diff` do `schema.d.ts` (Fast) | Contrato mudado sem gerar os tipos | `npm run api:types` e commit |
 | `openApiMatchesHandlers`, `declaredResponsesAreTheOnesTheRoutesProduce` (`ContractTest`, integração) | Rota do código fora do contrato, ou o contrário; resposta que a rota não dá | Acerte o `openapi.json` |
+| `test_the_contract_writes_null_as_nullable` (`scripts/test_code_rules.py`) | `"type": ["string", "null"]` no contrato, a forma do OpenAPI 3.1 | Escreva `"nullable": true` |
 | `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active` | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
 | `test_every_command_of_the_repository_races` (`scripts/test_inventory.py`) | Rota `POST`, `PUT`, `PATCH` ou `DELETE` sem corrida | Escreva a corrida ([passo 7](#7-testes-de-integração)) |
 | `everyRouteIsSweptOrExplicitlySkipped` (`HttpPortraitTest`) | Variável de caminho sem valor em `RouteSamples` | Acrescente o valor |
@@ -296,6 +297,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 | ESLint, dinheiro | Formatar ou calcular reais e percentual fora de `@erp/shared` | Use as funções de `@erp/shared` |
 | ESLint, acesso direto | `fetch`, `sessionStorage` ou `localStorage` | Use `useApi` e `EntryForm` |
 | ESLint, não nulo | `!` depois de um valor | Trate o nulo |
+| ESLint, tipo da resposta (`contract/types`) | Tipo escrito à mão no que `useRead`, `usePagedRead` ou `useApi` devolvem, leitura sem o tipo, ou `as` sobre a chamada | Use `components["schemas"]`; o tipo mais estreito deriva dele |
 | `package-graph.test.ts` | Import de outro pacote fora do `index.ts`; dependência diferente no `package.json` ou no `tsconfig.json`; arquivo do `shared` usado por um pacote só | Importe de `@erp/<contexto>`, declare nos dois arquivos, ou traga o arquivo para o seu pacote |
 | Prettier (`npm run lint`) | Formatação | `npm run format` |
 
@@ -334,10 +336,10 @@ fun rivalEditsOfTheSameRevisionHaveOneWinner() {
 | `racesCallTheirRoutes` (`RaceRoutes`, integração) | Rota no `@Races` que o teste não chama | Chame-a na corrida ou tire-a da anotação |
 | `racesCountOnlyOtherThreads` (`RaceRoutes`, integração) | Rota chamada só no preparo, pela thread do teste | Ponha a chamada dentro de `mvc.race(...)` |
 | `ReadsStayFlatTest`, `HistoryReadsTest` | Leitura que lê mais linhas quando há mais OS encerradas ou lotes liberados | Veja [Leitura que não cresce com a história](#leitura-que-não-cresce-com-a-história) |
-| `ResponseContractTest` | Resposta diferente do esquema | Acerte o esquema ou a resposta |
+| `ResponseContract` (toda a integração, ao fim de cada classe) | Resposta que o `openapi.json` não descreve: status que a rota não documenta, campo obrigatório ausente, tipo ou enum diferente, nulo onde não aceita, campo a mais | Acerte o esquema, se o servidor está certo; senão, a resposta |
 | `PortContractTest` | Porta do `-api` que muda a resposta para dado ausente | Porta nova ganha um caso aqui: o que devolve sem dado e qual erro dá |
 | `scripts/coverage.py` (CI) | Contexto com menos de 90% de linhas ou ramos | Teste o que falta. Ramo que nunca acontece sai do código |
-| `scripts/inventory.py --check` (CI) | Teste que sumiu, foi renomeado ou ficou pulado | Se foi de propósito, atualize `docs/qa/modularizacao/testes.txt` |
+| `scripts/inventory.py --check` (CI) | Teste que sumiu, foi renomeado, ficou pulado ou passou sem estar no inventário | Acrescente ou tire a linha em `docs/qa/modularizacao/testes.txt`. O que só roda com uma variável de ambiente entra em `ON_DEMAND`, no script |
 
 ## 8. Documentação e retratos
 

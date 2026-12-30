@@ -55,6 +55,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Java: Instant - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/Instant.html> · `java.time.Instant`
 - Java: LocalDate - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/LocalDate.html> · `java.time.LocalDate`
 - Java: LocalDateTime - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/LocalDateTime.html> · `java.time.LocalDateTime`
+- Java: OffsetDateTime - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/OffsetDateTime.html> · `java.time.OffsetDateTime`
 - Java: ZoneId - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/ZoneId.html> · `java.time.ZoneId`
 - Java: ZoneOffset - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/ZoneOffset.html> · `java.time.ZoneOffset`
 - Java: Duration - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/Duration.html> · `java.time.Duration`
@@ -400,12 +401,14 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - ESLint: flat config (objetos, files, ignores) - <https://eslint.org/docs/latest/use/configure/configuration-files> · `arquivo:frontend/eslint.config.js` `@eslint/js` `eslint` `globals`
 - ESLint: defineConfig e extends - <https://eslint.org/docs/latest/use/configure/configuration-files> · `eslint/config` `texto:defineConfig(`
 - ESLint: linterOptions (noInlineConfig) - <https://eslint.org/docs/latest/use/configure/rules> · `texto:noInlineConfig` `texto:reportUnusedDisableDirectives`
+- ESLint: regra própria - <https://eslint.org/docs/latest/extend/custom-rules> · `arquivo:frontend/contract-types.mjs`
 - ESLint: no-restricted-syntax - <https://eslint.org/docs/latest/rules/no-restricted-syntax> · `texto:no-restricted-syntax`
 - ESLint: no-restricted-globals - <https://eslint.org/docs/latest/rules/no-restricted-globals> · `texto:no-restricted-globals`
 - ESLint: no-restricted-properties - <https://eslint.org/docs/latest/rules/no-restricted-properties> · `texto:no-restricted-properties`
 - typescript-eslint: config() - <https://typescript-eslint.io/packages/typescript-eslint> · `typescript-eslint` `texto:tseslint.config(`
 - typescript-eslint: conjuntos compartilhados - <https://typescript-eslint.io/users/configs> · `texto:tseslint.configs.strict`
 - typescript-eslint: regras com tipos (projectService) - <https://typescript-eslint.io/getting-started/typed-linting> · `texto:projectService`
+- typescript-eslint: regra própria com tipos - <https://typescript-eslint.io/developers/custom-rules> · `arquivo:frontend/contract-types.mjs`
 - typescript-eslint: no-magic-numbers - <https://typescript-eslint.io/rules/no-magic-numbers> · `texto:@typescript-eslint/no-magic-numbers`
 - eslint-plugin-sonarjs: regras - <https://github.com/SonarSource/SonarJS/blob/master/packages/analysis/src/jsts/rules/README.md> · `eslint-plugin-sonarjs`
 - Prettier: opções - <https://prettier.io/docs/options> · `arquivo:*.prettierrc*`
@@ -428,6 +431,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Vite: servidor de desenvolvimento (host, proxy) - <https://vite.dev/config/server-options> · `arquivo:frontend/vite.config.ts`
 - npm: workspaces - <https://docs.npmjs.com/cli/v11/using-npm/workspaces> · `texto:"workspaces"`
 - Node: exports do package.json - <https://nodejs.org/docs/latest-v24.x/api/packages.html> · `texto:"exports"`
+- TypeScript: API do compilador - <https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API> · `typescript#ts`
 - openapi-typescript: CLI - <https://openapi-ts.dev/cli> · `texto:openapi-typescript`
 - openapi-typescript: preparação do tsconfig - <https://openapi-ts.dev/introduction>
 

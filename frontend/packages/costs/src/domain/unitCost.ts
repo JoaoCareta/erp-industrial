@@ -1,6 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
 
 /** Custo por unidade calculado da ficha de um item, como o servidor o devolve; valor nulo é indeterminado. */
+export type ItemCostReading = components["schemas"]["ItemCostReading"];
 export type ItemCost = components["schemas"]["ItemCost"];
 export type MissingCost = components["schemas"]["MissingCost"];
 

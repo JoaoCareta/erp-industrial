@@ -1,5 +1,7 @@
+import type { components } from "@erp/shared/api/schema";
+
 /** `product`: coluna do roteiro do produto, depois das colunas das peças. */
-export type Stage = { stage: string | null; product?: boolean; cardCount: number; quantity: string };
+export type Stage = components["schemas"]["StageTotal"];
 
 /** "pintura" e "Pintura" são a mesma etapa na tela: uma linha só, com a soma e a grafia que veio primeiro. */
 export function mergeStages(rows: Stage[]): Stage[] {

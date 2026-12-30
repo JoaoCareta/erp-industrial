@@ -328,7 +328,7 @@ jobs:
       - run: python scripts/acceptance.py
       # Cada rota, permissão, página e fato está no mapa, e cada prova citada passou nesta execução.
       - run: python scripts/behavior_map.py
-      # Nenhum teste some, é pulado ou falha: cada um do inventário passou nesta execução.
+      # Nenhum teste some, é pulado ou falha, e o que passou está no inventário.
       - run: python scripts/inventory.py --check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

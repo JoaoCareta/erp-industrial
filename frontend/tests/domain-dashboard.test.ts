@@ -16,7 +16,10 @@ const shown = (showKind: (kind: string) => boolean) => kinds.filter(showKind);
 
 describe("acesso ao painel", () => {
   test("sem administração de usuários valem as concessões operacionais", () => {
-    const access = dashboardAccess({ actions: ["production.read", "sales.read", "dashboard.management"] });
+    const access = dashboardAccess({
+      actions: ["production.read", "sales.read", "dashboard.management"],
+      managed: false,
+    });
     expect(access.whole).toBe(true);
     expect(access.metrics).toEqual(["sales"]);
     expect(shown(access.showKind)).toEqual(["order", "stage", "finished", "sale"]);
@@ -26,7 +29,7 @@ describe("acesso ao painel", () => {
   test("valores de Gestão exigem a leitura e a concessão de Gestão", () => {
     expect(dashboardAccess({ actions: ["sales.read", "outsourcing.read"], managed: false }).metrics).toEqual([]);
     const both: Action[] = ["dashboard.management", "sales.read", "outsourcing.read", "purchases.read"];
-    const access = dashboardAccess({ actions: both });
+    const access = dashboardAccess({ actions: both, managed: false });
     expect(access.metrics).toEqual(["sales", "outsourcing"]);
     expect(shown(access.showKind)).toEqual(["sale", "purchase"]);
   });
@@ -99,12 +102,12 @@ describe("acesso ao painel", () => {
     expect(dashboardAccess({ actions: ["dashboard.unit", "stock.unit"], managed: true }).periodNotice).toBe(
       "Nenhum movimento do período está liberado para o seu perfil.",
     );
-    expect(dashboardAccess({ actions: ["stock.read"] }).periodNotice).toBe(
+    expect(dashboardAccess({ actions: ["stock.read"], managed: false }).periodNotice).toBe(
       "Nenhum movimento do período está liberado para o seu perfil.",
     );
     expect(dashboardAccess({ actions: [...buyer, "dashboard.data.prices"], managed: true }).periodNotice).toBeNull();
     expect(dashboardAccess({ actions: ["dashboard.unit", "orders.unit"], managed: true }).periodNotice).toBeNull();
-    expect(dashboardAccess({ actions: ["purchases.read"] }).periodNotice).toBeNull();
+    expect(dashboardAccess({ actions: ["purchases.read"], managed: false }).periodNotice).toBeNull();
     expect(
       dashboardAccess({ actions: ["dashboard.management", "outsourcing.read"], managed: false }).periodNotice,
     ).toBeNull();

@@ -1,18 +1,10 @@
+import type { components } from "@erp/shared/api/schema";
 import { formatCents, money, totalCents } from "@erp/shared/format/money";
 import type { Action } from "@erp/shared/session/PlantSession";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 import { displayInteger } from "@erp/shared/format/quantity";
 
-export type ShiftEvent = {
-  kind: string;
-  sourceId: string;
-  recordId: string;
-  orderId: string | null;
-  label: string;
-  date: string;
-  quantity: string;
-  unit: string;
-};
+export type ShiftEvent = components["schemas"]["ShiftEvent"];
 
 /** Grupos de movimentos do período, cada um visível só com a leitura correspondente. */
 export const eventGroups: { kind: string; label: string; action: Action }[] = [

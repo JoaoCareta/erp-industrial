@@ -1,8 +1,8 @@
 import React from "react";
-import type { Plant } from "@erp/shared/session/PlantSession";
+import type { components } from "@erp/shared/api/schema";
 
 /** A conta que entrou e as unidades liberadas para ela. */
-export type Context = { accountId: string; units: Plant[] };
+export type Context = components["schemas"]["AccountContext"];
 
 type Picker = { context: Context; selected: string; choose: (id: string) => void };
 

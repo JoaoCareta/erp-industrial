@@ -1,7 +1,7 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
 import type { Execution } from "./domain/execution";
 import type { CreateIntent, ReceiptIntent, ReportIntent } from "./domain/intents";
-import type { Correction } from "./domain/corrections";
 import type { Order, OrderStatus } from "./domain/order";
 
 const orders = "production-orders";
@@ -10,48 +10,11 @@ const order = (id: string) => urlPath(orders, id);
 /**
  * [missing]: os kits que a divergência aberta da OS ainda espera no saldo; nulo sem divergência aberta. [lost]: os kits
  * perdidos no roteiro do produto, fora do que falta conferir. [produced]: o que o roteiro terminou.
- * [checkable]: o "Por conferir", os kits que a conferência interna aceita agora; sem ele, o que falta do lote.
+ * [checkable]: o "Por conferir", os kits que a conferência interna aceita agora, e não o lote que falta.
+ * [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência do intermediário exige.
  */
-export type FinishedBalance = {
-  received: number;
-  remaining: number;
-  stock: number;
-  lost?: number;
-  missing?: number | null;
-  produced?: number | null;
-  checkable?: number;
-  /** As unidades perdidas depois do roteiro do produto; só a OS com [finishedLossAllowed] as aponta. */
-  finishedLost?: number;
-  finishedLossAllowed?: boolean;
-  /** As unidades que se perderam no terceiro que as montou. */
-  partnerLost?: number;
-};
-/** [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência exige. */
-export type InternalBalance = {
-  received: number;
-  remaining: number;
-  lost: number;
-  stock: number;
-  estimateMissing?: boolean;
-};
-export type ReceiptLine = {
-  id: string;
-  quantity: number;
-  effective: number;
-  revision: number;
-  lost: number;
-  actor: string;
-  receivedAt: string;
-};
-export type Adjustment = Correction & {
-  receiptId?: string;
-  revision?: number;
-  prior: number;
-  counted: number;
-  actor: string;
-  createdAt: string;
-  resolution: string | null;
-};
+export type FinishedBalance = components["schemas"]["ReceiptBalance"];
+export type ReceiptLine = components["schemas"]["ReceiptLine"];
 
 export const productionPaths = {
   /** As ordens de uma situação; [search]: o número da OS ou parte do nome do produto. */

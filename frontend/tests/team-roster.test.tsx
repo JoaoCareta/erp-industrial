@@ -8,9 +8,9 @@ import { PlantSessionContext, type Action } from "../packages/shared/src/session
 afterEach(cleanup);
 
 const sectors = [
-  { id: "corte", name: "Corte" },
-  { id: "pintura", name: "Pintura" },
-  { id: "solda", name: "Solda" },
+  { id: "corte", name: "Corte", productionStep: true },
+  { id: "pintura", name: "Pintura", productionStep: true },
+  { id: "solda", name: "Solda", productionStep: true },
 ];
 const teams: Record<string, unknown[]> = {
   corte: [
@@ -30,7 +30,8 @@ const server = (broken: { sector: string }) =>
 /** A Equipe de uma unidade com os três setores. */
 function open(api: ReturnType<typeof server>, actions: Action[] = []) {
   const navigate = vi.fn();
-  const plant = { id: "plant", name: "Fábrica", groupName: "Grupo", actions, sectors };
+  const place = { id: "plant", name: "Fábrica", groupName: "Grupo", managed: false, accessRevision: "1" };
+  const plant = { ...place, actions, sectors };
   render(
     <PlantSessionContext value={{ plant, accountId: "account", api: api as ApiClient, navigate }}>
       <TeamRoster />

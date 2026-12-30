@@ -10,7 +10,7 @@ A cobertura de linhas diz que um teste passou pelo código, não que ele percebe
 
 - O workflow `mutation.yml` roda toda noite e falha abaixo de **90%** no backend (`./gradlew pitest -PmutationThreshold=90`) e no front (`npm run mutation`, com `thresholds.break` 90 em `frontend/stryker.config.json`; o Stryker não aceita o piso pela linha de comando).
 - Só os testes sem Spring entram na conta: no backend, os marcados com `@Tag("unit")` (o `BoundariesTest` exige a marca); no front, o Vitest de `frontend/tests`.
-- Alvo: `erp.*.domain` e `erp.shared.kernel` no backend; `packages/*/src/domain` no front.
+- Alvo: `erp.*.domain` e `erp.shared.kernel` no backend; `packages/*/src/domain` no front e, desde 30/12/2026, o dinheiro e a quantidade de `packages/shared/src/format` (`money.ts` e `quantity.ts`), que leem o que a pessoa digita. A lista é o `mutate` do `stryker.config.json`.
 - Desde o [ADR 0012](0012-modulos-por-contexto.md), cada módulo do Gradle roda o próprio Pitest, só com os testes unitários dele, e cada um precisa passar do piso sozinho; o `npm run mutation` (`frontend/mutation.mjs`) roda o Stryker pacote a pacote, com o mesmo piso.
 - Exclusão no Pitest: só o mutante "removed call to `Intrinsics.checkNotNullExpressionValue`", descartado pelo `PlatformNullCheckFilter` (`tools/mutation-filter`, ligado ao Pitest pela configuração `pitest` do Gradle, no plugin `erp.kotlin`). É a checagem que o compilador Kotlin insere quando um valor vindo de código Java entra num tipo não nulo; removê-la não muda o resultado de nenhuma regra, então o mutante é equivalente. Eram 72 de 1.456 na medição sem filtro.
 - A primeira versão usava `avoidCallsTo("kotlin.jvm.internal")`. Ela vale por linha: escondia todo mutante de qualquer linha que tivesse uma dessas chamadas, 247 ao todo, inclusive limites e condições de regra. O `!!` (`Intrinsics.checkNotNull`) continua na conta, porque ali a checagem é uma decisão de quem escreveu.
@@ -63,6 +63,14 @@ Front (10), todos equivalentes:
 - `indicators.ts:40`: `/[^\p{L}\p{N}]+/u` contra `/[^\p{L}\p{N}]/u` só difere em textos vazios, que não têm cor.
 - `decimal.ts:13`: `text !== null` virando `true` cai em `/[1-9]/.test("null")`, falso, e o resultado continua nulo.
 - `materialFile.ts:83`: o padrão `?? []` nunca é usado, porque todo código já está em `occurrences` antes de `classify`.
+
+`money.ts` e `quantity.ts` (30/12/2026), todos equivalentes:
+- `< 0n` virando `<= 0n` só muda com zero, e `-0n` é igual a `0n`.
+- `/^-/` virando `/-/`: o decimal só tem o sinal na frente.
+- o padrão `""` da parte inteira nunca é usado, porque `split` devolve ao menos um item.
+- `displayQuantity`: o laço que corta zeros para sozinho no começo do texto, onde não há dígito.
+- `displayInteger`: o formatador escreve o inteiro em texto como o `BigInt` dele.
+- `entryCovering`: o livre `""` vale zero, como o `"0"`.
 
 ## Consequências
 

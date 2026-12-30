@@ -1,28 +1,15 @@
+import type { components } from "@erp/shared/api/schema";
 import { displayInteger } from "@erp/shared/format/quantity";
 
-export type Part = {
-  partId: string;
-  name: string;
-  perKit: number;
-  ready: number;
-  reserved: number;
-  free: number;
-  kits: number;
-};
+export type Part = components["schemas"]["PartCapacity"];
 /** [bundle]: a capacidade do kit de produtos (ADR 0028), em que os componentes são produtos acabados, contados em unidades. */
-export type Capacity = { kits: number; parts: Part[]; bundle?: boolean };
-export type Separation = { id: string; quantity: number; consumed: number; cancelled: boolean; lost: number };
+export type Capacity = components["schemas"]["Capacity"];
+export type Separation = components["schemas"]["Separation"];
 /** As prontas do estoque que a OS guarda, por peça cadastrada. */
-export type Held = Record<string, number>;
-export type AssemblyOrder = {
-  orderId: string;
-  orderNumber: number;
-  remaining: number;
-  separations: Separation[];
-  held: Held;
-};
+export type Held = AssemblyOrder["held"];
+export type AssemblyOrder = components["schemas"]["AssemblyOrder"];
 /** [removed]: a versão já foi excluída na Engenharia e fica enquanto uma OS liberada a usa (ADR 0020). */
-export type PublishedSheet = { productId: string; version: number; name: string; removed?: boolean };
+export type PublishedSheet = components["schemas"]["PlannedProduct"];
 
 /** Componentes que limitam a capacidade: os que montam exatamente a capacidade da ficha. */
 export function limitingParts(capacity: Capacity): string[] {

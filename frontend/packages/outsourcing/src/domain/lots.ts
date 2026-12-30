@@ -11,46 +11,17 @@ import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
  * na OS, uma das quais o terceiro faz. `kits`: a OS produz kits; a de produto intermediário não, e só manda
  * peças. `productSteps`: as etapas do produto na OS, uma das quais, ou todas, o terceiro faz.
  */
-export type SourceOrder = {
-  id: string;
-  number: number;
-  productName: string;
-  pieces: { name: string; registered: boolean; steps: string[] }[];
-  kits: boolean;
-  productSteps: string[];
-};
-export type ContractUnit = "piece" | "kit";
+export type SourceOrder = components["schemas"]["DispatchOrder"];
+export type ContractUnit = Shipment["contractUnit"];
 /** `open`: nada voltou; `partial`: voltou parte e ainda há pendente; `closed`: completo, liberado ou encerrado com a perda. */
-export type LotState = "open" | "partial" | "closed";
+export type LotState = Shipment["state"];
 export const stateLabels: Record<LotState, string> = { open: "Em aberto", partial: "Parcial", closed: "Encerrado" };
 
 /** A lista de lotes: `state` são as situações separadas por vírgula, como o servidor as recebe; vazio são todas. */
 export type LotFilter = { q: string; state: string };
 /** Os lotes que ainda têm o que receber: é com eles que a tela abre. */
 export const OPEN_LOTS = "open,partial";
-export type Shipment = {
-  id: string;
-  state: LotState;
-  number: number;
-  lotNumber: number;
-  piece: string;
-  partner: string;
-  date: string;
-  quantity: number;
-  /** Valores ficam `null` quando o perfil não libera os custos. */
-  unitPrice: string | null;
-  contractUnit: ContractUnit;
-  delivered: number;
-  pending: number;
-  withPartner: number;
-  releaseOnCompletion: boolean;
-  releasedOn: string | null;
-  serviceOnReturned: string | null;
-  deliveries: { id: string; date: string; returned: number; lost: number; note: string }[];
-  supplements: { id: string; date: string; quantity: number; note: string }[];
-  /** Quem mandou o lote; ausente para quem não vê os nomes nas ordens de produção. */
-  actorName?: string | null;
-};
+export type Shipment = components["schemas"]["Shipment"];
 
 const unitWords: Record<ContractUnit, readonly [string, string]> = {
   piece: ["peça", "peças"],
@@ -159,14 +130,7 @@ export function serviceOf(choice: string): {
 }
 
 /** Totais de uma unidade de contrato somando todos os lotes da fábrica (servidor). */
-export type LotSummary = {
-  contractUnit: string;
-  lots: number;
-  planned: number;
-  delivered: number;
-  pending: number;
-  lost: number;
-};
+export type LotSummary = components["schemas"]["LotSummary"];
 
 /** Peças perdidas pelo terceiro, somadas dos retornos registrados. */
 export function lost(lot: Shipment): number {

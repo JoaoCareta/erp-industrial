@@ -10,14 +10,13 @@ import {
 import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayInteger } from "@erp/shared/format/quantity";
 import { stageName } from "@erp/shared/navigation/routes";
-import type { Item } from "./catalog";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 export type RouteStep = components["schemas"]["RouteStep"];
 export type StepParameter = components["schemas"]["StepParameter"];
 export type RouteSector = components["schemas"]["RouteSector"];
 /** Etapa como a ficha a guarda: fichas antigas trazem só o nome. */
-export type StoredStep = string | RouteStep;
+export type StoredStep = components["schemas"]["StoredStep"];
 /** Nome do parâmetro de tempo que recebe os minutos por etapa das fichas antigas (`stageMinutes`). */
 const STAGE_TIME = "Tempo da etapa";
 
@@ -26,33 +25,13 @@ export type Piece = {
   quantity: number;
   steps: RouteStep[];
 };
-export type Output = { materialId: string; unitId: string } | null;
 /** Produto acabado da ficha do kit de produtos (ADR 0028), com as unidades dele em cada unidade do kit. */
-export type BundledProduct = { productId: string; quantity: number };
+export type BundledProduct = components["schemas"]["BundleLine"];
 /** Linha de material como o contrato a publica: quantidade em número JSON. */
-export type PublishedMaterial = { materialId: string; quantity: number; unitId: string };
-export type PublishedPiece = Omit<Piece, "steps"> & { steps: StoredStep[]; stageMinutes?: Record<string, number> };
-export type PublishedSheet = {
-  pieces: PublishedPiece[];
-  materials: PublishedMaterial[];
-  output?: Output;
-  productSteps?: StoredStep[];
-  bundleLines?: BundledProduct[];
-};
-/** A ficha publicada de uma peça, congelada na versão do produto que a usa pela ficha dela. */
-export type FrozenPart = { version: number; snapshot: { part: Item; sheet: components["schemas"]["PartSheet"] } };
-export type Snapshot = {
-  version: number;
-  sheet: PublishedSheet;
-  parts: Item[];
-  materials: { material: Item; unit: Item }[];
-  product: Item;
-  output?: { materialCode: string; materialName: string; unitCode: string } | null;
-  /** Ausente no formato antigo, em que o roteiro está na linha da peça. */
-  partSheets?: FrozenPart[];
-  /** Os produtos da ficha do kit de produtos, na ordem de `sheet.bundleLines`. */
-  bundled?: Item[];
-};
+export type PublishedMaterial = components["schemas"]["MaterialLine"];
+export type PublishedPiece = components["schemas"]["StoredPieceLine"];
+export type PublishedSheet = components["schemas"]["StoredSheet"];
+export type Snapshot = components["schemas"]["Publication"];
 
 /** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
 export type MaterialLine = { materialId: string; quantity: string; unitId: string };
@@ -127,7 +106,7 @@ export function normalizeSteps(
 }
 
 /** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça. */
-export const isRouted = (piece: { steps: unknown[] }) => piece.steps.length > 0;
+export const isRouted = (piece: { steps?: unknown[] }) => !!piece.steps?.length;
 /**
  * A linha antiga que perde todas as etapas passa a seguir a ficha da peça: fica só a peça e a quantidade por unidade.
  */
@@ -147,7 +126,7 @@ export function pieceSteps(view: Snapshot, piece: PublishedPiece): RouteStep[] {
   const sheet = frozenPart(view, piece)?.snapshot.sheet;
   if (sheet) return normalizeSteps(sheet.steps, sheet.stageMinutes, []);
   const inPieces = (p: StepParameter) => (p.every ? { ...p, every: p.every * piece.quantity } : p);
-  return normalizeSteps(piece.steps, piece.stageMinutes, []).map((step) => ({
+  return normalizeSteps(piece.steps ?? [], piece.stageMinutes, []).map((step) => ({
     ...step,
     parameters: step.parameters?.map(inPieces),
   }));
@@ -158,7 +137,7 @@ export function pieceSteps(view: Snapshot, piece: PublishedPiece): RouteStep[] {
  * duas casas abrem arredondados meio para cima (ADR 0016); a quantidade de material, com mais de quatro (ADR 0018).
  */
 export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]): EditableSheet {
-  const pieces = sheet.pieces.map(({ partId, quantity, steps, stageMinutes }): Piece => ({
+  const pieces = sheet.pieces.map(({ partId, quantity, steps = [], stageMinutes }): Piece => ({
     partId,
     quantity,
     steps: typedSteps(normalizeSteps(steps, stageMinutes, sectors)),
@@ -222,7 +201,7 @@ export function requireSectors(editor: EditableSheet) {
  * produto), somados por material na ordem da primeira aparição. Parâmetro incompleto fica de fora.
  */
 export function materialTotals(sheet: PublishedSheet): PublishedMaterial[] {
-  const steps = [...sheet.pieces.flatMap((piece) => piece.steps), ...(sheet.productSteps ?? [])];
+  const steps = [...sheet.pieces.flatMap((piece) => piece.steps ?? []), ...(sheet.productSteps ?? [])];
   const fromSteps = steps.flatMap((step) => (typeof step === "string" ? [] : (step.parameters ?? [])));
   const totals = new Map<string, PublishedMaterial>();
   for (const line of sheet.materials) totals.set(line.materialId, line);

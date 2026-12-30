@@ -39,3 +39,22 @@ export async function materialAccount(name: string, scope: HTMLElement = documen
 export async function openOrdersTab(name: string) {
   fireEvent.click(await screen.findByRole("tab", { name }));
 }
+
+/** O saldo da conferência como o servidor manda, com todos os campos: sem [totals], uma OS sem nada a conferir. */
+export const receiptTotals = (totals: { received?: number; remaining?: number; [field: string]: unknown } = {}) => ({
+  received: 0,
+  remaining: 0,
+  stock: 0,
+  lost: 0,
+  missing: null,
+  estimateMissing: false,
+  produced: totals.received ?? 0,
+  checkable: totals.remaining ?? 0,
+  finishedLost: 0,
+  finishedLossAllowed: false,
+  partnerLost: 0,
+  ...totals,
+});
+
+/** Os saldos da etapa que o servidor sempre manda, zerados. */
+export const idleStage = { lost: "0", excess: "0", fromStock: "0", coveredByStock: "0" };

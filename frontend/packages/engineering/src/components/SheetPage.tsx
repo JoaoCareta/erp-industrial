@@ -42,7 +42,7 @@ type SheetProps = Readonly<Pick<Props, "all" | "onCatalog" | "bundle"> & { state
 const convertible = ({ view, versions, resumable }: State) =>
   !resumable &&
   view?.version === Math.max(...(versions ?? [])) &&
-  view.sheet.pieces.some((piece) => piece.steps.length > 0);
+  view.sheet.pieces.some((piece) => !!piece.steps?.length);
 
 /** Os botões de começar: editar ou retomar o rascunho, excluí-lo e converter o formato antigo. */
 function StartEditing({ state, convert }: Readonly<{ state: State; convert: () => void }>) {

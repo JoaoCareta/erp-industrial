@@ -41,7 +41,7 @@ export function splitReport(
   lost: number,
 ): ReportCounts | string {
   const available = Number(step.available);
-  const extra = lot ?? Number(step.excess ?? 0);
+  const extra = lot ?? Number(step.excess);
   const total = quantity + lost;
   if (!countable(quantity, lost) || (!extra && total > available))
     return countRefusal(available, extra, lot, !!step.kits);
@@ -122,7 +122,7 @@ export function excessRoute(piece: PieceProgress, step: StepProgress): { last: b
 /** `100` ou `100 + 5 excedente`: o lote disponível no cartão e o excedente além dele; o concluído só conta o lote. */
 export function cardAmount({ step, finished }: Card): string {
   if (finished) return amount(step.completed);
-  const excess = step.excess ?? "0";
+  const excess = step.excess;
   return amount(step.available) + (excess === "0" ? "" : " + " + amount(excess) + " excedente");
 }
 
@@ -140,7 +140,7 @@ export function cardCount(card: Card): string {
 }
 
 /** As peças do lote que o estoque já entregou adiante da etapa e não passam por ela; sem nenhuma, zero. */
-export const coveredByStock = (step: StepProgress) => Number(step.coveredByStock ?? 0);
+export const coveredByStock = (step: StepProgress) => Number(step.coveredByStock);
 
 /**
  * `150 pedidas − 120 do estoque`: de onde saiu o que há para fazer na etapa, quando o estoque cobre parte do lote (pedido do
@@ -149,8 +149,8 @@ export const coveredByStock = (step: StepProgress) => Number(step.coveredByStock
 export function stockAccount({ piece, step, finished }: Card): string {
   const stock = coveredByStock(step);
   if (finished || !stock) return "";
-  const done = Number(step.completed ?? 0);
-  const lost = Number(step.lost ?? 0);
+  const done = Number(step.completed);
+  const lost = Number(step.lost);
   const away = Number(step.withPartner ?? 0);
   const missing = Number(piece.total) - stock - done - lost - away - Number(step.available);
   const taken: [number, string][] = [
@@ -183,7 +183,7 @@ export const partnerNote = (step: StepProgress) =>
 export function partnerWork(step: StepProgress, reports: StageReport[]): string {
   const live = reports.filter((r) => !r.reversed);
   const done = Number(step.completed) - live.reduce((sum, r) => sum + r.quantity, 0);
-  const lost = Number(step.lost ?? 0) - live.reduce((sum, r) => sum + (r.lost ?? 0), 0);
+  const lost = Number(step.lost) - live.reduce((sum, r) => sum + r.lost, 0);
   return [
     done > 0 ? amount(done) + " " + pluralOf(done, "feita", "feitas") + " no terceiro" : "",
     lost > 0 ? amount(lost) + " " + pluralOf(lost, "perdida", "perdidas") + " no terceiro" : "",

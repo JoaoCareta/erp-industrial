@@ -73,13 +73,13 @@ test("rótulo do histórico: próprio, do catálogo de permissões ou da ação 
       id: "kanban",
       name: "Kanban",
       bySector: true,
-      actions: [{ key: "kanban.read", label: "Consultar", bySector: true, requires: [] }],
-      fields: [{ key: "kanban.cost", label: "Custo", bySector: true, requires: ["kanban.read"] }],
+      actions: [{ key: "board.open", label: "Consultar", bySector: true, requires: [] }],
+      fields: [{ key: "board.data.costs", label: "Custo", bySector: true, requires: ["board.open"] }],
     },
   ];
   expect(historyLabel("account.create", modules)).toBe("Cadastrou usuário");
-  expect(historyLabel("kanban.read", modules)).toBe("Kanban · Consultar");
-  expect(historyLabel("kanban.cost", modules)).toBe("Kanban · Custo");
+  expect(historyLabel("board.open", modules)).toBe("Kanban · Consultar");
+  expect(historyLabel("board.data.costs", modules)).toBe("Kanban · Custo");
   // Terceiro dia, Q1-10: o guard da unidade grava a chave do módulo, que não é permissão.
   expect(historyLabel("kanban", modules)).toBe("Tentou acessar o módulo Kanban inteiro");
   expect(historyLabel("production.release", modules)).toBe("Liberou OS");

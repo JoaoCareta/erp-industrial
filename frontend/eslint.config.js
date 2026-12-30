@@ -4,6 +4,7 @@ import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
+import contractTypes from "./contract-types.mjs";
 
 // As fronteiras entre contextos não são regra de lint: cada pacote de packages/ exporta só o index.ts, e o
 // tests/package-graph.test.ts confere a dependência declarada contra a importada.
@@ -58,6 +59,13 @@ export default defineConfig(
       "sonarjs/different-types-comparison": "off",
       "sonarjs/function-return-type": "off",
     },
+  },
+  {
+    // `shared/src/reads` repassa o tipo que a tela escolheu, e a regra o confere na tela.
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    ignores: ["packages/shared/src/reads/**"],
+    plugins: { contract: { rules: { types: contractTypes } } },
+    rules: { "contract/types": "error" },
   },
   {
     files: ["packages/*/src/**/*.{ts,tsx}"],

@@ -1,10 +1,6 @@
-export type AssemblyCapacity = {
-  productId: string;
-  productName: string;
-  version: number;
-  kits: number;
-  limitingParts: string[];
-};
+import type { components } from "@erp/shared/api/schema";
+
+export type AssemblyCapacity = components["schemas"]["AssemblyOption"];
 
 /** A lista do Painel: o que dá para montar agora à vista; o zerado e as versões antigas, recolhidos. */
 export type CapacityGroups = { ready: AssemblyCapacity[]; empty: AssemblyCapacity[]; older: AssemblyCapacity[] };

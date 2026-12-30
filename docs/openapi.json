@@ -39,7 +39,7 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuditPage"}}}
           },
-          "400": {"description": "Pessoa, período ou página inválida"},
+          "400": {"description": "Pessoa, período ou página inválida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"}
         }
@@ -58,7 +58,7 @@
             "description": "Página de pessoas",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PersonEntryPage"}}}
           },
-          "400": {"description": "Busca ou página inválida"},
+          "400": {"description": "Busca ou página inválida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"}
         }
@@ -71,11 +71,12 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryPerson"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
-          "503": {"description": "Diretório de identidade indisponível"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "503": {"description": "Diretório de identidade indisponível", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -97,7 +98,7 @@
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       },
       "put": {
@@ -111,12 +112,12 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryPerson"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Alterar nome, login ou senha exige administração em todas as unidades da conta. Alterações de acesso exigem administração na unidade selecionada."},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
-          "503": {"description": "Diretório de identidade indisponível"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "503": {"description": "Diretório de identidade indisponível", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -132,12 +133,12 @@
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
-          "503": {"description": "Diretório de identidade indisponível"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "503": {"description": "Diretório de identidade indisponível", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -150,10 +151,11 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryTeam"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -173,11 +175,11 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryTeam"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -193,11 +195,11 @@
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -210,10 +212,10 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryProfile"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -233,11 +235,11 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryProfile"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -253,11 +255,11 @@
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -270,10 +272,10 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectorySector"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -305,11 +307,11 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectorySector"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "O setor mudou depois da revisão enviada"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "O setor mudou depois da revisão enviada", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         },
         "requestBody": {
           "required": true,
@@ -343,8 +345,8 @@
           "204": {"description": "Exclusão confirmada"},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"},
-          "409": {"description": "Setor em uso"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Setor em uso", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -362,7 +364,7 @@
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"}
+          "404": {"description": "Cadastro não encontrado na unidade", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -375,11 +377,11 @@
           {"name":"after","in":"query","required":false,"schema":{"type":"string","format":"uuid"}}
         ],
         "responses": {
-          "200":{"description":"Revisão atual da fábrica","content":{"application/json":{"schema":{"type":"object","required":["revision"],"properties":{"revision":{"type":"string","format":"uuid"}}}}}},
-          "400":{"description":"Cursor inválido"},
+          "200":{"description":"Revisão atual da fábrica","content":{"application/json":{"schema":{"$ref": "#/components/schemas/DashboardRevision"}}}},
+          "400":{"description":"Cursor inválido", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401":{"description":"Autenticação necessária"},
           "403":{"description":"Painel indisponível nesta fábrica"},
-          "409":{"description":"Painel aberto em telas demais (10 esperas por pessoa, 200 por fábrica); a tela relê a cada 30 s"}
+          "409":{"description":"Painel aberto em telas demais (10 esperas por pessoa, 200 por fábrica); a tela relê a cada 30 s", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -503,6 +505,7 @@
               }
             }
           },
+          "400": {"description": "Visão desconhecida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {
             "description": "Credencial inválida"
           },
@@ -510,10 +513,12 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente ou fora dos setores visíveis"
+            "description": "OS ausente ou fora dos setores visíveis",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "OS ainda não liberada"
+            "description": "OS ainda não liberada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -571,7 +576,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -580,10 +586,12 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta unidade (ou fora do alcance de leitura no setor da etapa) ou apontamento ausente nesta OS"
+            "description": "OS ausente nesta unidade (ou fora do alcance de leitura no setor da etapa) ou apontamento ausente nesta OS",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro, excedente do apontamento já saiu do estoque ou chave reutilizada com outros dados"
+            "description": "OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro, excedente do apontamento já saiu do estoque ou chave reutilizada com outros dados",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -611,7 +619,8 @@
             "description": "Correção gravada ou já gravada com a mesma chave"
           },
           "400": {
-            "description": "Informe um tempo de 1 min a 99 h 59"
+            "description": "Informe um tempo de 1 min a 99 h 59",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -620,10 +629,12 @@
             "description": "Sem acesso à administração desta fábrica"
           },
           "404": {
-            "description": "OS ou apontamento ausente nesta unidade"
+            "description": "OS ou apontamento ausente nesta unidade",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Apontamento estornado não tem tempo a corrigir, ou a chave já foi usada com outros dados"
+            "description": "Apontamento estornado não tem tempo a corrigir, ou a chave já foi usada com outros dados",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -681,7 +692,8 @@
             }
           },
           "400": {
-            "description": "Posição do roteiro inválida"
+            "description": "Posição do roteiro inválida",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -690,10 +702,12 @@
             "description": "Ação não concedida no setor da etapa"
           },
           "404": {
-            "description": "OS ausente ou fora dos setores visíveis"
+            "description": "OS ausente ou fora dos setores visíveis",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "OS não liberada, OS encerrada ou etapa sem peças para iniciar"
+            "description": "OS não liberada, OS encerrada ou etapa sem peças para iniciar",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -739,7 +753,8 @@
             }
           },
           "400": {
-            "description": "Chave inválida"
+            "description": "Chave inválida",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -748,10 +763,12 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente ou fora dos setores visíveis"
+            "description": "OS ausente ou fora dos setores visíveis",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "OS não liberada"
+            "description": "OS não liberada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -809,7 +826,8 @@
             }
           },
           "400": {
-            "description": "Posição do roteiro ou quantidade inválida, ou, sem início aberto de quem aponta, tempo informado ausente ou fora de 1 min a 99 h 59"
+            "description": "Posição do roteiro ou quantidade inválida, ou, sem início aberto de quem aponta, tempo informado ausente ou fora de 1 min a 99 h 59",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -818,10 +836,12 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente ou fora dos setores visíveis"
+            "description": "OS ausente ou fora dos setores visíveis",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "OS não liberada, quantidade indisponível na etapa, material repetido no apontamento ou fora da ficha da OS, sobra maior que o previsto no ajuste da versão anterior, ou chave reutilizada com outros dados"
+            "description": "OS não liberada, quantidade indisponível na etapa, material repetido no apontamento ou fora da ficha da OS, sobra maior que o previsto no ajuste da versão anterior, ou chave reutilizada com outros dados",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -851,7 +871,7 @@
               }
             }
           },
-          "400": {"description": "Situação, busca ou página inválida"},
+          "400": {"description": "Situação, busca ou página inválida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {
             "description": "Credencial inválida"
           },
@@ -937,7 +957,8 @@
             "description": "Ação não concedida na fábrica selecionada"
           },
           "404": {
-            "description": "Ordem ausente nesta fábrica"
+            "description": "Ordem ausente nesta fábrica",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -984,7 +1005,8 @@
             }
           },
           "400": {
-            "description": "Identificador ou quantidade inválida"
+            "description": "Identificador ou quantidade inválida",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -993,10 +1015,12 @@
             "description": "Ação não concedida na fábrica selecionada"
           },
           "404": {
-            "description": "Ficha publicada ausente no grupo"
+            "description": "Ficha publicada ausente no grupo",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "UUID usado para uma ordem com outros dados"
+            "description": "UUID usado para uma ordem com outros dados",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1045,7 +1069,8 @@
             }
           },
           "400": {
-            "description": "Identificador ou quantidade inválida"
+            "description": "Identificador ou quantidade inválida",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1054,10 +1079,12 @@
             "description": "Ação não concedida na fábrica selecionada"
           },
           "404": {
-            "description": "Ordem ausente nesta fábrica"
+            "description": "Ordem ausente nesta fábrica",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, unidade ou precisão incompatível com a reserva solicitada; a mensagem diz o que falta de cada material"
+            "description": "Saldo, unidade ou precisão incompatível com a reserva solicitada; a mensagem diz o que falta de cada material",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1071,10 +1098,10 @@
         ],
         "responses": {
           "200": {"description":"Foto atual, inclusive quando ainda não cadastrada","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ItemPhoto"}}}},
-          "400": {"description":"Identificador inválido"},
+          "400": {"description":"Identificador inválido", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description":"Credencial inválida"},
           "403": {"description":"Sem permissão de consulta nesta unidade"},
-          "404": {"description":"Item ausente"}
+          "404": {"description":"Item ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -1098,10 +1125,10 @@
         ],
         "responses": {
           "200": {"description":"Saldos de acabados na unidade selecionada e produtos intermediários da ficha vigente","content":{"application/json":{"schema":{"$ref":"#/components/schemas/InventoryProductBalance"}}}},
-          "400": {"description":"Identificador inválido"},
+          "400": {"description":"Identificador inválido", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description":"Credencial inválida"},
           "403": {"description":"Sem permissão de Estoque nesta unidade"},
-          "404": {"description":"Produto ausente"}
+          "404": {"description":"Produto ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -1133,7 +1160,8 @@
             }
           },
           "400": {
-            "description": "Identificador ou lançamento inválido"
+            "description": "Identificador ou lançamento inválido",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1142,7 +1170,8 @@
             "description": "Sem permissão de Estoque nesta unidade"
           },
           "404": {
-            "description": "Material ou movimento de origem ausente"
+            "description": "Material ou movimento de origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1183,7 +1212,8 @@
             }
           },
           "400": {
-            "description": "Identificador ou lançamento inválido"
+            "description": "Identificador ou lançamento inválido",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1192,7 +1222,8 @@
             "description": "Sem permissão de Estoque nesta unidade"
           },
           "404": {
-            "description": "Material ou movimento de origem ausente"
+            "description": "Material ou movimento de origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1267,10 +1298,12 @@
             "description": "Sem permissão de Estoque nesta unidade"
           },
           "404": {
-            "description": "Material ou movimento de origem ausente"
+            "description": "Material ou movimento de origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito com o histórico ou com a chave do lançamento"
+            "description": "Conflito com o histórico ou com a chave do lançamento",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1345,10 +1378,12 @@
             "description": "Sem permissão de Estoque nesta unidade"
           },
           "404": {
-            "description": "Material ou movimento de origem ausente"
+            "description": "Material ou movimento de origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito com o histórico ou com a chave do lançamento"
+            "description": "Conflito com o histórico ou com a chave do lançamento",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1407,7 +1442,8 @@
             }
           },
           "400": {
-            "description": "Identificador ou lançamento inválido"
+            "description": "Identificador ou lançamento inválido",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1416,10 +1452,12 @@
             "description": "Sem permissão de Estoque nesta unidade"
           },
           "404": {
-            "description": "Material ou movimento de origem ausente"
+            "description": "Material ou movimento de origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras"
+            "description": "Conflito com o histórico ou com a chave do lançamento; a entrada que veio de compra se estorna em Compras",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1505,7 +1543,8 @@
             }
           },
           "400": {
-            "description": "Identificador ou cursor inválido"
+            "description": "Identificador ou cursor inválido",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1514,7 +1553,8 @@
             "description": "Sem permissão de Estoque nesta unidade"
           },
           "404": {
-            "description": "Peça ausente"
+            "description": "Peça ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1573,7 +1613,8 @@
             }
           },
           "400": {
-            "description": "Identificador ou lançamento inválido, ou OS fora da perda de peças prontas"
+            "description": "Identificador ou lançamento inválido, ou OS fora da perda de peças prontas",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1582,10 +1623,12 @@
             "description": "Sem stock.write nesta unidade, ou custo informado sem stock.data.costs"
           },
           "404": {
-            "description": "Peça ausente"
+            "description": "Peça ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo insuficiente, OS que não guarda a quantidade pedida, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas"
+            "description": "Saldo insuficiente, OS que não guarda a quantidade pedida, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -1606,7 +1649,8 @@
             }
           },
           "404": {
-            "description": "Empresa não encontrada"
+            "description": "Empresa não encontrada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "security": []
@@ -1719,28 +1763,7 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "role": {
-                        "type": "string",
-                        "nullable": true,
-                        "description": "Funções atribuídas neste setor."
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "name",
-                      "role"
-                    ]
-                  }
+                  "items": {"$ref": "#/components/schemas/TeamMember"}
                 }
               }
             }
@@ -1790,7 +1813,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1799,10 +1823,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Conflito de código ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -1838,7 +1864,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1847,10 +1874,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Conflito de código ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -1875,10 +1904,10 @@
         ],
         "responses": {
           "200": {"description":"Foto atual, inclusive quando ainda não cadastrada","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ItemPhoto"}}}},
-          "400": {"description":"Identificador inválido"},
+          "400": {"description":"Identificador inválido", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description":"Credencial inválida"},
           "403": {"description":"Sem permissão de Engenharia nesta unidade"},
-          "404": {"description":"Cadastro ausente"}
+          "404": {"description":"Cadastro ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -1892,11 +1921,11 @@
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige engineering.edit e administrador em todas as unidades do grupo"},
-          "404": {"description": "Registro ausente"},
-          "409": {"description": "Cadastro na ficha de outro ou já usado em outros registros; desative-o"}
+          "404": {"description": "Registro ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Cadastro na ficha de outro ou já usado em outros registros; desative-o", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       },
       "put": {
@@ -1940,7 +1969,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -1949,10 +1979,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Código já cadastrado, item em uso ou cadastro alterado depois da revisão enviada"
+            "description": "Código já cadastrado, item em uso ou cadastro alterado depois da revisão enviada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -1979,20 +2011,13 @@
             "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["draft", "savedAt"],
-                  "properties": {
-                    "draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true},
-                    "savedAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"}
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/OpenDraft"}
               }
             }
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
-          "404": {"description": "Produto ausente"}
+          "404": {"description": "Produto ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -2030,7 +2055,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2039,10 +2065,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Conflito de código ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -2100,7 +2128,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2109,10 +2138,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Conflito de código ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -2148,11 +2179,11 @@
         ],
         "responses": {
           "204": {"description": "Rascunho excluído"},
-          "400": {"description": "Revisão ausente ou inválida"},
+          "400": {"description": "Revisão ausente ou inválida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
-          "404": {"description": "Produto ou rascunho ausente"},
-          "409": {"description": "O rascunho foi alterado ou já publicado"}
+          "404": {"description": "Produto ou rascunho ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "O rascunho foi alterado ou já publicado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -2199,7 +2230,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2208,10 +2240,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Conflito de código ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -2277,7 +2311,8 @@
             }
           },
           "400": {
-            "description": "Cadastro inativo na ficha"
+            "description": "Cadastro inativo na ficha",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2286,7 +2321,8 @@
             "description": "Sem permissão de editar fichas em todas as unidades do grupo"
           },
           "404": {
-            "description": "Produto ou rascunho ausente"
+            "description": "Produto ou rascunho ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -2328,7 +2364,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2337,10 +2374,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Conflito de código ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -2399,7 +2438,8 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto sem versão publicada"
+            "description": "Produto sem versão publicada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -2446,7 +2486,8 @@
             }
           },
           "400": {
-            "description": "Ficha de peça inválida, peça com roteiro sem ficha (nem publicada) ou item direto sem destino"
+            "description": "Ficha de peça inválida, peça com roteiro sem ficha (nem publicada) ou item direto sem destino",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2455,10 +2496,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto, versão ou cadastro ausente"
+            "description": "Produto, versão ou cadastro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A versão não é mais a última, ou o produto já é feito pelas fichas das peças"
+            "description": "A versão não é mais a última, ou o produto já é feito pelas fichas das peças",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -2505,7 +2548,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2514,10 +2558,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto ou versão ausente"
+            "description": "Produto ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A versão não é mais a última, ou a publicação recusa"
+            "description": "A versão não é mais a última, ou a publicação recusa",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -2570,7 +2616,8 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Versão publicada ausente"
+            "description": "Versão publicada ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -2611,7 +2658,8 @@
             "description": "Versão excluída"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2620,10 +2668,12 @@
             "description": "Exige engineering.edit e administrador em todas as unidades do grupo"
           },
           "404": {
-            "description": "Produto ou versão ausente"
+            "description": "Produto ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer não pode mais ser publicada"
+            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer não pode mais ser publicada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -2668,7 +2718,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2677,10 +2728,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A versão foi excluída"
+            "description": "A versão foi excluída",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -2712,34 +2765,13 @@
             "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "draft",
-                    "savedAt"
-                  ],
-                  "properties": {
-                    "draft": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/IntermediateProductDraft"
-                        }
-                      ],
-                      "nullable": true
-                    },
-                    "savedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/OpenIntermediateProductDraft"}
               }
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2748,10 +2780,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto intermediário, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -2790,7 +2824,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2799,10 +2834,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto intermediário, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -2860,7 +2897,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2869,10 +2907,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto intermediário, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -2908,11 +2948,11 @@
         ],
         "responses": {
           "204": {"description": "Rascunho excluído"},
-          "400": {"description": "Revisão ausente ou inválida"},
+          "400": {"description": "Revisão ausente ou inválida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
-          "404": {"description": "Produto intermediário ou rascunho ausente"},
-          "409": {"description": "O rascunho foi alterado ou já publicado"}
+          "404": {"description": "Produto intermediário ou rascunho ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "O rascunho foi alterado ou já publicado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -2959,7 +2999,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -2968,10 +3009,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto intermediário, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -3031,7 +3074,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3040,10 +3084,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto intermediário, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -3084,7 +3130,8 @@
             "description": "Versão excluída"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3093,10 +3140,12 @@
             "description": "Exige engineering.edit e administrador em todas as unidades do grupo"
           },
           "404": {
-            "description": "Produto intermediário ou versão ausente"
+            "description": "Produto intermediário ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima"
+            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -3141,7 +3190,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3150,10 +3200,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Produto intermediário, rascunho ou versão ausente"
+            "description": "Produto intermediário, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A versão foi excluída"
+            "description": "A versão foi excluída",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -3185,34 +3237,13 @@
             "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "draft",
-                    "savedAt"
-                  ],
-                  "properties": {
-                    "draft": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/PartDraft"
-                        }
-                      ],
-                      "nullable": true
-                    },
-                    "savedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/OpenPartDraft"}
               }
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3221,10 +3252,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Peça, rascunho ou versão ausente"
+            "description": "Peça, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -3263,7 +3296,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3272,10 +3306,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Peça, rascunho ou versão ausente"
+            "description": "Peça, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -3333,7 +3369,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3342,10 +3379,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Peça, rascunho ou versão ausente"
+            "description": "Peça, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -3381,11 +3420,11 @@
         ],
         "responses": {
           "204": {"description": "Rascunho excluído"},
-          "400": {"description": "Revisão ausente ou inválida"},
+          "400": {"description": "Revisão ausente ou inválida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
-          "404": {"description": "Peça ou rascunho ausente"},
-          "409": {"description": "O rascunho foi alterado ou já publicado"}
+          "404": {"description": "Peça ou rascunho ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "O rascunho foi alterado ou já publicado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -3432,7 +3471,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3441,10 +3481,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Peça, rascunho ou versão ausente"
+            "description": "Peça, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -3549,7 +3591,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3558,10 +3601,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Peça, rascunho ou versão ausente"
+            "description": "Peça, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de revisão"
+            "description": "Conflito de revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -3602,7 +3647,8 @@
             "description": "Versão excluída"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3611,10 +3657,12 @@
             "description": "Exige engineering.edit e administrador em todas as unidades do grupo"
           },
           "404": {
-            "description": "Peça ou versão ausente"
+            "description": "Peça ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima"
+            "description": "A única versão da ficha, citada em outra, ou a que voltaria a valer usa um produto intermediário como matéria-prima",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -3659,7 +3707,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -3668,10 +3717,12 @@
             "description": "Sem acesso efetivo"
           },
           "404": {
-            "description": "Peça, rascunho ou versão ausente"
+            "description": "Peça, rascunho ou versão ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "A versão foi excluída"
+            "description": "A versão foi excluída",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -3684,91 +3735,7 @@
             "description": "Grupo, unidades, ações e setores liberados",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "accountId",
-                    "units"
-                  ],
-                  "properties": {
-                    "accountId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "units": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "name",
-                          "groupName",
-                          "actions",
-                          "sectors",
-                          "managed",
-                          "accessRevision"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "groupName": {
-                            "type": "string"
-                          },
-                          "actions": {
-                            "type": "array",
-                            "items": {
-                              "$ref": "#/components/schemas/WorkAction"
-                            }
-                          },
-                          "sectors": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "id",
-                                "name",
-                                "productionStep"
-                              ],
-                              "properties": {
-                                "id": {
-                                  "type": "string"
-                                },
-                                "name": {
-                                  "type": "string"
-                                },
-                                "productionStep": {
-                                  "type": "boolean"
-                                }
-                              }
-                            }
-                          },
-                          "timeZone": {
-                            "type": "string",
-                            "description": "Fuso IANA do calendário operacional da fábrica."
-                          },
-                          "accessRevision": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{64}$",
-                            "description": "Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos."
-                          },
-                          "financeUrl": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "Endereço do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra; nulo sem a permissão ou sem o endereço."
-                          },
-                          "managed": {
-                            "type": "boolean",
-                            "description": "A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/AccountContext"}
               }
             }
           },
@@ -3808,65 +3775,7 @@
             "description": "Consulta ou apontamento confirmado",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "received",
-                    "remaining",
-                    "stock"
-                  ],
-                  "properties": {
-                    "received": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "remaining": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "stock": {
-                      "type": "number"
-                    },
-                    "lost": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "missing": {
-                      "type": "integer",
-                      "format": "int64",
-                      "nullable": true,
-                      "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
-                    },
-                    "estimateMissing": {
-                      "type": "boolean",
-                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
-                    },
-                    "produced": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
-                    },
-                    "checkable": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
-                    },
-                    "finishedLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
-                    },
-                    "finishedLossAllowed": {
-                      "type": "boolean",
-                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
-                    },
-                    "partnerLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ReceiptBalance"}
               }
             }
           },
@@ -3877,7 +3786,8 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta fábrica"
+            "description": "OS ausente nesta fábrica",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -3946,70 +3856,13 @@
             "description": "Consulta ou apontamento confirmado",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "received",
-                    "remaining",
-                    "stock"
-                  ],
-                  "properties": {
-                    "received": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "remaining": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "stock": {
-                      "type": "number"
-                    },
-                    "lost": {
-                      "type": "integer",
-                      "format": "int32"
-                    },
-                    "missing": {
-                      "type": "integer",
-                      "format": "int64",
-                      "nullable": true,
-                      "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
-                    },
-                    "estimateMissing": {
-                      "type": "boolean",
-                      "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
-                    },
-                    "produced": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
-                    },
-                    "checkable": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
-                    },
-                    "finishedLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
-                    },
-                    "finishedLossAllowed": {
-                      "type": "boolean",
-                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
-                    },
-                    "partnerLost": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ReceiptBalance"}
               }
             }
           },
           "400": {
-            "description": "Posição do roteiro ou quantidade inválida"
+            "description": "Posição do roteiro ou quantidade inválida",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -4018,10 +3871,12 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta fábrica"
+            "description": "OS ausente nesta fábrica",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "OS em rascunho, lote excedido ou chave reutilizada com outra quantidade"
+            "description": "OS em rascunho, lote excedido ou chave reutilizada com outra quantidade",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4051,7 +3906,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4060,10 +3916,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4096,7 +3954,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4105,10 +3964,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4127,7 +3988,7 @@
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem concessão na fábrica"},
-          "404": {"description": "Venda ausente"}
+          "404": {"description": "Venda ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       },
       "put": {
@@ -4163,7 +4024,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4172,10 +4034,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -4224,7 +4088,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4233,10 +4098,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -4309,7 +4176,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4318,10 +4186,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -4363,29 +4233,7 @@
             "description": "Material baixado ao custo gravado, minutos × R$/hora das etapas e serviço reconhecido dos terceiros; só para quem vê o custo das OS",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "total",
-                    "unitCosts",
-                    "service"
-                  ],
-                  "properties": {
-                    "total": {
-                      "type": "string"
-                    },
-                    "unitCosts": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      }
-                    },
-                    "service": {
-                      "type": "string",
-                      "description": "Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total"
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ClosureCost"}
               }
             }
           },
@@ -4396,7 +4244,8 @@
             "description": "Sem concessão na fábrica ou sem o custo das OS"
           },
           "404": {
-            "description": "OS ausente ou que não abastece um intermediário"
+            "description": "OS ausente ou que não abastece um intermediário",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4435,7 +4284,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4444,10 +4294,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -4554,7 +4406,8 @@
             }
           },
           "400": {
-            "description": "Lote fora de 1 a 1.000.000 unidades"
+            "description": "Lote fora de 1 a 1.000.000 unidades",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -4563,7 +4416,8 @@
             "description": "Ação não concedida na fábrica inteira"
           },
           "404": {
-            "description": "Ficha publicada ausente"
+            "description": "Ficha publicada ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4667,7 +4521,8 @@
             }
           },
           "400": {
-            "description": "Índice ou quantidade fora do formato"
+            "description": "Índice ou quantidade fora do formato",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -4676,7 +4531,8 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta unidade, ou etapa fora do roteiro ou do alcance"
+            "description": "OS ausente nesta unidade, ou etapa fora do roteiro ou do alcance",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4721,7 +4577,8 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta unidade, ou leitura só de alguns setores"
+            "description": "OS ausente nesta unidade, ou leitura só de alguns setores",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4814,7 +4671,8 @@
             "description": "Ação não concedida na fábrica inteira"
           },
           "404": {
-            "description": "OS ausente nesta unidade"
+            "description": "OS ausente nesta unidade",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4856,7 +4714,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4865,10 +4724,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4899,7 +4760,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4908,10 +4770,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -4960,7 +4824,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -4969,10 +4834,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -5030,7 +4897,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5039,10 +4907,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -5087,7 +4957,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5096,10 +4967,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5132,7 +5005,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5141,10 +5015,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5209,7 +5085,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5218,10 +5095,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5264,8 +5143,8 @@
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de registrar compras ou sem acesso aos preços de Compras"},
-          "404": {"description": "Material ausente"},
-          "409": {"description": "Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado; ou a unidade do material mudou"}
+          "404": {"description": "Material ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado; ou a unidade do material mudou", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -5303,7 +5182,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5312,10 +5192,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -5364,7 +5246,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5373,10 +5256,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5411,7 +5296,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5420,10 +5306,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5445,7 +5333,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5454,10 +5343,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -5494,7 +5385,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5503,10 +5395,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -5564,7 +5458,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5573,10 +5468,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -5619,7 +5516,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5628,10 +5526,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5679,7 +5579,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5688,10 +5589,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5777,7 +5680,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5786,10 +5690,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5831,7 +5737,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5840,7 +5747,8 @@
             "description": "Sem concessão na unidade"
           },
           "404": {
-            "description": "Cadastro ausente"
+            "description": "Cadastro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -5878,7 +5786,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5887,10 +5796,12 @@
             "description": "Sem concessão na unidade"
           },
           "404": {
-            "description": "Cadastro ausente"
+            "description": "Cadastro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Nome de canal já utilizado"
+            "description": "Nome de canal já utilizado",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -5947,7 +5858,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -5956,10 +5868,12 @@
             "description": "Sem concessão na unidade"
           },
           "404": {
-            "description": "Cadastro ausente"
+            "description": "Cadastro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Nome de canal já utilizado"
+            "description": "Nome de canal já utilizado",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -6040,7 +5954,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6049,7 +5964,8 @@
             "description": "Sem concessão na unidade"
           },
           "404": {
-            "description": "Cadastro ausente"
+            "description": "Cadastro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6118,7 +6034,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6127,7 +6044,8 @@
             "description": "Sem concessão na unidade"
           },
           "404": {
-            "description": "Cadastro ausente"
+            "description": "Cadastro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6160,7 +6078,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6169,10 +6088,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6259,7 +6180,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6268,10 +6190,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6319,7 +6243,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6328,10 +6253,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -6403,7 +6330,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6412,13 +6340,16 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "503": {
-            "description": "Painel ocupado; tente de novo em instantes"
+            "description": "Painel ocupado; tente de novo em instantes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6439,7 +6370,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6448,10 +6380,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6485,7 +6419,7 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProductivityReport"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão na fábrica"}
         }
@@ -6507,7 +6441,7 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PersonReportPage"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem a permissão dos nomes na Produtividade"}
         }
@@ -6542,11 +6476,11 @@
         },
         "responses": {
           "204": {"description": "Operação confirmada"},
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
-          "404": {"description": "Máquina excluída"},
-          "409": {"description": "Nome já usado no setor ou cadastro alterado depois da revisão enviada"}
+          "404": {"description": "Máquina excluída", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Nome já usado no setor ou cadastro alterado depois da revisão enviada", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       },
       "delete": {
@@ -6576,11 +6510,11 @@
         },
         "responses": {
           "204": {"description": "Operação confirmada"},
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
-          "404": {"description": "Máquina ou preventiva excluída"},
-          "409": {"description": "Serviço já cadastrado na máquina ou cadastro alterado depois da revisão enviada"}
+          "404": {"description": "Máquina ou preventiva excluída", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Serviço já cadastrado na máquina ou cadastro alterado depois da revisão enviada", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       },
       "delete": {
@@ -6594,7 +6528,7 @@
           "204": {"description": "Operação confirmada"},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
-          "404": {"description": "Máquina excluída"}
+          "404": {"description": "Máquina excluída", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -6612,7 +6546,7 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MaintenancePage"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão na fábrica"}
         }
@@ -6631,11 +6565,11 @@
         },
         "responses": {
           "204": {"description": "Operação confirmada"},
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
-          "404": {"description": "Máquina excluída"},
-          "409": {"description": "Chave de outra manutenção ou preventiva que a máquina não tem"}
+          "404": {"description": "Máquina excluída", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
+          "409": {"description": "Chave de outra manutenção ou preventiva que a máquina não tem", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -6650,7 +6584,7 @@
           "204": {"description": "Operação confirmada"},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
-          "404": {"description": "Manutenção não encontrada"}
+          "404": {"description": "Manutenção não encontrada", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -6668,7 +6602,7 @@
             "description": "Operação confirmada",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PartnerStatement"}}}
           },
-          "400": {"description": "Dados inválidos"},
+          "400": {"description": "Dados inválidos", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}},
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão na fábrica"}
         }
@@ -6702,7 +6636,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Identidade inválida"
@@ -6711,10 +6646,12 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Registro ausente"
+            "description": "Registro ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Conflito de saldo, chave ou revisão"
+            "description": "Conflito de saldo, chave ou revisão",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6790,7 +6727,8 @@
             "description": "Sem concessão gerencial ou acesso à origem nesta fábrica"
           },
           "503": {
-            "description": "Painel ocupado; tente de novo em instantes"
+            "description": "Painel ocupado; tente de novo em instantes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6845,27 +6783,13 @@
             "description": "Custo calculado, ou nulo para quem não vê custos",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "cost"
-                  ],
-                  "properties": {
-                    "cost": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/ItemCost"
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ItemCostReading"}
               }
             }
           },
           "400": {
-            "description": "Método de preço inválido"
+            "description": "Método de preço inválido",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -6874,7 +6798,8 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Item sem ficha publicada, produto intermediário ou rascunho ausente"
+            "description": "Item sem ficha publicada, produto intermediário ou rascunho ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -6897,13 +6822,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "R$/hora por nome de etapa, com até duas casas decimais",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/StageRates"}
               }
             }
           },
@@ -6946,7 +6865,8 @@
             "description": "Operação confirmada"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -6997,7 +6917,8 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Produto ausente"
+            "description": "Produto ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       },
@@ -7044,7 +6965,8 @@
             }
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "401": {
             "description": "Credencial inválida"
@@ -7053,7 +6975,8 @@
             "description": "Sem concessão na fábrica"
           },
           "404": {
-            "description": "Produto ausente"
+            "description": "Produto ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -7096,7 +7019,8 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
-          }
+          },
+          "404": {"description": "OS ausente nesta fábrica", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -7140,13 +7064,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7220,13 +7147,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7296,7 +7226,8 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
-          }
+          },
+          "404": {"description": "Venda ausente", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}}
         }
       }
     },
@@ -7349,13 +7280,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7424,13 +7358,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7512,13 +7449,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7609,13 +7549,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7720,13 +7663,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7803,13 +7749,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -7891,13 +7840,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -7933,7 +7885,8 @@
             "description": "Sem concessão na fábrica"
           },
           "503": {
-            "description": "Painel ocupado; tente de novo em instantes"
+            "description": "Painel ocupado; tente de novo em instantes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -7956,25 +7909,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/StageTotal"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/StageSnapshot"}
               }
             }
           },
@@ -7985,7 +7920,8 @@
             "description": "Sem concessão na fábrica"
           },
           "503": {
-            "description": "Painel ocupado; tente de novo em instantes"
+            "description": "Painel ocupado; tente de novo em instantes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -8008,25 +7944,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AssemblyOption"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/AssemblySnapshot"}
               }
             }
           },
@@ -8037,7 +7955,8 @@
             "description": "Sem concessão na fábrica"
           },
           "503": {
-            "description": "Painel ocupado; tente de novo em instantes"
+            "description": "Painel ocupado; tente de novo em instantes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -8060,25 +7979,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ServiceGroup"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ServiceSnapshot"}
               }
             }
           },
@@ -8089,7 +7990,8 @@
             "description": "Sem concessão na fábrica"
           },
           "503": {
-            "description": "Painel ocupado; tente de novo em instantes"
+            "description": "Painel ocupado; tente de novo em instantes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -8112,25 +8014,7 @@
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ],
-                  "properties": {
-                    "asOf": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/StockAlertRow"
-                      }
-                    }
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/StockAlertSnapshot"}
               }
             }
           },
@@ -8141,7 +8025,8 @@
             "description": "Sem concessão na fábrica"
           },
           "503": {
-            "description": "Painel ocupado; tente de novo em instantes"
+            "description": "Painel ocupado; tente de novo em instantes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -8282,13 +8167,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         },
         "requestBody": {
@@ -8362,13 +8250,16 @@
             "description": "Sem concessão na fábrica"
           },
           "400": {
-            "description": "Dados inválidos"
+            "description": "Dados inválidos",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "404": {
-            "description": "Origem ausente"
+            "description": "Origem ausente",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           },
           "409": {
-            "description": "Saldo, estado ou chave incompatível"
+            "description": "Saldo, estado ou chave incompatível",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationError"}}}
           }
         }
       }
@@ -8383,6 +8274,357 @@
       }
     },
     "schemas": {
+      "StageRates": {
+        "type": "object",
+        "description": "R$/hora por nome de etapa, com até duas casas decimais",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "ReceiptBalance": {
+        "type": "object",
+        "required": [
+          "received",
+          "remaining",
+          "stock",
+          "lost",
+          "missing",
+          "estimateMissing",
+          "produced",
+          "checkable",
+          "finishedLost",
+          "finishedLossAllowed",
+          "partnerLost"
+        ],
+        "properties": {
+          "received": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stock": {
+            "type": "number"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Unidades que a divergência aberta da OS ainda espera no saldo do produto para conciliar; nulo sem divergência aberta"
+          },
+          "estimateMissing": {
+            "type": "boolean",
+            "description": "A OS de intermediário aberta ainda não tem a estimativa de custo que a conferência exige (Custos a registra); na OS de produto acabado, falso."
+          },
+          "produced": {
+            "type": "integer",
+            "format": "int64",
+            "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
+          },
+          "checkable": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
+          },
+          "finishedLost": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
+          },
+          "finishedLossAllowed": {
+            "type": "boolean",
+            "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
+          },
+          "partnerLost": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
+          }
+        }
+      },
+      "TeamMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "description": "Funções atribuídas neste setor."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "StockAlertSnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockAlertRow"
+            }
+          }
+        }
+      },
+      "ServiceSnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceGroup"
+            }
+          }
+        }
+      },
+      "AssemblySnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssemblyOption"
+            }
+          }
+        }
+      },
+      "StageSnapshot": {
+        "type": "object",
+        "required": [
+          "asOf",
+          "rows"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageTotal"
+            }
+          }
+        }
+      },
+      "DashboardRevision": {"type":"object","required":["revision"],"properties":{"revision":{"type":"string","format":"uuid"}}},
+      "ItemCostReading": {
+        "type": "object",
+        "required": [
+          "cost"
+        ],
+        "properties": {
+          "cost": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCost"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "ClosureCost": {
+        "type": "object",
+        "required": [
+          "total",
+          "unitCosts",
+          "service"
+        ],
+        "properties": {
+          "total": {
+            "type": "string"
+          },
+          "unitCosts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "service": {
+            "type": "string",
+            "description": "Serviço reconhecido dos lotes de terceiro da OS (preço unitário × devolvidas), já somado em total"
+          }
+        }
+      },
+      "AccountContext": {
+        "type": "object",
+        "required": [
+          "accountId",
+          "units"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "groupName",
+                "actions",
+                "sectors",
+                "managed",
+                "accessRevision"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkAction"
+                  }
+                },
+                "sectors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name",
+                      "productionStep"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "productionStep": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Fuso IANA do calendário operacional da fábrica."
+                },
+                "accessRevision": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos."
+                },
+                "financeUrl": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Endereço do Financeiro do cliente, só para quem o abre na fábrica inteira ou administra; nulo sem a permissão ou sem o endereço."
+                },
+                "managed": {
+                  "type": "boolean",
+                  "description": "A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo."
+                }
+              }
+            }
+          }
+        }
+      },
+      "OpenPartDraft": {
+        "type": "object",
+        "required": [
+          "draft",
+          "savedAt"
+        ],
+        "properties": {
+          "draft": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartDraft"
+              }
+            ],
+            "nullable": true
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
+          }
+        }
+      },
+      "OpenIntermediateProductDraft": {
+        "type": "object",
+        "required": [
+          "draft",
+          "savedAt"
+        ],
+        "properties": {
+          "draft": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntermediateProductDraft"
+              }
+            ],
+            "nullable": true
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"
+          }
+        }
+      },
+      "OpenDraft": {
+        "type": "object",
+        "required": ["draft", "savedAt"],
+        "properties": {
+          "draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true},
+          "savedAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Quando o rascunho foi gravado pela última vez; nulo sem rascunho em aberto"}
+        }
+      },
       "BasePrice": {
         "type": "object",
         "required": [
@@ -9037,7 +9279,7 @@
         "properties": {
           "rows": {"type": "array", "items": {"$ref": "#/components/schemas/SectorProductivity"}},
           "people": {
-            "type": ["array", "null"],
+            "type": "array", "nullable": true,
             "items": {"$ref": "#/components/schemas/PersonProductivity"},
             "description": "Uma linha por pessoa que apontou nos setores em que quem consulta vê os nomes, pelo primeiro setor dela e depois pelo nome; nulo para quem não vê nomes"
           },
@@ -9064,8 +9306,8 @@
       "SectorOutput": {
         "type": "object",
         "properties": {
-          "sectorId": {"type": ["string", "null"], "description": "Nulo nas etapas que já não têm setor"},
-          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo nas etapas que já não têm setor"},
+          "sector": {"type": "string", "nullable": true, "description": "Nome do setor"},
           "output": {"$ref": "#/components/schemas/PersonOutput"}
         },
         "required": ["sectorId", "sector", "output"]
@@ -9081,7 +9323,7 @@
           "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
           "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
           "measuredMinutes": {"type": "integer", "format": "int64", "description": "Minutos dos apontamentos que têm tempo (a correção do administrador vale)"},
-          "efficiency": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido"},
+          "efficiency": {"type": "integer", "nullable": true, "format": "int64", "description": "Produzido ÷ tempo medido, em porcento, só nos apontamentos com tempo e com minutos na ficha; nulo sem tempo medido"},
           "typed": {"type": "integer", "format": "int32", "description": "Apontamentos de tempo informado, e não medido"},
           "unmeasured": {"type": "integer", "format": "int32", "description": "Apontamentos sem tempo (os antigos): ficam fora do tempo medido e da eficiência"}
         },
@@ -9091,15 +9333,15 @@
         "type": "object",
         "description": "Peças e minutos de um setor no período; nas etapas do roteiro do produto, a peça é a unidade do produto",
         "properties": {
-          "sectorId": {"type": ["string", "null"], "description": "Nulo na linha das etapas que já não têm setor"},
-          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo na linha das etapas que já não têm setor"},
+          "sector": {"type": "string", "nullable": true, "description": "Nome do setor"},
           "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
           "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
-          "teamMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos de trabalho das equipes; nulo sem horário cadastrado"},
+          "teamMinutes": {"type": "integer", "nullable": true, "format": "int64", "description": "Minutos de trabalho das equipes; nulo sem horário cadastrado"},
           "stoppedMinutes": {"type": "integer", "format": "int64", "description": "Minutos de máquina parada, até as horas de cada dia"},
-          "availableMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos das equipes menos os de máquina parada"},
+          "availableMinutes": {"type": "integer", "nullable": true, "format": "int64", "description": "Minutos das equipes menos os de máquina parada"},
           "producedMinutes": {"type": "integer", "format": "int64", "description": "Peças boas × minutos da etapa na versão da OS"},
-          "percent": {"type": ["integer", "null"], "format": "int64", "description": "Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível"},
+          "percent": {"type": "integer", "nullable": true, "format": "int64", "description": "Produzido ÷ disponível, em porcento; nulo sem horário ou sem hora disponível"},
           "untimed": {"type": "integer", "format": "int64", "description": "Peças boas de etapas sem minutos na ficha, fora do produzido"},
           "unscheduledDays": {"type": "integer", "format": "int32", "description": "Dias com apontamento na fábrica em que nenhuma equipe do setor tinha horário: o que ele fez neles entra sem horas"}
         },
@@ -9109,7 +9351,7 @@
         "type": "object",
         "properties": {
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/PersonReport"}},
-          "next": {"type": ["string", "null"], "description": "Cursor da próxima página; nulo na última"}
+          "next": {"type": "string", "nullable": true, "description": "Cursor da próxima página; nulo na última"}
         },
         "required": ["items", "next"]
       },
@@ -9120,11 +9362,11 @@
           "occurredAt": {"type": "string", "format": "date-time"},
           "piece": {"type": "string", "description": "Peça ou, no roteiro do produto, o nome do produto"},
           "stage": {"type": "string"},
-          "sectorId": {"type": ["string", "null"], "description": "Nulo na etapa que já não tem setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo na etapa que já não tem setor"},
           "good": {"type": "integer", "format": "int64", "description": "Peças boas, com o excedente"},
           "lost": {"type": "integer", "format": "int64", "description": "Peças perdidas, com as do excedente"},
-          "startedAt": {"type": ["string", "null"], "format": "date-time", "description": "Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo"},
-          "workedMinutes": {"type": ["integer", "null"], "format": "int64", "description": "Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo"},
+          "startedAt": {"type": "string", "nullable": true, "format": "date-time", "description": "Início marcado no Kanban; nulo quando o tempo foi informado ou no apontamento antigo"},
+          "workedMinutes": {"type": "integer", "nullable": true, "format": "int64", "description": "Minutos efetivos (a correção do administrador vale); nulo no apontamento antigo"},
           "typed": {"type": "boolean", "description": "O tempo foi informado, e não medido"},
           "fixed": {"type": "boolean", "description": "O administrador corrigiu o tempo"}
         },
@@ -9152,8 +9394,8 @@
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string"},
-          "sectorId": {"type": ["string", "null"], "description": "Nulo quando o setor foi excluído"},
-          "sector": {"type": ["string", "null"], "description": "Nome do setor"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Nulo quando o setor foi excluído"},
+          "sector": {"type": "string", "nullable": true, "description": "Nome do setor"},
           "preventives": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/Preventive"},
@@ -9202,7 +9444,7 @@
         "type": "object",
         "properties": {
           "machineId": {"type": "string", "format": "uuid"},
-          "preventiveId": {"type": ["string", "null"], "format": "uuid", "description": "A preventiva feita; sem ela, é um conserto"},
+          "preventiveId": {"type": "string", "nullable": true, "format": "uuid", "description": "A preventiva feita; sem ela, é um conserto"},
           "day": {"type": "string", "format": "date", "description": "Até hoje"},
           "stoppedMinutes": {"type": "integer", "format": "int32", "minimum": 0, "maximum": 1440},
           "note": {"type": "string", "maxLength": 500, "description": "O que foi feito"}
@@ -9213,7 +9455,7 @@
         "type": "object",
         "properties": {
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/Maintenance"}},
-          "next": {"type": ["string", "null"], "description": "Cursor da próxima página; nulo na última"}
+          "next": {"type": "string", "nullable": true, "description": "Cursor da próxima página; nulo na última"}
         },
         "required": ["items", "next"]
       },
@@ -9224,7 +9466,7 @@
           "day": {"type": "string", "format": "date"},
           "machine": {"type": "string", "description": "Nome da máquina, mesmo a excluída"},
           "sectorId": {"type": "string", "description": "Setor que a máquina tinha"},
-          "service": {"type": ["string", "null"], "description": "Serviço da preventiva; nulo no conserto"},
+          "service": {"type": "string", "nullable": true, "description": "Serviço da preventiva; nulo no conserto"},
           "stoppedMinutes": {"type": "integer", "format": "int32"},
           "note": {"type": "string"},
           "actorName": {"type": "string", "nullable": true, "description": "Quem registrou; nulo sem productivity.data.people no setor da linha"},
@@ -11122,7 +11364,8 @@
               "receipt",
               "reversal",
               "consumption",
-              "internal"
+              "internal",
+              "return"
             ]
           },
           "quantity": {
@@ -11159,7 +11402,7 @@
             "nullable": true
           },
           "reversed": {"type": "boolean", "description": "Já estornado, mesmo com o estorno em outra página"},
-          "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal"], "description": "Tipo da origem de um estorno"},
+          "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal", "return"], "description": "Tipo da origem de um estorno"},
           "sourceAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Instante da origem de um estorno"},
           "orderNumber": {"type": "integer", "format": "int64", "nullable": true, "description": "Número da OS de orderId, para a tela dizer OS-0001"},
           "purchase": {"allOf": [{"$ref": "#/components/schemas/StockPurchaseOrigin"}], "nullable": true, "description": "A compra que gerou a entrada; nula na entrada manual"},
@@ -11297,6 +11540,12 @@
           "part"
         ]
       },
+      "ItemValue": {
+        "description": "O cadastro como o servidor o devolve: a dimensão (vazia fora das unidades) e a situação vêm sempre",
+        "allOf": [{"$ref": "#/components/schemas/ItemInput"}],
+        "type": "object",
+        "required": ["dimension", "active"]
+      },
       "Item": {
         "type": "object",
         "properties": {
@@ -11308,7 +11557,7 @@
             "$ref": "#/components/schemas/Kind"
           },
           "value": {
-            "$ref": "#/components/schemas/ItemInput"
+            "$ref": "#/components/schemas/ItemValue"
           },
           "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava. Ausente na cópia de uma ficha."}
         },
@@ -11363,6 +11612,27 @@
           "every": {"type": "integer", "minimum": 1, "maximum": 100000, "nullable": true, "description": "No parâmetro Tempo, a cada quantas unidades da ficha (peças, unidades do produto) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só"}
         }
       },
+      "StoredStep": {
+        "description": "Etapa da versão publicada, como foi gravada: nas fichas antigas, só o nome",
+        "oneOf": [
+          {"type": "string"},
+          {
+            "allOf": [{"$ref": "#/components/schemas/RouteStep"}],
+            "type": "object",
+            "properties": {"cutting": {"type": "boolean", "description": "Só na ficha gravada com o corte a laser antigo: a etapa do corte"}}
+          }
+        ]
+      },
+      "LegacyCut": {
+        "type": "object",
+        "description": "Corte a laser das fichas gravadas até 15/12/2026 (ADR 0023); a ficha de hoje usa os parâmetros da etapa e o rendimento do insumo. Só a versão publicada o devolve, como foi gravada; o pedido nesse formato, de uma aba aberta antes da atualização, ainda é aceito e traduzido",
+        "properties": {
+          "thicknessMm": {"type": "number", "nullable": true},
+          "piecesPerPlate": {"type": "integer", "nullable": true},
+          "piecesPerCut": {"type": "integer", "nullable": true},
+          "minutesPerCut": {"type": "number", "nullable": true}
+        }
+      },
       "PieceLine": {
         "type": "object",
         "properties": {
@@ -11394,6 +11664,18 @@
           "partId",
           "quantity"
         ]
+      },
+      "StoredPieceLine": {
+        "type": "object",
+        "description": "Linha de peça da versão publicada, como foi gravada",
+        "allOf": [{"$ref": "#/components/schemas/LegacyCut"}],
+        "properties": {
+          "partId": {"type": "string", "format": "uuid"},
+          "quantity": {"type": "integer", "minimum": 1},
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "stageMinutes": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+        },
+        "required": ["partId", "quantity"]
       },
       "MaterialLine": {
         "type": "object",
@@ -11495,6 +11777,18 @@
           "materials"
         ]
       },
+      "StoredSheet": {
+        "type": "object",
+        "description": "Ficha do produto na versão publicada, como foi gravada (ADR 0004)",
+        "properties": {
+          "pieces": {"type": "array", "items": {"$ref": "#/components/schemas/StoredPieceLine"}},
+          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/MaterialLine"}},
+          "productSteps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "bundleLines": {"type": "array", "items": {"$ref": "#/components/schemas/BundleLine"}, "maxItems": 200},
+          "output": {"type": "object", "required": ["materialId", "unitId"], "properties": {"materialId": {"type": "string", "format": "uuid"}, "unitId": {"type": "string", "format": "uuid"}}, "nullable": true}
+        },
+        "required": ["pieces", "materials"]
+      },
       "KitPreview": {
         "type": "object",
         "description": "O calculado do produto do rascunho salvo.",
@@ -11593,7 +11887,7 @@
             "$ref": "#/components/schemas/Item"
           },
           "sheet": {
-            "$ref": "#/components/schemas/Sheet"
+            "$ref": "#/components/schemas/StoredSheet"
           },
           "parts": {
             "type": "array",
@@ -11685,7 +11979,7 @@
                       "$ref": "#/components/schemas/Item"
                     },
                     "sheet": {
-                      "$ref": "#/components/schemas/PartSheet"
+                      "$ref": "#/components/schemas/StoredPartSheet"
                     },
                     "materials": {
                       "type": "array",
@@ -11717,7 +12011,6 @@
         },
         "required": [
           "version",
-          "actor",
           "publishedAt",
           "product",
           "sheet",
@@ -11755,6 +12048,7 @@
           },
           "step": {
             "type": "string",
+            "nullable": true,
             "description": "Etapa do roteiro em que a matéria-prima é consumida (Consumido em); sem ela, a primeira"
           }
         },
@@ -11796,6 +12090,16 @@
           "materials",
           "steps"
         ]
+      },
+      "StoredIntermediateProductSheet": {
+        "type": "object",
+        "description": "Ficha do produto intermediário na versão publicada, como foi gravada (ADR 0004)",
+        "properties": {
+          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/IntermediateProductMaterial"}, "minItems": 1},
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "stageMinutes": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+        },
+        "required": ["materials", "steps"]
       },
       "IntermediateProductDraft": {
         "type": "object",
@@ -11840,7 +12144,7 @@
             "$ref": "#/components/schemas/Item"
           },
           "sheet": {
-            "$ref": "#/components/schemas/IntermediateProductSheet"
+            "$ref": "#/components/schemas/StoredIntermediateProductSheet"
           },
           "materials": {
             "type": "array",
@@ -11921,6 +12225,14 @@
           "unitId"
         ]
       },
+      "StoredPartInput": {
+        "type": "object",
+        "description": "Insumo da versão publicada, como foi gravado",
+        "allOf": [{"$ref": "#/components/schemas/PartInput"}],
+        "properties": {
+          "plate": {"type": "boolean", "description": "Só na ficha gravada com o corte a laser antigo: a placa do corte"}
+        }
+      },
       "PartSheet": {
         "type": "object",
         "properties": {
@@ -11955,6 +12267,17 @@
           "inputs",
           "steps"
         ]
+      },
+      "StoredPartSheet": {
+        "type": "object",
+        "description": "Ficha da peça na versão publicada, como foi gravada (ADR 0004)",
+        "allOf": [{"$ref": "#/components/schemas/LegacyCut"}],
+        "properties": {
+          "inputs": {"type": "array", "items": {"$ref": "#/components/schemas/StoredPartInput"}},
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "stageMinutes": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+        },
+        "required": ["inputs", "steps"]
       },
       "PartDraft": {
         "type": "object",
@@ -11999,7 +12322,7 @@
             "$ref": "#/components/schemas/Item"
           },
           "sheet": {
-            "$ref": "#/components/schemas/PartSheet"
+            "$ref": "#/components/schemas/StoredPartSheet"
           },
           "materials": {
             "type": "array",
@@ -12071,6 +12394,11 @@
             "type": "integer",
             "format": "int64"
           },
+          "unreserved": {
+            "type": "integer",
+            "format": "int64",
+            "description": "O físico que nenhuma venda reservou nem um kit separou"
+          },
           "bundleSeparated": {
             "type": "integer",
             "format": "int64",
@@ -12087,7 +12415,14 @@
           "produced",
           "sold",
           "disputed",
-          "available"
+          "available",
+          "reserved",
+          "returned",
+          "opened",
+          "physical",
+          "unreserved",
+          "bundleSeparated",
+          "bundleUsed"
         ]
       },
       "SalesChannelOption": {
@@ -12410,7 +12745,11 @@
           "channel",
           "quantity",
           "unitPrice",
-          "total"
+          "total",
+          "status",
+          "shipped",
+          "adjusted",
+          "inspected"
         ]
       },
       "SaleInput": {
@@ -12527,7 +12866,10 @@
           "id",
           "quantity",
           "effective",
-          "revision"
+          "revision",
+          "lost",
+          "actor",
+          "receivedAt"
         ]
       },
       "Correction": {
@@ -12758,7 +13100,10 @@
         },
         "required": [
           "quantity",
-          "amount"
+          "amount",
+          "average",
+          "last",
+          "priceInUse"
         ]
       },
       "ShipmentInput": {
@@ -12972,7 +13317,15 @@
           "unitPrice",
           "deliveries",
           "serviceOnReturned",
-          "state"
+          "state",
+          "contractUnit",
+          "withPartner",
+          "delivered",
+          "pending",
+          "lotNumber",
+          "supplements",
+          "releasedOn",
+          "releaseOnCompletion"
         ]
       },
       "PartMoveInput": {
@@ -13377,7 +13730,9 @@
           "name",
           "quantity",
           "unit",
-          "calculated"
+          "calculated",
+          "unitCost",
+          "amount"
         ]
       },
       "StageCost": {
@@ -13461,7 +13816,10 @@
           "external",
           "channel",
           "labor",
-          "missing"
+          "missing",
+          "materialTotal",
+          "direct",
+          "price"
         ]
       },
       "ItemCost": {
@@ -13782,7 +14140,8 @@
             "format": "uuid"
           },
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": ["shipment", "adjustment", "release"]
           },
           "date": {
             "type": "string",
@@ -14470,7 +14829,8 @@
           "materialId",
           "name",
           "unitCode",
-          "free"
+          "free",
+          "orderNumber"
         ],
         "properties": {
           "materialId": {

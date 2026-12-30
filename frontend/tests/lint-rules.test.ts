@@ -5,12 +5,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 /**
  * O caso errado de cada regra do lint do front (padrão 10/10, item 8): número solto, dinheiro formatado ou calculado
  * fora de `@erp/shared`, e um `eslint-disable` que não cala mais nada. O texto é lido como se fosse de um pacote; sem os
- * tipos do projeto, que um arquivo de mentira não tem, a única regra tipada da configuração fica de fora.
+ * tipos do projeto, que um arquivo de mentira não tem, as regras tipadas da configuração ficam de fora, e a do contrato
+ * tem o caso dela à parte, no lugar de um arquivo que existe.
  */
 const untyped: Linter.Config = {
   files: ["**/*.{ts,tsx}"],
   languageOptions: { parserOptions: { projectService: false } },
-  rules: { "@typescript-eslint/prefer-optional-chain": "off" },
+  rules: { "@typescript-eslint/prefer-optional-chain": "off", "contract/types": "off" },
 };
 const eslint = new ESLint({ cwd: resolve(import.meta.dirname, ".."), overrideConfig: untyped });
 // A primeira análise carrega a configuração e os plugins: sob carga passa dos 5 s de um caso, então acontece antes deles.
@@ -116,4 +117,50 @@ describe("lint do front", () => {
       "// eslint-disable-next-line @typescript-eslint/no-magic-numbers\nexport const late = (days: number) => days > 7;\n";
     expect(await rules(text)).toContain("@typescript-eslint/no-magic-numbers");
   });
+});
+
+/** O tipo da resposta da API vem do contrato: o campo que muda no `docs/openapi.json` quebra a compilação da tela. */
+describe("tipo da resposta da API", () => {
+  const typed = new ESLint({ cwd: resolve(import.meta.dirname, "..") });
+  const head =
+    'import type { ApiClient } from "@erp/shared/api/http";\n' +
+    'import type { components } from "@erp/shared/api/schema";\n' +
+    'import { useRead } from "@erp/shared/reads/useRead";\n' +
+    'type Sale = components["schemas"]["Sale"];\n';
+  const handmade = async (text: string) => {
+    const [result] = await typed.lintText(head + text, { filePath: "packages/sales/src/api.ts" });
+    expect(result.messages.filter((message) => message.fatal)).toEqual([]);
+    return result.messages.filter((message) => message.ruleId === "contract/types").map((message) => message.message);
+  };
+
+  it(
+    "reprova o escrito à mão e aceita o que deriva do contrato",
+    async () => {
+      const wrong = {
+        id: 'export const useSales = (api: ApiClient) => useRead<{ id: string }[]>(api, "sales");\n',
+        revision: 'export const changes = (api: ApiClient) => api<{ revision: string }>("changes");\n',
+        mine: 'export const sale = (api: ApiClient) => api<Sale & { mine: string }>("sales/1");\n',
+        T: 'export const load = <T,>(api: ApiClient) => api<T>("sales");\n',
+      };
+      for (const [name, text] of Object.entries(wrong))
+        expect(await handmade(text), text).toEqual([
+          `Tipo de resposta escrito à mão (${name}): use components["schemas"], do contrato.`,
+        ]);
+      const hidden = {
+        'export const useSales = (api: ApiClient) => useRead(api, "sales");\n':
+          "useRead sem o tipo da resposta: escreva-o entre <>, do contrato.",
+        'export const sale = async (api: ApiClient) => (await api<unknown>("sales/1")) as { mine: string };\n':
+          "Conversão da resposta da API: dê à chamada o tipo do contrato, entre <>.",
+      };
+      for (const [text, message] of Object.entries(hidden)) expect(await handmade(text), text).toEqual([message]);
+      const right = [
+        'export const useSales = (api: ApiClient) => useRead<Sale[]>(api, "sales");\n',
+        'export const sold = (api: ApiClient) => api<Pick<Sale, "id" | "status"> & { status: "confirmed" }>("sales/1");\n',
+        'export const count = (api: ApiClient) => api<number>("sales");\n',
+        'export const inside = (api: ApiClient): ApiClient => (path, method) => api("units/" + path, method);\n',
+      ];
+      for (const text of right) expect(await handmade(text), text).toEqual([]);
+    },
+    LOAD_MILLIS,
+  );
 });

@@ -1,29 +1,10 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
-import type { PriceInUse, SavedPrice } from "@erp/shared/domain/priceInUse";
+import type { components } from "@erp/shared/api/schema";
+import type { SavedPrice } from "@erp/shared/domain/priceInUse";
 
-export type PurchaseMaterial = { id: string; name: string; unitId: string; unitCode: string; canReceive: boolean };
-export type Purchase = {
-  id: string;
-  materialId: string;
-  date: string;
-  supplier: string;
-  quantity: string;
-  /** Ausente quando o perfil não libera os valores. */
-  amount?: string | null;
-  /** O valor total pela quantidade, em reais; ausente como o [amount]. */
-  unitPrice?: string | null;
-  reversed: boolean;
-  /** Quem registrou; ausente para quem não vê os nomes no Estoque. */
-  actorName?: string | null;
-};
-export type PurchaseSummary = {
-  quantity: string;
-  amount: string | null;
-  last: string | null;
-  average: string | null;
-  /** O preço em uso, independente do período; nulo sem o campo de preços ou sem compra nem preço digitado. */
-  priceInUse?: PriceInUse | null;
-};
+export type PurchaseMaterial = components["schemas"]["StockMaterial"];
+export type Purchase = components["schemas"]["Purchase"];
+export type PurchaseSummary = components["schemas"]["PurchaseSummary"];
 /** As compras que contam no estoque, as estornadas ou, vazio, todas. */
 export type PurchaseState = "" | "valid" | "reversed";
 export type PurchaseFilter = { material: string; supplier: string; from: string; until: string; state: PurchaseState };

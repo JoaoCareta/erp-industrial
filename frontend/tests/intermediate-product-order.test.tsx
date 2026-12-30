@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
-import { materialAccount, orderListPath } from "./support/production";
+import { materialAccount, orderListPath, receiptTotals } from "./support/production";
 import { settled } from "./support/settled";
 
 /** Composição, 6.3: a falta de um produto intermediário com ficha publicada abre a OS dele, já preenchida com o que falta. */
@@ -29,7 +29,7 @@ const order = {
     { materialId: "pintada", name: "Placa branca pintada", unitCode: "PL", perKit: "0.071119", required: "10" },
     { materialId: "caixa", name: "Caixa", unitCode: "CX", perKit: "1", required: "100" },
   ],
-  pieces: [{ name: "Chalé", perKit: 1, steps: ["Corte"] }],
+  pieces: [{ name: "Chalé", perKit: 1, steps: [{ name: "Corte" }] }],
   shortages: [
     { materialId: "caixa", name: "Caixa", unitCode: "CX", quantity: "50" },
     { materialId: "pintada", name: "Placa branca pintada", unitCode: "PL", quantity: "3.5" },
@@ -71,7 +71,7 @@ function portal(
     "production-orders/open?productId=pintada": opened,
     "production-orders/kits/execution": { reports: [], materials: [] },
     "production-orders/kits/consumption": { saving: null, excess: null, net: null, materials: [] },
-    "production-orders/kits/finished-receipts": { received: 0, remaining: 100, stock: 0 },
+    "production-orders/kits/finished-receipts": receiptTotals({ received: 0, remaining: 100, stock: 0 }),
   };
   vi.stubGlobal(
     "fetch",
@@ -174,7 +174,7 @@ test("a OS de produto intermediário mostra o por unidade na unidade do produto 
     releasedAt: null,
     shortages: undefined,
     materials: [{ materialId: "mdf", name: "Placa crua", unitCode: "PL", perKit: "1", required: "2" }],
-    pieces: [{ name: "Placa", perKit: 1, steps: ["Pintura"] }],
+    pieces: [{ name: "Placa", perKit: 1, steps: [{ name: "Pintura" }] }],
   };
   portal(intermediateProduct);
   const materials = await openOrder();
@@ -222,7 +222,7 @@ test("a OS de kit lista os produtos do kit e o roteiro do kit", async () => {
     ...order,
     pieces: [],
     shortages: [],
-    productSteps: ["Embalagem"],
+    productSteps: [{ name: "Embalagem" }],
     bundleLines: [{ productId: "shuriken", code: "SHU", name: "Shuriken", perBundle: 2 }],
   });
   await openOrder();

@@ -28,7 +28,8 @@ const plant = {
   name: "Fábrica",
   groupName: "Mundo Eduk",
   actions: ["engineering.edit", "engineering.read", "engineering.publish", "account.suspend"],
-  sectors: [{ id: "corte", name: "Corte" }],
+  sectors: [{ id: "corte", name: "Corte", productionStep: true }],
+  accessRevision: "1",
 };
 const defaultContext = { accountId: "teste", units: [plant] };
 const useFetch = (handler: (p: string, m: string | undefined, v: any) => unknown) =>

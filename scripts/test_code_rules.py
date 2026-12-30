@@ -25,6 +25,8 @@ BUILDERS = {"dict", "list", "set"}
 PINNED = re.compile(r'"[\w.-]+:[\w.-]+:\d[^"]*"')
 # Comentário que cala o SonarCloud: a correção mora no código (AGENTS.md, item 8). Montado em partes para não citar a si mesmo.
 SILENCED = re.compile(r"\b" + "NO" + r"SONAR\b")
+# Nulo no contrato: o OpenAPI 3.0.3 escreve `"nullable": true`; a lista de tipos é do 3.1.
+TYPE_LIST = re.compile(r'"type"\s*:\s*\[')
 # Arquivos rastreados que o SonarCloud analisa: o código, os scripts e a configuração.
 ANALYZED = {".py", ".kt", ".kts", ".java", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".ps1", ".sh", ".sql", ".yml", ".yaml", ".xml"}
 
@@ -57,6 +59,10 @@ def pinned_versions(source):
 
 def silenced(source):
     return [number for number, line in enumerate(source.splitlines(), 1) if SILENCED.search(line)]
+
+
+def type_lists(contract):
+    return [contract.count("\n", 0, found.start()) + 1 for found in TYPE_LIST.finditer(contract)]
 
 
 def finding_codes(source, suffix):
@@ -149,6 +155,8 @@ class Rules(unittest.TestCase):
         self.assertEqual([], pinned_versions('    testImplementation(libs.archunit)'))
         self.assertEqual([1], silenced('url = "http://%s/api/ready" % host  # ' + "NO" + "SONAR loopback"))
         self.assertEqual([], silenced('url = urlunsplit(("http", host, "/api/ready", "", ""))'))
+        self.assertEqual([1], type_lists('"next": {"type": ["string", "null"]}'))
+        self.assertEqual([], type_lists('"next": {"type": "string", "nullable": true}'))
         self.assertEqual([1], mutation_runs_that_stop("      - run: ./gradlew pitest -PmutationThreshold=90"))
         self.assertEqual([], mutation_runs_that_stop("      - run: ./gradlew pitest --continue -PmutationThreshold=90"))
 
@@ -156,6 +164,9 @@ class Rules(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/mutation.yml").read_text(encoding="utf-8")
         self.assertIn("gradlew pitest", workflow)
         self.assertEqual([], mutation_runs_that_stop(workflow))
+
+    def test_the_contract_writes_null_as_nullable(self):
+        self.assertEqual([], type_lists((ROOT / "docs/openapi.json").read_text(encoding="utf-8")))
 
     def test_python_builds_collections_with_comprehensions(self):
         for path in sorted(ROOT.glob("scripts/**/*.py")):

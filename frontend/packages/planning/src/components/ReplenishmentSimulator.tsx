@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import type { components } from "@erp/shared/api/schema";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -21,7 +22,7 @@ function Result({ value, asked }: Readonly<{ value: ReplenishmentResult; asked: 
 /** Simula a reposição em um período editável, do domingo até hoje no calendário da fábrica. */
 export function ReplenishmentSimulator() {
   const api = useApi();
-  const materials = useRead<{ id: string; name: string }[]>(api, planningPaths.stockMaterials);
+  const materials = useRead<components["schemas"]["InventoryMaterial"][]>(api, planningPaths.stockMaterials);
   const [asked, setAsked] = useState<Asked | null>(null);
   const result = useRead<ReplenishmentResult>(api, asked?.path ?? null);
   // A recusa do servidor vale para o período simulado: mudar uma data a tira e a marca das datas sai.

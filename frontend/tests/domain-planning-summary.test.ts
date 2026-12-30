@@ -16,7 +16,7 @@ test("a quinzena numa frase: o que pede ação, por área, e o resto em dia", ()
   );
 });
 
-const result = { consumed: "15", physical: "4", available: "2.5", unit: "PL", reorder: true };
+const result = { id: "m", name: "MDF", consumed: "15", physical: "4", available: "2.5", unit: "PL", reorder: true };
 
 test("a reposição responde primeiro quanto falta, no saldo e no limite pedidos", () => {
   expect(decisionText(result, { basis: "physical", threshold: null })).toBe("Repor: faltam 11 PL.");

@@ -11,7 +11,7 @@
     "test": "vitest run --coverage",
     "e2e": "playwright test",
     "staging": "playwright test --config staging/playwright.config.ts",
-    "api:types": "openapi-typescript ../docs/openapi.json -o packages/shared/src/api/schema.d.ts",
+    "api:types": "openapi-typescript ../docs/openapi.json -o packages/shared/src/api/schema.d.ts --default-non-nullable=false",
     "lint": "eslint --max-warnings 0 . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc -b tsconfig.test.json",

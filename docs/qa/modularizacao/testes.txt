@@ -62,6 +62,7 @@ architecture|erp.harness.HarnessSelfTest#controllersOnlyConvert
 architecture|erp.harness.HarnessSelfTest#debitsHaveACeiling
 architecture|erp.harness.HarnessSelfTest#decimalsTravelTypedInContracts
 architecture|erp.harness.HarnessSelfTest#declaredDependenciesAreTheImportedOnes
+architecture|erp.harness.HarnessSelfTest#docsDescribeTheirDeclaration
 architecture|erp.harness.HarnessSelfTest#docsSitOnTheirDeclaration
 architecture|erp.harness.HarnessSelfTest#eachModuleCreatesOnlyItsOwnTables
 architecture|erp.harness.HarnessSelfTest#enumsCarryAStableKey
@@ -756,9 +757,6 @@ integration|erp.RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchem
 integration|erp.RecentUpgradeTest#readsEveryPlantAfterTheUpgrade
 integration|erp.RecentUpgradeTest#theLotKeepsWhatItsConsumptionsUsedAfterTheUpgrade
 integration|erp.RecentUpgradeTest#theStoredBalanceMatchesTheLedgerAfterTheUpgrade
-integration|erp.ResponseContractTest#dashboardResponsesRespectSchemasRolesAndPlantScope
-integration|erp.ResponseContractTest#inventoryTabsAndItemPhotosMatchTheirResponseSchemas
-integration|erp.ResponseContractTest#stockSuccessAndValidationErrorMatchResponseSchemas
 integration|erp.SalesChannelSettingsTest#basePriceFillsChannelsWithoutTheirOwnReferenceAndReachesSales
 integration|erp.SalesChannelSettingsTest#channelTermsReadEveryProductAtOnce
 integration|erp.SalesChannelSettingsTest#concurrentPartialChangesToANewPlantsChannelPreserveBothValues
@@ -1422,6 +1420,7 @@ ui|tests/engineering-part.test.tsx#a cada com vírgula ou zero mostra a frase do
 ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
 ui|tests/engineering-part.test.tsx#a ficha da peça leva produto intermediário e matéria-prima, com Consumido em e o rendimento da placa, e grava a publicação
 ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um
+ui|tests/engineering-part.test.tsx#a versão publicada antiga mostra os minutos de cada etapa e onde o insumo é consumido
 ui|tests/engineering-part.test.tsx#a versão publicada com o bloco do laser abre e grava pelos campos do cliente
 ui|tests/engineering-part.test.tsx#a versão publicada mostra o rendimento do insumo e o tempo por ciclo da etapa
 ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
@@ -1598,6 +1597,7 @@ ui|tests/lint-rules.test.ts#lint do front > reprova número solto e aceita 0, 1,
 ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em testes, e2e e operações
 ui|tests/lint-rules.test.ts#lint do front > reprova o AbortSignal.any e aceita o AbortSignal.timeout
 ui|tests/lint-rules.test.ts#lint do front > reprova soma, desconto e texto de dinheiro montados fora de @erp/shared
+ui|tests/lint-rules.test.ts#tipo da resposta da API > reprova o escrito à mão e aceita o que deriva do contrato
 ui|tests/login-return.test.tsx#a renovação que cai com a rede mantém a tela; a que o servidor recusa pede login e guarda a tela
 ui|tests/login-return.test.tsx#o destino guardado que não é da aplicação é ignorado: //outro.exemplo/?page=order
 ui|tests/login-return.test.tsx#o destino guardado que não é da aplicação é ignorado: https://outro.exemplo/?page=order&orderId=1
@@ -1713,8 +1713,6 @@ ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recus
 ui|tests/production-intents.test.ts#apontamento só de excedente entra na fila offline
 ui|tests/production-intents.test.ts#intenção guardada com consumption objeto continua o ajuste antigo
 ui|tests/production-intents.test.ts#lista com material repetido é descartada
-ui|tests/production.test.tsx#a OS criada abre sem perguntar, porque o digitado já foi gravado
-ui|tests/production.test.tsx#um botão que leva a outra tela pergunta antes de descartar a Nova OS digitada
 ui|tests/production.test.tsx#Encerrar OS abre a conferência e envia a perda por material
 ui|tests/production.test.tsx#Encerrar OS abre e fecha o painel no alto, também a partir do Consumo
 ui|tests/production.test.tsx#Por conferir mostra só os kits que a conferência aceita e o campo vai até eles
@@ -1722,6 +1720,7 @@ ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após pe
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
 ui|tests/production.test.tsx#a Nova OS preenche a última versão e diz o que falta em cada campo
+ui|tests/production.test.tsx#a OS criada abre sem perguntar, porque o digitado já foi gravado
 ui|tests/production.test.tsx#a OS de kit mostra os produtos separados: falta separar
 ui|tests/production.test.tsx#a OS de kit mostra os produtos separados: tudo separado
 ui|tests/production.test.tsx#a OS em rascunho mostra o poupado pelas peças do estoque ao lado do necessário
@@ -1782,6 +1781,7 @@ ui|tests/production.test.tsx#recupera a criação após perda de resposta usando
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
 ui|tests/production.test.tsx#sem Estornar apontamento a OS lista os apontamentos sem Estornar
 ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
+ui|tests/production.test.tsx#um botão que leva a outra tela pergunta antes de descartar a Nova OS digitada
 ui|tests/productivity-people.test.tsx#a frase abaixo da tabela explica o tempo medido e a eficiência
 ui|tests/productivity-people.test.tsx#a lista da pessoa mostra o início no fuso da fábrica e o tempo medido com a origem
 ui|tests/productivity-people.test.tsx#a lista que falha oferece uma nova tentativa sem derrubar as tabelas
@@ -1844,6 +1844,7 @@ ui|tests/purchases.test.tsx#o histórico de compras diz quem registrou cada uma
 ui|tests/purchases.test.tsx#o histórico filtrado sem resultado diz que nenhuma compra foi encontrada
 ui|tests/purchases.test.tsx#sem nenhuma compra, a tela diz por onde a primeira entra a quem pode registrar
 ui|tests/purchases.test.tsx#só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior
+ui|tests/quote-memory.test.tsx#a cotação sem os valores mostra — em todos, e não pede compra nem preço
 ui|tests/read-failures.test.tsx#OS > a conferência avisa o custo e o estoque que não vieram, sem apagar o digitado
 ui|tests/read-failures.test.tsx#OS > a releitura do consumo que falha depois do estorno não apaga o digitado no encerramento
 ui|tests/read-failures.test.tsx#OS > com material, a falha do andamento aparece num aviso só
@@ -1860,13 +1861,13 @@ ui|tests/read-failures.test.tsx#negociação > sem as taxas do servidor, avisa e
 ui|tests/read-failures.test.tsx#releitura do R$/hora > a releitura que falha não apaga o campo nem o digitado
 ui|tests/read-failures.test.tsx#terceiros > a remessa avisa quando a lista de terceiros não veio
 ui|tests/read-failures.test.tsx#venda > sem as taxas, avisa, não calcula o resumo e mantém o digitado ao tentar de novo
-ui|tests/reload-tab.test.tsx#a âncora da própria tela não pergunta, e o digitado fica
-ui|tests/reload-tab.test.tsx#depois de uma âncora, o Voltar continua alinhado com a tela mostrada
 ui|tests/reload-tab.test.tsx#Avançar ou Voltar de novo com a pergunta aberta não desalinham o histórico
 ui|tests/reload-tab.test.tsx#a pergunta aberta é descartada quando a unidade sai da tela
+ui|tests/reload-tab.test.tsx#a âncora da própria tela não pergunta, e o digitado fica
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação
+ui|tests/reload-tab.test.tsx#depois de uma âncora, o Voltar continua alinhado com a tela mostrada
 ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alteração pendente
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
 ui|tests/reload-tab.test.tsx#o Voltar do navegador com algo digitado pergunta antes, e o endereço continua o da tela mostrada
@@ -1988,11 +1989,16 @@ ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, p
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
+ui|tests/stock.test.tsx#a OS que deixou de guardar a peça pede outra escolha
+ui|tests/stock.test.tsx#a OS que passa a guardar a peça durante o envio sem resposta não muda o envio
 ui|tests/stock.test.tsx#a entrada de material diz quem a lançou
 ui|tests/stock.test.tsx#a entrada que veio de compra diz a compra e abre Compras no lugar do Estornar; a manual continua estornável
 ui|tests/stock.test.tsx#a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras
 ui|tests/stock.test.tsx#a falha da lista com um item no endereço oferece Tentar novamente e depois abre o item
 ui|tests/stock.test.tsx#a matéria-prima da ficha de um kit diz Kit em Usado em
+ui|tests/stock.test.tsx#a perda da peça que uma OS guarda diz de onde ela saiu
+ui|tests/stock.test.tsx#a perda sem resposta de antes do campo é reenviada das livres com a mesma chave
+ui|tests/stock.test.tsx#a perda sem resposta de uma OS que já não guarda a peça é reenviada como foi
 ui|tests/stock.test.tsx#a peça com saldo negativo traz o aviso na lista e no detalhe
 ui|tests/stock.test.tsx#a tabela de matéria-prima mostra o saldo de todos com a unidade, o negativo antes, e busca por código ou nome
 ui|tests/stock.test.tsx#aba Peças filtra pelo produto e mostra em estoque, reservadas e livres
@@ -2035,6 +2041,7 @@ ui|tests/stock.test.tsx#quem só consulta o estoque não lança nem corrige o in
 ui|tests/stock.test.tsx#quem só consulta o estoque não vê o formulário de peças
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
 ui|tests/stock.test.tsx#responsável do estoque sem administração lança e estorna peças
+ui|tests/stock.test.tsx#sem OS guardando a peça, a perda sai das livres sem perguntar
 ui|tests/stock.test.tsx#sem acesso a Compras, a entrada da compra diz a compra, sem Estornar e sem abrir Compras
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
@@ -2836,6 +2843,7 @@ unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#aLockFailureAsksToTryAgain
 unit|erp.WebErrorsTest#aLockWaitThatRunsOutAsksToTryAgain
+unit|erp.WebErrorsTest#aMissingParameterGetsTheSameMessage
 unit|erp.WebErrorsTest#aRowChangedByAnotherTransactionAsksToTryAgain
 unit|erp.WebErrorsTest#everyRefusalEndsWithAFullStop
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
@@ -2904,6 +2912,11 @@ unit|erp.harness.LockOrderTest#manyRowsAreLockedInOrder
 unit|erp.harness.LockOrderTest#onlyLockingCommandsCount
 unit|erp.harness.LockOrderTest#oppositeOrdersAreCaught
 unit|erp.harness.LockOrderTest#rowsOfALockedOwnerMakeNobodyWait
+unit|erp.harness.ResponseContractTest#onlyThePublishedVersionCarriesTheOldCut
+unit|erp.harness.ResponseContractTest#theBodyOutsideTheSchemaFails
+unit|erp.harness.ResponseContractTest#theDocumentedResponsePasses
+unit|erp.harness.ResponseContractTest#theSchemaWordNobodyChecksFails
+unit|erp.harness.ResponseContractTest#theWrongStatusOrBodyFails
 unit|erp.planning.domain.BundleCapacityTest#aBundleCapacityComesFromTheAvailableOfEachProduct
 unit|erp.planning.domain.CascadeRulesTest#aCycleIsRefused
 unit|erp.planning.domain.CascadeRulesTest#cascadeFromBundleToMaterial

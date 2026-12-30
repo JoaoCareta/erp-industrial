@@ -5,6 +5,7 @@ import { displayQuantity } from "@erp/shared/format/quantity";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { stageName } from "@erp/shared/navigation/routes";
 import { itemAt } from "@erp/shared/domain/itemAt";
+import { intermediateProductReads } from "../api";
 import { itemsOf, type Catalog, type FormKind, type Kind } from "../domain/catalog";
 import {
   editIntermediateProduct,
@@ -39,6 +40,7 @@ const model: SheetModel<EditableIntermediateProduct, PublishedIntermediateProduc
   edit: editIntermediateProduct,
   first: firstIntermediateProduct,
   request: toIntermediateProductSheet,
+  ...intermediateProductReads,
 };
 
 /** Quanto do insumo vai numa unidade, como foi digitado: o rendimento, nas palavras da unidade dele, ou a quantidade. */

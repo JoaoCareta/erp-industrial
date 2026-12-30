@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { priceField, priceSavedText, type PriceInUse } from "@erp/shared/domain/priceInUse";
+import type { components } from "@erp/shared/api/schema";
+import { priceField, priceSavedText } from "@erp/shared/domain/priceInUse";
 import { aboveUnitPrice, currency, minorUnits, moneyValue, UNIT_PRICE_CENTS } from "@erp/shared/format/money";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useRows } from "@erp/shared/reads/useRows";
@@ -33,7 +34,7 @@ function useCalculated(editing?: Item) {
 
 /** O preço em uso da matéria-prima em [path], como o campo o mostra (`117,10`); vazio sem caminho ou sem preço. */
 function useStoredPrice(path: string | null) {
-  const current = useRead<{ priceInUse?: PriceInUse | null }>(useApi(), path);
+  const current = useRead<components["schemas"]["PurchaseSummary"]>(useApi(), path);
   const problem = current.value === "error" && (
     <ReadError retry={current.reload} refusal={current.refusal} message="Não foi possível carregar o preço em uso." />
   );

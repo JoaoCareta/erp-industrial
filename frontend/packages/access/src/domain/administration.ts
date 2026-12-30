@@ -2,73 +2,30 @@ import { ApiError, refusalDetail, Status, unansweredText } from "@erp/shared/api
 import type { components } from "@erp/shared/api/schema";
 import type { Schedule } from "./schedule";
 
-export type Capability =
-  | "people.write"
-  | "people.delete"
-  | "people.preview"
-  | "people.delegate"
-  | "teams.write"
-  | "teams.delete"
-  | "profiles.write"
-  | "profiles.delete"
-  | "sectors.write";
+export type Capability = components["schemas"]["Capability"];
 export type Named = { id: string; name: string };
-export type Rule = { key: string; sectorId: string | null; decision: "allow" | "deny" };
+export type Rule = components["schemas"]["DirectoryRule"];
 /**
  * `bySector`: a permissão vale num setor; as demais só em todos os setores da unidade. `requires`: as caixas do mesmo
  * módulo que ela exige para valer, que a tela marca junto.
  */
-export type Permission = { key: string; label: string; bySector: boolean; requires: string[] };
+export type Permission = AccessModule["actions"][number];
 /** `bySector`: o módulo abre por setor (Ordens, Kanban, Pessoas, Painel, Produtividade); os demais só na unidade inteira. */
-export type AccessModule = Named & { bySector: boolean; actions: Permission[]; fields: Permission[] };
-export type Person = Named & {
-  login: string;
-  /** Recebe o link de "Esqueceu sua senha?"; vazio quando não cadastrado. */
-  email?: string;
-  administrator: boolean;
-  revision: number;
-  teamIds: string[];
-  rules: Rule[];
-  profileId?: string | null;
-  effective?: { moduleId: string; access: string; scope: string }[];
-};
+export type AccessModule = components["schemas"]["PermissionModule"];
+export type Person = components["schemas"]["DirectoryPerson"];
 /** Linha da lista paginada de pessoas; a ficha completa vem de `people/{id}`. */
-export type PersonEntry = Named & Pick<Person, "login" | "administrator" | "teamIds" | "profileId">;
+export type PersonEntry = components["schemas"]["PersonEntry"];
 /** `memberNames`: os nomes dos integrantes, que o cartão da equipe lista. */
-export type Team = Named & {
-  sectorId: string;
-  rights: string[];
-  revision: number;
-  memberIds: string[];
-  memberNames: string[];
-  /** O horário em vigor; nulo quando a equipe nunca teve um. */
-  schedule: Schedule | null;
-};
+export type Team = components["schemas"]["DirectoryTeam"];
 /** `unit`: vale na unidade inteira; `sectors`: só nos setores das equipes da pessoa. */
-export type ProfileScope = "unit" | "sectors";
-export type Profile = Named & {
-  description: string;
-  scope: ProfileScope;
-  rights: string[];
-  revision: number;
-  /** Quantas pessoas usam o perfil. */
-  members: number;
-};
+export type ProfileScope = Profile["scope"];
+export type Profile = components["schemas"]["DirectoryProfile"];
 /**
  * Setor da unidade: `productionStep` falso é setor administrativo, fora das etapas do roteiro da Engenharia; `parameters` são
  * os campos que o cartão da etapa do setor mostra na ficha.
  */
-export type DirectorySector = components["schemas"]["DirectorySector"] & {
-  /** O que impede a exclusão; ausente na resposta de um servidor anterior a este campo. */
-  usage?: components["schemas"]["SectorUsage"];
-};
-export type Directory = {
-  capabilities: Capability[];
-  teams: Team[];
-  profiles: Profile[];
-  sectors: DirectorySector[];
-  modules: AccessModule[];
-};
+export type DirectorySector = components["schemas"]["DirectorySectorInUse"];
+export type Directory = components["schemas"]["DirectoryView"];
 export type PersonInput = Pick<Person, "name" | "login" | "administrator" | "teamIds" | "rules"> & {
   email: string;
   temporaryPassword?: string;
@@ -77,15 +34,7 @@ export type PersonInput = Pick<Person, "name" | "login" | "administrator" | "tea
 export type ProfileInput = Pick<Profile, "name" | "description" | "scope" | "rights">;
 /** Sem `schedule`, o horário da equipe fica como está. */
 export type TeamInput = Pick<Team, "name" | "sectorId" | "rights"> & { memberIds: string[]; schedule?: Schedule };
-export type Preview = {
-  available: boolean;
-  /** `product`: raia do roteiro do produto, separada da raia de peça com o mesmo nome. */
-  lanes: {
-    name: string;
-    product?: boolean;
-    cards: { order: string; label: string; fields: { label: string; value: string }[] }[];
-  }[];
-};
+export type Preview = components["schemas"]["BoardPreview"];
 export type DirectoryKind = "people" | "teams" | "profiles" | "sectors";
 export type Screen =
   | "people"
@@ -126,7 +75,7 @@ export function toggledIds(current: string[], id: string) {
  * o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira, os campos dele), e desmarcar tira
  * as caixas que a exigem.
  */
-export function toggledRight(module: AccessModule, rights: string[], key: string) {
+export function toggledRight(module: AccessModule, rights: string[], key: Permission["key"]) {
   const options = [...module.actions, ...module.fields];
   if (rights.includes(key))
     return rights.filter((right) => right !== key && !options.some((o) => o.key === right && o.requires.includes(key)));
@@ -152,12 +101,12 @@ export function grantableModules(directory: Directory, inSector: boolean): Acces
 
 /** Só as chaves de [rights] que [modules] oferecem: a que a tela não mostra não vai ao servidor. */
 export function offeredRights(modules: AccessModule[], rights: string[]) {
-  const offered = new Set(modules.flatMap((m) => [...m.actions, ...m.fields]).map((option) => option.key));
+  const offered = new Set<string>(modules.flatMap((m) => [...m.actions, ...m.fields]).map((option) => option.key));
   return rights.filter((key) => offered.has(key));
 }
 
 /** Replaces the rule for one permission within one sector scope; an empty decision inherits. */
-export function applyRule(rules: Rule[], key: string, sectorId: string | null, value: string): Rule[] {
+export function applyRule(rules: Rule[], key: Rule["key"], sectorId: string | null, value: string): Rule[] {
   const remaining = rules.filter((rule) => rule.key !== key || rule.sectorId !== sectorId);
   if (value === "allow" || value === "deny") remaining.push({ key, sectorId, decision: value });
   return remaining;
@@ -192,7 +141,7 @@ export function isAllowed(rules: Rule[], key: string, sectorId: string | null, b
 /** Grava só a diferença para a equipe: voltar ao que a equipe concede remove a exceção. */
 export function setAllowed(
   rules: Rule[],
-  scope: { key: string; sectorId: string | null },
+  scope: { key: Rule["key"]; sectorId: string | null },
   value: boolean,
   base: boolean,
 ) {
@@ -207,7 +156,7 @@ export function setAllowed(
 export function toggledRules(
   module: AccessModule,
   rules: Rule[],
-  scope: { key: string; sectorId: string | null },
+  scope: { key: Rule["key"]; sectorId: string | null },
   base: (key: string) => boolean,
 ) {
   const { key, sectorId } = scope;
