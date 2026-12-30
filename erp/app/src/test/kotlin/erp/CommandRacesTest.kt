@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantLock
 import erp.access.application.DirectoryIdentity
 import erp.access.domain.personId
 import erp.engineering.application.CatalogService
@@ -33,10 +34,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
@@ -50,7 +53,10 @@ import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
+import java.sql.SQLException
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Volta ao 10/10, 7.1: cada comando corre contra uma repetição ou um rival e a fábrica fica coerente (ADR 0010). Cada teste
@@ -66,6 +72,7 @@ class CommandRacesTest @Autowired constructor(
     val sheets: SheetService,
     val parts: PartSheetService,
     val demand: PartDemand,
+    val plants: PlantLock,
     transactions: PlatformTransactionManager,
 ) {
     private val transaction = TransactionTemplate(transactions)
@@ -1015,6 +1022,25 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * Na troca de versão, a anterior ainda trava a linha de `plant`. As duas travas se excluem, com a linha de `plant_lock` nova
+     * (1ª volta) ou já gravada (2ª), porque a chave estrangeira confere `plant` antes (ADR 0042).
+     */
+    @Test
+    fun thePlantLockExcludesTheVersionThatLocksThePlantRow() {
+        val previous = "select id from plant where id=? for update nowait"
+        repeat(2) { round ->
+            transaction.executeWithoutResult {
+                plants.lock(PlantId(plant))
+                val refused = CompletableFuture.supplyAsync {
+                    assertThrows<DataAccessException> { transaction.execute { db.queryForList(previous, String::class.java, plant) } }
+                }.get(20, TimeUnit.SECONDS)
+                assertEquals(LOCKED_ROW, (refused.rootCause as SQLException).errorCode, "volta $round")
+            }
+        }
+        assertEquals(listOf(plant), db.queryForList(previous, String::class.java, plant))
+    }
+
+    /**
      * A Roda pronta que chega completa o kit de uma OS: baixa a caixa e poupa a placa. Ao mesmo tempo, outras OS com os dois
      * materiais encerram. A corrida só exercita o caminho: quem prova a ordem das travas dele é o `LockOrder`, ao fim da classe,
      * porque a reserva da peça roda depois do commit da entrada e quase nunca encontra os encerramentos. Como a entrada responde
@@ -1268,3 +1294,6 @@ class CommandRacesTest @Autowired constructor(
 
 /** Quantas vezes a corrida que só às vezes se encontra é repetida. */
 private const val ROUNDS = 20
+
+/** O erro do MariaDB para a linha que outra transação trava (`ER_LOCK_WAIT_TIMEOUT`). */
+private const val LOCKED_ROW = 1205

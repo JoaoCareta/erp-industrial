@@ -5,6 +5,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Interface | Código | Contexto dono | Observação |
 |---|---|---|---|
 | Fábrica (unidade) | `plant`, `PlantId` | Access | O código usa `plant`. A rota pública mantém `/api/units/{plant}`, e o segmento `units` só muda em um PR de contrato. |
+| Trava da fábrica | `PlantLock`, `plant_lock` | Access | Faz os comandos da fábrica que não têm outra linha para travar andarem um de cada vez. A linha é só dela: gravar algo da fábrica não espera ([ADR 0042](adr/0042-trava-da-fabrica-em-linha-propria.md)). |
 | Grupo | `group`, `GroupId` | Access | O catálogo de engenharia é do grupo e vale para todas as suas fábricas. |
 | Cliente (empresa) | `tenant`, `TenantRealm`, `TenantLogin` | Access | Um grupo com o próprio emissor de login (realm), endereço (`web_host`) e cliente do diretório. A tela diz "Empresa"; o Keycloak diz "realm"; o código diz `tenant` e o identifica pelo `GroupId`. Suspenso, perde o login na hora ([ADR 0009](adr/0009-login-por-cliente.md)). |
 | Financeiro | `finance.open`, `financeUrl`, `tenant.finance_url` | Access | O Lufan Financeiro, outro sistema, com o mesmo login. O ERP só guarda o endereço de cada cliente e o mostra no menu a quem tem a permissão "Abrir o Financeiro"; o que a pessoa faz lá é decidido lá ([ADR 0038](adr/0038-financeiro-separado-ligado-pelo-menu.md)). |

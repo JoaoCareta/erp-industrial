@@ -165,7 +165,10 @@ fun interface OperationAudit {
     fun record(actor: Actor, operation: AuditedOperation, target: String, detail: String)
 }
 
-/** Bloqueio da linha da fábrica, que serializa comandos sem outra linha natural para bloquear (como a chave de uma compra). */
+/**
+ * Bloqueio da fábrica, que serializa comandos sem outra linha natural para bloquear (como a chave de uma compra). A linha é só
+ * dele (`plant_lock`, ADR 0042): gravar algo da fábrica não espera por ela.
+ */
 fun interface PlantLock {
     fun lock(plant: PlantId)
 }

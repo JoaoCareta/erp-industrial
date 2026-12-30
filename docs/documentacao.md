@@ -250,6 +250,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: innodb_snapshot_isolation e erro 1020 - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1000-to-1099/e1020> · `texto:Isolation.REPEATABLE_READ`
 - MariaDB: SELECT ... FOR UPDATE - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update> · `texto:for update`
 - MariaDB: LOCK IN SHARE MODE - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/lock-in-share-mode> · `texto:lock in share mode`
+- MariaDB: WAIT e NOWAIT - <https://mariadb.com/docs/server/reference/sql-statements/transactions/wait-and-nowait> · `texto:for update nowait`
 - MariaDB: deadlock (erro 1213) - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1213> · `texto:for update`
 - MariaDB: espera de trava (innodb_lock_wait_timeout) - <https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables> · `texto:connection-init-sql`
 - MariaDB: max_statement_time e erro 1969 - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1900-to-1999/e1969> · `texto:max_statement_time`
@@ -271,6 +272,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: CHECK - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/constraint> · `texto:check (`
 - MariaDB: chaves estrangeiras - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/optimization-and-indexes/foreign-keys> · `texto:foreign key` `texto:foreign_key_checks`
 - MariaDB: gatilhos (CREATE TRIGGER) - <https://mariadb.com/docs/server/server-usage/triggers-events/triggers/create-trigger> · `texto:create trigger` `texto:create or replace trigger`
+- MariaDB: DROP TRIGGER - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/drop/drop-trigger> · `texto:drop trigger`
 - MariaDB: SIGNAL - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/signal> · `texto:signal sqlstate`
 - MariaDB: bloco BEGIN NOT ATOMIC fora de rotina - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/begin-end> · `texto:begin not atomic`
 - MariaDB: visões - <https://mariadb.com/docs/server/server-usage/views/create-view> · `texto:create view` `texto:create or replace view`

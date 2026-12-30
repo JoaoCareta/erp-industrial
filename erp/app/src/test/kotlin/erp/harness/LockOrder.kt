@@ -18,8 +18,8 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Conta como trava `select ... for update`, `select ... lock in share mode`, `insert ... on duplicate key update`, `update` e
  * `delete`, na primeira vez da tabela na transação. Ficam de fora a linha que o `insert` simples cria, a linha de um dono já
- * travado ([OWNED]) e a linha-mãe que a chave estrangeira segura. Por esta última, a regra não vê o impasse conhecido do ADR
- * 0010, entre o comando que trava a fábrica e o que abre a primeira conta de material, peça ou acabado já com outras linhas travadas.
+ * travado ([OWNED]), a linha-mãe que a chave estrangeira segura (ninguém trava a de `plant`: a trava da fábrica é `plant_lock`,
+ * ADR 0042) e a que um gatilho trava: o número da OS e o do lote de terceiros travam `plant_lock` sem que a regra veja.
  */
 class LockOrder : TestExecutionListener {
     override fun afterTestClass(testContext: TestContext) {
@@ -58,7 +58,7 @@ class LockOrder : TestExecutionListener {
         )
 
         private const val SHARED_ITEM = "a entrada e a baixa só compartilham a trava do item, e o cadastro, que a toma inteira, não " +
-            "trava conta nem reserva; ao abrir a primeira conta, resta o impasse conhecido do ADR 0010, com a fábrica"
+            "trava conta nem reserva"
 
         /**
          * Inversões entre tabelas aceitas: a [Order] e o motivo. A baixa do material ainda sem conta na fábrica trava o item depois

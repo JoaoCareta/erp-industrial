@@ -82,7 +82,7 @@ interface AccountReader {
     fun plants(group: GroupId): List<PlantId>
 }
 
-/** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]). */
+/** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]): a linha de `plant_lock`, criada no 1º uso. */
 fun interface PlantLockRepository {
     fun lockPlant(plant: PlantId)
 }

@@ -472,6 +472,25 @@ class HarnessSelfTest {
         ),
     )
 
+    @Test fun nobodyLocksThePlantRow() {
+        val adapter = """
+            val a = "select id from plant where id=? for update"
+            val b = "select p.id from account a join plant p on p.id=a.plant_id where p.id in (?,?) lock in share mode"
+            val group = "select id from business_group where id=(select group_id from plant where id=?) for update"
+            val name = "select name from plant where id=?"
+            val own = "select plant_id from plant_lock where plant_id=? for update"
+        """.trimIndent()
+        val trigger = "begin\n    select id into locked from plant\n        where id = new.plant_id for update;\nend$$\n"
+        assertEquals(
+            listOf(
+                "Lock.kt: from plant where id=? for update",
+                "Lock.kt: join plant p on p.id=a.plant_id where p.id in (?,?) lock in share mode",
+                "V9__erp_lock.sql: from plant where id = new.plant_id for update",
+            ),
+            TableOwnershipTest.nobodyLocksThePlantRow(listOf(file("Lock.kt", adapter), file("V9__erp_lock.sql", trigger))),
+        )
+    }
+
     @Test fun eachModuleCreatesOnlyItsOwnTables() = assertCites(
         "cria stock_fixture",
         TableOwnershipTest.eachModuleCreatesOnlyItsOwnTables(
