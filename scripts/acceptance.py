@@ -56,8 +56,7 @@ suites = {
         "generatedStockCommandsReconcileAfterEveryCommitAndReplay()",
         "checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()"]),
     "contratos-de-resposta": (JUNIT, [
-        "stockSuccessAndValidationErrorMatchResponseSchemas()",
-        "dashboardResponsesRespectSchemasRolesAndPlantScope()"]),
+        "theDocumentedResponsePasses()", "theWrongStatusOrBodyFails()", "theBodyOutsideTheSchemaFails()"]),
     "terceiros": (JOURNEYS, ["lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez"]),
     "operacao": ("reports/operations.xml", [
         "turno simultâneo reconcilia apontamentos e leituras do Kanban",

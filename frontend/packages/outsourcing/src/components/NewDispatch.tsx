@@ -1,5 +1,6 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { todayIn } from "@erp/shared/format/dates";
 import type { Route } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -75,7 +76,7 @@ export function NewDispatch({ partners, sent, done }: Readonly<Props>) {
         label="Registrar remessa"
         fields={[
           { name: "piece", label: "OS e serviço", options: serviceOptions(sources, orderNumber) },
-          { name: "partner", label: "Terceiro", maxLength: 160, suggestions: partners },
+          { name: "partner", label: "Terceiro", maxLength: textLimits.name, suggestions: partners },
           { name: "date", label: "Data de envio", kind: "date", defaultValue: today },
           { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
           { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { todayIn } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
@@ -33,11 +34,11 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
       label="Registrar compra"
       fields={[
         { name: "material", label: "Matéria-prima", options },
-        { name: "supplier", label: "Fornecedor", maxLength: 160 },
+        { name: "supplier", label: "Fornecedor", maxLength: textLimits.name },
         // A data começa em hoje, no calendário da fábrica.
         { name: "date", label: "Data da compra", kind: "date", defaultValue: todayIn(timeZone) },
         { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.01" },
-        // A compra de valor zero é recusada (decisão de 11/12): o valor total começa num centavo, como no servidor.
+        // A compra de valor zero é recusada: o valor total começa num centavo, como no servidor.
         { name: "amount", label: "Valor total (R$)", kind: "money", min: "0.01" },
       ]}
       submit={(id, { material, ...values }) => {
@@ -102,7 +103,7 @@ function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) 
 
 /**
  * O resumo do filtro e, enquanto o do filtro novo é lido, o último lido do mesmo material: o resumo, o preço em uso e o
- * Alterar preço não piscam a cada filtro (validação de 11/12/2026). Outro material começa sem resumo.
+ * Alterar preço não piscam a cada filtro. Outro material começa sem resumo.
  */
 function useSteadySummary(path: string | null, revision: number, material: string) {
   const summary = useRead<PurchaseSummary>(useApi(), path, revision);

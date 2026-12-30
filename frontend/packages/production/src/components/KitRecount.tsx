@@ -1,4 +1,5 @@
 import { pluralOf } from "@erp/shared/domain/plural";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { integerFormat, kits } from "@erp/shared/format/quantity";
 import React from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
@@ -136,7 +137,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
             })),
           },
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },
-          { name: "reason", label: "Motivo da correção", maxLength: 500 },
+          { name: "reason", label: "Motivo da correção", maxLength: textLimits.note },
         ]}
         preview={(v) => refusal(v) || recountPreview(receipts, available, typed(v), open(v))}
         capture={(v) => (refusal(v) ? null : v)}
@@ -174,7 +175,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
           <EntryForm
             command={"production.resolve:" + orderId + ":" + a.id}
             label="Conciliar divergência"
-            fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
+            fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: textLimits.note }]}
             submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
             done={reload}
           />

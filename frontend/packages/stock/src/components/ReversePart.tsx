@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { refusalDetail, unansweredText } from "@erp/shared/api/http";
 import { isKey, isRecord, isText } from "@erp/shared/commands/intent";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { sentence } from "@erp/shared/ui/entryValues";
@@ -9,13 +10,12 @@ import { movePart, type PartEntry } from "../api";
 import { pieces } from "../domain/balances";
 import { moveTitle } from "../domain/partMovements";
 
-const REASON_MAX = 500;
 /** O texto precisa de algo além de espaços e cabe no limite do servidor; o navegador não corta o colado em silêncio. */
-const REASON = String.raw`(?=[\s\S]*\S)[\s\S]{1,${REASON_MAX}}`;
+const REASON = String.raw`(?=[\s\S]*\S)[\s\S]{1,${textLimits.note}}`;
 
 type Intent = { id: string; reason: string };
 const parse = (raw: unknown): Intent | null =>
-  isRecord(raw) && isKey(raw.id) && isText(raw.reason, REASON_MAX) ? { id: raw.id, reason: raw.reason } : null;
+  isRecord(raw) && isKey(raw.id) && isText(raw.reason, textLimits.note) ? { id: raw.id, reason: raw.reason } : null;
 
 /** [say] leva o resultado à tela da peça: estornado, o movimento perde este botão, e a mensagem precisa ficar. */
 type Props = { partId: string; entry: PartEntry; done: () => void; say: (text: string, refusal?: boolean) => void };
@@ -82,7 +82,7 @@ export function ReversePart({ partId, entry, done, say }: Readonly<Props>) {
                 setMissing(true);
               }}
             />
-            {missing && <span className="field-error">Informe o motivo, com até {REASON_MAX} caracteres.</span>}
+            {missing && <span className="field-error">Informe o motivo, com até {textLimits.note} caracteres.</span>}
           </label>
         </ConfirmDialog>
       )}

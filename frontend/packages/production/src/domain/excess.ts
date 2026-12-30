@@ -127,8 +127,8 @@ export function cardAmount({ step, finished }: Card): string {
 }
 
 /**
- * `30 para fazer`, `100 + 5 excedente para fazer`, `1 concluída`: o [cardAmount] com a palavra (pedido do cliente, 22/12) no
- * número certo; a unidade concluída diz o nome, `19 unidades concluídas`.
+ * `30 para fazer`, `100 + 5 excedente para fazer`, `1 concluída`: o [cardAmount] com a palavra no número certo;
+ * a unidade concluída diz o nome, `19 unidades concluídas`.
  */
 export function cardCount(card: Card): string {
   const { step, finished } = card;
@@ -143,8 +143,8 @@ export function cardCount(card: Card): string {
 export const coveredByStock = (step: StepProgress) => Number(step.coveredByStock);
 
 /**
- * `150 pedidas − 120 do estoque`: de onde saiu o que há para fazer na etapa, quando o estoque cobre parte do lote (pedido do
- * cliente, 22/12). Com a etapa em andamento, a conta segue até o número do cartão: `− 10 feitas`, `− 5 não chegaram`.
+ * `150 pedidas − 120 do estoque`: de onde saiu o que há para fazer na etapa, quando o estoque cobre parte do lote. Com a
+ * etapa em andamento, a conta segue até o número do cartão: `− 10 feitas`, `− 5 não chegaram`.
  */
 export function stockAccount({ piece, step, finished }: Card): string {
   const stock = coveredByStock(step);

@@ -135,7 +135,7 @@ type Props = {
   open: (id: string) => void;
 };
 
-/** O que foi entregue a cada terceiro e quanto pagar, por liberação ou por envio (pedido do cliente de 15/12/2026). */
+/** O que foi entregue a cada terceiro e quanto pagar, por liberação ou por envio. */
 export function PartnerStatement({ filter, setFilter, names, revision, open }: Readonly<Props>) {
   const select = useRef<HTMLSelectElement>(null);
   // Uma remessa com outra grafia do terceiro escolhido muda o nome dele na lista; o filtro acompanha.

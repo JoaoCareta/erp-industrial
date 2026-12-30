@@ -1,3 +1,4 @@
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { todayIn } from "@erp/shared/format/dates";
 import { useTimeZone } from "@erp/shared/session/PlantSession";
 import type { EntryField } from "@erp/shared/ui/EntryForm";
@@ -18,4 +19,4 @@ export function useDateField() {
   const today = todayIn(useTimeZone());
   return (label: string, min: string): EntryField => ({ name: "date", label, kind: "date", min, defaultValue: today });
 }
-export const reason = (label: string): EntryField => ({ name: "reason", label, maxLength: 500 });
+export const reason = (label: string): EntryField => ({ name: "reason", label, maxLength: textLimits.note });

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { components } from "@erp/shared/api/schema";
 import { parseDecimal } from "@erp/shared/domain/decimal";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { money, moneyText, plusLines } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useRows } from "@erp/shared/reads/useRows";
@@ -161,7 +162,7 @@ export function ClosureReview({
   const [typed, setTyped] = useState<string | null>(null);
   const losses = closureLosses(rows);
   const totalCost = typed ? parseDecimal(typed) : null;
-  const fields: EntryField[] = [{ name: "reason", label: "Motivo do encerramento", maxLength: 500 }];
+  const fields: EntryField[] = [{ name: "reason", label: "Motivo do encerramento", maxLength: textLimits.note }];
   function close(body: Record<string, string | number>) {
     const { [LOSSES]: frozen, ...rest } = body;
     const materials = JSON.parse(String(frozen)) as Consumption[];
