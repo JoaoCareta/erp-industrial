@@ -8,6 +8,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.StageReport
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.LotYield
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
@@ -37,11 +38,12 @@ class IntermediateReceipts(
      * para conferir, dia na fábrica, A2-20) mais o excedente pronto do produto intermediário ([RoutingProgress.readyExcess]), como na
      * [receive]. Com a OS aberta, diz também se falta a estimativa de custo que a conferência exige.
      */
-    fun balance(plant: PlantId, order: ProductionOrder, output: OrderOutput, reports: List<StageReport>): FinishedBalance {
+    fun balance(plant: PlantId, work: OrderInWork, output: OrderOutput, reports: List<StageReport>): FinishedBalance {
+        val order = work.order
         val entries = internal.receipts(plant, order.id)
         val received = entries.sumOf { it.quantity }
         val lost = entries.sumOf { it.lost }
-        val ordered = (LotYield.attainable(order, reports) + RoutingProgress.readyExcess(order, reports)).toInt()
+        val ordered = (LotYield.attainable(work, reports) + RoutingProgress.readyExcess(work, reports)).toInt()
         val missing = order.closedAt == null && !costs.hasEstimate(plant, order.id)
         return ReceiptPolicy.balance(ordered, received, internal.available(plant, output.materialId), lost).copy(estimateMissing = missing)
     }
@@ -49,16 +51,17 @@ class IntermediateReceipts(
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */
     fun receive(
         plant: PlantId,
-        order: ProductionOrder,
+        work: OrderInWork,
         output: OrderOutput,
         entry: IntermediateEntry,
         reports: List<StageReport>,
         actor: Actor,
         actorName: String,
     ) {
+        val order = work.order
         val entries = checks(plant, order)
-        val excess = RoutingProgress.readyExcess(order, reports)
-        val finished = RoutingProgress.finished(order, reports) + excess
+        val excess = RoutingProgress.readyExcess(work, reports)
+        val finished = RoutingProgress.finished(work, reports) + excess
         if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries, finished, excess)) return
         costs.requireEstimate(plant, order.id)
         val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)

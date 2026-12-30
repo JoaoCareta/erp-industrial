@@ -8,6 +8,7 @@ import erp.production.api.Execution
 import erp.production.api.MaterialCosts
 import erp.production.api.StageReport
 import erp.production.api.StageSectors
+import erp.production.domain.OrderInWork
 import erp.production.domain.PlantHours
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
@@ -51,21 +52,21 @@ class StageReporting(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
         val plant = access.plant
-        val order = progress.order(plant, id, lock = true)
+        val work = progress.order(plant, id, lock = true)
         val recorded = reports.forOrder(plant, id)
-        val before = RoutingProgress.of(order, recorded)
+        val before = RoutingProgress.of(work, recorded)
         val open = times.open(plant, id)
-        if (!RoutingProgress.accepts(order, before, request, command)) {
-            return progress.of(plant, order, recorded).withStarts(open, access.actor)
+        if (!RoutingProgress.accepts(work, before, request, command)) {
+            return progress.of(plant, work, recorded).withStarts(open, access.actor)
         }
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        val (closed, worked) = times.close(access, order, open, command, occurredAt)
-        val materials = consumption.consume(access, order, before.reports, request, command, wholePlant, occurredAt)
+        val (closed, worked) = times.close(access, work.order, open, command, occurredAt)
+        val materials = consumption.consume(access, work, before.reports, request, command, wholePlant, occurredAt)
         reports.insert(access, id, request, command, materials, occurredAt, worked)
         val after = reports.forOrder(plant, id)
-        route.lose(plant, order, after)
+        route.lose(plant, work, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
-        return progress.of(plant, order, after).withStarts(open.filterNot { it == closed }, access.actor)
+        return progress.of(plant, work, after).withStarts(open.filterNot { it == closed }, access.actor)
     }
 }
 
@@ -113,14 +114,15 @@ class ReportConsumption(private val costs: MaterialCosts, private val excess: Ex
      */
     fun consume(
         access: PlantAccess,
-        order: ProductionOrder,
+        work: OrderInWork,
         before: List<StageReport>,
         request: UUID,
         command: StageCommand,
         wholePlant: Boolean,
         occurredAt: LocalDateTime,
     ): List<ReportMaterial> {
-        val used = ReportMaterials.of(order, before, command, wholePlant)
+        val order = work.order
+        val used = ReportMaterials.of(work, before, command, wholePlant)
         val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, access.plant, used.map { it.materialId }.toSet())
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
         excess.enter(access, order, before, materials, request, command)

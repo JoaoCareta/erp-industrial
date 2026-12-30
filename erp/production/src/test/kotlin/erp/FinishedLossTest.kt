@@ -8,7 +8,6 @@ import erp.production.domain.KitCheck
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.SeparatedKits
-import erp.production.domain.withFinishedLoss
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
@@ -48,10 +47,10 @@ class FinishedLossTest {
 
     @Test fun aLossAfterTheRouteIsLostAndLeavesTheKitsToCheck() {
         val reports = listOf(packing(8, lost = 2))
-        val lost = routed.copy(finishedLost = 1)
-        assertEquals(listOf(2L, 3L), listOf(routed, lost).map { ReceiptPolicy.lostKits(it, reports) })
-        assertEquals(2, ReceiptPolicy.routeLost(lost, reports))
-        assertEquals(listOf(3L, 2L), listOf(routed, lost).map { ReceiptPolicy.unchecked(it, 5, 0, finished = 8) })
+        val lost = routed.inWork(finishedLost = 1)
+        assertEquals(listOf(2L, 3L), listOf(routed.inWork(), lost).map { ReceiptPolicy.lostKits(it, reports) })
+        assertEquals(2, ReceiptPolicy.routeLost(routed, reports))
+        assertEquals(listOf(3L, 2L), listOf(routed.inWork(), lost).map { ReceiptPolicy.unchecked(it, 5, 0, finished = 8) })
         val ten = Quantity.of(BigDecimal.TEN)
         assertEquals(FinishedBalance(5, 2, ten, 2, false), ReceiptPolicy.balance(10, 5, ten, 2, lostOutside = 1))
         assertEquals(FinishedBalance(9, 0, ten, 0, false), ReceiptPolicy.balance(10, 9, ten, 0, lostOutside = 2))
@@ -63,12 +62,10 @@ class FinishedLossTest {
     /** Só a OS de unidades com roteiro do produto lê a perda; sem ele, a unidade se forma na conferência. */
     @Test fun onlyAnOrderWithAProductRouteHasALossAfterIt() {
         assertTrue(routed.finishedLossAllowed)
-        assertEquals(3L, routed.withFinishedLoss { 3 }.finishedLost)
         val loose = routed.copy(productSteps = emptyList())
         val intermediate = routed.copy(output = OrderOutput(id(), "MDF-C", "MDF cortado", id(), "UN"))
         for (order in listOf(loose, intermediate)) {
             assertFalse(order.finishedLossAllowed)
-            assertEquals(order, order.withFinishedLoss { error("A OS sem roteiro do produto não lê a perda") })
         }
     }
 
@@ -79,22 +76,22 @@ class FinishedLossTest {
     @Test fun aLossAfterARecountDownTakesTheSeparatedKitAndFreesTheClosure() {
         val separation = Separation(id(), 10, 9, cancelled = false)
         val reports = listOf(packing(10))
-        val open = routed.withSeparations(listOf(separation))
+        val open = routed.inWork(listOf(separation))
         conflict { SeparatedKits.requireClosable(open, reports) }
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(open, reports, received = 9))
-        val lost = open.copy(finishedLost = 1)
+        val lost = routed.inWork(listOf(separation), finishedLost = 1)
         assertEquals(mapOf(separation.id to 1), SeparatedKits.lost(lost, reports, received = 9))
-        SeparatedKits.requireClosable(lost.withSeparations(listOf(separation.copy(consumed = 10, lost = 1))), reports)
+        SeparatedKits.requireClosable(lost.with(separation.copy(consumed = 10, lost = 1)), reports)
     }
 
     /** Com uma unidade da própria OS sem conferência e uma separada aberta, a perda leva a da OS, como a perda no Kanban. */
     @Test fun aLossAfterTheRouteTakesTheOrdersOwnKitFirst() {
         val separation = Separation(id(), 5, 5, cancelled = false)
-        val order = routed.withSeparations(listOf(separation)).copy(finishedLost = 1)
+        val order = routed.inWork(listOf(separation), finishedLost = 1)
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(order, listOf(packing(10)), received = 9))
-        val open = routed.withSeparations(listOf(separation.copy(consumed = 4))).copy(finishedLost = 1)
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(open, listOf(packing(10)), received = 8))
-        assertEquals(mapOf(separation.id to 1), SeparatedKits.lost(open.copy(finishedLost = 2), listOf(packing(10)), 8))
+        fun open(lost: Long) = routed.inWork(listOf(separation.copy(consumed = 4)), finishedLost = lost)
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(open(1), listOf(packing(10)), received = 8))
+        assertEquals(mapOf(separation.id to 1), SeparatedKits.lost(open(2), listOf(packing(10)), 8))
     }
 
     @Test fun aLossAfterTheRouteNeedsTheProductRoute() {
@@ -117,7 +114,7 @@ class FinishedLossTest {
      */
     @Test fun aLossAfterTheRouteStaysWithinTheKitsToCheck() {
         fun accepts(entry: KitCheck, previous: KitCheck? = null, partners: Long = 0, unchecked: Long = 2) =
-            ReceiptPolicy.acceptsKits(routed, entry, previous, remaining = 3, withPartners = { partners }, external = false) {
+            ReceiptPolicy.acceptsKits(routed.inWork(), entry, previous, remaining = 3, withPartners = { partners }, external = false) {
                 unchecked
             }
         assertTrue(accepts(KitCheck(0, 1)))

@@ -50,7 +50,7 @@ class ReportMaterialsTest {
 
     private fun use(material: OrderMaterial, quantity: String) = Consumption(material.materialId, q(quantity))
 
-    private fun of(command: StageCommand, wholePlant: Boolean = true) = ReportMaterials.of(order, emptyList(), command, wholePlant)
+    private fun of(command: StageCommand, wholePlant: Boolean = true) = ReportMaterials.of(order.inWork(), emptyList(), command, wholePlant)
 
     private fun recorded(vararg used: Consumption) = StageReport(UUID.randomUUID(), 0, 1, 6, used.toList(), "Ana", now, 2)
 
@@ -73,39 +73,39 @@ class ReportMaterialsTest {
     }
 
     @Test fun repeatedMaterialInOneReportIsRefused() {
-        val before = RoutingProgress.of(order, emptyList())
+        val before = RoutingProgress.of(order.inWork(), emptyList())
         val twice = painting.copy(consumption = listOf(use(paint, "1"), use(paint, "2")))
-        val error = assertThrows<DomainError.Conflict> { RoutingProgress.accepts(order, before, UUID.randomUUID(), twice) }
+        val error = assertThrows<DomainError.Conflict> { RoutingProgress.accepts(order.inWork(), before, UUID.randomUUID(), twice) }
         assertEquals("Material repetido no apontamento", error.message)
         val outside = painting.copy(consumption = listOf(Consumption(UUID.randomUUID(), q("1"))))
-        val missing = assertThrows<DomainError.Conflict> { RoutingProgress.accepts(order, before, UUID.randomUUID(), outside) }
+        val missing = assertThrows<DomainError.Conflict> { RoutingProgress.accepts(order.inWork(), before, UUID.randomUUID(), outside) }
         assertEquals("Material ausente na ficha da OS", missing.message)
     }
 
     @Test fun emptyListIsAccepted() {
         val cut = StageCommand(0, 0, 4)
-        assertTrue(RoutingProgress.accepts(order, RoutingProgress.of(order, emptyList()), UUID.randomUUID(), cut))
+        assertTrue(RoutingProgress.accepts(order.inWork(), RoutingProgress.of(order.inWork(), emptyList()), UUID.randomUUID(), cut))
         assertEquals(emptyList<Any>(), ReportMaterials.debit(order, of(cut)))
     }
 
     /** A repetição compara o consumo real: a lista em outra ordem, o previsto omitido ou o ajuste antigo que dá o mesmo real. */
     @Test fun replayWithTheListInAnotherOrderIsTheSameReport() {
         val report = recorded(use(paint, "0.5"), use(glue, "1"))
-        val before = RoutingProgress.of(order, listOf(report))
-        fun accepts(command: StageCommand) = RoutingProgress.accepts(order, before, report.requestId, command)
+        val before = RoutingProgress.of(order.inWork(), listOf(report))
+        fun accepts(command: StageCommand) = RoutingProgress.accepts(order.inWork(), before, report.requestId, command)
         assertFalse(accepts(painting.copy(consumption = listOf(use(glue, "1"), use(paint, "0.5")))))
         assertFalse(accepts(painting.copy(consumption = listOf(use(paint, "0.50"), use(glue, "1"), use(varnish, "0")))))
         assertThrows<DomainError.Conflict> { accepts(painting.copy(consumption = listOf(use(glue, "1")))) }
         assertThrows<DomainError.Conflict> { accepts(painting.copy(quantity = 5, consumption = listOf(use(paint, "0.5"), use(glue, "1")))) }
         val planned = recorded(use(paint, "0.4"))
         val legacy = recorded(use(paint, "0.5"))
-        val history = RoutingProgress.of(order, listOf(planned, legacy))
-        assertFalse(RoutingProgress.accepts(order, history, planned.requestId, painting))
-        assertFalse(RoutingProgress.accepts(order, history, legacy.requestId, painting.copy(adjustment = use(paint, "0.1"))))
+        val history = RoutingProgress.of(order.inWork(), listOf(planned, legacy))
+        assertFalse(RoutingProgress.accepts(order.inWork(), history, planned.requestId, painting))
+        assertFalse(RoutingProgress.accepts(order.inWork(), history, legacy.requestId, painting.copy(adjustment = use(paint, "0.1"))))
     }
 
     @Test fun remainingReserveNeverGoesBelowZero() {
-        val material = RoutingProgress.of(order, listOf(recorded(use(paint, "1.5")))).materials.first()
+        val material = RoutingProgress.of(order.inWork(), listOf(recorded(use(paint, "1.5")))).materials.first()
         val shown = listOf(material.consumed, material.remaining, material.automatic, material.adjusted).map { it.toString() }
         assertEquals(listOf("1.5", "0", "0.4", "1.1"), shown)
     }
@@ -118,12 +118,12 @@ class ReportMaterialsTest {
     @Test fun eachStepCarriesThePlannedOfItsAvailable() {
         val cut = StageReport(UUID.randomUUID(), 0, 0, 20, emptyList(), "Ana", now)
         val painted = StageReport(UUID.randomUUID(), 0, 1, 8, emptyList(), "Ana", now)
-        val work = RoutingProgress.of(order, listOf(cut, painted))
+        val work = RoutingProgress.of(order.inWork(), listOf(cut, painted))
         fun planned(piece: Int, step: Int) = work.pieces[piece].steps[step].planned
         assertEquals(listOf(PlannedMaterial(paint.materialId, "Tinta", "L", q("0.6"))), planned(0, 1))
         assertEquals(listOf(PlannedMaterial(varnish.materialId, "Verniz", "L", q("0.2"))), planned(1, 0))
         assertEquals(emptyList<PlannedMaterial>(), planned(0, 0))
-        assertEquals(emptyList<PlannedMaterial>(), RoutingProgress.of(order, emptyList()).pieces[0].steps[1].planned)
+        assertEquals(emptyList<PlannedMaterial>(), RoutingProgress.of(order.inWork(), emptyList()).pieces[0].steps[1].planned)
     }
 
     /**
@@ -136,7 +136,7 @@ class ReportMaterialsTest {
         val plates = order.copy(pieces = listOf(cut), materials = listOf(plate), productSteps = emptyList())
         val first = StageReport(UUID.randomUUID(), 0, 0, 1, emptyList(), "Ana", now)
         val typed = StageCommand(0, 0, 2, listOf(use(plate, "0.22")))
-        val materials = ReportMaterials.of(plates, listOf(first), typed, wholePlant = false)
+        val materials = ReportMaterials.of(plates.inWork(), listOf(first), typed, wholePlant = false)
         assertEquals(listOf(ReportMaterial(plate.materialId, q("0"), q("0.22"))), materials)
     }
 

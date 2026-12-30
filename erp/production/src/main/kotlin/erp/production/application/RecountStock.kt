@@ -1,6 +1,7 @@
 package erp.production.application
 
 import erp.production.domain.KitRecount
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
@@ -31,26 +32,27 @@ class RecountStock(
     fun balance(plant: PlantId, order: ProductionOrder): KitBalance = finished.balance(plant, order.productId)
 
     /** A resolução: o que a divergência retinha sai do saldo, e a conferência passa ao contado. */
-    fun settle(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
-        finished.settle(plant, order.productId, recount.removed())
-        revise(plant, order, recount)
+    fun settle(plant: PlantId, work: OrderInWork, recount: KitRecount) {
+        finished.settle(plant, work.order.productId, recount.removed())
+        revise(plant, work, recount)
     }
 
     /** A retenção da divergência que nunca mexeu no saldo volta. */
     fun release(plant: PlantId, order: ProductionOrder, recount: KitRecount) = finished.hold(plant, order.productId, -recount.removed())
 
     /** A redução que o disponível não absorve fica retida até a resolução; o resto se aplica de imediato. */
-    fun book(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
-        if (recount.state == RecountState.PENDING) return finished.hold(plant, order.productId, recount.removed())
-        val product = order.productId
+    fun book(plant: PlantId, work: OrderInWork, recount: KitRecount) {
+        val product = work.order.productId
+        if (recount.state == RecountState.PENDING) return finished.hold(plant, product, recount.removed())
         if (recount.adds()) finished.receive(plant, product, recount.delta) else finished.withdraw(plant, product, recount.removed())
-        revise(plant, order, recount)
+        revise(plant, work, recount)
     }
 
     /** O acréscimo da recontagem só vai às separações com os kits delas que já passaram pela 1ª etapa do produto (R2-07). */
-    private fun revise(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
-        val separated = SeparatedKits.checkable(assembly.separated(plant, order), reports.forOrder(plant, order.id), recount.delta)
-        assembly.receive(plant, order.id, recount.receiptId, recount.counted, separated)
-        receipts.revise(plant, order.id, recount.receiptId, recount.counted)
+    private fun revise(plant: PlantId, work: OrderInWork, recount: KitRecount) {
+        val id = work.order.id
+        val separated = SeparatedKits.checkable(work, reports.forOrder(plant, id), recount.delta)
+        assembly.receive(plant, id, recount.receiptId, recount.counted, separated)
+        receipts.revise(plant, id, recount.receiptId, recount.counted)
     }
 }

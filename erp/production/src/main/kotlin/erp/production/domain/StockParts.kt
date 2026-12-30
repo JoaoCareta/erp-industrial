@@ -33,8 +33,12 @@ object StockParts {
      * A necessidade da peça [pieceIndex]: o lote ainda não iniciado, o disponível da primeira etapa. As peças em processo não são
      * trocadas, para a OS não sobrar peça (Decisão 3).
      */
-    fun need(order: ProductionOrder, reports: List<StageReport>, pieceIndex: Int): Int =
-        RoutingProgress.balances(order, reports)[pieceIndex].firstOrNull()?.available?.coerceAtLeast(0)?.toInt() ?: 0
+    fun need(work: OrderInWork, reports: List<StageReport>, pieceIndex: Int): Int =
+        RoutingProgress.balances(work, reports)[pieceIndex].firstOrNull()?.available?.coerceAtLeast(0)?.toInt() ?: 0
+
+    /** A necessidade da peça [pieceIndex] antes de qualquer trabalho na OS: o teto do [need], que só a [order] basta para contar. */
+    fun unstarted(order: ProductionOrder, pieceIndex: Int): Int =
+        if (order.pieces[pieceIndex].steps.isEmpty()) 0 else passing(order, pieceIndex, 0).coerceAtLeast(0).toInt()
 
     /**
      * A etapa da rota em que entra a peça parada no estoque em [stage]: a seguinte a ela, ou o tamanho da rota na pronta (nula);
@@ -85,10 +89,9 @@ object StockParts {
      * O item direto (a caixa) dos kits que as [parts] completam ao chegar, com os [reports] da OS: sai na recepção, porque
      * nenhum apontamento termina esses kits; os kits que o apontamento termina seguem levando o dele.
      */
-    fun directDebit(order: ProductionOrder, reports: List<StageReport>, parts: List<StockPart>): List<ReservationLine> {
-        val received = order.copy(stockParts = order.stockParts + parts)
-        val kits = RoutingProgress.finished(order, reports) to RoutingProgress.finished(received, reports)
-        return lines(order, MaterialUse.direct(order, kits.first, kits.second))
+    fun directDebit(work: OrderInWork, reports: List<StageReport>, parts: List<StockPart>): List<ReservationLine> {
+        val kits = RoutingProgress.finished(work, reports) to RoutingProgress.finished(work.receiving(parts), reports)
+        return lines(work.order, MaterialUse.direct(work.order, kits.first, kits.second))
     }
 
     private fun lines(order: ProductionOrder, amounts: Map<UUID, BigDecimal>) = order.materials.mapNotNull { material ->
@@ -107,8 +110,9 @@ object StockParts {
      * e o disponível de k, repartido pelas peças recebidas na ordem em que chegaram (cada uma volta com o custo dela). As
      * recebidas prontas não voltam: já estão no saldo pronto (Decisão 4).
      */
-    fun leftovers(order: ProductionOrder, reports: List<StageReport>): List<Pair<StockPart, Int>> {
-        val balances = RoutingProgress.balances(order, reports)
+    fun leftovers(work: OrderInWork, reports: List<StageReport>): List<Pair<StockPart, Int>> {
+        val order = work.order
+        val balances = RoutingProgress.balances(work, reports)
         return order.stockParts.filter { it.stepIndex < order.pieces[it.pieceIndex].steps.size }
             .groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, parts) ->
                 var left = minOf(parts.sumOf { it.quantity.toLong() }, balances[at.first][at.second].available)
@@ -125,12 +129,19 @@ object PartNeeds {
      * Cada peça cadastrada da OS com lote não iniciado ([StockParts.need]), com os alvos que [targets] dá pela rota dela; sem
      * alvo, a peça não pede. A OS de produto intermediário e a peça sem cadastro (OS antiga) não pedem.
      */
-    fun of(order: ProductionOrder, reports: List<StageReport>, targets: (List<RouteStep>) -> List<StageTarget>): List<StockNeed> {
+    fun of(work: OrderInWork, reports: List<StageReport>, targets: (List<RouteStep>) -> List<StageTarget>): List<StockNeed> =
+        needs(work.order, targets) { StockParts.need(work, reports, it) }
+
+    /** O que a [order] pede antes de qualquer trabalho nela ([StockParts.unstarted]): na liberação e, na aberta, o teto do [of]. */
+    fun unstarted(order: ProductionOrder, targets: (List<RouteStep>) -> List<StageTarget>): List<StockNeed> =
+        needs(order, targets) { StockParts.unstarted(order, it) }
+
+    private fun needs(order: ProductionOrder, targets: (List<RouteStep>) -> List<StageTarget>, need: (Int) -> Int): List<StockNeed> {
         if (order.producesIntermediateProduct) return emptyList()
         return order.pieces.mapIndexedNotNull { index, piece ->
             val part = piece.partId ?: return@mapIndexedNotNull null
             val wanted = targets(piece.steps)
-            val quantity = if (wanted.isEmpty()) 0 else StockParts.need(order, reports, index)
+            val quantity = if (wanted.isEmpty()) 0 else need(index)
             StockNeed(order.id, index, part, quantity, wanted).takeIf { quantity > 0 }
         }
     }

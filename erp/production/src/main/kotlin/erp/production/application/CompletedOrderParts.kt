@@ -5,6 +5,7 @@ import erp.engineering.api.SheetVersion
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderStatus
 import erp.production.api.SeparableOrder
+import erp.production.domain.OrderInWork
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -12,10 +13,8 @@ import erp.production.domain.SeparatedKits
 import erp.production.domain.StepTotal
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyStock
 import erp.stock.api.CompletedParts
 import erp.stock.api.OrderParts
-import erp.stock.api.Separation
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -37,20 +36,19 @@ private fun orderParts(
 
 /**
  * As OS de kits com o que as peças delas leem: o avanço, os kits que levam as peças do roteiro (com os mandados a terceiros na
- * remessa por kit, R1-07), as separações e a peça de cada linha.
+ * remessa por kit, R1-07) e a peça de cada linha.
  */
 private class Lots(
-    val orders: List<ProductionOrder>,
+    val orders: List<OrderInWork>,
     val progress: Map<UUID, List<StepTotal>>,
     val kits: Map<UUID, Long>,
-    val separations: Map<UUID, List<Separation>>,
     val partsOf: (ProductionOrder) -> List<UUID?>,
 ) {
-    fun held() = ProductionOrder.heldParts(orders, progress, kits, separations, partsOf)
+    fun held() = ProductionOrder.heldParts(orders, progress, kits, partsOf)
 
     /** A sobra do lote da OS [id] ([ProductionOrder.leftoverParts]); a OS sem peça concluída nem recebida não tem sobra. */
-    fun leftovers(id: UUID) = orders.find { it.id == id }
-        ?.let { ProductionOrder.leftoverParts(it, progress, kits, separations.getOrDefault(id, emptyList()), partsOf) }.orEmpty()
+    fun leftovers(id: UUID) = orders.find { it.order.id == id }
+        ?.let { ProductionOrder.leftoverParts(it, progress, kits, partsOf) }.orEmpty()
 }
 
 /** As peças das OS de kits para o Estoque: as concluídas, as montadas, as que a OS guarda e as que sobram no encerramento. */
@@ -61,7 +59,7 @@ class CompletedOrderParts(
     private val receipts: KitReceiptRepository,
     private val catalog: ProductionCatalog,
     private val external: ExternalKitBacklog,
-    private val assembly: AssemblyStock,
+    private val progress: OrderProgress,
 ) : CompletedParts {
     /**
      * As peças das OS de kits ([OrderParts]): as concluídas ([ProductionOrder.completedParts]) e as que os kits montaram
@@ -72,10 +70,10 @@ class CompletedOrderParts(
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> {
         val lots = lots(group, plant)
         return orderParts(
-            ProductionOrder.completedParts(lots.orders, lots.progress, lots.partsOf),
-            ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.separations, lots.partsOf),
+            ProductionOrder.completedParts(lots.orders.map { it.order }, lots.progress, lots.partsOf),
+            ProductionOrder.assembledParts(lots.orders, lots.progress, lots.kits, lots.partsOf),
             lots.held(),
-            ProductionOrder.separatedParts(lots.orders, lots.progress, lots.separations, lots.partsOf),
+            ProductionOrder.separatedParts(lots.orders, lots.progress, lots.partsOf),
         )
     }
 
@@ -87,10 +85,10 @@ class CompletedOrderParts(
         val lots = lots(group, plant)
         val held = lots.held()
         val reported = reports.forOpenOrders(plant)
-        return external.routed(plant, lots.orders.filter { it.status == OrderStatus.RELEASED }).associate { order ->
-            val parts = held.getOrDefault(order.id, emptyMap())
-            val separated = order.withSeparations(lots.separations[order.id].orEmpty())
-            order.id to SeparableOrder(parts, SeparatedKits.room(separated, reported[order.id].orEmpty(), parts))
+        return lots.orders.filter { it.order.status == OrderStatus.RELEASED }.associate { work ->
+            val id = work.order.id
+            val parts = held.getOrDefault(id, emptyMap())
+            id to SeparableOrder(parts, SeparatedKits.room(work, reported[id].orEmpty(), parts))
         }
     }
 
@@ -106,18 +104,14 @@ class CompletedOrderParts(
         val received = receipts.received(plant)
         val open = orders.released(plant)
         val partner = external.partnerSteps(plant, (steps.map { it.order } + received.keys + open.map { it.id }).toSet())
-        val progress = (steps + PartnerWork.progress(partner)).groupBy { it.order }
+        val advance = (steps + PartnerWork.progress(partner)).groupBy { it.order }
         val holding = open.filter { it.stockParts.isNotEmpty() }.map { it.id }
-        val sent = PartnerWork.sentKits(partner)
-        val reported = orders.assemblyOrders(plant, progress.keys + received.keys + holding + sent.keys)
-            .map { it.withPartners(partner[it.id].orEmpty()) }
+        val reported = orders.assemblyOrders(plant, advance.keys + received.keys + holding + partner.keys)
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
             .associateBy { SheetVersion(it.product.productId, it.product.version) }
         val partsOf = { order: ProductionOrder -> legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId } }
-        val ids = reported.map { it.id }
-        val separations = assembly.forOrders(plant, ids)
-        val returned = external.returnedKits(plant, ids)
-        val kits = ReceiptPolicy.routed(reported, received, returned, sent, separations, progress)
-        return Lots(reported, progress, kits, separations, partsOf)
+        val inWork = progress.orders(plant, reported, partner)
+        val returned = external.returnedKits(plant, reported.map { it.id })
+        return Lots(inWork, advance, ReceiptPolicy.routed(inWork, received, returned, advance), partsOf)
     }
 }

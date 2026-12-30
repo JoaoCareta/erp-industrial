@@ -44,18 +44,19 @@ internal data class StepBalance(
  */
 object RoutingProgress {
     /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
-    internal fun balances(order: ProductionOrder, reports: List<StageReport>): List<List<StepBalance>> {
+    internal fun balances(work: OrderInWork, reports: List<StageReport>): List<List<StepBalance>> {
+        val order = work.order
         val byStep = reports.filterNot { it.reversed }.groupBy { it.pieceIndex to it.stepIndex }
         fun route(index: Int, steps: List<RouteStep>, start: Long, stock: Map<Int, Long> = emptyMap()): List<StepBalance> {
             var received = start
             var arriving: Long? = null
             return steps.indices.map { stepIndex ->
-                val work = byStep[index to stepIndex].orEmpty()
+                val reported = byStep[index to stepIndex].orEmpty()
                 val fromStock = stock[stepIndex] ?: 0
-                val lot = PartnerWork.lot(order, index, stepIndex, received + fromStock, work, fromStock)
-                ExcessRules.balance(lot, work, arriving).also {
+                val lot = PartnerWork.lot(work, index, stepIndex, received + fromStock, reported, fromStock)
+                ExcessRules.balance(lot, reported, arriving).also {
                     received = lot.done
-                    arriving = ExcessRules.following(work)
+                    arriving = ExcessRules.following(reported)
                 }
             }
         }
@@ -67,14 +68,14 @@ object RoutingProgress {
         // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam. T2-09: os
         // mandados ao terceiro na remessa por kit saem dela, os separados e os das peças da OS, como as peças mandadas saem da
         // etapa (R1-07).
-        val kits = kits(order, pieces)
-        val separated = minOf(SeparatedKits.of(order.separations), maxOf(0, order.quantity - kits))
-        val start = kits + separated - AssemblyQueue.sent(order, reports, kits, separated)
-        return pieces + listOf(AssemblyQueue.waiting(order, reports, separated, route(order.pieces.size, order.productSteps, start)))
+        val kits = kits(work, pieces)
+        val separated = minOf(SeparatedKits.of(work.separations), maxOf(0, order.quantity - kits))
+        val start = kits + separated - AssemblyQueue.sent(work, reports, kits, separated)
+        return pieces + listOf(AssemblyQueue.waiting(work, reports, separated, route(order.pieces.size, order.productSteps, start)))
     }
 
     /** Kits que as peças da OS já terminaram ([kits]), pelos apontamentos [reports]. */
-    internal fun kits(order: ProductionOrder, reports: List<StageReport>): Long = kits(order, balances(order, reports))
+    internal fun kits(work: OrderInWork, reports: List<StageReport>): Long = kits(work, balances(work, reports))
 
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
@@ -82,34 +83,35 @@ object RoutingProgress {
      * nenhum: as unidades vêm só das separações (ADR 0028). As prontas que as separações tiraram da OS ([SeparatedKits.held],
      * A2-26 e R2-07) não fecham kits por aqui (A2-31).
      */
-    private fun kits(order: ProductionOrder, balances: List<List<StepBalance>>): Long = if (order.bundle) {
+    private fun kits(work: OrderInWork, balances: List<List<StepBalance>>): Long = if (work.order.bundle) {
         0
     } else {
-        order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
+        work.order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
             .minOfOrNull { (index, it) ->
-                val ready = StockParts.ready(order, index) - SeparatedKits.held(order, order.separations, index)
+                val ready = StockParts.ready(work.order, index) - SeparatedKits.held(work, index)
                 (it.second.last().done + maxOf(0, ready)) / it.first.perKit
             }
-            ?: order.quantity.toLong()
+            ?: work.order.quantity.toLong()
     }
 
     /**
      * Unidades (kits, ou unidades do intermediário) que o roteiro já terminou: com roteiro do produto, o concluído na última
      * etapa dele; sem, os kits que as peças terminaram.
      */
-    fun finished(order: ProductionOrder, reports: List<StageReport>): Long {
-        val balances = balances(order, reports)
-        return balances.getOrNull(order.pieces.size)?.last()?.done ?: kits(order, balances)
+    fun finished(work: OrderInWork, reports: List<StageReport>): Long {
+        val balances = balances(work, reports)
+        return balances.getOrNull(work.order.pieces.size)?.last()?.done ?: kits(work, balances)
     }
 
     /**
      * O excedente pronto do produto intermediário, em unidades: o concluído na última etapa das peças, que entra pela conferência além
      * do lote. Nas outras OS (kit e produto com saída), zero: a peça pronta vai ao estoque de peças e nunca vira kit.
      */
-    fun readyExcess(order: ProductionOrder, reports: List<StageReport>): Long {
+    fun readyExcess(work: OrderInWork, reports: List<StageReport>): Long {
+        val order = work.order
         if (!order.producesIntermediateProduct || order.productSteps.isNotEmpty()) return 0
         // A peça do produto intermediário é uma por unidade (IntermediateProductSheet.production): o excedente dela já está em unidades.
-        return balances(order, reports).take(order.pieces.size).minOfOrNull { it.lastOrNull()?.excessDone ?: 0 } ?: 0
+        return balances(work, reports).take(order.pieces.size).minOfOrNull { it.lastOrNull()?.excessDone ?: 0 } ?: 0
     }
 
     /** O destino do excedente digitado, pela chave; sem chave, nenhum. */
@@ -128,14 +130,15 @@ object RoutingProgress {
      * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material.
      */
     fun of(
-        order: ProductionOrder,
+        work: OrderInWork,
         reports: List<StageReport>,
         left: Map<UUID, Quantity> = emptyMap(),
         covered: Map<UUID, Quantity>? = null,
         initial: Map<UUID, Quantity>? = covered,
     ): Execution {
+        val order = work.order
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
-        val pieces = balances(order, reports).mapIndexed { pieceIndex, steps ->
+        val pieces = balances(work, reports).mapIndexed { pieceIndex, steps ->
             val piece = order.pieces.getOrNull(pieceIndex)
             val route = piece?.steps ?: order.productSteps
             val stock = StockParts.received(order, pieceIndex)
@@ -152,7 +155,7 @@ object RoutingProgress {
                         lost = Quantity.of(step.lost.toBigDecimal()),
                         sectorId = route[stepIndex].sectorId,
                         parameters = route[stepIndex].parameters,
-                        planned = PlannedMaterials.plan(order, reports, pieceIndex, stepIndex, step.available, step.excessAvailable),
+                        planned = PlannedMaterials.plan(work, reports, pieceIndex, stepIndex, step.available, step.excessAvailable),
                         excess = Quantity.of(step.excessAvailable.toBigDecimal()),
                         fromStock = Quantity.of(step.fromStock.toBigDecimal()),
                         coveredByStock = Quantity.of(stock.filterKeys { it > stepIndex }.values.sum().toBigDecimal()),
@@ -165,7 +168,7 @@ object RoutingProgress {
         val live = reports.filterNot { it.reversed }
         val consumed = live.flatMap { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
-        val automatic = MaterialUse.automatic(order, live)
+        val automatic = MaterialUse.automatic(work, live)
         val auto = order.materials.associate { it.materialId to Quantity.of(automatic[it.materialId] ?: BigDecimal.ZERO) }
         val adjusted = auto.mapValues { (id, automated) -> consumed.getOrDefault(id, Quantity.ZERO) - automated }
         val missing = covered?.takeIf { order.waits }?.let { order.remaining(it, adjusted) }.orEmpty().associateBy { it.materialId }
@@ -194,19 +197,20 @@ object RoutingProgress {
      * real, em qualquer ordem da lista, com o previsto refeito sobre os apontamentos anteriores a ela (a versão anterior manda o
      * ajuste). O chamador mantém o bloqueio da OS até gravar o apontamento e o consumo.
      */
-    fun accepts(order: ProductionOrder, before: Execution, request: UUID, command: StageCommand): Boolean {
+    fun accepts(work: OrderInWork, before: Execution, request: UUID, command: StageCommand): Boolean {
+        val order = work.order
         val listed = command.consumption.map { it.materialId } + listOfNotNull(command.adjustment?.materialId)
         ensureNoConflict(listed.size == listed.toSet().size) { "Material repetido no apontamento" }
         if (listed.any { id -> order.materials.none { it.materialId == id } }) conflict("Material ausente na ficha da OS")
         val replayed = before.reports.indexOfFirst { it.requestId == request }
         if (replayed >= 0) {
-            ensureNoConflict(sameReport(order, before.reports.drop(replayed + 1), before.reports[replayed], command)) {
+            ensureNoConflict(sameReport(work, before.reports.drop(replayed + 1), before.reports[replayed], command)) {
                 "Chave de apontamento reutilizada com outros dados"
             }
             return false
         }
         ensureNoConflict(order.closedAt == null) { "OS encerrada" }
-        val step = ensureNotNull(balances(order, before.reports).getOrNull(command.pieceIndex)?.getOrNull(command.stepIndex)) {
+        val step = ensureNotNull(balances(work, before.reports).getOrNull(command.pieceIndex)?.getOrNull(command.stepIndex)) {
             "Etapa ausente no roteiro da peça"
         }
         val counts = listOf(command.quantity, command.lost, command.excess, command.excessLost)
@@ -228,7 +232,7 @@ object RoutingProgress {
      * pelo mais antigo (revisão final da Economia, I1).
      */
     fun acceptsReversal(
-        order: ProductionOrder,
+        work: OrderInWork,
         reports: List<StageReport>,
         reversals: Map<UUID, UUID>,
         request: UUID,
@@ -239,19 +243,20 @@ object RoutingProgress {
             ensureNoConflict(reversed == report) { "Chave de estorno reutilizada com outros dados" }
             return false
         }
+        val order = work.order
         ensureNoConflict(order.closedAt == null) { "OS encerrada" }
         val target = reports.find { it.requestId == report } ?: notFound("Apontamento ausente nesta OS")
         ensureNoConflict(!target.reversed) { "Apontamento já estornado" }
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
-        val covered = balances(order, after).flatten().all { it.available >= 0 && it.excessAvailable >= 0 }
-        ensureNoConflict(covered && unchecked(finished(order, after) + readyExcess(order, after)) >= 0) {
+        val covered = balances(work, after).flatten().all { it.available >= 0 && it.excessAvailable >= 0 }
+        ensureNoConflict(covered && unchecked(finished(work, after) + readyExcess(work, after)) >= 0) {
             (if (target.pieceIndex == order.pieces.size) "As unidades" else "As peças") + " deste apontamento já seguiram no roteiro"
         }
         val newer = reports.takeWhile { it.requestId != report }
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {
             "Estorne antes os apontamentos mais recentes desta etapa"
         }
-        val kits = finished(order, after) to finished(order, reports)
+        val kits = finished(work, after) to finished(work, reports)
         if (kits.first < kits.second) undoesKits(order, target, newer, kits)
         return true
     }
@@ -281,12 +286,12 @@ object RoutingProgress {
      * O apontamento gravado [recorded] tem as mesmas peças, o mesmo excedente e o mesmo consumo real do [command]; [earlier] veio
      * antes dele. O tempo não conta: depois que o apontamento consumiu o início, a repetição chega sem o tempo e devolve o gravado.
      */
-    private fun sameReport(order: ProductionOrder, earlier: List<StageReport>, recorded: StageReport, command: StageCommand): Boolean {
+    private fun sameReport(work: OrderInWork, earlier: List<StageReport>, recorded: StageReport, command: StageCommand): Boolean {
         val same = with(recorded) {
             StageCommand(pieceIndex, stepIndex, quantity, lost = lost, excess = excess, excessLost = excessLost, excessTo = excessTo)
         }
         if (same != command.copy(consumption = emptyList(), adjustment = null, typedMinutes = null)) return false
-        val actual = ReportMaterials.of(order, earlier, command).map { Consumption(it.materialId, it.actual) }
+        val actual = ReportMaterials.of(work, earlier, command).map { Consumption(it.materialId, it.actual) }
         return ReportMaterials.used(actual) == ReportMaterials.used(recorded.consumption)
     }
 

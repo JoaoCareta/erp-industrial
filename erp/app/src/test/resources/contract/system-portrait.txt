@@ -1178,7 +1178,6 @@ class|erp.production.application.OrderConsumption
 class|erp.production.application.OrderCreated
 class|erp.production.application.OrderCreation
 class|erp.production.application.OrderProgress
-class|erp.production.application.OrderProgressKt
 class|erp.production.application.OrderRelease
 class|erp.production.application.OrderReleased
 class|erp.production.application.OrderRepository
@@ -1272,7 +1271,9 @@ class|erp.production.domain.MaterialUse$Pieces
 class|erp.production.domain.OpenOrder
 class|erp.production.domain.OrderFilter
 class|erp.production.domain.OrderFilter$Companion
+class|erp.production.domain.OrderInWork
 class|erp.production.domain.PartNeeds
+class|erp.production.domain.PartnerProgress
 class|erp.production.domain.PartnerWork
 class|erp.production.domain.PlannedMaterials
 class|erp.production.domain.PlantHours

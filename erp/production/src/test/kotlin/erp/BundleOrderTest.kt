@@ -47,17 +47,17 @@ class BundleOrderTest {
 
     @Test fun aBundleOrderTakesUnitsOnlyFromItsSeparations() {
         assertTrue(order.bundle)
-        assertEquals(0L, RoutingProgress.balances(order, emptyList()).single().single().available)
-        assertEquals(30, SeparatedKits.room(order, emptyList(), emptyMap()))
-        val separated = order.withSeparations(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
+        assertEquals(0L, RoutingProgress.balances(order.inWork(), emptyList()).single().single().available)
+        assertEquals(30, SeparatedKits.room(order.inWork(), emptyList(), emptyMap()))
+        val separated = order.inWork(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
         assertEquals(10L, RoutingProgress.balances(separated, emptyList()).single().single().available)
         assertEquals(20, SeparatedKits.room(separated, emptyList(), emptyMap()))
         assertEquals(4L, RoutingProgress.finished(separated, listOf(report(4, 1))))
     }
 
     @Test fun aBundleOrderDebitsItsRawMaterialsAtTheLastStep() {
-        val separated = order.withSeparations(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
-        assertTrue(MaterialUse.isAutomatic(separated, carton))
+        val separated = order.inWork(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
+        assertTrue(MaterialUse.isAutomatic(order, carton))
         assertEquals(
             mapOf(carton.materialId to "8.000000".toBigDecimal()),
             MaterialUse.planned(separated, emptyList(), StageCommand(0, 0, 8, lost = 2)),
