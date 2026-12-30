@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Saída de um cliente (auditoria P6.6). Roda no servidor, como o dono dos serviços.
+"""Saída de um cliente. Roda no servidor, como o dono dos serviços.
 
     python3 offboard_tenant.py GRUPO              # suspende e exporta
     python3 offboard_tenant.py GRUPO --reactivate # devolve o acesso

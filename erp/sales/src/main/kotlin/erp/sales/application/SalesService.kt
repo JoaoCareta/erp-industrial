@@ -147,7 +147,7 @@ class SalesService(
     fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale =
         projected(plant, scope, listOf(sales.find(plant, id) ?: notFound("Venda não encontrada"))).single()
 
-    /** Pelo [scope], as vendas com ou sem os preços e com ou sem o nome de quem registrou cada uma (achado 18 do manual). */
+    /** Pelo [scope], as vendas com ou sem os preços e com ou sem o nome de quem registrou cada uma. */
     private fun projected(plant: PlantId, scope: RecordScope, page: List<Sale>): List<Sale> {
         val prices = scope.shows(Permission.SALES_PRICES)
         val authors = if (scope.shows(Permission.SALES_PEOPLE)) sales.authors(plant, page.map { it.id }) else emptyMap()
@@ -226,7 +226,7 @@ class SalesService(
         if (!sale.cancels(on, sales.cancelledOn(plant, id))) return sale
         stock.cancelSale(plant, sale.productId, sale.quantity)
         sales.cancel(plant, id, on, actor)
-        // O histórico de acessos não lê o catálogo: o alvo leva o produto e o canal (dia na fábrica, R1-10).
+        // O histórico de acessos não lê o catálogo: o alvo leva o produto e o canal.
         val target = "$plant/$id/${auditSegment(catalog.product(group, sale.productId).name)}/${auditSegment(sale.channel)}"
         operations.record(actor, SalesOperation.SALE_CANCEL, target, "${sale.quantity} unidades em $on")
         events.publishEvent(SaleCancelled(plant, id))
@@ -250,7 +250,7 @@ class SalesService(
     }
 
     /**
-     * Estorna a inspeção lançada errada (Dia na fábrica, A1-36): os kits aproveitáveis dela saem do estoque de acabados e a
+     * Estorna a inspeção lançada errada: os kits aproveitáveis dela saem do estoque de acabados e a
      * remessa volta a aceitar inspeção. A trava da venda serializa os estornos; a da conta de acabados, o disponível lido.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)

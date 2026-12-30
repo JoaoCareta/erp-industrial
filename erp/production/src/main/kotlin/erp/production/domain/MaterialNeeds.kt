@@ -10,7 +10,7 @@ import java.math.RoundingMode
 import java.util.UUID
 
 /**
- * Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). Na prévia da
+ * Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta. Na prévia da
  * liberação, [spared] é o que as peças livres do estoque que a OS receberia poupam: a falta é o necessário menos o poupado e
  * o disponível. O produto do kit de produtos (ADR 0028) entra na mesma conta, com o [unitCode] vazio: conta-se em unidades.
  */
@@ -25,8 +25,8 @@ data class MaterialAvailability(
 )
 
 /**
- * Linha de material da ficha publicada, antes de multiplicar pelo lote. No insumo com rendimento das peças (composição,
- * decisão 2), [cuts] traz o ciclo de cada peça e [loosePerKit] só a parte sem rendimento; nos demais, [loosePerKit] é [perKit].
+ * Linha de material da ficha publicada, antes de multiplicar pelo lote. No insumo com rendimento das peças, [cuts] traz o ciclo
+ * de cada peça e [loosePerKit] só a parte sem rendimento; nos demais, [loosePerKit] é [perKit].
  */
 data class MaterialNeed(
     val materialId: UUID,
@@ -39,7 +39,7 @@ data class MaterialNeed(
 ) {
     companion object {
         /**
-         * O necessário, o disponível ([available]; sem valor, zero) e a falta de cada material da OS (composição, 5.3). O livre
+         * O necessário, o disponível ([available]; sem valor, zero) e a falta de cada material da OS. O livre
          * negativo (Economia) não cobre nada e não aumenta a falta: ela nunca passa do necessário.
          */
         fun availability(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialAvailability> =

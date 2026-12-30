@@ -21,7 +21,7 @@ import java.util.UUID
 
 /**
  * Unidade em que o serviço foi contratado. Kits voltam como kits prontos; peças voltam à etapa da OS que o terceiro fez, como
- * concluídas nela (dia na fábrica, R1-07; o lote antigo que fixou um material volta a ele).
+ * concluídas nela (o lote antigo que fixou um material volta a ele).
  */
 enum class ContractUnit(override val key: String, private val one: String, private val many: String) : Keyed {
     PIECE("piece", "peça", "peças"),
@@ -67,8 +67,8 @@ data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val 
 }
 
 /**
- * A peça da OS e a etapa dela que o terceiro faz, como chegam na remessa por peça (dia na fábrica, R1-07). No kit, só a etapa do
- * roteiro do produto, ou nenhuma quando o terceiro faz todas (achado 9 do manual, decisão de 22/12/2026).
+ * A peça da OS e a etapa dela que o terceiro faz, como chegam na remessa por peça. No kit, só a etapa do
+ * roteiro do produto, ou nenhuma quando o terceiro faz todas.
  */
 data class PieceService(val pieceIndex: Int?, val stepIndex: Int?)
 
@@ -89,7 +89,7 @@ fun kitsRoom(toReceive: Long, withPartners: Long): Long = toReceive - withPartne
 
 /**
  * O limite da etapa [step] da OS na recusa que começa por [over] ("Quantidade acima", "O complemento passa"): sem nenhuma peça
- * (ou produto, pela [unit]) esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças" (Terceiro dia, T1-12).
+ * (ou produto, pela [unit]) esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças".
  */
 private fun stepLimit(over: String, unit: ContractUnit, step: String, waiting: Long) = when {
     waiting > 0 -> "$over do que espera na etapa $step desta OS: até ${unit.count(waiting)}"
@@ -164,7 +164,7 @@ data class Dispatch(
     /**
      * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity]: em
      * kits, os a receber menos os que estão com terceiros; por etapa, as peças ou os kits que esperam na etapa feita pelo
-     * terceiro, já sem os que estão com eles nela (R1-07). Cada recusa diz o motivo e o limite; a capacidade só é lida depois das outras recusas.
+     * terceiro, já sem os que estão com eles nela. Cada recusa diz o motivo e o limite; a capacidade só é lida depois das outras recusas.
      */
     fun requireFits(order: OrderView, capacity: () -> Long) {
         ensureNoConflict(order.status == OrderStatus.RELEASED) { "A OS não está liberada: só OS liberada envia a terceiros" }
@@ -178,12 +178,12 @@ data class Dispatch(
     }
 }
 
-/** Material e unidade que recebiam as peças devolvidas, fixados no envio dos lotes antigos (antes do Dia na fábrica, A1-41). */
+/** Material e unidade que recebiam as peças devolvidas, fixados no envio dos lotes antigos. */
 data class ReturnTarget(val material: UUID, val unit: UUID) {
     companion object {
         /**
-         * Só vai a terceiros a peça da OS ligada a uma peça cadastrada ([part]); não precisa de material com o nome dela (Dia na
-         * fábrica, A1-41). As devolvidas voltam à etapa da OS (R1-07).
+         * Só vai a terceiros a peça da OS ligada a uma peça cadastrada ([part]); não precisa de material com o nome dela. As
+         * devolvidas voltam à etapa da OS.
          */
         fun requireRegistered(piece: String, part: UUID?) {
             if (part == null) conflict("A peça $piece desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros")
@@ -218,11 +218,11 @@ data class ExternalLot(
     val releaseOnCompletion: Boolean,
     /** Material do catálogo que recebe as peças devolvidas, fixado no envio. */
     val target: ReturnTarget? = null,
-    /** A etapa feita pelo terceiro (R1-07); nula em kits de que ele faz todas e nos lotes antigos por peça, fora do roteiro. */
+    /** A etapa feita pelo terceiro; nula em kits de que ele faz todas e nos lotes antigos por peça, fora do roteiro. */
     val stepIndex: Int? = null,
-    /** A última devolução, que liberou o lote (ADR 0011, M5); no encerramento com a perda, a última que trouxe peças. */
+    /** A última devolução, que liberou o lote (ADR 0011); no encerramento com a perda, a última que trouxe peças. */
     val releaseEvent: UUID? = null,
-    /** O comando que encerrou o lote com a perda (Terceiro dia, Q1-11), gravado em `external_closure` com o autor. */
+    /** O comando que encerrou o lote com a perda, gravado em `external_closure` com o autor. */
     val closure: UUID? = null,
 ) {
     val delivered get() = deliveries.sumOf { it.returned }
@@ -242,7 +242,7 @@ data class ExternalLot(
     /**
      * Material que recebe as peças desta devolução: só no lote antigo de peças, com peças devolvidas e o destino fixado no envio.
      * No lote por etapa, as devolvidas contam como concluídas na etapa da OS (a Produção as lê) e não entram em estoque nenhum;
-     * o lote antigo sem material só fecha o saldo dele (R1-07).
+     * o lote antigo sem material só fecha o saldo dele.
      */
     fun stocking(delivery: Delivery): ReturnTarget? = target.takeIf { unit == ContractUnit.PIECE && delivery.returned > 0 }
 
@@ -285,7 +285,7 @@ data class ExternalLot(
     }
 
     /**
-     * Encerra com a perda (Terceiro dia, Q1-11): o terceiro devolveu o que pôde, nada está com ele e a reposição não vem, então o
+     * Encerra com a perda: o terceiro devolveu o que pôde, nada está com ele e a reposição não vem, então o
      * lote é liberado em [on] pelas peças devolvidas e o pendente zera. A recusa diz o que falta.
      */
     fun closeWithLoss(on: LocalDate, event: UUID): Closure {
@@ -307,7 +307,7 @@ data class ExternalLot(
 
     /**
      * Complementos repõem perdas, e só existem nos contratos que se encerram pela conclusão. No lote por etapa, o complemento
-     * sai da fila da etapa da OS [order] (R1-07): no máximo as peças que esperam nela ([waiting], lido por último).
+     * sai da fila da etapa da OS [order]: no máximo as peças que esperam nela ([waiting], lido por último).
      */
     fun requireAccepts(supplement: Supplement, order: OrderView, waiting: (Int) -> Long) {
         ensureNoConflict(releaseOnCompletion) { "Este lote não repõe perdas: o contrato paga só as peças devolvidas" }

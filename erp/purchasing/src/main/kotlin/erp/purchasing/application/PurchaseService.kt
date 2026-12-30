@@ -70,7 +70,7 @@ interface PurchaseRepository {
     fun byMovements(plant: PlantId, movements: Collection<UUID>): List<Purchase>
 }
 
-/** A compra de cada entrada que o extrato do Estoque mostra (Dia na fábrica, A1-23). */
+/** A compra de cada entrada que o extrato do Estoque mostra. */
 @Service
 class StockPurchaseOrigins(private val purchases: PurchaseRepository) : PurchaseOrigins {
     @Transactional(readOnly = true)
@@ -152,7 +152,7 @@ class PurchaseService(
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
-    /** Com [people], cada compra diz quem a registrou (achado 18 do manual). */
+    /** Com [people], cada compra diz quem a registrou. */
     fun history(plant: PlantId, query: PurchaseQuery, cursor: String?, people: Boolean): Page<Purchase> {
         BusinessDate.ordered(query.from, query.until)
         return purchases.page(plant, query, cursor).map { page ->
@@ -210,7 +210,7 @@ class PurchaseService(
         val purchase = stored(plant, id)
         if (!purchase.reversed) {
             val balance = stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
-            // O histórico de acessos não lê o catálogo: o alvo leva o nome do material (dia na fábrica, R1-10).
+            // O histórico de acessos não lê o catálogo: o alvo leva o nome do material.
             val material = catalog.find(group, purchase.materialId)?.name.orEmpty()
             audit.record(
                 actor,

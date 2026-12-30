@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * Composição, 5.7: a cada entrada de saldo livre de um material (abertura, entrada, estorno, entrada interna ou reserva
+ * A cada entrada de saldo livre de um material (abertura, entrada, estorno, entrada interna ou reserva
  * devolvida), as OS liberadas com falta dele na fábrica reservam o que chegou, na mesma transação da entrada. As contas já
  * estão travadas por quem lança, e a trava serializa a cobertura com a liberação, a baixa e as outras entradas.
  */

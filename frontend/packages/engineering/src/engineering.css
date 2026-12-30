@@ -277,7 +277,7 @@
 .info-tip:focus-within [role="tooltip"] {
   visibility: visible;
 }
-/* Os roteiros da mesma peça lado a lado na conversão para as fichas das peças (composição, 4.7). */
+/* Os roteiros da mesma peça lado a lado na conversão para as fichas das peças. */
 fieldset.route-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));

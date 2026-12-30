@@ -18,7 +18,7 @@ import java.util.UUID
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
  * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
  * estornado não conta nos saldos nem no consumo. As peças do estoque ([StockParts]) saem do lote da primeira etapa e entram na
- * etapa delas; as prontas contam direto nos kits. As etapas feitas por terceiros seguem o [PartnerWork] (R1-07).
+ * etapa delas; as prontas contam direto nos kits. As etapas feitas por terceiros seguem o [PartnerWork].
  */
 object RoutingProgress {
     /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
@@ -43,9 +43,9 @@ object RoutingProgress {
             route(index, piece.steps, order.quantity.toLong() * piece.perKit - stock.values.sum(), stock)
         }
         if (order.productSteps.isEmpty()) return pieces
-        // A2-31: os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam. T2-09: os
+        // Os kits separados entram na 1ª etapa do produto, até completar o lote com os que as peças fecharam. Os
         // mandados ao terceiro na remessa por kit saem dela, os separados e os das peças da OS, como as peças mandadas saem da
-        // etapa (R1-07).
+        // etapa.
         val kits = kits(work, pieces)
         val separated = minOf(SeparatedKits.of(work.separations), maxOf(0, order.quantity - kits))
         val start = kits + separated - AssemblyQueue.sent(work, reports, kits, separated)
@@ -58,10 +58,10 @@ object RoutingProgress {
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
      * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro; na OS de kit de produtos,
-     * nenhum: as unidades vêm só das separações (ADR 0028). As peças que as separações tiraram da OS ([SeparatedKits.held],
-     * A2-26 e R2-07), prontas do estoque ou concluídas nela, não fecham kits por aqui (A2-31); só a caixa ([boxed]) conta as
-     * concluídas, porque sai uma vez, com o apontamento que as completou. As que quebraram no estoque enquanto a OS as guardava
-     * ([ProductionOrder.lost]) não fecham kit, e a caixa delas não volta.
+     * nenhum: as unidades vêm só das separações (ADR 0028). As peças que as separações tiraram da OS ([SeparatedKits.held]),
+     * prontas do estoque ou concluídas nela, não fecham kits por aqui; só a caixa ([boxed]) conta as concluídas, porque sai uma
+     * vez, com o apontamento que as completou. As que quebraram no estoque enquanto a OS as guardava ([ProductionOrder.lost])
+     * não fecham kit, e a caixa delas não volta.
      */
     private fun kits(work: OrderInWork, balances: List<List<StepBalance>>, boxes: Boolean = false): Long = if (work.order.bundle) {
         0
@@ -118,7 +118,7 @@ object RoutingProgress {
      * o Estoque ainda guarda para a OS ([left]): o reservado menos o baixado e o que voltou ao livre (as peças do estoque, a perda
      * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. A reserva inicial é a que o
      * Estoque reservou ([initial]), no máximo o necessário: o que as peças do estoque pouparam nunca foi reservado, e o
-     * material sem linha de reserva não teve nenhuma (achado 12 do manual). Na OS liberada com falta, enquanto ela espera, a
+     * material sem linha de reserva não teve nenhuma. Na OS liberada com falta, enquanto ela espera, a
      * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material. A baixa
      * automática é a soma do previsto de cada apontamento: a caixa que sai na chegada das peças ([StockParts.directDebit]) não
      * é de nenhum deles, e por isso não vira sobra nem esconde perda.
@@ -221,7 +221,7 @@ object RoutingProgress {
      * do que ele termina: [unchecked] dá, para o total terminado, o que sobra dele depois da conferência ([ReceiptPolicy.unchecked]
      * nos kits). Na mesma etapa, estorna-se do mais novo para o mais antigo ([reports] vem do mais novo), com ou sem excedente:
      * o previsto de cada apontamento conta os anteriores, e o insumo com rendimento, que sai por ciclo inteiro, pode ter sido pago só
-     * pelo mais antigo (revisão final da Economia, I1).
+     * pelo mais antigo.
      */
     fun acceptsReversal(
         work: OrderInWork,

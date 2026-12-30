@@ -5,10 +5,9 @@ import erp.shared.kernel.ensureNotNull
 import java.util.UUID
 
 /**
- * O terceiro faz uma etapa da peça (dia na fábrica, R1-07, decisão de 11/12/2026) ou do produto (achado 9 do manual, 22/12/2026):
- * as mandadas ([PartnerProgress.steps]) saem do disponível da etapa; as devolvidas contam como concluídas nela, sem
- * operador, sem minutos e sem baixa de material, e seguem para a próxima etapa ou, na última, para os kits da própria OS; as
- * perdidas lá são perda da etapa. A OS nunca passa do lote.
+ * O terceiro faz uma etapa da peça ou do produto: as mandadas ([PartnerProgress.steps]) saem do disponível da etapa; as
+ * devolvidas contam como concluídas nela, sem operador, sem minutos e sem baixa de material, e seguem para a próxima etapa ou, na
+ * última, para os kits da própria OS; as perdidas lá são perda da etapa. A OS nunca passa do lote.
  */
 object PartnerWork {
     /**

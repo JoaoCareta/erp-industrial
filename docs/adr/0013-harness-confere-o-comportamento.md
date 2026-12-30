@@ -41,7 +41,8 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 1 | O `-api` com mais de 200 linhas de código não serve a mais de um contexto: divide-se por consumidor, e a falha diz os tipos que só um usa (ADR 0047) | `ModuleGraphTest.wideContractsSplitByConsumer` |
 | 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
 | 8 | Fora do kernel, nada de `throw DomainError.NotFound`, `Conflict` ou `Forbidden` (os atalhos `notFound`, `conflict` e `forbidden` já lançam) nem de `stripTrailingZeros().toPlainString()` (é o `plain()`) | `BoundariesTest.kernelHelpersAreReused` |
-| 10 | O comentário de documentação fica colado na declaração que descreve, no código e nos testes: seguido de linha em branco ou de outro comentário de documentação, reprova | `BoundariesTest.docsSitOnTheirDeclaration` |
+| 10 | O comentário de documentação fica colado na declaração que descreve, no código e nos testes: seguido de linha em branco ou de outro comentário de documentação, reprova. Também reprova o que ficou na declaração errada, quando o texto prova que é da seguinte, sem comentário: a constante que ele cita, a palavra dele nos comentários de dentro dela, ou o controller depois do corpo do pedido | `BoundariesTest.docsSitOnTheirDeclaration` (`StrayDocs`) |
+| 10 | O comentário do código de produção explica a regra e não cita o código do achado, a decisão numerada de um plano nem a seção de uma auditoria: quem lê não tem a lista. ADR, documento e teste podem citar; a migração fica fora, porque a publicada não muda | `scripts/test_code_rules.py` (`commentsExplainTheRule`) |
 
 O que nenhuma regra alcança (nome ruim, regra óbvia sem teste unitário) fica com a revisão por IA no CI, que comenta o PR e não reprova, e com a revisão humana da diferença nos retratos.
 

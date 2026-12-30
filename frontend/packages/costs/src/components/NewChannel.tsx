@@ -18,7 +18,7 @@ const NAME_LONG = "Informe um nome de até " + CHANNEL_NAME_MAX + " caracteres."
 
 /**
  * O identificador nasce com o formulário: um reenvio após resposta perdida grava o mesmo canal. O campo não tem `required` nem
- * `maxlength`: o navegador só dá a bolha e corta o colado em silêncio; a tela diz o motivo e marca o campo (Terceiro dia, Q1-04).
+ * `maxlength`: o navegador só dá a bolha e corta o colado em silêncio; a tela diz o motivo e marca o campo.
  */
 export function NewChannel({ id, channels, busy, add, cancel }: Readonly<Props>) {
   const [name, setName] = useState("");

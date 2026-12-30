@@ -118,8 +118,7 @@ open class JdbcItemSheetRepository<S : Any, P : Any>(
 
 /**
  * Ficha do produto intermediário: `body.kind = "intermediateProduct"`, no material classificado como produto intermediário agora. O que voltou a matéria-prima
- * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a produto intermediário (lacuna
- * inversa, Fase 4).
+ * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a produto intermediário.
  */
 @Repository
 class JdbcIntermediateProductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :

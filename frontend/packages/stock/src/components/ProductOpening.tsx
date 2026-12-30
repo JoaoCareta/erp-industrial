@@ -6,7 +6,7 @@ import { EntryForm } from "@erp/shared/ui/EntryForm";
 import type { Raw } from "@erp/shared/ui/entryValues";
 import { correctOpening, registerOpening, type StockProduct } from "../api";
 
-/** O mínimo que as vendas já comprometem: a correção não fica abaixo dele (Dia na fábrica, R1-08). O servidor recusa o mesmo. */
+/** O mínimo que as vendas já comprometem: a correção não fica abaixo dele. O servidor recusa o mesmo. */
 const committed = (p: StockProduct) => p.opening - (p.physical - p.reserved - p.disputed);
 
 const coversSales = (least: number) => (values: Raw) =>

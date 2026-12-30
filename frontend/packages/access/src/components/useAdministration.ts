@@ -37,7 +37,7 @@ const citedFields: [RegExp, string][] = [
 
 /**
  * Campos que o servidor recusou (duplicado, em uso ou inválido), e não a ficha desatualizada: "Login ou e-mail em uso"
- * marca os dois; a recusa da senha cita o login só para dizer que a senha não pode ser igual a ele (dia na fábrica, A1-13).
+ * marca os dois; a recusa da senha cita o login só para dizer que a senha não pode ser igual a ele.
  */
 function refusedFields(error: unknown) {
   const message = error instanceof ApiError && error.refused ? (error.serverMessage ?? "") : "";
@@ -70,7 +70,7 @@ export function useAdministration(api: ApiClient, refresh: () => void, start: Sc
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fault, setFault] = useState(false);
-  // Campos que o servidor recusou num cadastro: ficam marcados até um deles mudar (revalidação R3AN02, dia na fábrica A1-13).
+  // Campos que o servidor recusou num cadastro: ficam marcados até um deles mudar.
   const [refused, setRefused] = useState<{ kind: DirectoryKind; fields: string[] } | null>(null);
   // A falha que recarregar os cadastros pode resolver (revisão, cadastro sumido, servidor fora); a de validação, não.
   const [reloadable, setReloadable] = useState(false);

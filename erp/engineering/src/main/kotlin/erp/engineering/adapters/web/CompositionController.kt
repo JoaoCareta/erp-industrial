@@ -28,8 +28,8 @@ import java.util.UUID
 data class ConversionRequest(val version: Int, val parts: Map<UUID, PartSheet>, val direct: Set<UUID>)
 
 /**
- * A composição pelas fichas das peças: os produtos desatualizados e a nova versão de cada um (composição, 4.5) e a conversão
- * assistida do formato antigo (4.7).
+ * A composição pelas fichas das peças: os produtos desatualizados e a nova versão de cada um e a conversão
+ * assistida do formato antigo.
  */
 @RestController
 @RequestMapping("/api/units/{plant}")

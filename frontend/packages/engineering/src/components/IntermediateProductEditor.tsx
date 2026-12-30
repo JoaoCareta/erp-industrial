@@ -35,8 +35,8 @@ type LineProps = Pick<Props, "all" | "words" | "onCatalog"> & {
 };
 
 /**
- * Um insumo do produto intermediário: matéria-prima ou outro produto intermediário (ADR 0027). Com o roteiro, ele diz a etapa que o consome (dia na
- * fábrica, A2-25).
+ * Um insumo do produto intermediário: matéria-prima ou outro produto intermediário (ADR 0027). Com o roteiro, ele diz a etapa que o
+ * consome.
  */
 function MaterialFields({ line, items, steps, legend, all, words, replace, remove, onCatalog }: Readonly<LineProps>) {
   return (

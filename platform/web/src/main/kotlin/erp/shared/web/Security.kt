@@ -32,7 +32,7 @@ fun interface TrustedIssuers {
 }
 
 /**
- * Cada cliente entra pelo próprio realm (plano de login por cliente, fase 1). O emissor do token escolhe o validador,
+ * Cada cliente entra pelo próprio realm. O emissor do token escolhe o validador,
  * consultado a cada requisição: um cliente suspenso perde o acesso na hora. O validador exige o emissor exato,
  * a audiência `erp-api` e a assinatura das chaves daquele realm.
  */
@@ -63,7 +63,7 @@ class TenantAuthentication(private val issuers: TrustedIssuers) : Authentication
 
 /**
  * API sem sessão, autenticada por JWT do provedor OIDC; só as [PUBLIC_ROUTES] são abertas.
- * O 401 responde só `Bearer`: o padrão do Spring anexa o endereço de metadados montado com o host interno da API (plano da auditoria, P2.5).
+ * O 401 responde só `Bearer`: o padrão do Spring anexa o endereço de metadados montado com o host interno da API.
  * O próprio endereço de metadados, que o Spring Security 7 publica antes da autorização e sem opção para desligar, responde
  * o mesmo 401.
  */

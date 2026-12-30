@@ -11,7 +11,7 @@ const UNIT_MAX = 32;
 
 export type CreateIntent = { id: string; data: CreateOrder; productName: string; unit?: string };
 export type ReportIntent = { orderId: string; requestId: string; data: ReportData };
-/** A conferência de unidades; [lost] são as perdidas depois do roteiro do produto (A1), só quando há. */
+/** A conferência de unidades; [lost] são as perdidas depois do roteiro do produto, só quando há. */
 export type ReceiptIntent = { id: string; quantity: number; lost?: number };
 
 export function parseCreate(raw: unknown): CreateIntent | null {
@@ -32,7 +32,7 @@ function parseUse(raw: unknown): Consumption | undefined {
 
 /**
  * A lista do consumo real (Economia), sem material repetido. O objeto único e o nulo vêm da intenção guardada antes da lista e
- * voltam como estavam: o objeto é o ajuste com sinal (composição, 7.3), que o servidor ainda entende.
+ * voltam como estavam: o objeto é o ajuste com sinal, que o servidor ainda entende.
  */
 function parseConsumption(raw: unknown): ReportData["consumption"] | undefined {
   if (raw === null) return null;

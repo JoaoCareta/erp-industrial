@@ -16,7 +16,7 @@ type Props = {
   output: OutputMaterial;
   canReceive: boolean;
   refresh: () => void;
-  /** Muda quando a estimativa de custo é registrada: o saldo relê se ela ainda falta (T2-08). */
+  /** Muda quando a estimativa de custo é registrada: o saldo relê se ela ainda falta. */
   revision?: number;
 };
 
@@ -42,7 +42,7 @@ function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: st
   );
 }
 
-/** Sem a estimativa, quem confere sabe antes quem a registra, veja ou não o custeio (dia na fábrica, A2-20). */
+/** Sem a estimativa, quem confere sabe antes quem a registra, veja ou não o custeio. */
 function EstimateMissing({ balance, shown }: Readonly<{ balance: InternalBalance; shown: boolean }>) {
   if (!shown || !balance.estimateMissing || balance.remaining <= 0) return null;
   return <p className="order-material-note">{ESTIMATE_MISSING}</p>;

@@ -1,4 +1,4 @@
-"""E9 da modularização: o installDist tem o mesmo conteúdo do jar único da base, só repartido.
+"""O installDist tem o mesmo conteúdo do jar único da base, só repartido.
 
 Compara `erp/app/build/install/erp-industrial` com `docs/qa/modularizacao/base`. Reprova se a união das entradas de `erp-industrial.jar` e `erp-*.jar` (sem `META-INF/MANIFEST.MF`) diferir das
 entradas da base, se um arquivo estiver em dois jars, ou se a lista de jars de terceiros mudar. Cada jar Kotlin

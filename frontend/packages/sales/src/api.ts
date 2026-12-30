@@ -80,7 +80,7 @@ export const inspect = (api: ApiClient, ref: DispatchRef, id: string, body: Entr
 
 export type InspectionRef = DispatchRef & { inspectionId: string };
 
-/** Estorna a inspeção lançada errada (Dia na fábrica, A1-36). */
+/** Estorna a inspeção lançada errada. */
 export const reverseInspection = (api: ApiClient, ref: InspectionRef, id: string, body: EntryValues) =>
   api(
     dispatch(ref.saleId, ref.dispatchId) + "/" + urlPath("inspections", ref.inspectionId, "reversals", id),

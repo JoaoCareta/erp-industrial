@@ -78,8 +78,8 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
 }
 
 /**
- * O custo calculado do encerramento, o custo médio de cada material da OS (dia na fábrica, A2-24) e o serviço reconhecido dos
- * terceiros, que já está no total (R1-07).
+ * O custo calculado do encerramento, o custo médio de cada material da OS e o serviço reconhecido dos
+ * terceiros, que já está no total.
  */
 type ClosureCost = { total: string; unitCosts: Record<string, string>; service: string };
 
@@ -92,8 +92,8 @@ function withLosses(estimate: ClosureCost, losses: Consumption[] | string): stri
 
 /**
  * O custo total apurado do intermediário, já com o que o ERP calcula (material baixado ao custo médio, perda do encerramento,
- * minutos × R$/hora das etapas e serviço dos terceiros, R1-07), que acompanha a perda digitada até a pessoa alterá-lo (dia na
- * fábrica, A2-24). A parcela do serviço aparece depois que o calculado chega.
+ * minutos × R$/hora das etapas e serviço dos terceiros), que acompanha a perda digitada até a pessoa alterá-lo. A parcela do
+ * serviço aparece depois que o calculado chega.
  */
 function ClosureCostField({
   orderId,

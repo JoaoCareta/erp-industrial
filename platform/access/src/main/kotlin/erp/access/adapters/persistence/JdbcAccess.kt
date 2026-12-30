@@ -66,7 +66,7 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
             correlation,
             target,
         )
-        // P4.6: o log `erp.audit`, que o envio do P6 leva para fora do servidor, aponta a linha pela correlação. Nenhum texto
+        // O log `erp.audit`, que o envio de logs leva para fora do servidor, aponta a linha pela correlação. Nenhum texto
         // vindo do pedido entra no log (injeção de linhas); o conteúdo fica na tabela, que só aceita inclusão.
         copy.info("audit correlation={} action={} result={}", correlation, action, result)
     }

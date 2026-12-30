@@ -208,12 +208,12 @@ class ChannelController(private val channels: SalesChannelService, private val a
         clearableLong(key, "Valor inválido para $key")?.let { Replacement(it.getOrNull()) }
 }
 
+data class EstimateCorrection(val unitCost: String, val source: String, val reason: String)
+
 /**
  * Custo das OS de intermediário. Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS
  * na fábrica inteira e ver o campo de custos das OS.
  */
-data class EstimateCorrection(val unitCost: String, val source: String, val reason: String)
-
 @RestController
 @RequestMapping("/api/units/{plant}/costs/internal-orders/{id}")
 @UnitRoutes(UnitModule.COSTS)
@@ -234,7 +234,7 @@ class InternalCostController(private val costs: InternalCostService, private val
         return costs.estimate(PlantId(plant), id, input, access.actor)
     }
 
-    /** Só administrador corrige a estimativa (auditoria N6); o motivo vai para a auditoria. */
+    /** Só administrador corrige a estimativa; o motivo vai para a auditoria. */
     @PutMapping("/estimate/correction")
     @RequiresAction(Permission.ORDERS_CLOSE, Permission.ADMIN_OPEN)
     fun correctEstimate(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: EstimateCorrection): InternalValuation =

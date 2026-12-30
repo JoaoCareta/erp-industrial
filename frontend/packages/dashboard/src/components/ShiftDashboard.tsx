@@ -34,7 +34,7 @@ type ManagementProps = {
   waiting: boolean;
 };
 
-/** Os indicadores de Gestão do período ([query]); com o período recusado, a Gestão diz que espera um (Terceiro dia, T1-14). */
+/** Os indicadores de Gestão do período ([query]); com o período recusado, a Gestão diz que espera um. */
 function Management({ metrics, query, refresh, waiting }: Readonly<ManagementProps>) {
   return (
     <>
@@ -69,7 +69,7 @@ export function ShiftDashboard() {
   const query = new URLSearchParams(period).toString();
   const result = useRead<ShiftEvent[]>(api, problem || periodNotice ? null : "dashboard?" + query, refresh, true);
   // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé. As datas
-  // ficam marcadas e a Gestão diz que espera um período válido, em vez de sumir (Terceiro dia, T1-14).
+  // ficam marcadas e a Gestão diz que espera um período válido, em vez de sumir.
   const notice = problem ?? result.refusal;
   return (
     <div className="shift-dashboard">

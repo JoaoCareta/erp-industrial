@@ -6,6 +6,6 @@ import erp.access.api.AuditedOperation
 enum class StockOperation(override val key: String) : AuditedOperation {
     STOCK_REVERSAL("stock.reverse"),
 
-    /** Só nas linhas antigas da auditoria: o custo do inventário inicial virou o preço de Compras (Composição, 1.4). */
+    /** Só nas linhas antigas da auditoria: o custo do inventário inicial virou o preço de Compras. */
     STOCK_OPENING_COST_CHANGE("stock.opening-cost.change"),
 }

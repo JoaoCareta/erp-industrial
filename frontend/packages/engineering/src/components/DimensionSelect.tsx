@@ -5,7 +5,7 @@ import { dimensions, knownDimension } from "../domain/catalog";
 const labelOf = (dimension: string) => dimension.charAt(0).toUpperCase() + dimension.slice(1);
 
 /**
- * A grandeza da unidade, com a mesma lista no cadastro e no cadastro rápido (achado 5 do manual). A que foi gravada como texto livre,
+ * A grandeza da unidade, com a mesma lista no cadastro e no cadastro rápido. A que foi gravada como texto livre,
  * fora da lista, continua como opção da própria unidade.
  */
 export function DimensionSelect({ value, set }: Readonly<{ value: string; set: (dimension: string) => void }>) {

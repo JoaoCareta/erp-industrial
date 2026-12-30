@@ -20,9 +20,8 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * O único lugar que monta a [OrderInWork]: a OS com as separações dela (A2-31), o que terceiros fazem nela (dia na fábrica,
- * R1-07) e a perda depois do roteiro do produto (A1). Também dá o andamento dela: os apontamentos com a reserva que o Estoque
- * ainda guarda.
+ * O único lugar que monta a [OrderInWork]: a OS com as separações dela, o que terceiros fazem nela e a perda depois do
+ * roteiro do produto. Também dá o andamento dela: os apontamentos com a reserva que o Estoque ainda guarda.
  */
 @Component
 class OrderProgress(
@@ -119,7 +118,7 @@ class OrderProgress(
         return short.associateWith { found[it].orEmpty() }
     }
 
-    /** A reserva inicial de cada material das OS de [orders], sem o que as peças do estoque pouparam; vazia na OS sem reserva (achado 12). */
+    /** A reserva inicial de cada material das OS de [orders], sem o que as peças do estoque pouparam; vazia na OS sem reserva. */
     private fun initialReserve(plant: PlantId, orders: List<ProductionOrder>): Map<UUID, Map<UUID, Quantity>> {
         val found = reservations.reserved(plant, orders.map { it.id }, initial = true)
         return orders.associate { it.id to found[it.id].orEmpty() }

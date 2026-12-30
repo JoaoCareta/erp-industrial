@@ -19,7 +19,7 @@ internal const val PLANT_MEMBERSHIP = """select plant_id,account_id from effecti
 @Repository
 class JdbcPolicyRepository(private val db: JdbcTemplate, private val sectors: SectorNames) : PolicyRepository {
     override fun account(actor: Actor): UUID? = db.queryForList(
-        // A conta só vale com o emissor do seu grupo e com o cliente ativo (login por cliente, fase 1; suspensão, P6.6).
+        // A conta só vale com o emissor do seu grupo e com o cliente ativo (login por cliente e suspensão).
         """select a.id from account a join tenant t on t.group_id=a.group_id and t.issuer=a.issuer and t.active
         where a.issuer=? and a.subject=? and a.active""",
         UUID::class.java,

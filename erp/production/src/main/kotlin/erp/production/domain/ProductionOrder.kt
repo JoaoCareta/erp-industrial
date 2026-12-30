@@ -30,8 +30,8 @@ import java.util.UUID
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long, val lost: Long = 0)
 
 /**
- * Uma OS aberta de um produto intermediário, para a faixa de falta avisar dela antes de oferecer outra (dia na fábrica, A2-14), com o que
- * ela ainda entrega ([remaining]): a em rascunho, o lote; a liberada, o que resta a conferir (R2-05).
+ * Uma OS aberta de um produto intermediário, para a faixa de falta avisar dela antes de oferecer outra, com o que
+ * ela ainda entrega ([remaining]): a em rascunho, o lote; a liberada, o que resta a conferir.
  */
 data class OpenOrder(val id: UUID, val number: Long, val quantity: Int, val status: OrderStatus, val remaining: Int)
 
@@ -66,8 +66,8 @@ data class ProductionOrder(
     val closureReason: String? = null,
     val output: OrderOutput? = null,
     /**
-     * O que faltou na liberação "mesmo assim" (composição, 5.5a), gravado na liberação. A falta que resta é menor quando o
-     * material chega e a OS reserva sozinha ([remaining], composição, 5.7).
+     * O que faltou na liberação "mesmo assim", gravado na liberação. A falta que resta é menor quando o
+     * material chega e a OS reserva sozinha ([remaining]).
      */
     val shortages: List<MaterialShortage> = emptyList(),
     val productSteps: List<RouteStep> = emptyList(),
@@ -85,7 +85,7 @@ data class ProductionOrder(
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
 
-    /** Só a OS de unidades com roteiro do produto perde unidades depois dele (A1); sem ele, a unidade se forma na conferência. */
+    /** Só a OS de unidades com roteiro do produto perde unidades depois dele; sem ele, a unidade se forma na conferência. */
     val finishedLossAllowed get() = !producesIntermediate && productSteps.isNotEmpty()
 
     val status: OrderStatus
@@ -121,11 +121,11 @@ data class ProductionOrder(
         bundleLines = bundleLines,
     )
 
-    /** Liberada e aberta, ficou com falta na liberação: espera as entradas dos materiais que faltaram (composição, 5.7). */
+    /** Liberada e aberta, ficou com falta na liberação: espera as entradas dos materiais que faltaram. */
     val waits get() = status == OrderStatus.RELEASED && shortages.isNotEmpty()
 
     /**
-     * O necessário de cada material mais a perda líquida da OS (Correção 1 da Fase 7): a soma dos ajustes do operador
+     * O necessário de cada material mais a perda líquida da OS: a soma dos ajustes do operador
      * ([adjusted], a perda positiva e a sobra negativa), nunca abaixo de zero. No material sem baixa automática (a OS antiga,
      * fora o que as etapas cobrem), o ajuste é o consumo informado e não soma.
      */
@@ -155,7 +155,7 @@ data class ProductionOrder(
 
     /**
      * O custo final informado ao encerrar o intermediário, em reais até [Caps.DOCUMENT]; nulo sem o valor, quando o ERP
-     * grava o que calcula ([ClosureCost], dia na fábrica, A2-23). Os demais produtos não o aceitam, e só quem vê o custo das OS
+     * grava o que calcula ([ClosureCost]). Os demais produtos não o aceitam, e só quem vê o custo das OS
      * ([reading]) o informa.
      */
     fun finalCost(reading: RecordScope, totalCost: String?): Money? {
@@ -232,9 +232,8 @@ data class ProductionOrder(
 
         /**
          * As peças dos kits separados que a 1ª etapa do roteiro do produto ou o terceiro tomou e nenhuma conferência nem perda levou
-         * ([SeparatedKits.open]), por peça cadastrada (R2-07, decisão de 11/12/2026): saem da reserva das separações para as
-         * usadas na montagem, como as do kit mandado ao terceiro. Como a separação, cada peça cadastrada da OS conta uma vez,
-         * com as por kit da última linha dela.
+         * ([SeparatedKits.open]), por peça cadastrada: saem da reserva das separações para as usadas na montagem, como as do kit
+         * mandado ao terceiro. Como a separação, cada peça cadastrada da OS conta uma vez, com as por kit da última linha dela.
          */
         fun separatedParts(
             orders: List<OrderInWork>,
@@ -248,10 +247,10 @@ data class ProductionOrder(
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }.filterValues { it > 0 }
 
         /**
-         * Por OS ainda aberta entre as [orders], as peças prontas do estoque que ela recebeu (A2-26) e as que ela concluiu na
+         * Por OS ainda aberta entre as [orders], as peças prontas do estoque que ela recebeu e as que ela concluiu na
          * última etapa (decisão de 30/12/2026), que nem os kits do roteiro dela nem as separações dela levaram, por peça cadastrada:
          * ficam reservadas para a OS até o encerramento devolvê-las ao livre. A separação leva as que tirou da OS quando foi
-         * feita ([SeparatedKits.held], R2-07), e as dos kits que a OS já montou não estão mais ali.
+         * feita ([SeparatedKits.held]), e as dos kits que a OS já montou não estão mais ali.
          */
         fun heldParts(
             orders: List<OrderInWork>,
@@ -276,10 +275,9 @@ data class ProductionOrder(
         }
 
         /**
-         * A sobra do lote da OS [work] no encerramento, por peça cadastrada (A2-26 (2), decisão de 11/12/2026): as que ela ainda
-         * guardava ([heldParts]), concluídas na última etapa ou prontas do estoque, que os kits do roteiro dela ([kits]) não levaram. As
-         * separações em aberto não usam nada: o encerramento as cancela. Entra no estoque como "Sobra da OS",
-         * que a reserva automática oferece às outras OS.
+         * A sobra do lote da OS [work] no encerramento, por peça cadastrada: as que ela ainda guardava ([heldParts]), concluídas na
+         * última etapa ou prontas do estoque, que os kits do roteiro dela ([kits]) não levaram. As separações em aberto não usam nada: o
+         * encerramento as cancela. Entra no estoque como "Sobra da OS", que a reserva automática oferece às outras OS.
          */
         fun leftoverParts(
             work: OrderInWork,
@@ -317,7 +315,7 @@ data class ProductionOrder(
 
         /**
          * Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque: a fração por
-         * kit × os kits e, no insumo com rendimento, os ciclos inteiros de cada peça (composição, decisão 2).
+         * kit × os kits e, no insumo com rendimento, os ciclos inteiros de cada peça.
          */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()

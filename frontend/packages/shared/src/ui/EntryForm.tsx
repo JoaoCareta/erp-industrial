@@ -156,8 +156,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
   /**
    * O navegador barra o envio (campo vazio, `min`, `max`, formato) antes do `onSubmit`, só com a bolha do primeiro campo
-   * inválido. No lugar dela, cada campo recusado mostra o porquê, todos de uma vez, e o foco vai ao primeiro (Terceiro
-   * dia, T1-11 e Q1-08; auditoria de UI, item 8).
+   * inválido. No lugar dela, cada campo recusado mostra o porquê, todos de uma vez, e o foco vai ao primeiro.
    */
   const explain = (e: React.SyntheticEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { form, name } = e.currentTarget;

@@ -124,7 +124,7 @@ export function toggledIds(current: string[], id: string) {
 /**
  * A caixa [key] do [module] marcada ou desmarcada no perfil ou na equipe: marcar traz junto o que ela exige (`requires`:
  * o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira, os campos dele), e desmarcar tira
- * as caixas que a exigem (dia na fábrica, R1-02; terceiro dia, T1-06).
+ * as caixas que a exigem.
  */
 export function toggledRight(module: AccessModule, rights: string[], key: string) {
   const options = [...module.actions, ...module.fields];
@@ -134,14 +134,14 @@ export function toggledRight(module: AccessModule, rights: string[], key: string
   return [...rights, key, ...required.filter((right) => !rights.includes(right))];
 }
 
-/** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor (revalidação R2AN03). */
+/** Módulos que se marcam em Permissões por módulo: num setor, só os que abrem por setor. */
 export function scopedModules(directory: Directory, sectorId: string | null): AccessModule[] {
   return grantableModules(directory, sectorId !== null);
 }
 
 /**
- * Módulos e opções que se concedem; [inSector] (regra num setor, perfil por setor ou equipe) deixa só o que vale num setor
- * (revalidação R3AN01; dia na fábrica, A1-09).
+ * Módulos e opções que se concedem; [inSector] (regra num setor, perfil por setor ou equipe) deixa só o que vale num
+ * setor.
  */
 export function grantableModules(directory: Directory, inSector: boolean): AccessModule[] {
   const modules = directory.modules.filter((m) => m.id !== "admin" && (!inSector || m.bySector));
@@ -164,7 +164,7 @@ export function applyRule(rules: Rule[], key: string, sectorId: string | null, v
 }
 
 /**
- * O que vale no escopo sem a regra dele, como o servidor decide (revalidação RAN01). Na unidade inteira, só o perfil da
+ * O que vale no escopo sem a regra dele, como o servidor decide. Na unidade inteira, só o perfil da
  * unidade: a equipe e o perfil setorial valem nos setores, nunca na unidade inteira. Num setor, a regra pessoal da unidade
  * vem antes; sem ela, o perfil da unidade, o perfil setorial nos setores das equipes da pessoa e a equipe do setor.
  */
@@ -202,7 +202,7 @@ export function setAllowed(
 /**
  * A caixa [key] da ficha da pessoa marcada ou desmarcada no alcance [sectorId]: como no perfil ([toggledRight]), marcar
  * traz o que ela exige e desmarcar tira o que a exige, no mesmo alcance; só muda a regra das caixas que mudaram, sobre o
- * que o perfil e as equipes dão ([base]) (terceiro dia, T1-01).
+ * que o perfil e as equipes dão ([base]).
  */
 export function toggledRules(
   module: AccessModule,

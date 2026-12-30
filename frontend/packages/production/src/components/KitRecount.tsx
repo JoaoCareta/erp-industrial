@@ -23,13 +23,13 @@ import { ProductionError } from "./common";
 /** A recontagem digitada: a conferência escolhida ("id|revisão") e o total contado. */
 type Recounted = { receipt: string; counted: string };
 
-/** A divergência aberta da conferência escolhida ([receipt], "id|revisão"), que a recontagem refeita substitui (T2-11). */
+/** A divergência aberta da conferência escolhida ([receipt], "id|revisão"), que a recontagem refeita substitui. */
 export const openDivergence = (history: Adjustment[], receipt: string) =>
   history.find((a) => a.state === "pending" && receipt === a.receiptId + "|" + a.revision);
 
 /**
  * Ajuste em unidades e saldo projetado do produto depois da recontagem. Com a divergência [open] da conferência, a recontagem a
- * substitui, e a retenção dela volta ao saldo antes; voltar ao número vigente só a fecha (T2-11).
+ * substitui, e a retenção dela volta ao saldo antes; voltar ao número vigente só a fecha.
  */
 export function recountPreview(
   receipts: ReceiptLine[],
@@ -63,7 +63,7 @@ export function recountPreview(
 
 /**
  * A correção que o servidor recusaria, dita antes de confirmar: a recontagem igual à vigente ou as conferências acima do
- * [lot] da OS ou do que ela terminou, as recebidas mais o "Por conferir" ([checkable], achado 13 do manual).
+ * [lot] da OS ou do que ela terminou, as recebidas mais o "Por conferir" ([checkable]).
  */
 export function recountRefusal(
   receipts: ReceiptLine[],
@@ -84,7 +84,7 @@ export function recountRefusal(
   return "A correção passa do que a última etapa do roteiro terminou" + made + " Aponte antes a produção que falta.";
 }
 
-/** A situação da correção na tabela: a refeita leva o motivo da recontagem que a substituiu (T2-11). */
+/** A situação da correção na tabela: a refeita leva o motivo da recontagem que a substituiu. */
 function stateText({ state, resolution }: Adjustment) {
   if (state === "pending") return "Divergência aberta";
   return state === "replaced" ? "Refeita: " + resolution : "Aplicada";
@@ -100,7 +100,7 @@ const correctionColumns: TableColumn[] = [
 
 /**
  * Recontagem de uma conferência de produtos acabados. Saldo insuficiente abre divergência para conciliar; enquanto ela está
- * aberta, a recontagem da mesma conferência a refaz (T2-11).
+ * aberta, a recontagem da mesma conferência a refaz.
  */
 export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; refresh: () => void }>) {
   const api = useApi();

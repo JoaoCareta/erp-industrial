@@ -32,8 +32,8 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     GIVE_BACK("giveBack", 1, 0),
 
     /**
-     * Sobra do lote no encerramento da OS (A2-26 (2), decisão de 11/12/2026): as concluídas que os kits dela não levaram e as
-     * prontas que ela guardava. Sem efeito físico (já estão na pronta): volta ao oferecível da reserva automática ([given]).
+     * Sobra do lote no encerramento da OS: as concluídas que os kits dela não levaram e as prontas que ela guardava. Sem
+     * efeito físico (já estão na pronta): volta ao oferecível da reserva automática ([given]).
      */
     LEFTOVER("leftover", 0, 0),
     ;
@@ -131,7 +131,7 @@ class PartLedger(private val events: List<PartEvent>) {
             val asked = counted(-reserved.toLong(), "pedida", "pedidas")
             "Reserva manual insuficiente: ${counted(manual, "reservada", "reservadas")}, $asked"
         }
-        // Antes do livre: a pronta dada a uma OS aberta já saiu dele (A2-26), e a recusa diz o motivo de verdade.
+        // Antes do livre: a pronta dada a uma OS aberta já saiu dele, e a recusa diz o motivo de verdade.
         requireNotGiven(move, source, part, physical)
         val taken = reserved - physical
         ensureNoConflict(current.free - taken >= 0) { shortage(move.kind, current, taken) }

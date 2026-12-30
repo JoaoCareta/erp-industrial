@@ -22,7 +22,7 @@ data class Inspection(
 data class StoredReversal(val key: UUID, val reversal: InspectionReversal)
 
 /**
- * Estorno da inspeção lançada errada (Dia na fábrica, A1-36): tira do estoque de acabados os kits aproveitáveis que ela
+ * Estorno da inspeção lançada errada: tira do estoque de acabados os kits aproveitáveis que ela
  * devolveu e libera os kits estornados da remessa para uma nova inspeção. Uma vez por inspeção, só de inclusão.
  */
 data class InspectionReversal(val date: LocalDate, val reason: String) {

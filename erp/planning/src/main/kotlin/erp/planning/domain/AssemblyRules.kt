@@ -29,7 +29,7 @@ object AssemblyRules {
 
     /**
      * As peças que a OS guarda ([held]) que a separação de [kits] tira dela, por peça do kit ([parts], as peças por kit):
-     * a separação usa primeiro essas, depois as livres (R2-07).
+     * a separação usa primeiro essas, depois as livres.
      */
     fun fromHeld(kits: Int, parts: Map<UUID, Int>, held: Map<UUID, Long>): Map<UUID, Int> =
         parts.mapValues { (part, perKit) -> minOf(held[part] ?: 0, kits.toLong() * perKit).toInt() }.filterValues { it > 0 }

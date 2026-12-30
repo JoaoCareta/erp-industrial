@@ -60,8 +60,7 @@ export function MaterialPrice({ materialId, unitId, unit, price, saved }: Readon
             <fieldset disabled={busy}>
               <div className="row pricing-fields">
                 <label>
-                  Preço por unidade (R$ por {unit})
-                  {/* A recusa marca o campo, como as outras de Compras (Terceiro dia, T1-10). */}
+                  Preço por unidade (R$ por {unit}){/* A recusa marca o campo, como as outras de Compras. */}
                   <AmountInput
                     name="unitPrice"
                     defaultValue={priceField(price)}

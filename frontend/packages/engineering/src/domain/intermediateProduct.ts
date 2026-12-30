@@ -14,7 +14,7 @@ import { requireTypedRoute, typedSteps } from "./typedRoute";
 /**
  * Insumo na ficha do produto intermediário, matéria-prima ou outro produto intermediário: no editor a quantidade por unidade é texto decimal,
  * como na ficha do produto, ou, com [yields], o rendimento: 1 unidade dele rende [unitsYielded] unidades do produto intermediário.
- * [step] é a etapa que o consome ("Consumido em", dia na fábrica, A2-25); vazia, a primeira.
+ * [step] é a etapa que o consome ("Consumido em"); vazia, a primeira.
  */
 export type IntermediateProductLine = {
   key: number;

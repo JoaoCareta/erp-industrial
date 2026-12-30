@@ -55,7 +55,7 @@ data class ClosureCostView(val total: Money, val unitCosts: Map<UUID, String>, v
 /** O apontamento que o estorno desfaz. */
 data class ReportReversal(val reportId: UUID)
 
-/** "Liberar mesmo assim" (composição, 5.5a): com [withShortage], a liberação reserva o disponível e grava a falta. */
+/** "Liberar mesmo assim": com [withShortage], a liberação reserva o disponível e grava a falta. */
 data class ReleaseOrder(val withShortage: Boolean = false)
 
 @RestController
@@ -123,7 +123,7 @@ class ProductionOrderController(
         )
     }
 
-    /** O custo que o encerramento do intermediário calcula, para quem vê o custo das OS conferir e ajustar (dia na fábrica, A2-24). */
+    /** O custo que o encerramento do intermediário calcula, para quem vê o custo das OS conferir e ajustar. */
     @ScopedProjection
     @GetMapping("/{id}/closure-cost")
     fun closureCost(@PathVariable plant: String, @PathVariable id: UUID): ClosureCostView {
@@ -175,7 +175,7 @@ class ExecutionController(
         @RequestBody input: ReportInput,
     ): Execution = reports.report(currentActor(), PlantId(plant), id, requestId, input.command())
 
-    /** Estorno do apontamento errado, no setor da etapa (dia na fábrica, A2-15), recortado como o apontamento. */
+    /** Estorno do apontamento errado, no setor da etapa, recortado como o apontamento. */
     @ScopedProjection
     @PutMapping("/{id}/report-reversals/{requestId}")
     fun reverse(

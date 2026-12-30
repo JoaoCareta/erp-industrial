@@ -111,7 +111,7 @@ export function PlantWorkspace({
     [plant, accountId, api, navigate, previous],
   );
   const current = allowedRoute(route, plant);
-  // Dia na fábrica A1-16: a tela proibida (pelo endereço ou por uma revogação) dá lugar à primeira liberada também no
+  // A tela proibida (pelo endereço ou por uma revogação) dá lugar à primeira liberada também no
   // endereço, para o link compartilhado abrir o que se vê.
   useEffect(() => {
     const opened = allowedRoute(route, plant);

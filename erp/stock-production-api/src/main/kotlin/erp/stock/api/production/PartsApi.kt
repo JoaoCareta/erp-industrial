@@ -18,8 +18,7 @@ fun interface CompletedParts {
  * própria OS, conferidos ou, com roteiro do produto, embalados, que saem do estoque de peças; as que cada OS aberta guarda
  * ([holders], pelo número dela), concluídas nela ou recebidas prontas do estoque e que os kits dela ainda não levaram,
  * reservadas para ela; e as [separated], dos kits separados que a 1ª etapa do roteiro do produto tomou sem conferência nem
- * perda: saem da reserva da separação para as usadas na montagem, como as do kit mandado ao terceiro (R2-07, decisão de
- * 11/12/2026).
+ * perda: saem da reserva da separação para as usadas na montagem, como as do kit mandado ao terceiro.
  */
 data class OrderParts(
     val completed: Long = 0,

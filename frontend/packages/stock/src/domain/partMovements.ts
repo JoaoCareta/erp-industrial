@@ -14,7 +14,7 @@ export type PieceMove = {
   reversible: boolean;
   /** O número da OS do movimento de sistema; ausente nos manuais. */
   orderNumber?: number | null;
-  /** No estorno, o tipo do movimento que ele desfaz (A2-28). */
+  /** No estorno, o tipo do movimento que ele desfaz. */
   originKind?: string;
 };
 
@@ -36,7 +36,7 @@ export const moveLabels: Record<string, string> = {
 /**
  * O rótulo do movimento com a OS que ele envolve: "Reserva automática para OS-0012", "Excedente da OS-0019"; o rótulo que não
  * termina na OS ganha o número depois ("Estorno · OS-0003"), e o movimento sem número fica só com o rótulo. O estorno diz o que
- * desfez: "Estorno de ajuste para mais", "Estorno de excedente da OS-0019" (A2-28).
+ * desfez: "Estorno de ajuste para mais", "Estorno de excedente da OS-0019".
  */
 export function moveTitle({
   kind,
@@ -66,7 +66,7 @@ export const movesAt = (stage: string | null) =>
   stage === null ? manualMoves : manualMoves.filter((move) => staged.has(move.value));
 
 /**
- * A tela oferece "Estornar movimento" só quando o servidor diz que o estorno cabe (Revalidação R3C): ele decide pela mesma regra
+ * A tela oferece "Estornar movimento" só quando o servidor diz que o estorno cabe: ele decide pela mesma regra
  * do lançamento, inclusive a peça pronta já reservada para uma OS, que a tela não vê numa página do histórico.
  */
 export const canReverse = (move: Pick<PieceMove, "reversible">): boolean => move.reversible;

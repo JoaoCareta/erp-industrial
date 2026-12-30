@@ -43,7 +43,7 @@ const quiet: Feedback = { notice: "", error: "" };
 
 /**
  * Saldo da etapa e apontamento; a mensagem do resultado fica junto do formulário. A mensagem vive
- * em `StageWork` porque a recusa recarrega a etapa e desmonta esta seção enquanto consulta.
+ * em `StageWork` porque o histórico, ao lado, também a escreve e a apaga.
  */
 function StepSection({
   work,

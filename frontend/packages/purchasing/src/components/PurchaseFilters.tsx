@@ -30,7 +30,7 @@ export function typedOver(value: string, system: string): string {
 const SEARCH_MAX = 100;
 
 /**
- * Os filtros que o servidor recusa, para marcar o campo junto da recusa dele (Dia na fábrica, A1-27): o fornecedor acima do
+ * Os filtros que o servidor recusa, para marcar o campo junto da recusa dele: o fornecedor acima do
  * limite da busca e o período invertido ou acima de 1 ano.
  */
 export const refusedFilters = ({ supplier, from, until }: PurchaseFilter) => ({

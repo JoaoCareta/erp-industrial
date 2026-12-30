@@ -7,19 +7,19 @@ import erp.shared.kernel.Quantity
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta (composição, 5.1). */
+/** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta. */
 data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity, val name: String, val unitCode: String)
 
 /** A baixa de uma OS ([orderId]) com a chave do apontamento ([reportId]). */
 data class OrderDebit(val orderId: UUID, val reportId: UUID, val lines: List<ReservationLine>)
 
-/** Uma OS liberada com falta de um material (composição, 5.7): a unidade e o necessário dele na OS. */
+/** Uma OS liberada com falta de um material: a unidade e o necessário dele na OS. */
 data class WaitingReservation(val orderId: UUID, val materialId: UUID, val unitId: UUID, val required: Quantity)
 
 /**
  * Implementado pela Produção (ADR 0002): as OS liberadas e abertas da fábrica que ficaram com falta de algum dos [materials],
  * na ordem de liberação (a mais antiga primeiro), uma linha por material que faltou. Lida na transação de uma entrada de saldo
- * livre, sob a trava da conta do material, para a OS reservar o que chegou (composição, 5.7).
+ * livre, sob a trava da conta do material, para a OS reservar o que chegou.
  */
 fun interface WaitingOrders {
     fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation>
@@ -28,11 +28,10 @@ fun interface WaitingOrders {
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {
     /**
-     * Reserva todas as [lines] ou recusa dizendo o que falta. Com [partial] ("Liberar mesmo assim", composição, 5.5a), reserva
+     * Reserva todas as [lines] ou recusa dizendo o que falta. Com [partial] ("Liberar mesmo assim"), reserva
      * de cada material o menor entre o pedido e o livre e devolve o que reservou; a linha sem saldo não volta. O que as peças
-     * do estoque poupam ([spared], Decisão 9 do plano do estoque de peças) entra reservado e devolvido ao mesmo tempo: o total
-     * reservado conta o necessário inteiro, e a falta e a cobertura não pedem o que as peças já cobrem. Material sem conta não
-     * tem o que lançar.
+     * do estoque poupam ([spared]) entra reservado e devolvido ao mesmo tempo: o total reservado conta o necessário inteiro, e
+     * a falta e a cobertura não pedem o que as peças já cobrem. Material sem conta não tem o que lançar.
      */
     fun reserve(
         plant: PlantId,
@@ -68,23 +67,23 @@ interface StockReservations {
 
     /**
      * Devolve o que sobrou da reserva de cada material; o material que nunca teve conta na fábrica não tem o que devolver. O
-     * que volta ao livre cobre a falta das outras OS liberadas com falta (composição, 5.7).
+     * que volta ao livre cobre a falta das outras OS liberadas com falta.
      */
     fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>)
 
     /**
-     * As OS que receberam peças do estoque reservam menos (Decisão 9 do plano do estoque de peças): cada uma devolve ao livre
-     * as suas [lines] (OS → linhas), no máximo o que resta da reserva de cada material, sem mexer no reservado. O que passa do
-     * resto (a falta da liberação, a baixa além da reserva) entra reservado e devolvido, como o que as peças poupam na
-     * liberação: a falta da OS não volta a pedir o que as peças cobrem. O que volta ao livre cobre a falta das outras OS
-     * liberadas com falta (composição, 5.7). O material sem conta na fábrica não tem o que lançar.
+     * As OS que receberam peças do estoque reservam menos: cada uma devolve ao livre as suas [lines] (OS → linhas), no máximo
+     * o que resta da reserva de cada material, sem mexer no reservado. O que passa do resto (a falta da liberação, a baixa
+     * além da reserva) entra reservado e devolvido, como o que as peças poupam na liberação: a falta da OS não volta a pedir o
+     * que as peças cobrem. O que volta ao livre cobre a falta das outras OS liberadas com falta. O material sem conta na
+     * fábrica não tem o que lançar.
      */
     fun reduce(plant: PlantId, lines: Map<UUID, List<ReservationLine>>)
 
     /**
      * O que já cobre o necessário de cada material de cada OS entre [orders]: o total reservado (inclusive o que foi baixado)
      * mais o que as baixas dela sem devolução tiraram além do livre (o estoque negativo); a OS sem reserva nem baixa fica de
-     * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total (composição, 5.7). Com [initial], a
+     * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total. Com [initial], a
      * reserva inicial que a tela mostra: sem o que nunca foi reserva da OS, o poupado pelas peças do estoque e a perda baixada
      * no encerramento.
      */

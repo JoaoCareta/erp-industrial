@@ -3,10 +3,10 @@ package erp.engineering.domain
 import erp.shared.kernel.ensureNoConflict
 import java.util.UUID
 
-/** Produto ativo cuja última versão ([version]) congela a ficha de uma peça na versão [partVersion] (composição, 4.5). */
+/** Produto ativo cuja última versão ([version]) congela a ficha de uma peça na versão [partVersion]. */
 data class FrozenPart(val productId: UUID, val code: String, val name: String, val version: Int, val partVersion: Int)
 
-/** "Publicar nova versão" do produto desatualizado pela ficha republicada de uma peça (composição, 4.5). */
+/** "Publicar nova versão" do produto desatualizado pela ficha republicada de uma peça. */
 object Republication {
     /**
      * Os produtos desatualizados: os que congelam outra versão da ficha da peça que não a [current], a publicada agora. A

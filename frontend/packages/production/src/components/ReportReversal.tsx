@@ -10,9 +10,9 @@ import type { StageReport } from "../domain/execution";
 type Props = {
   orderId: string;
   report: StageReport;
-  /** O roteiro do produto conta kits (Q2-04). */
+  /** O roteiro do produto conta kits. */
   kits?: boolean;
-  /** O apontamento baixou material; sem ele o aviso não cita o consumo (Q2-04). */
+  /** O apontamento baixou material; sem ele o aviso não cita o consumo. */
   consumed?: boolean;
   done: () => void;
   start: () => void;

@@ -202,7 +202,7 @@ interface AuditLog {
     /** O alvo começa pela fábrica quando há uma; o registro completa emissor, nome, grupo, fábrica e IP. */
     fun record(actor: Actor, action: String, target: String, result: String, reason: String)
 
-    /** Negativas iguais (mesma pessoa, ação e alvo) dentro de um minuto somam num contador em vez de criar linhas (P4.8). */
+    /** Negativas iguais (mesma pessoa, ação e alvo) dentro de um minuto somam num contador em vez de criar linhas. */
     fun denied(actor: Actor, action: String, target: String, reason: String)
 
     /**

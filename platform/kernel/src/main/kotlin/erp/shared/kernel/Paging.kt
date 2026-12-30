@@ -48,7 +48,7 @@ object Search {
 
     /**
      * Condição que acha o padrão de [contains] em [column] sem diferenciar caixa nem acento ("sao jorge" acha "Ferragens São
-     * Jorge"), como os nomes de produto, setor e perfil já são comparados (Terceiro dia, T1-08). As colunas são binárias.
+     * Jorge"), como os nomes de produto, setor e perfil já são comparados. As colunas são binárias.
      */
     fun like(column: String) = "$column collate utf8mb4_unicode_ci like ?"
 }

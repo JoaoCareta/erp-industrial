@@ -11,7 +11,7 @@ import { parseReceipt, type ReceiptIntent } from "../domain/intents";
 import { ProductionError } from "./common";
 import { FinishedReceiptForm } from "./FinishedReceiptForm";
 
-/** [bundle]: a OS do kit de produtos, em que a perda devolve os produtos da unidade ao estoque de acabados (A1). */
+/** [bundle]: a OS do kit de produtos, em que a perda devolve os produtos da unidade ao estoque de acabados. */
 type Props = {
   orderId: string;
   canReceive: boolean;
@@ -24,7 +24,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** As perdas fora do roteiro da fábrica, só quando a OS as tem: depois dele (A1) e no terceiro (achado 8 do manual). */
+/** As perdas fora do roteiro da fábrica, só quando a OS as tem: depois dele e no terceiro. */
 const otherLosses = (totals: FinishedBalance): [string, number][] =>
   (
     [
@@ -43,8 +43,8 @@ function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
 }
 
 /**
- * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele (A1) ou
- * no terceiro e não produzido (R2-09): somam o lote com os recebidos. A perda no terceiro que o complemento repôs passa dele.
+ * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele ou
+ * no terceiro e não produzido: somam o lote com os recebidos. A perda no terceiro que o complemento repôs passa dele.
  */
 function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   const lostAfter = totals.finishedLost ?? 0;
@@ -58,7 +58,7 @@ function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
   return <Rows rows={rows} />;
 }
 
-/** O "Por conferir": as unidades que a conferência interna aceita agora, e não o lote que falta (T2-09, T2-12). */
+/** O "Por conferir": as unidades que a conferência interna aceita agora, e não o lote que falta. */
 const checkable = (totals: FinishedBalance) => totals.checkable ?? totals.remaining;
 
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
@@ -88,11 +88,11 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
   );
 }
 
-/** Na OS de kit, a perda devolve os produtos das unidades perdidas ao estoque de acabados (A1). */
+/** Na OS de kit, a perda devolve os produtos das unidades perdidas ao estoque de acabados. */
 const productsBack = (lost: number, bundle: boolean) =>
   bundle ? " Os produtos " + pluralOf(lost, "dela", "delas") + " voltaram ao estoque de acabados." : "";
 
-/** A confirmação diz as conferidas, a perda depois do roteiro ou as duas, como na conferência do intermediário (A1). */
+/** A confirmação diz as conferidas, a perda depois do roteiro ou as duas, como na conferência do intermediário. */
 function confirmation({ quantity, lost = 0 }: ReceiptIntent, bundle: boolean, missing: number | null | undefined) {
   if (!lost) return "Entrada confirmada de " + kits(quantity) + "." + receiptNote(missing);
   const back = productsBack(lost, bundle);

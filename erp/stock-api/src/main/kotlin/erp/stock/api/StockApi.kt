@@ -53,7 +53,7 @@ data class Movement(
     val orderNumber: Long? = null,
     /** A compra que gerou a entrada ([PurchaseOrigins]); nula na entrada manual e nos outros movimentos. */
     val purchase: PurchaseOrigin? = null,
-    /** No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página (dia na fábrica, R1-04). */
+    /** No estorno, a compra da entrada que ele desfaz, para a origem dizer a compra em qualquer página. */
     val sourcePurchase: PurchaseOrigin? = null,
 )
 
@@ -62,7 +62,7 @@ data class PurchaseOrigin(val id: UUID, val supplier: String, val date: LocalDat
 
 /**
  * Implementado por Compras (ADR 0002): a compra que gerou cada entrada entre [movements] (a chave do movimento no Estoque).
- * A entrada manual e a de outra fábrica ficam fora do mapa (Dia na fábrica, A1-23).
+ * A entrada manual e a de outra fábrica ficam fora do mapa.
  */
 fun interface PurchaseOrigins {
     fun of(plant: PlantId, movements: Collection<UUID>): Map<UUID, PurchaseOrigin>
@@ -91,7 +91,7 @@ data class Balance(
 
 /**
  * De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. O produto intermediário com ficha
- * publicada tem o custo calculado em Custos (composição, decisão 6), e nenhum preço de Compras vale para ele.
+ * publicada tem o custo calculado em Custos, e nenhum preço de Compras vale para ele.
  */
 enum class PriceSource(override val key: String) : Keyed {
     PURCHASE("purchase"),
@@ -146,7 +146,7 @@ interface MaterialStock {
 }
 
 /**
- * O saldo livre (o físico menos o reservado) de cada material na fábrica, para o aviso de falta da OS (composição, 5.2). Cada
+ * O saldo livre (o físico menos o reservado) de cada material na fábrica, para o aviso de falta da OS. Cada
  * material pedido vem no mapa; o que não tem conta na fábrica vem com zero.
  */
 fun interface AvailableMaterials {
@@ -188,7 +188,7 @@ interface FinishedStock {
 
     fun receive(plant: PlantId, product: UUID, quantity: Int)
 
-    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução; negativo, devolve (T2-11). */
+    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução; negativo, devolve. */
     fun hold(plant: PlantId, product: UUID, kits: Int)
 
     /** Tira os [kits] que uma recontagem reduziu; recusa se o disponível não cobrir. */
@@ -217,10 +217,10 @@ interface FinishedStock {
 
 /**
  * Separação de peças para [quantity] kits de uma OS, com os [consumed] que saíram dela: os que as conferências levaram e os
- * [lost], perdidos no roteiro do produto (R2-03, decisão de 11/12/2026). Ela grava o que a OS tinha quando foi feita (R2-07,
- * fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha tomado, e [held], por
- * peça, as que ela tirou das que a OS guardava; o resto saiu do livre. A separação antiga só gravou em [held] as prontas do
- * estoque; as concluídas na OS saem da hora em que foi feita ([madeAt], nula na que ainda não foi gravada).
+ * [lost], perdidos no roteiro do produto. Ela grava o que a OS tinha quando foi feita (fora da resposta da API):
+ * [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha tomado, e [held], por peça, as que ela tirou das
+ * que a OS guardava; o resto saiu do livre. A separação antiga só gravou em [held] as prontas do estoque; as concluídas na
+ * OS saem da hora em que foi feita ([madeAt], nula na que ainda não foi gravada).
  */
 data class Separation(
     val id: UUID,
@@ -270,7 +270,7 @@ interface AssemblyStock {
     /** Cancela as separações em aberto da OS; dali em diante, o que todas usaram conta pelo total dela ([used]), e não no [effects]. */
     fun close(plant: PlantId, order: UUID)
 
-    /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */
+    /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos. */
     fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>)
 
     /** A recontagem compromete apenas o acréscimo aprovado. Uma redução devolve até o volume que esta conferência consumiu. */

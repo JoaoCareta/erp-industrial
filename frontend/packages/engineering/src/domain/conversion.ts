@@ -5,7 +5,7 @@ import { editPart, toPartSheet, withPartRoute, type EditablePart } from "./part"
 import { minutesText } from "./cycle";
 import { normalizeSteps, stepMinutes, type RouteSector } from "./sheet";
 
-/** A proposta da conversão do produto no formato antigo para as fichas das peças (composição, 4.7). */
+/** A proposta da conversão do produto no formato antigo para as fichas das peças. */
 export type ConversionProposal = components["schemas"]["ConversionProposal"];
 export type PartProposal = components["schemas"]["PartProposal"];
 type ProposedSheet = components["schemas"]["ProposedPartSheet"];

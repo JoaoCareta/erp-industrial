@@ -40,11 +40,11 @@ class MovedParts(private val offers: PartOffers, private val events: Application
 }
 
 /**
- * A reserva automática da peça que entrou no estoque (Decisão 7 do plano do estoque de peças): depois do commit de quem a
- * pôs no estoque, faz todas as ofertas que faltam na fábrica ([PartOffers]), as da entrada e as que uma falha ou uma queda
- * deixou; ao subir, o sistema faz as de todas as fábricas. Cada peça·etapa tem a própria transação ([PartOfferService]): a que
- * falha vai ao log, continua pendente e não segura as outras. Cada passada tenta cada uma uma vez só, primeiro as da entrada:
- * a peça que acabou de chegar não espera pelas que falham.
+ * A reserva automática da peça que entrou no estoque: depois do commit de quem a pôs no estoque, faz todas as ofertas que
+ * faltam na fábrica ([PartOffers]), as da entrada e as que uma falha ou uma queda deixou; ao subir, o sistema faz as de todas
+ * as fábricas. Cada peça·etapa tem a própria transação ([PartOfferService]): a que falha vai ao log, continua pendente e não
+ * segura as outras. Cada passada tenta cada uma uma vez só, primeiro as da entrada: a peça que acabou de chegar não espera
+ * pelas que falham.
  */
 @Component
 class PartAutoReservation(private val offers: PartOffers, private val service: PartOfferService) : ApplicationRunner {

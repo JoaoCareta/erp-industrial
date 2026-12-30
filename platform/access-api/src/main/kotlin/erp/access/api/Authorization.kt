@@ -82,7 +82,7 @@ class RecordScope(
 
     /**
      * O campo vale no [sector] pela concessão do próprio setor (regra pessoal dele, equipe ou perfil do setor); o
-     * administrador, o perfil da unidade inteira e a regra sem setor valem na fábrica inteira (dia na fábrica, A2-21).
+     * administrador, o perfil da unidade inteira e a regra sem setor valem na fábrica inteira.
      */
     fun grantsFieldIn(field: Permission, sector: String): Boolean = allowsField(field, sector) && sectorGrant(field.key, sector)
 
@@ -124,12 +124,12 @@ fun interface CorrectionAudit {
 
 /**
  * Trecho de texto livre (o nome de um produto) num alvo de auditoria. O "/" separa os trechos do alvo: o "/" e o "%" do nome
- * vão codificados ("%2F", "%25"), e o Histórico de acessos os devolve, com o nome inteiro (revalidação R2AN01).
+ * vão codificados ("%2F", "%25"), e o Histórico de acessos os devolve, com o nome inteiro.
  */
 fun auditSegment(text: String): String = text.replace("%", "%25").replace("/", "%2F")
 
 /**
- * Operação de negócio sensível, gravada na auditoria do Acesso com quem fez, onde e o quê (auditoria P4.4). Cada contexto
+ * Operação de negócio sensível, gravada na auditoria do Acesso com quem fez, onde e o quê. Cada contexto
  * declara as suas num enum, com a chave começando pelo nome dele (`BoundariesTest.auditedKeysBelongToOneContext`).
  */
 interface AuditedOperation : Keyed

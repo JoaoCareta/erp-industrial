@@ -5,7 +5,7 @@ import type { Per } from "../domain/cycle";
 export const StepUnit = createContext<{ per: Per; materials: boolean }>({ per: "kit", materials: true });
 
 /**
- * Os insumos da ficha da peça, para o cartão da etapa: na peça o material não vai na etapa (decisão D1), vai no insumo com
+ * Os insumos da ficha da peça, para o cartão da etapa: na peça o material não vai na etapa, vai no insumo com
  * "Consumido em". [at] descreve os insumos consumidos na etapa; [add] cria um insumo consumido nela. Fora da ficha da peça,
  * nulo.
  */

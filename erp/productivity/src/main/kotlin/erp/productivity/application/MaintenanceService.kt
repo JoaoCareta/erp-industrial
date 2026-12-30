@@ -64,7 +64,7 @@ class MaintenanceService(
             .map { page -> named(plant, open, page).map { row -> row.maintainedIn { maintain.allows(it) } } }
     }
 
-    /** Quem registrou, só no setor em que [open] mostra `productivity.data.people` (achado 18 do manual). */
+    /** Quem registrou, só no setor em que [open] mostra `productivity.data.people`. */
     private fun named(plant: PlantId, open: RecordScope, page: List<MaintenanceEntry>): List<MaintenanceEntry> {
         val shown = page.filter { open.legacy || open.allowsField(Permission.PRODUCTIVITY_PEOPLE, it.sectorId) }.map { it.id }
         val authors = maintenance.authors(plant, shown)

@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletRequest
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 
-/** Login por cliente, fase 3: a tela pergunta, sem login, qual empresa atende o endereço aberto e em qual realm entrar. */
+/** Login por cliente: a tela pergunta, sem login, qual empresa atende o endereço aberto e em qual realm entrar. */
 @RestController
 class TenantController(private val tenants: TenantLoginQuery) {
     @PublicRoute

@@ -315,6 +315,66 @@ class HarnessSelfTest {
         ),
     )
 
+    /**
+     * O comentário da constante, da interface e do controller que ficou na declaração nova, posta no meio, reprova; o que
+     * descreve a declaração logo abaixo dele, não.
+     */
+    @Test fun docsDescribeTheirDeclaration() {
+        val strayed = file(
+            "StrayFixture.kt",
+            "/** Tamanho em texto de [MAX_BYTES]. */\nconst val INVALID = \"\"\nconst val TEXT_LIMIT = MAX_BYTES * 2\n\n" +
+                """
+            /** As correções do tempo pelo administrador. */
+            interface Starts {
+                /** Os inícios abertos. */
+                fun open(): List<Start>
+            }
+
+            interface Fixes {
+                /** Grava a correção. */
+                fun correct(): Boolean
+            }
+
+            /** Custo da OS de intermediário. */
+            data class Estimate(val reason: String)
+
+            @RestController
+            class IntermediateCosts
+            """.trimIndent(),
+        )
+        val right = file(
+            "RightFixture.kt",
+            """
+            /** Tamanho em texto de [MAX_BYTES]. */
+            const val TEXT_LIMIT = MAX_BYTES * 2
+            const val HALF = MAX_BYTES / 2
+
+            /** As correções do tempo pelo administrador. */
+            interface Fixes {
+                /** Grava a correção. */
+                fun correct(): Boolean
+            }
+
+            interface Fixers {
+                /** Quem fez a correção. */
+                fun people(): List<Person>
+            }
+
+            /** A estimativa digitada. */
+            data class Correction(val estimate: String)
+
+            /** Custo da OS de intermediário. */
+            @RestController
+            class IntermediateCosts
+            """.trimIndent(),
+        )
+        assertEquals(
+            listOf("Tamanho em texto de [MAX_BYTES].", "As correções do tempo pelo administrador.", "Custo da OS de intermediário.")
+                .map { "StrayFixture.kt: $it" },
+            BoundariesTest.docsSitOnTheirDeclaration(listOf(strayed, right)),
+        )
+    }
+
     /** O erro que o kernel já lança e o `plain()` escritos à mão reprovam fora do kernel; o `Invalid` e o próprio kernel, não. */
     @Test fun kernelHelpersAreReused() {
         val text = "package erp.stock.application\n\n" +

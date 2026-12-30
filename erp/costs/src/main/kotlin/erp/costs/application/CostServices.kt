@@ -77,7 +77,7 @@ class CostingService(
     private val itemCosts: ItemCostService,
     private val compositions: CompositionCatalog,
 ) {
-    /** Só as fichas de kit: a de produto intermediário (e a antiga com destino) tem o custo calculado dela (composição, 6.1). */
+    /** Só as fichas de kit: a de produto intermediário (e a antiga com destino) tem o custo calculado dela. */
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group).filter { it.outputUnitCode == null }
 
     fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).steps()
@@ -88,7 +88,7 @@ class CostingService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
-        // A conta usa a precisão cheia da versão (composição, 4.4): a ficha da OS leva a quantidade com as seis casas do estoque.
+        // A conta usa a precisão cheia da versão: a ficha da OS leva a quantidade com as seis casas do estoque.
         val kit = compositions.kit(group, product, version)
         val (materials, minutes) = CostSimulation.routed(kit)
         // Sem custos visíveis a simulação não lê os preços de Compras: nenhum valor derivado deles chega à resposta.
@@ -219,7 +219,7 @@ class InternalCostService(
 
     /**
      * Corrige uma estimativa digitada errada enquanto a OS está aberta; a auditoria guarda a OS pelo número, o valor anterior,
-     * o novo e o motivo (Dia na fábrica, A1-46).
+     * o novo e o motivo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun correctEstimate(plant: PlantId, id: UUID, input: InternalEstimate, reason: Reason, actor: Actor): InternalValuation {

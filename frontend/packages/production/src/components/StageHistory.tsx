@@ -30,13 +30,13 @@ function stageOf(work: Execution, report: Pick<StageReport, "pieceIndex" | "step
   return { piece, step: piece?.steps.find((s) => s.stepIndex === report.stepIndex) };
 }
 
-/** Terceiro dia, Q2-06: o que o terceiro devolveu e perdeu entra na etapa sem apontamento (R1-07); a linha o diz. */
+/** O que o terceiro devolveu e perdeu entra na etapa sem apontamento; a linha o diz. */
 function partnerOf(work: Execution, target: WorkTarget, reports: StageReport[]) {
   const { step } = stageOf(work, target);
   return step ? partnerWork(step, reports) : "";
 }
 
-/** Q2-04: o apontamento baixou material (o da visão do setor não traz o consumo, e a OS parcial o cita como antes). */
+/** O apontamento baixou material (o da visão do setor não traz o consumo, e a OS parcial o cita como antes). */
 const consumedBy = (work: Execution, report: StageReport) =>
   !!work.partial || report.consumption.some((used) => Number(used.quantity) > 0);
 
@@ -123,7 +123,7 @@ function HistoryTable({ work, label, reports, whole, locked, reversed, started }
 
 /**
  * Os apontamentos da etapa, ou de toda a OS, do mais recente; quem tem "Estornar apontamento" no setor da etapa estorna o
- * apontamento errado (dia na fábrica, A2-15), e o estornado fica marcado.
+ * apontamento errado, e o estornado fica marcado.
  */
 export function StageHistory({ work, target, reversed, notice, started, locked = false }: Readonly<Props>) {
   const reports = target

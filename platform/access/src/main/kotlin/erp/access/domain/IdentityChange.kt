@@ -40,8 +40,8 @@ class IdentityChange(prior: AdminPerson, input: PersonInput) {
 fun requireFreeLogin(taken: Boolean) = ensureNoConflict(!taken) { "Login já cadastrado" }
 
 /*
- * O que o diretório de identidades já tem noutra conta (dia na fábrica, A1-13). Cada recusa devolve o erro em vez de
- * lançá-lo: quem recusa faz o `throw` na própria linha, e o JaCoCo vê como testado o desvio que termina na recusa.
+ * O que o diretório de identidades já tem noutra conta. Cada recusa devolve o erro em vez de lançá-lo: quem recusa faz
+ * o `throw` na própria linha, e o JaCoCo vê como testado o desvio que termina na recusa.
  */
 
 /** O login já é de outra conta do diretório de identidades, ou o achado lá não é o desta conta. */
@@ -62,7 +62,7 @@ fun identityTaken(reasons: String): DomainError = when (listOf("email", "usernam
 
 /**
  * O diretório de identidades recusou o cadastro que passou pelas regras daqui. Só ele conhece as últimas senhas da pessoa: a recusa
- * da senha repetida ("invalidPasswordHistoryMessage" nas [reasons]) diz o motivo (achado 4 do manual).
+ * da senha repetida ("invalidPasswordHistoryMessage" nas [reasons]) diz o motivo.
  */
 fun identityRefused(reasons: String = "") = DomainError.Invalid(
     if (PASSWORD_REUSED in reasons) {

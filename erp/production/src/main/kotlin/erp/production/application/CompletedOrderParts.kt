@@ -22,7 +22,7 @@ import java.util.UUID
 
 /**
  * As OS de kits com o que as peças delas leem: o avanço, os kits que levam as peças do roteiro (com os mandados a terceiros na
- * remessa por kit, R1-07) e a peça de cada linha.
+ * remessa por kit) e a peça de cada linha.
  */
 private class Lots(
     val orders: List<OrderInWork>,
@@ -114,7 +114,7 @@ class CompletedOrderParts(
 
     /**
      * As peças que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
-     * etapas feitas por terceiros (R1-07).
+     * etapas feitas por terceiros.
      */
     fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> {
         val lots = lots(group, plant, orders.released(plant))
@@ -134,13 +134,13 @@ class CompletedOrderParts(
     /** As peças que a OS [id] guarda, por peça cadastrada: o estorno do apontamento dela as conta com as livres. */
     fun held(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = only(group, plant, id).held()[id].orEmpty()
 
-    /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada (A2-26 (2)): vira "Sobra da OS" no estoque. */
+    /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada: vira "Sobra da OS" no estoque. */
     fun leftovers(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = only(group, plant, id).leftovers(id)
 
     private fun only(group: GroupId, plant: PlantId, id: UUID) = lots(group, plant, listOf(orders.required(plant, id)))
 
     /**
-     * O avanço das OS de kits entre as [among], com as devolvidas de terceiros como concluídas na etapa delas (R1-07): na última
+     * O avanço das OS de kits entre as [among], com as devolvidas de terceiros como concluídas na etapa delas: na última
      * etapa, contam como produzidas e os kits as usam. A OS sem apontamento, conferência, peça do estoque nem terceiro fica de
      * fora. Sem [every], Terceiros é lido só das abertas e das que já têm apontamento ou conferência, que é como as encerradas
      * antes do total gravado sempre contaram.

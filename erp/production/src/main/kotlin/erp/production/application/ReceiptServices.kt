@@ -59,7 +59,7 @@ class ReceiptService(
 
     /**
      * A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. Na OS de unidades com
-     * roteiro do produto, a conferência também aponta as perdidas depois dele (A1).
+     * roteiro do produto, a conferência também aponta as perdidas depois dele.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): ReceiptTotals {
@@ -152,7 +152,7 @@ class KitEntries(
     }
 
     /**
-     * A perda depois do roteiro (A1) fica na tabela dela, com a chave da conferência, e vai às separações como uma perda na
+     * A perda depois do roteiro fica na tabela dela, com a chave da conferência, e vai às separações como uma perda na
      * última etapa do roteiro do produto ([SeparatedKitRoute.lose]): os produtos do kit voltam ao disponível de acabados, e as
      * peças separadas contam como usadas. Não baixa material, já apontado nas etapas, e vai ao Histórico de acessos.
      */

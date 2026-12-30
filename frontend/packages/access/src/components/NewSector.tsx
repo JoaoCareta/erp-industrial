@@ -6,7 +6,7 @@ const SECTOR = "do setor";
 
 /**
  * Cadastro do setor: a recusa da tela ou do servidor marca o campo até o nome mudar; enquanto o pedido dele não volta, o
- * botão diz "Cadastrando…" (terceiro dia, T1-17).
+ * botão diz "Cadastrando…".
  */
 export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
   const [name, setName] = useState("");
@@ -36,7 +36,7 @@ export function NewSector({ admin }: Readonly<{ admin: Administration }>) {
     <form className="ua-new-sector" noValidate onSubmit={(e) => void create(e)}>
       <label>
         <span>Novo setor</span>
-        {/* Revalidação R3AN03: travado durante o envio, como os outros comandos; o nome não muda até a resposta. */}
+        {/* Travado durante o envio, como os outros comandos; o nome não muda até a resposta. */}
         <input
           name="name"
           value={name}

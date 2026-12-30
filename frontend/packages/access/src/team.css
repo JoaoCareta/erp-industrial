@@ -12,7 +12,7 @@
   align-items: center;
   gap: 0.9rem;
 }
-/* Varredura V21: o nome de pessoa sem espaço quebra na própria coluna, em vez de esticar a página no celular. */
+/* O nome de pessoa sem espaço quebra na própria coluna, em vez de esticar a página no celular. */
 .team-person strong {
   min-width: 0;
   overflow-wrap: anywhere;

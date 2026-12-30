@@ -101,9 +101,8 @@ export function apiUrl(path: string): string {
 
 /**
  * Quanto uma leitura espera pela resposta, contando a renovação do login. Passa da maior espera que o servidor faz de propósito
- * (os 25 s de `dashboard/changes`): a resposta retida no caminho vira falha, e a tela oferece "Tentar novamente" (achado 6 do
- * manual). A gravação enviada não tem limite: sem a resposta, a pessoa não saberia se o comando valeu. Só a espera do login,
- * antes do envio, tem.
+ * (os 25 s de `dashboard/changes`): a resposta retida no caminho vira falha, e a tela oferece "Tentar novamente". A gravação
+ * enviada não tem limite: sem a resposta, a pessoa não saberia se o comando valeu. Só a espera do login, antes do envio, tem.
  */
 const WAIT_LIMIT_MS = 30_000;
 const TOO_LATE = "O servidor demorou a responder. Tente novamente.";
@@ -199,7 +198,7 @@ export function urlPath(...segments: (string | number)[]): string {
 export type Tenant = components["schemas"]["TenantLogin"];
 
 /**
- * Empresa do endereço aberto (login por cliente, fase 3): a tela entra no realm dela, sem realm fixo no build.
+ * Empresa do endereço aberto: a tela entra no realm dela, sem realm fixo no build.
  * É a única leitura antes do login. Devolve nulo quando o endereço não é de nenhuma empresa.
  */
 export async function loadTenant(get: typeof fetch = fetch): Promise<Tenant | null> {

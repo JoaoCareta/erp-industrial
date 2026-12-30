@@ -77,7 +77,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
     ).groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
 
     /**
-     * O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo (composição, 4.9).
+     * O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo.
      */
     override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,

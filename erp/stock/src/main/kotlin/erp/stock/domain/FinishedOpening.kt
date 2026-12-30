@@ -10,7 +10,7 @@ object FinishedOpening {
 
     /**
      * O físico com a nova abertura ainda cobre o que as vendas reservam, as recontagens retêm e os kits separaram (ADR 0028);
-     * a recusa diz o mínimo da abertura (Dia na fábrica, R1-08).
+     * a recusa diz o mínimo da abertura.
      */
     fun requireCorrectable(current: KitBalance, opening: Int) {
         val least = current.opening - (current.unreserved - current.disputed)

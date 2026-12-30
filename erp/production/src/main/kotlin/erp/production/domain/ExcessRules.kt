@@ -4,10 +4,10 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
 
 /**
- * Excedente: peças cortadas além do lote, numa trilha paralela a ele (Decisão 1 do plano do estoque de peças). Nasce na primeira
- * etapa da peça, depois que o lote dela se esgota (as peças boas completam o lote antes, e a perda que sobra é do excedente),
- * até mais um lote na OS inteira, e segue no roteiro ([ExcessDestination.NEXT]) ou entra no estoque de peças
- * ([ExcessDestination.STOCK], sempre na última etapa). Nunca vira kit: o lote, os kits e o terminado não o contam.
+ * Excedente: peças cortadas além do lote, numa trilha paralela a ele. Nasce na primeira etapa da peça, depois que o lote dela se
+ * esgota (as peças boas completam o lote antes, e a perda que sobra é do excedente), até mais um lote na OS inteira, e segue no
+ * roteiro ([ExcessDestination.NEXT]) ou entra no estoque de peças ([ExcessDestination.STOCK], sempre na última etapa). Nunca
+ * vira kit: o lote, os kits e o terminado não o contam.
  */
 internal object ExcessRules {
     /**

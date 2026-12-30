@@ -19,7 +19,7 @@ type Read = { cost: ItemCost | null } | "error" | null;
 
 const cell = (value: string | null, suffix = "") => (value === null ? "—" : money(value) + suffix);
 const sum = (value: string | null) => (value === null ? "Indeterminado" : money(value));
-/** A peça do produto vai pela quantidade por unidade, sem unidade de medida (composição, 4.4). */
+/** A peça do produto vai pela quantidade por unidade, sem unidade de medida. */
 const quantity = (value: string, unitCode: string | null) =>
   unitCode === null ? displayQuantity(value, "").trimEnd() : displayQuantity(value, unitCode);
 const title = (per: Per, bundle?: boolean) => {

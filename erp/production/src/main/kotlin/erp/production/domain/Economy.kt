@@ -141,20 +141,19 @@ object Economy {
 private val MINUTES_PER_HOUR = 60.toBigDecimal()
 
 /**
- * O custo calculado do intermediário sem a perda do encerramento, o custo médio de cada material da OS (dia na fábrica, A2-24)
- * e o [service] dos terceiros que já está no [total] (R1-07).
+ * O custo calculado do intermediário sem a perda do encerramento, o custo médio de cada material da OS
+ * e o [service] dos terceiros que já está no [total].
  */
 data class ClosureEstimate(val total: Money, val unitCosts: Map<UUID, UnitCost>, val service: Money)
 
 /**
- * O custo apurado do intermediário ao encerrar (dia na fábrica, A2-23 e A2-24): o material baixado nos apontamentos vivos pelo
+ * O custo apurado do intermediário ao encerrar: o material baixado nos apontamentos vivos pelo
  * custo médio gravado em cada linha, a perda do encerramento ([losses], já com o custo médio do momento) e, por apontamento,
  * o que a etapa trabalhou (boas, perdidas e excedente) × os minutos por unidade dela × o R$/hora ([rates]). A linha sem custo e
  * a etapa sem R$/hora ficam fora, como na [Economy]. Na linha de peça, os minutos da etapa são do kit e se dividem pelas peças
  * por kit, como no [ExcessCost] sem a ficha da peça. O serviço reconhecido das etapas que terceiros fizeram na OS ([service])
- * entra inteiro, já em centavos (R1-07, decisão de 11/12).
- * A perda soma-se como a tela a mostra antes de confirmar: cada linha aos centavos, sobre o custo sem perda já aos centavos (dia
- * na fábrica, R2-04).
+ * entra inteiro, já em centavos.
+ * A perda soma-se como a tela a mostra antes de confirmar: cada linha aos centavos, sobre o custo sem perda já aos centavos.
  */
 object ClosureCost {
     fun of(
@@ -177,7 +176,7 @@ object ClosureCost {
         return losses.fold(Money.of(materials + labor) + service(work)) { total, line -> total + Money.of(line.value()) }
     }
 
-    /** O serviço reconhecido dos lotes de terceiro da OS, preço unitário × devolvidas, como o lote o mostra (R1-07). */
+    /** O serviço reconhecido dos lotes de terceiro da OS, preço unitário × devolvidas, como o lote o mostra. */
     fun service(work: OrderInWork): Money = work.partner.steps.fold(Money.ZERO) { total, step -> total + step.service }
 
     /** Quantidade × custo médio gravado; a linha sem custo fica fora. */

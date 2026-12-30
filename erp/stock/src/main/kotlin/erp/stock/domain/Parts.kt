@@ -32,7 +32,7 @@ object PartBalances {
      * O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. As montadas pelos kits das OS
      * ([OrderParts.assembled]) saem como as das separações, e as que as OS abertas guardam ([OrderParts.held]) ficam
      * reservadas como as delas. As dos kits separados que o roteiro do produto tomou ([OrderParts.separated]) saem da
-     * reserva das separações para as usadas (R2-07).
+     * reserva das separações para as usadas.
      */
     fun all(
         completed: Map<UUID, OrderParts>,
@@ -125,7 +125,7 @@ data class PartDetail(
     val showsCosts: Boolean,
     /**
      * As livres que a reserva automática oferece às OS ([PartStages.offerable]): as concluídas no lote de uma OS ficam de fora
-     * (ADR 0017), e a tela diz por quê (A2-26).
+     * (ADR 0017), e a tela diz por quê.
      */
     val offered: Long = 0,
 ) {

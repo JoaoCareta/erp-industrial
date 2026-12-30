@@ -36,7 +36,7 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
     return <ReadError message="Não foi possível carregar o estoque de acabados." retry={products.reload} />;
   if (!products.value || !sales.items) return <Loading>Consultando vendas…</Loading>;
   const names = new Map(products.value.map((p) => [p.productId, p.name]));
-  // As ações de Vendas são da mesma tela: só a confirmação da última fica, como em Terceiros (Dia na fábrica, R1-09).
+  // As ações de Vendas são da mesma tela: só a confirmação da última fica, como em Terceiros.
   return (
     <LastAction>
       {canSell && (
@@ -51,8 +51,7 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       <FinishedStock products={products.value} />
       <h2>Histórico de vendas</h2>
       <label>
-        Filtrar por produto, canal ou data{" "}
-        {/* A busca recusada fica marcada, junto do motivo (Dia na fábrica, R1-11). */}
+        Filtrar por produto, canal ou data {/* A busca recusada fica marcada, junto do motivo. */}
         <input aria-invalid={sales.refusal !== null} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       {sales.items === "error" ? (

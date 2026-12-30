@@ -37,7 +37,7 @@ enum class ProductionView(
             ProtectedField.MARGIN to Permission.BOARD_MARGIN,
             ProtectedField.PEOPLE to Permission.BOARD_PEOPLE,
         ),
-        // Dia na fábrica, A2-21: o preço de referência e as comissões ficam com quem trabalha no setor; a fábrica inteira os
+        // O preço de referência e as comissões ficam com quem trabalha no setor; a fábrica inteira os
         // vê em Custos e preços.
         setOf(ProtectedField.PRICES, ProtectedField.MARGIN),
     ),
@@ -68,7 +68,7 @@ enum class ProductionView(
         fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
 
         /**
-         * Dia na fábrica, A2-15: a tela em que a pessoa vê a etapa do [sector] do estorno, o Kanban ([board]) antes de Ordens
+         * A tela em que a pessoa vê a etapa do [sector] do estorno, o Kanban ([board]) antes de Ordens
          * ([orders]); quem não a vê em nenhuma recebe a OS como inexistente.
          */
         fun reversal(board: RecordScope, orders: RecordScope, sector: String?): ProductionView = when {

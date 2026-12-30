@@ -16,8 +16,8 @@ type Props = {
 };
 
 /**
- * Extrato de movimentos com a origem de cada estorno, a OS pelo número na baixa, na devolução e na produção interna (Dia na
- * fábrica, A1-29 e A1-45) e quem lançou, para quem vê os nomes (achado 18 do manual).
+ * Extrato de movimentos com a origem de cada estorno, a OS pelo número na baixa, na devolução e na produção interna e quem
+ * lançou, para quem vê os nomes.
  */
 export function MaterialLedger({ movements, unitCode, originLabels, formatDate, reverse }: Readonly<Props>) {
   const navigate = useNavigate();

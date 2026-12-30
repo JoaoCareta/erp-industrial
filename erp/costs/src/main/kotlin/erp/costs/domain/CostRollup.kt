@@ -73,7 +73,7 @@ data class ItemCost(
 data class CalculatedCost(val itemId: UUID, val total: BigDecimal?, val missing: List<MissingCost>, val version: Int? = null)
 
 /**
- * Custo calculado, nunca digitado (composição, decisão 6): as matérias-primas pelo preço em uso, no método da simulação, e a
+ * Custo calculado, nunca digitado: as matérias-primas pelo preço em uso, no método da simulação, e a
  * mão de obra pelos minutos por unidade de cada etapa ao R$/hora dela. Soma com precisão cheia e arredonda só na saída
  * (ADR 0008). Preço ou R$/hora ausente, ou preço em unidade diferente da ficha, deixa o custo indeterminado e entra em
  * [ItemCost.missing], nunca vale zero.
@@ -82,11 +82,11 @@ object CostRollup {
     fun method(text: String?): PriceMethod = ensureNotNull(keyed<PriceMethod>(text)) { "Confira o método de preço" }
 
     /**
-     * O custo de [composition]. A peça sobe um nível (composição, 3.3): o produto intermediário com ficha publicada entre os insumos
+     * O custo de [composition]. A peça sobe um nível: o produto intermediário com ficha publicada entre os insumos
      * ([calculated]) entra pelo custo calculado dela, com a precisão cheia, e, indeterminado, deixa na peça o que falta nele. O
-     * kit sobe o último (4.4): cada peça, pela ficha congelada na versão ([ItemComposition.parts]), entra nos materiais pelos
-     * materiais dela, e os minutos dela, vezes a quantidade por kit, nas etapas do kit, porque a peça é cortada na OS do kit
-     * (correção 1 da Fase 4A). Os subtotais batem com a simulação da mesma versão.
+     * kit sobe o último: cada peça, pela ficha congelada na versão ([ItemComposition.parts]), entra nos materiais pelos
+     * materiais dela, e os minutos dela, vezes a quantidade por kit, nas etapas do kit, porque a peça é cortada na OS do kit. Os
+     * subtotais batem com a simulação da mesma versão.
      */
     fun of(
         composition: ItemComposition,

@@ -42,7 +42,7 @@ fun SectorInput.validate() {
 }
 
 /**
- * Varredura V18: outro setor com o mesmo código ou o mesmo nome, sem contar caixa nem acento, é conflito; só o reenvio
+ * Outro setor com o mesmo código ou o mesmo nome, sem contar caixa nem acento, é conflito; só o reenvio
  * do pedido que gravou o setor ([savedBy] é a chave guardada no setor de mesmo código) devolve o já criado (ADR 0010).
  */
 fun SectorInput.isNewAmong(sectors: List<Sector>, savedBy: UUID?): Boolean {

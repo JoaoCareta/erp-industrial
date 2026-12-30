@@ -40,11 +40,11 @@ export type Movement = {
   quantity: string;
   occurredAt: string;
   orderId?: string;
-  /** O número da OS de [orderId], para a tela dizer OS-0001 (Dia na fábrica, A1-29). */
+  /** O número da OS de [orderId], para a tela dizer OS-0001. */
   orderNumber?: number | null;
-  /** A compra que gerou a entrada; nula na entrada manual (Dia na fábrica, A1-23). */
+  /** A compra que gerou a entrada; nula na entrada manual. */
   purchase?: PurchaseOrigin | null;
-  /** No estorno, a compra da entrada que ele desfaz, em qualquer página (Dia na fábrica, R1-04). */
+  /** No estorno, a compra da entrada que ele desfaz, em qualquer página. */
   sourcePurchase?: PurchaseOrigin | null;
   receiptId?: string;
   actorName?: string;
@@ -85,7 +85,7 @@ export const movementTitles: Record<MovementKind, string> = {
 
 /**
  * Só inventário inicial e entradas manuais podem ser estornados, uma única vez; a entrada que veio de compra se estorna em
- * Compras (Dia na fábrica, A1-23).
+ * Compras.
  */
 export function canReverse(movement: Movement): boolean {
   return (movement.kind === "opening" || movement.kind === "receipt") && !movement.reversed && !movement.purchase;
@@ -97,7 +97,7 @@ export const purchaseLabel = (purchase: PurchaseOrigin) =>
 
 /**
  * Rótulo de cada movimento da página e da origem de cada estorno, que pode estar em outra página. A entrada de uma compra é
- * a compra, com o fornecedor e a data dela, como no extrato (Dia na fábrica, R1-04).
+ * a compra, com o fornecedor e a data dela, como no extrato.
  */
 export function originLabels(movements: Movement[], formatDate: (instant: string) => string): Map<string, string> {
   const labels = new Map<string, string>();

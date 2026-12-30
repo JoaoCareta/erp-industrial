@@ -10,7 +10,7 @@ type Scope = { claim: (id: string) => void; shown: (id: string) => boolean };
 const Latest = createContext<Scope | null>(null);
 
 /**
- * Tela com várias ações, como o histórico de compras com um estorno por linha: só a mensagem da última ação fica (V09).
+ * Tela com várias ações, como o histórico de compras com um estorno por linha: só a mensagem da última ação fica.
  * Sem [LastAction] em volta, cada formulário mostra a sua, como antes.
  */
 export function LastAction({ children }: Readonly<{ children: ReactNode }>) {

@@ -3771,7 +3771,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Calcular o produto do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8) */
+        /** Calcular o produto do rascunho salvo, para o editor: materiais e minutos por etapa */
         get: {
             parameters: {
                 query?: never;
@@ -3965,7 +3965,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Propor a conversão da última versão do produto para as fichas das peças, sem gravar nada (composição, 4.7) */
+        /** Propor a conversão da última versão do produto para as fichas das peças, sem gravar nada */
         get: {
             parameters: {
                 query?: never;
@@ -4011,7 +4011,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Criar os rascunhos da conversão: a ficha de cada peça com roteiro e a do produto pelas fichas das peças; nada é publicado (composição, 4.7) */
+        /** Criar os rascunhos da conversão: a ficha de cada peça com roteiro e a do produto pelas fichas das peças; nada é publicado */
         post: {
             parameters: {
                 query?: never;
@@ -4089,7 +4089,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Publicar nova versão do produto com a ficha da última versão e a ficha publicada de hoje de cada peça (composição, 4.5) */
+        /** Publicar nova versão do produto com a ficha da última versão e a ficha publicada de hoje de cada peça */
         post: {
             parameters: {
                 query?: never;
@@ -4162,7 +4162,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Calcular o produto da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8) */
+        /** Calcular o produto da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa */
         get: {
             parameters: {
                 query?: never;
@@ -5331,7 +5331,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar os produtos ativos cuja última versão congela uma ficha diferente da atual da peça (composição, 4.5) */
+        /** Listar os produtos ativos cuja última versão congela uma ficha diferente da atual da peça */
         get: {
             parameters: {
                 query?: never;
@@ -5701,24 +5701,24 @@ export interface paths {
                             estimateMissing?: boolean;
                             /**
                              * Format: int64
-                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido
                              */
                             produced?: number;
                             /**
                              * Format: int64
-                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote
+                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote
                              */
                             checkable?: number;
                             /**
                              * Format: int64
-                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência (A1); saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
+                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
                              */
                             finishedLost?: number;
-                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
+                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha */
                             finishedLossAllowed?: boolean;
                             /**
                              * Format: int64
-                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
+                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
                              */
                             partnerLost?: number;
                         };
@@ -5782,7 +5782,7 @@ export interface paths {
                         quantity: number;
                         /**
                          * Format: int32
-                         * @description Unidades perdidas: no intermediário, as reprovadas; na OS de unidades com roteiro do produto, as que terminaram o roteiro e se perderam sem conferência (A1). Conferidas e perdidas cabem juntas no Por conferir, e a repetição da chave compara as duas.
+                         * @description Unidades perdidas: no intermediário, as reprovadas; na OS de unidades com roteiro do produto, as que terminaram o roteiro e se perderam sem conferência. Conferidas e perdidas cabem juntas no Por conferir, e a repetição da chave compara as duas.
                          * @default 0
                          */
                         lost?: number;
@@ -5813,24 +5813,24 @@ export interface paths {
                             estimateMissing?: boolean;
                             /**
                              * Format: int64
-                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)
+                             * @description O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido
                              */
                             produced?: number;
                             /**
                              * Format: int64
-                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote
+                             * @description Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote
                              */
                             checkable?: number;
                             /**
                              * Format: int64
-                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência (A1); saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
+                             * @description Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro.
                              */
                             finishedLost?: number;
-                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1) */
+                            /** @description A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha */
                             finishedLossAllowed?: boolean;
                             /**
                              * Format: int64
-                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
+                             * @description Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica.
                              */
                             partnerLost?: number;
                         };
@@ -6476,7 +6476,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. No kit de produtos (ADR 0028), antes dos materiais vêm os produtos prontos que o lote leva, diante do disponível de acabados. Exige orders.open na unidade inteira. */
+        /** Aviso de falta antes de criar a OS: necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. No kit de produtos (ADR 0028), antes dos materiais vêm os produtos prontos que o lote leva, diante do disponível de acabados. Exige orders.open na unidade inteira. */
         get: {
             parameters: {
                 query: {
@@ -6736,7 +6736,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aviso de falta da OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira. */
+        /** Aviso de falta da OS: necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira. */
         get: {
             parameters: {
                 query?: never;
@@ -6952,7 +6952,7 @@ export interface paths {
         get?: never;
         /**
          * Registrar recontagem
-         * @description Com a divergência aberta da conferência, a recontagem refeita a substitui (a aberta passa a replaced e a retenção dela volta ao saldo); voltar ao número vigente só fecha a aberta e devolve a correção fechada (T2-11)
+         * @description Com a divergência aberta da conferência, a recontagem refeita a substitui (a aberta passa a replaced e a retenção dela volta ao saldo); voltar ao número vigente só fecha a aberta e devolve a correção fechada
          */
         put: {
             parameters: {
@@ -12371,7 +12371,7 @@ export interface components {
         StageConsumption: {
             /** Format: uuid */
             materialId: string;
-            /** @description Versão anterior: ajuste do operador sobre o previsto do material (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste. */
+            /** @description Versão anterior: ajuste do operador sobre o previsto do material, na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste. */
             quantity: string;
         } | null;
         ReportReversalInput: {
@@ -12477,7 +12477,7 @@ export interface components {
             fromStock: string;
             /** @description Peças do lote que o estoque já entregou adiante desta etapa, em inteiro decimal exato: não passam por ela e já saíram de available. */
             coveredByStock: string;
-            /** @description Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07). */
+            /** @description Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato. */
             withPartner?: string;
             /** @description Os inícios abertos na etapa (início e fim da tarefa), do mais antigo: o cartão diz "Em andamento desde" o primeiro. Omitido quando vazio. */
             starts?: components["schemas"]["StageStart"][];
@@ -12510,7 +12510,7 @@ export interface components {
             initial: components["schemas"]["StockQuantity"];
             consumed: components["schemas"]["StockQuantity"];
             remaining: components["schemas"]["StockQuantity"];
-            /** @description Baixa automática dos insumos das peças e dos itens diretos do produto nos apontamentos (composição, 7.4); ausente na OS antiga, que não tem baixa automática nem sobra */
+            /** @description Baixa automática dos insumos das peças e dos itens diretos do produto nos apontamentos; ausente na OS antiga, que não tem baixa automática nem sobra */
             automatic?: components["schemas"]["StockQuantity"];
             /** @description Soma dos ajustes do operador: a perda positiva, a sobra negativa; na OS antiga, o consumo informado. consumed = automatic + adjusted */
             adjusted?: string;
@@ -12780,7 +12780,7 @@ export interface components {
             steps: components["schemas"]["RouteStep"][];
             /** Format: uuid */
             partId?: string | null;
-            /** @description Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado */
+            /** @description Insumos da ficha da peça que o apontamento baixa sozinho; ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado */
             inputs?: components["schemas"]["PieceInput"][];
         };
         /** @description Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, com rendimento, por ciclo inteiro de platesPerCut unidades que rendem piecesPerPlate peças cada (na placa do corte, as 2 placas de cada corte) */
@@ -13168,7 +13168,7 @@ export interface components {
             /** Format: uuid */
             partId: string;
             quantity: number;
-            /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro */
+            /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela: etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro */
             steps?: components["schemas"]["RouteStep"][];
             /** @description Minutos desta peça por unidade do produto, por etapa. */
             stageMinutes?: {
@@ -13203,7 +13203,7 @@ export interface components {
                 unitId: string;
             } | null;
         };
-        /** @description O calculado do produto do rascunho salvo (composição, 4.8). */
+        /** @description O calculado do produto do rascunho salvo. */
         KitPreview: {
             materials: components["schemas"]["PreviewMaterial"][];
             /** @description Minutos por unidade em cada etapa, na ordem do roteiro. */
@@ -13252,7 +13252,7 @@ export interface components {
             } | null;
             /** @description Na ficha do kit, os produtos das linhas, na ordem delas, com o cadastro da publicação. Ausente na ficha do produto */
             bundled?: components["schemas"]["Item"][];
-            /** @description Composição, 4.2: a ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo */
+            /** @description A ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo */
             partSheets?: {
                 version: number;
                 snapshot: {
@@ -13564,7 +13564,7 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string | null;
         };
-        /** @description Uma recontagem com a OS e o produto dela; missing são as unidades que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11) */
+        /** @description Uma recontagem com a OS e o produto dela; missing são as unidades que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo) */
         Correction: {
             /** Format: uuid */
             id: string;
@@ -13657,7 +13657,7 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             pieceIndex?: number;
-            /** @description Etapa feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). Na remessa por produto, índice no roteiro do produto; sem ela, o terceiro faz todas as etapas (achado 9 do manual). */
+            /** @description Etapa feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça. Na remessa por produto, índice no roteiro do produto; sem ela, o terceiro faz todas as etapas. */
             stepIndex?: number;
             partner: string;
             /** Format: date */
@@ -13934,7 +13934,7 @@ export interface components {
             materialId: string;
             code: string;
             name: string;
-            /** @description Nulo na linha da peça do produto (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade */
+            /** @description Nulo na linha da peça do produto e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade */
             unitCode: string | null;
             /** @description Quantidade decimal em texto, até seis casas */
             quantity: string;
@@ -13990,7 +13990,7 @@ export interface components {
             name: string;
             /** @description A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
             registered: boolean;
-            /** @description Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz (dia na fábrica, R1-07). */
+            /** @description Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz. */
             steps: string[];
         };
         DispatchOrder: {
@@ -14002,7 +14002,7 @@ export interface components {
             pieces: components["schemas"]["DispatchPiece"][];
             /** @description A OS monta produto; a de produto intermediário não, e só manda peças a terceiros. */
             kits: boolean;
-            /** @description Etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual). */
+            /** @description Etapas do produto na OS, uma das quais, ou todas, o terceiro faz. */
             productSteps: string[];
         };
         ValidationError: {
@@ -14061,7 +14061,7 @@ export interface components {
             remainingValue: string;
             consumptions: components["schemas"]["ValuedUse"][];
             lossValue: string;
-            /** @description Sem estimativa e com a OS aberta: o custo calculado da ficha do produto intermediário produzido (composição, 6.2); nulo sem ficha ou sem preço. */
+            /** @description Sem estimativa e com a OS aberta: o custo calculado da ficha do produto intermediário produzido; nulo sem ficha ou sem preço. */
             suggestion: components["schemas"]["EstimateSuggestion"] | null;
         };
         EstimateSuggestion: {
@@ -14264,7 +14264,7 @@ export interface components {
             cancelled: boolean;
             /**
              * Format: int32
-             * @description Dos consumidos, os perdidos no roteiro do produto (R2-03): a separação os dá por consumidos.
+             * @description Dos consumidos, os perdidos no roteiro do produto: a separação os dá por consumidos.
              */
             lost: number;
         };
@@ -14276,7 +14276,7 @@ export interface components {
             /** Format: int32 */
             remaining: number;
             separations: components["schemas"]["Separation"][];
-            /** @description Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06) */
+            /** @description Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres */
             held: {
                 [key: string]: number;
             };

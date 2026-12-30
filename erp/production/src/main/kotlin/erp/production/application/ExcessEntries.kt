@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.util.UUID
 
-/** O excedente que o apontamento manda ao estoque de peças: o custo da OS (Decisão 5) e a entrada no Estoque. */
+/** O excedente que o apontamento manda ao estoque de peças: o custo da OS e a entrada no Estoque. */
 @Component
 class ExcessEntries(
     private val catalog: ProductionCatalog,

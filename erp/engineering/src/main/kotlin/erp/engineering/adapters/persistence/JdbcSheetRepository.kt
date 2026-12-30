@@ -26,7 +26,7 @@ import java.util.UUID
 
 @Repository
 class JdbcSheetRepository(private val db: JdbcTemplate, private val json: ObjectMapper) : SheetRepository {
-    /** Só as publicações de ficha de produto; a do produto intermediário mora na mesma tabela (composição, 2.2). */
+    /** Só as publicações de ficha de produto; a do produto intermediário mora na mesma tabela. */
     private val productPublication = "from publication p $OWNED and i.kind='product'"
 
     /** As que a Engenharia oferece, sem as excluídas (ADR 0020); a leitura por número usa a tabela inteira, pelas OS. */

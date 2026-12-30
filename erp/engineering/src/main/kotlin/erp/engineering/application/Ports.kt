@@ -154,7 +154,7 @@ interface ItemSheetRepository<S, P> {
 }
 
 interface IntermediateProductSheetRepository : ItemSheetRepository<IntermediateProductSheet, IntermediateProductSnapshot> {
-    /** As versões publicadas das fichas de produto intermediário do grupo, com os nomes da publicação e a unidade de agora (composição, 6.1). */
+    /** As versões publicadas das fichas de produto intermediário do grupo, com os nomes da publicação e a unidade de agora. */
     fun publishedIntermediateProducts(group: GroupId): List<PublishedProductRow>
 
     /** A última versão publicada de cada um dos [owners] e de cada produto intermediário que elas levam, em qualquer nível, uma vez cada. */
@@ -190,7 +190,7 @@ interface SheetRemovalRepository {
     fun removeAll(owner: UUID, actor: Actor): Boolean
 }
 
-/** Leituras da composição pelas fichas das peças (composição, 4.5 e 4.7). */
+/** Leituras da composição pelas fichas das peças. */
 interface CompositionReads {
     /** Os produtos ativos do grupo cuja última versão congela a ficha de [part], com a versão congelada, pelo código. */
     fun frozen(group: GroupId, part: UUID): List<FrozenPart>

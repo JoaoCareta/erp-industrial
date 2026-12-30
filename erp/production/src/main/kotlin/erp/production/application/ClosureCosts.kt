@@ -32,8 +32,8 @@ class ClosureCosts(
     private val gate: InternalCostGate,
 ) {
     /**
-     * O custo que o encerramento do intermediário calcula sem perda, com o serviço dos terceiros (R1-07), e o custo médio de cada
-     * material da OS, para a tela somar a perda digitada (dia na fábrica, A2-24). Só para quem vê o custo das OS.
+     * O custo que o encerramento do intermediário calcula sem perda, com o serviço dos terceiros, e o custo médio de cada
+     * material da OS, para a tela somar a perda digitada. Só para quem vê o custo das OS.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun estimate(plant: PlantId, id: UUID, reading: RecordScope): ClosureEstimate {

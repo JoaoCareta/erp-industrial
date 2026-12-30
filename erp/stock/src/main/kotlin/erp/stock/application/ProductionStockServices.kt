@@ -79,7 +79,7 @@ class ReservationService(
 
     /**
      * A baixa reduz o físico pela quantidade inteira e vincula o movimento ao apontamento. O que vem do livre entra antes na
-     * reserva da OS, para a falta que resta da OS diminuir (composição, 7.2); o que passa da reserva e do livre deixa o estoque
+     * reserva da OS, para a falta que resta da OS diminuir; o que passa da reserva e do livre deixa o estoque
      * negativo e publica [StockWentNegative] depois de gravar (Economia). A baixa guarda a sua origem para a devolução. As
      * contas travam e a reserva e as entradas internas são lidas uma vez para todas as OS; cada OS baixa na sua vez.
      */
@@ -137,8 +137,8 @@ class ReservationService(
 
     /**
      * Cada baixa do apontamento sem devolução ganha um movimento de devolução; a reserva da OS recupera só o que aquela baixa
-     * tirou dela e perde o livre que entrou nela, e o que voltar ao livre cobre a falta das OS liberadas com falta (composição,
-     * 5.7). O chamador travou a OS.
+     * tirou dela e perde o livre que entrou nela, e o que voltar ao livre cobre a falta das OS liberadas com falta. O chamador
+     * travou a OS.
      */
     @Transactional(propagation = MANDATORY)
     override fun restore(plant: PlantId, orderId: UUID, reportId: UUID, actor: Actor, occurredAt: LocalDateTime) {
@@ -172,7 +172,7 @@ class ReservationService(
      */
     @Transactional(propagation = MANDATORY)
     override fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>) {
-        // A OS liberada com falta pode ter material sem conta na fábrica (composição, 5.5a): não há reserva a devolver.
+        // A OS liberada com falta pode ter material sem conta na fábrica: não há reserva a devolver.
         for (material in accounts.lockForReservation(plant, materials).keys) {
             reservations.relinquishRemaining(plant, material, order)
         }

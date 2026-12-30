@@ -11,7 +11,7 @@ import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { correctInternalEstimate, costPaths, estimateInternalCost, type Valuation } from "../api";
 
-/** [onEstimated]: quem mais lê a estimativa, como a conferência do intermediário, relê depois do registro (T2-08). */
+/** [onEstimated]: quem mais lê a estimativa, como a conferência do intermediário, relê depois do registro. */
 type Props = { orderId: string; unitCode: string; canEstimate: boolean; revision: number; onEstimated?: () => void };
 type Result = ReturnType<typeof useRead<Valuation>>;
 

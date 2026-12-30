@@ -75,7 +75,7 @@ export function costInputsRefusals({ stages, external }: CostInputs): InputRefus
   return Object.fromEntries(fields.filter(([, text]) => text));
 }
 
-/** O campo do canal mantém o "-" digitado e recusa o negativo com a frase (Terceiro dia, Q1-05). */
+/** O campo do canal mantém o "-" digitado e recusa o negativo com a frase. */
 const negativeRefusal = (percentage: boolean) =>
   percentage ? "Informe um percentual sem o sinal de menos." : "Informe um valor sem o sinal de menos.";
 

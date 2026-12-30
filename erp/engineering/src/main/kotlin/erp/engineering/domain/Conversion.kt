@@ -17,7 +17,7 @@ import java.util.UUID
 /** O roteiro da mesma peça na última versão de outro produto do formato antigo, para a escolha lado a lado. */
 data class RouteChoice(val productId: UUID, val productName: String, val version: Int, val sheet: PartSheet)
 
-/** A última ficha publicada da peça: a opção padrão da conversão, que a linha usa sem rascunho novo (correção 1). */
+/** A última ficha publicada da peça: a opção padrão da conversão, que a linha usa sem rascunho novo. */
 data class PublishedPartSheet(val version: Int, val sheet: PartSheet)
 
 /**
@@ -40,7 +40,7 @@ data class DirectMaterial(val materialId: UUID, val code: String, val name: Stri
 data class ConversionProposal(val version: Int, val parts: List<PartProposal>, val materials: List<DirectMaterial>)
 
 /**
- * Conversão assistida do produto no formato antigo para as fichas das peças (composição, 4.7). A conversão só propõe e, com
+ * Conversão assistida do produto no formato antigo para as fichas das peças. A conversão só propõe e, com
  * o clique, cria rascunhos: nunca publica nem reescreve uma versão publicada.
  */
 object Conversion {
@@ -48,8 +48,8 @@ object Conversion {
      * A ficha da peça que a linha com roteiro vira: o roteiro da linha, sem insumos, e os minutos por kit ÷ a quantidade, com a
      * precisão cheia arredondada só no fim, nas duas casas do campo digitado (ADR 0016). Cada etapa mantém o setor e os
      * parâmetros, com o tempo por peça; o material da etapa (por kit) vira insumo da peça "Consumido em" a etapa, por peça, nas
-     * quatro casas da quantidade de material (ADR 0018: 0,25 ÷ 3 dá 0,0833), porque a ficha da peça não tem material na etapa
-     * (D1). O mesmo material em duas etapas fica num insumo só, na primeira.
+     * quatro casas da quantidade de material (ADR 0018: 0,25 ÷ 3 dá 0,0833), porque a ficha da peça não tem material na etapa.
+     * O mesmo material em duas etapas fica num insumo só, na primeira.
      */
     fun partSheet(line: PieceLine): PartSheet {
         val quantity = line.quantity.toBigDecimal()

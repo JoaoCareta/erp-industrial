@@ -5,21 +5,21 @@ import erp.stock.api.Separation
 import java.util.UUID
 
 /**
- * A separação do Planejamento na OS com roteiro do produto (A2-31): os kits separados entram na 1ª etapa dele
+ * A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele
  * ([RoutingProgress.balances]), passam pelo roteiro como os da OS e só chegam à conferência embalados. Sem roteiro do produto, a
  * separação monta o kit e ele vai direto à conferência ([ReceiptPolicy.unchecked]). A separação grava o que a OS tinha quando foi
- * feita (R2-07): as peças que tirou das que ela guardava ([Separation.held]) e os kits que a 1ª etapa já tinha tomado
+ * feita: as peças que tirou das que ela guardava ([Separation.held]) e os kits que a 1ª etapa já tinha tomado
  * ([Separation.assembledBefore]); a OS lê as separações dela em [OrderInWork.separations].
  */
 object SeparatedKits {
-    /** Os kits das [separations]: a ativa inteira, a cancelada no que saiu dela (conferido ou perdido no roteiro, R2-03). */
+    /** Os kits das [separations]: a ativa inteira, a cancelada no que saiu dela (conferido ou perdido no roteiro). */
     fun of(separations: List<Separation>): Long = separations.sumOf { kits(it) }
 
     private fun kits(separation: Separation) = (if (separation.cancelled) separation.consumed else separation.quantity).toLong()
 
     /**
      * Os kits de cada uma das [separations] que já saíram da fila da 1ª etapa do roteiro do produto, dos [taken] que saíram dela,
-     * tomados pela etapa ou mandados ao terceiro (R2-07): saem primeiro os kits separados que esperam nela, mas só depois de a
+     * tomados pela etapa ou mandados ao terceiro: saem primeiro os kits separados que esperam nela, mas só depois de a
      * separação existir, na ordem das separações.
      */
     fun used(separations: List<Separation>, taken: Long): Map<UUID, Long> {
@@ -32,7 +32,7 @@ object SeparatedKits {
     }
 
     /**
-     * As peças [index] que a OS guardava e as separações tiraram dela (R2-07): as da ativa, e as dos kits que saíram da
+     * As peças [index] que a OS guardava e as separações tiraram dela: as da ativa, e as dos kits que saíram da
      * cancelada. Não fecham kits da OS, e nenhuma fica guardada para ela. A [part] é a peça cadastrada da linha.
      */
     fun held(work: OrderInWork, index: Int, part: UUID? = work.parts[index]): Long =
@@ -60,7 +60,7 @@ object SeparatedKits {
     }
 
     /**
-     * Os kits que a separação ainda leva à OS (R2-02): o maior número que cabe na 1ª etapa do produto, com as prontas que a
+     * Os kits que a separação ainda leva à OS: o maior número que cabe na 1ª etapa do produto, com as prontas que a
      * OS guarda ([held]) tiradas primeiro, como faz a separação; sem roteiro do produto, o lote. O kit perdido no roteiro e o que
      * a 1ª etapa tomou não voltam a caber, mesmo com a conferência corrigida para menos.
      */
@@ -96,7 +96,7 @@ object SeparatedKits {
 
     /**
      * Cancelar a separação [id] da OS tira da 1ª etapa do produto os kits que ela ainda não entregou: nem a etapa nem o
-     * terceiro podem ter tomado kit dela (R2-07), e os outros precisam estar parados.
+     * terceiro podem ter tomado kit dela, e os outros precisam estar parados.
      */
     fun requireCancellable(work: OrderInWork, reports: List<StageReport>, id: UUID) {
         val order = work.order
@@ -114,8 +114,8 @@ object SeparatedKits {
 
     /**
      * Dos [kits] de uma conferência (ou do acréscimo da recontagem), os que podem ser das separações da OS: sem roteiro do
-     * produto, todos; com ele, só os kits separados que a 1ª etapa ou o terceiro já tomou e nenhuma conferência nem perda levou
-     * (R2-07).
+     * produto, todos; com ele, só os kits separados que a 1ª etapa ou o terceiro já tomou e nenhuma conferência nem perda
+     * levou.
      */
     fun checkable(work: OrderInWork, reports: List<StageReport>, kits: Int): Int =
         if (work.order.productSteps.isEmpty()) kits else minOf(kits.toLong(), open(work, reports)).toInt()
@@ -125,14 +125,14 @@ object SeparatedKits {
 
     /**
      * Os kits de cada separação ativa que saíram da fila da 1ª etapa do produto, dos [taken], e que nenhuma conferência nem perda
-     * levou (R2-07, decisão de 11/12/2026): as peças deles já são usadas na montagem, e a OS não encerra com eles ([requireClosable]).
+     * levou: as peças deles já são usadas na montagem, e a OS não encerra com eles ([requireClosable]).
      */
     fun open(separations: List<Separation>, taken: Long): Map<UUID, Long> {
         val used = used(separations, taken)
         return separations.filterNot { it.cancelled }.associate { it.id to maxOf(0, used.getOrDefault(it.id, 0L) - it.consumed) }
     }
 
-    /** O encerramento espera cada kit separado que a 1ª etapa do produto tomou: conferido ou com a perda apontada (R2-07). */
+    /** O encerramento espera cada kit separado que a 1ª etapa do produto tomou: conferido ou com a perda apontada. */
     fun requireClosable(work: OrderInWork, reports: List<StageReport>) {
         val open = if (work.order.productSteps.isEmpty()) 0 else open(work, reports)
         ensureNoConflict(open == 0L) {
@@ -144,15 +144,14 @@ object SeparatedKits {
     }
 
     /**
-     * Os kits perdidos no roteiro do produto ou no terceiro que cada separação ativa da OS dá por consumidos (R2-03,
-     * decisão de 11/12/2026), só onde mudam: dos perdidos, os que os kits da própria OS que saíram da fila da 1ª etapa e nenhuma
-     * conferência levou não cobrem, tirados dos separados abertos na ordem das separações. As conferências da própria OS são as
-     * [received] menos as que levaram kits das separações e as dos que o terceiro montou com as peças dele
-     * ([AssemblyQueue.unbacked]). A conferência leva primeiro os separados ([checkable]); a perda, os da OS. Sem roteiro,
-     * nada. Os kits da OS que a 1ª etapa toma depois de uma perda não a cobrem (terceiro dia, T2-17): o perdido quando só o
-     * separado estava no roteiro continua da separação, também depois de a OS montar outros kits ([uncovered]), e o do
-     * terceiro que ela já deu por consumido também. A perda depois do roteiro (A1) conta como uma perda na última etapa dele
-     * ([ReceiptPolicy.lostKits]).
+     * Os kits perdidos no roteiro do produto ou no terceiro que cada separação ativa da OS dá por consumidos, só onde mudam: dos
+     * perdidos, os que os kits da própria OS que saíram da fila da 1ª etapa e nenhuma conferência levou não cobrem, tirados dos
+     * separados abertos na ordem das separações. As conferências da própria OS são as [received] menos as que levaram kits das
+     * separações e as dos que o terceiro montou com as peças dele ([AssemblyQueue.unbacked]). A conferência leva primeiro os
+     * separados ([checkable]); a perda, os da OS. Sem roteiro, nada. Os kits da OS que a 1ª etapa toma depois de uma perda não a
+     * cobrem: o perdido quando só o separado estava no roteiro continua da separação, também depois de a OS montar outros kits
+     * ([uncovered]), e o do terceiro que ela já deu por consumido também. A perda depois do roteiro conta como uma perda na
+     * última etapa dele ([ReceiptPolicy.lostKits]).
      */
     fun lost(work: OrderInWork, reports: List<StageReport>, received: Int): Map<UUID, Int> {
         if (work.order.productSteps.isEmpty()) return emptyMap()
@@ -180,7 +179,7 @@ object SeparatedKits {
 
 /**
  * Dos kits perdidos no roteiro do produto até o fim dos [reports] (do mais recente), os que os kits da própria OS que a 1ª
- * etapa tinha tomado até ali não cobrem (T2-17). [SeparatedKits.lost] vê o fim de cada apontamento: a OS tem poucos.
+ * etapa tinha tomado até ali não cobrem. [SeparatedKits.lost] vê o fim de cada apontamento: a OS tem poucos.
  */
 private fun uncovered(work: OrderInWork, reports: List<StageReport>): Long {
     val taken = AssemblyQueue.taken(work, reports)

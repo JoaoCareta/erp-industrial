@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * A prévia da liberação (composição, 5.4): o necessário, o disponível e a falta de cada material, na OS em rascunho ou antes
+ * A prévia da liberação: o necessário, o disponível e a falta de cada material, na OS em rascunho ou antes
  * de criá-la, com a conta da liberação ([OrderRelease.release]): as peças do estoque que a OS receberia agora poupam material
  * e a falta é do que resta; o necessário mostrado continua o da OS inteira, ao lado do poupado. Tudo sai de um instante só: a OS
  * que se encerra no meio passa da história ao total das encerradas (ADR 0045) e, lida em dois instantes, contaria duas vezes.
@@ -53,9 +53,9 @@ class ReleasePreview(
     }
 
     /**
-     * As OS abertas do produto intermediário [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer outra
-     * (dia na fábrica, A2-14 e R2-05). A em rascunho entrega o lote; a liberada, o que resta a conferir; a que não tem mais nada a
-     * conferir fica de fora. Uma leitura do saldo por OS liberada: são poucas abertas por produto intermediário.
+     * As OS abertas do produto intermediário [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer
+     * outra. A em rascunho entrega o lote; a liberada, o que resta a conferir; a que não tem mais nada a conferir fica de fora. Uma leitura
+     * do saldo por OS liberada: são poucas abertas por produto intermediário.
      */
     fun open(plant: PlantId, product: UUID): List<OpenOrder> = orders.open(plant, product).map {
         val remaining = if (it.status == OrderStatus.DRAFT) it.quantity else receipts.current(plant, it.id).balance.remaining

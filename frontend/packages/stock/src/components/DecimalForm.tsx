@@ -7,7 +7,7 @@ const FORMAT = "Informe uma quantidade positiva com até 12 dígitos inteiros e 
 /**
  * Formulário de uma quantidade decimal positiva, que corta a 3ª casa enquanto se digita. Envia o texto canônico, nunca um
  * número de ponto flutuante. O zero é recusado com o texto do mínimo da quantidade de Compras, e a recusa avisa [refused], que tira a
- * mensagem da ação anterior (Dia na fábrica, A1-28).
+ * mensagem da ação anterior.
  */
 export function DecimalForm({
   label,

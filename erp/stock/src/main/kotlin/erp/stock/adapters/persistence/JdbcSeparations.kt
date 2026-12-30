@@ -48,7 +48,7 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         order,
     ).toMap()
 
-    /** As separações de cada OS, na ordem em que foram feitas, com as prontas que cada uma tirou da OS (`held`, R2-07). */
+    /** As separações de cada OS, na ordem em que foram feitas, com as prontas que cada uma tirou da OS (`held`). */
     override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>> {
         if (orders.isEmpty()) return emptyMap()
         val parameters = mapOf("plant" to plant.value, "orders" to orders)

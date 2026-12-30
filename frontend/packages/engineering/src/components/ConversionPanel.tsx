@@ -80,7 +80,7 @@ function MaterialChoice({
 }
 
 /**
- * "Converter para fichas de peça" (composição, 4.7): cada peça com roteiro na linha vira o rascunho da ficha dela, com o
+ * "Converter para fichas de peça": cada peça com roteiro na linha vira o rascunho da ficha dela, com o
  * roteiro desta ficha ou o de outro produto, e cada item direto fica no produto ou vai para os insumos das peças. Nada é
  * convertido sem "Criar rascunhos", e nada é publicado.
  */

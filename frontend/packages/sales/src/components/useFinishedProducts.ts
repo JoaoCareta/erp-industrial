@@ -8,7 +8,7 @@ import { salesPaths, type FinishedProduct } from "../api";
 const REFRESH_MS = 30_000;
 
 /**
- * O estoque de acabados, que limita a venda na tela: relê ao voltar o foco e a cada 30 s (Terceiro dia, Q1-07). Uma releitura
+ * O estoque de acabados, que limita a venda na tela: relê ao voltar o foco e a cada 30 s. Uma releitura
  * que falha não derruba o formulário: o último estoque lido fica até a próxima resposta.
  */
 export function useFinishedProducts() {

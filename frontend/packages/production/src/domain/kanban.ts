@@ -36,7 +36,7 @@ const sameCase = (key: string) => key.toLocaleLowerCase("pt-BR");
 
 /**
  * Um lote parcial ocupa várias etapas ao mesmo tempo. Cada raia mostra só as peças disponíveis nela, do lote ou do
- * excedente, ou com terceiros nela (R1-07), e a etapa com início aberto, mesmo sem peças: quem iniciou ainda o cancela. A raia é o roteiro mais o nome, na ordem dos roteiros ([routeOrder]); as do produto vêm depois das das peças. Com roteiro do produto (o trecho vem mesmo sem etapa visível ao
+ * excedente, ou com terceiros nela, e a etapa com início aberto, mesmo sem peças: quem iniciou ainda o cancela. A raia é o roteiro mais o nome, na ordem dos roteiros ([routeOrder]); as do produto vêm depois das das peças. Com roteiro do produto (o trecho vem mesmo sem etapa visível ao
  * setor), Concluído reúne só os kits da última etapa dele; sem ele, as peças que terminaram o roteiro, como o servidor.
  */
 export function lanesFor(orders: Execution[]): Lane[] {

@@ -29,7 +29,7 @@ export function freeAt(
 }
 
 /**
- * Por que parte das livres não vai para as OS (A2-26): a reserva automática só oferece as que vieram de lançamentos,
+ * Por que parte das livres não vai para as OS: a reserva automática só oferece as que vieram de lançamentos,
  * excedentes e sobras de OS encerradas e ainda não foram dadas a uma OS (ADR 0017; a sobra, decisão de 11/12). As concluídas
  * no lote de uma OS aberta não são livres: ficam reservadas para ela até o encerramento (decisão de 30/12/2026). A separação do
  * Planejamento usa todas as livres. Vazio quando todas vão.

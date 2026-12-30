@@ -77,7 +77,7 @@ export const missing = (rows: MaterialAvailability[]): DraftShortage[] =>
 
 /**
  * A falta gravada na liberação com o disponível de agora ([rows]): o estoque negativo segue no aviso e somado ao atalho da OS de
- * produto intermediário, como no rascunho (terceiro dia, T2-10).
+ * produto intermediário, como no rascunho.
  */
 export const releasedShortages = (
   shortages: MaterialShortage[],
@@ -115,7 +115,7 @@ export function publishedChoices(published: PublishedProduct[], productId: strin
   return { products, revisions };
 }
 
-/** Produto e quantidade com que a Nova OS abre (composição, 6.3). */
+/** Produto e quantidade com que a Nova OS abre. */
 export type OrderStart = { productId: string; quantity: number };
 
 /** A Nova OS aberta por [start] escolhe a última versão da ficha; produto sem ficha publicada abre em branco. */
@@ -126,7 +126,7 @@ export function initialChoice(published: PublishedProduct[], start?: OrderStart)
     : { productId: "", version: "", quantity: "" };
 }
 
-/** Composição, 6.3: a falta de um produto intermediário com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
+/** A falta de um produto intermediário com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
 export function intermediateProductOrders(items: DraftShortage[], published: PublishedProduct[]) {
   const producible = new Set(published.filter((p) => p.outputUnitCode).map((p) => p.productId));
   return items
@@ -137,7 +137,7 @@ export function intermediateProductOrders(items: DraftShortage[], published: Pub
 export type OpenOrder = components["schemas"]["OpenOrder"];
 
 /**
- * A OS aberta do produto intermediário na faixa de falta, com o que ainda entrega (dia na fábrica, R2-05): "Já há OS-0003 em andamento,
+ * A OS aberta do produto intermediário na faixa de falta, com o que ainda entrega: "Já há OS-0003 em andamento,
  * que ainda entrega 2 PL" ou "Já há OS-0004 de 2 PL em rascunho".
  */
 export const openOrderText = (open: OpenOrder, unitCode: string) =>
@@ -147,7 +147,7 @@ export const openOrderText = (open: OpenOrder, unitCode: string) =>
     ? " em andamento, que ainda entrega " + integerFormat.format(open.remaining) + " " + unitCode
     : " de " + integerFormat.format(open.quantity) + " " + unitCode + " em rascunho");
 
-/** O que falta de fato do produto intermediário: o [lot] da falta menos o que as OS abertas dele ainda entregam (R2-05). */
+/** O que falta de fato do produto intermediário: o [lot] da falta menos o que as OS abertas dele ainda entregam. */
 export const stillMissing = (lot: number, open: OpenOrder[]) => open.reduce((rest, o) => rest - o.remaining, lot);
 
 /** O material está com o estoque negativo, que a entrada cobre antes de chegar à OS (só a OS em rascunho traz o disponível). */
@@ -188,7 +188,7 @@ const scaled = (text: string) => {
 };
 
 /**
- * A nota do insumo com rendimento, reservado por ciclo inteiro (composição, 7.1; ADR 0022): o "Necessário para a OS" passa de
+ * A nota do insumo com rendimento, reservado por ciclo inteiro (ADR 0022): o "Necessário para a OS" passa de
  * "por unidade × unidades" (0,75 × 20 = 15, reserva 16) e a tela diz por quê. Nos outros, nada.
  */
 export function cutRounding(order: Pick<Order, "pieces" | "quantity">, material: OrderMaterial): string | undefined {

@@ -100,7 +100,7 @@ data class Authority(
      * `orders.correct.unit` e `costs.simulate.unit` indicam comandos que devolvem registros completos e por isso passam pelo `UnitProjectionGuard`.
      */
     fun advertised(): List<String> {
-        // Revalidação R3AN01: a conta gerenciada só recebe num setor o que vale nele; o resto exige a unidade inteira.
+        // A conta gerenciada só recebe num setor o que vale nele; o resto exige a unidade inteira.
         val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key.key }
             .filter { scope(it).granted && (!managed || scope(it).unrestricted || PermissionCatalog.bySector(it)) }
         val result = visible.toMutableSet()
@@ -131,7 +131,7 @@ data class Authority(
         return result
     }
 
-    /** A opção vale na unidade inteira com tudo o que exige (terceiro dia, T1-06). */
+    /** A opção vale na unidade inteira com tudo o que exige. */
     private fun holdsWhole(option: PermissionOption) = scope(option.key).unrestricted && option.requires.all { scope(it).unrestricted }
 
     private fun dashboardFields(): List<String> {
@@ -143,13 +143,13 @@ data class Authority(
 
     /**
      * O que a ficha mostra por módulo: as ações que a pessoa usa, uma linha por conjunto de setores onde valem, então a
-     * negação num setor aparece (dia na fábrica, A1-14: "Consultar · A, B" e "Apontar produção · B"); as ações que valem
+     * negação num setor aparece ("Consultar · A, B" e "Apontar produção · B"); as ações que valem
      * nos mesmos setores ficam juntas. O módulo que ela não abre fica numa linha sem acesso.
      */
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.flatMap { module ->
         val open = scope(module.id + ".open")
         val opens = open.unrestricted || module.bySector
-        // Terceiro dia, T1-06: a ação da unidade inteira só aparece com tudo o que exige, como a tela a oferece.
+        // A ação da unidade inteira só aparece com tudo o que exige, como a tela a oferece.
         val actions = module.actions.filter { opens && scope(it.key).granted && (holdsWhole(it) || it.bySector) }
         actions.groupBy { reach(open, scope(it.key)) }
             .map { (reach, grouped) -> EffectiveModule(module.id, Shown.Granted(grouped.map { it.label }), Shown.Reach(reach)) }

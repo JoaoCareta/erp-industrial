@@ -29,7 +29,7 @@ import java.util.UUID
 
 data class PartEditRequest(val revision: Int, val sheet: PartSheet)
 
-/** Ficha da peça: as mesmas rotas e permissões da ficha do produto intermediário, no cadastro de peça (composição, decisão 1). */
+/** Ficha da peça: as mesmas rotas e permissões da ficha do produto intermediário, no cadastro de peça. */
 @RestController
 @RequestMapping("/api/units/{plant}/parts/{part}")
 @UnitRoutes(UnitModule.ENGINEERING)

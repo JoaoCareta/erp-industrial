@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
-/** As peças nas versões dos produtos, lidas direto do corpo publicado (composição, 4.5 e 4.7). */
+/** As peças nas versões dos produtos, lidas direto do corpo publicado. */
 @Repository
 class JdbcCompositionReads(private val db: JdbcTemplate) : CompositionReads {
     override fun frozen(group: GroupId, part: UUID): List<FrozenPart> = db.query(

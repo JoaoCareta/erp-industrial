@@ -45,7 +45,7 @@ class AdministrationQuery(
         )
     }
 
-    /** Página de pessoas (auditoria P5.1): até 100 por vez, com busca por nome ou login. */
+    /** Página de pessoas: até 100 por vez, com busca por nome ou login. */
     @Transactional(readOnly = true)
     fun people(actor: Actor, plant: PlantId, search: String?, cursor: String?): Page<PersonEntry> =
         accounts.page(authorization.requireAdmin(actor, plant), plant, Search.of(search), cursor)
@@ -68,7 +68,7 @@ class AccessHistoryQuery(
     private val sectors: SectorNames,
 ) {
     /**
-     * Histórico de acessos e operações da fábrica (auditoria P4.7), só para o administrador, de quem fez ([person]) e do
+     * Histórico de acessos e operações da fábrica, só para o administrador, de quem fez ([person]) e do
      * período em dias da fábrica.
      */
     @Transactional(readOnly = true)

@@ -55,7 +55,7 @@ private fun materials(catalogued: List<MaterialReference>, opened: List<StockAcc
     }.sortedWith(compareBy({ it.code }, { it.id }))
 }
 
-/** A unidade de uma conta aberta fica fixa; o Cadastro recusa trocá-la (auditoria 2.15). */
+/** A unidade de uma conta aberta fica fixa; o Cadastro recusa trocá-la. */
 @Service
 class OpenedMaterialAccounts(private val accounts: MaterialAccounts) : StockedMaterials {
     override fun stocked(material: UUID) = accounts.opened(material)
@@ -101,7 +101,7 @@ class MaterialLedgerService(
     override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) =
         post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, quantity, unit), actor)
 
-    /** O estorno da entrada de uma compra: Compras registra o estorno da compra no histórico, numa linha só (Terceiro dia, T1-15). */
+    /** O estorno da entrada de uma compra: Compras registra o estorno da compra no histórico, numa linha só. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
         post(group, plant, material, Posting.Reversal(request, source, audited = false), actor)
@@ -131,8 +131,7 @@ class MaterialLedgerService(
                 actor,
                 StockOperation.STOCK_REVERSAL,
                 "$plant/$material/$source",
-                // O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade com a unidade (dia na
-                // fábrica, R1-10), não o id do movimento.
+                // O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade com a unidade, não o id do movimento.
                 "Estorno do movimento de ${account.name}: ${delta.value.toPlainString()} ${account.unitCode}",
             )
         }

@@ -81,9 +81,9 @@ function useShort(order: Order, lacking: boolean) {
 
 /**
  * A confirmação da liberação. Com a falta conhecida ([lacking] ao abrir; depois, a leitura de agora), só o caminho que funciona:
- * "Liberar mesmo assim" (composição, 5.5a; dia na fábrica, A2-29) e a confirmação dele. Sem ela, "Confirmar liberação"; se o saldo
- * mudou, o servidor recusa, a falta é lida de novo e "Liberar mesmo assim" aparece. O PUT é idempotente pelo estado da OS, então
- * o reenvio após uma resposta perdida devolve a OS já liberada.
+ * "Liberar mesmo assim" e a confirmação dele. Sem ela, "Confirmar liberação"; se o saldo mudou, o servidor recusa, a falta é lida
+ * de novo e "Liberar mesmo assim" aparece. O PUT é idempotente pelo estado da OS, então o reenvio após uma resposta perdida
+ * devolve a OS já liberada.
  */
 function ReleaseConfirm({
   order,

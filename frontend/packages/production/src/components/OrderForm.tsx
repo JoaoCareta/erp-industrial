@@ -53,7 +53,7 @@ type Props = {
   save: (data: CreateOrder, productName: string, unit?: string) => void;
 };
 
-/** Produto, versão da ficha (a última, até a pessoa trocar) e lote; abre com os de [start] (composição, 6.3) ou em branco. */
+/** Produto, versão da ficha (a última, até a pessoa trocar) e lote; abre com os de [start] ou em branco. */
 export function OrderForm({ published, start, save }: Readonly<Props>) {
   const [choice, setChoice] = useState<Choice>(() => initialChoice(published, start));
   const [tried, setTried] = useState(false);

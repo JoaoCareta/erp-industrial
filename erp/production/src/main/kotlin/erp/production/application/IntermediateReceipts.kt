@@ -35,7 +35,7 @@ class IntermediateReceipts(
 ) {
     /**
      * O que falta conferir é o que o roteiro ainda entrega do lote ([LotYield.attainable]: a perdida no roteiro não fica
-     * para conferir, dia na fábrica, A2-20) mais o excedente pronto do produto intermediário ([RoutingProgress.readyExcess]), como na
+     * para conferir) mais o excedente pronto do produto intermediário ([RoutingProgress.readyExcess]), como na
      * [receive]. Com a OS aberta, diz também se falta a estimativa de custo que a conferência exige.
      */
     fun balance(plant: PlantId, work: OrderInWork, output: OrderOutput, reports: List<StageReport>): FinishedBalance {

@@ -14,9 +14,9 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * Peças do estoque na OS (Decisões 3, 4, 8 e 9 do plano do estoque de peças). A peça recebida na etapa k do roteiro dela não
- * passa pelas etapas anteriores: sai do lote da primeira etapa, entra no disponível de k e, em `k == steps.size` (pronta), conta
- * direto nos kits da OS, nunca nas peças concluídas ([ProductionOrder.completedParts]).
+ * Peças do estoque na OS. A peça recebida na etapa k do roteiro dela não passa pelas etapas anteriores: sai do lote da primeira
+ * etapa, entra no disponível de k e, em `k == steps.size` (pronta), conta direto nos kits da OS, nunca nas peças concluídas
+ * ([ProductionOrder.completedParts]).
  */
 object StockParts {
     /** As peças do estoque recebidas pela peça [pieceIndex], somadas pela etapa em que entram. */
@@ -30,7 +30,7 @@ object StockParts {
 
     /**
      * A necessidade da peça [pieceIndex]: o lote ainda não iniciado, o disponível da primeira etapa. As peças em processo não são
-     * trocadas, para a OS não sobrar peça (Decisão 3).
+     * trocadas, para a OS não sobrar peça.
      */
     fun need(work: OrderInWork, reports: List<StageReport>, pieceIndex: Int): Int =
         RoutingProgress.balances(work, reports)[pieceIndex].firstOrNull()?.available?.coerceAtLeast(0)?.toInt() ?: 0
@@ -68,7 +68,7 @@ object StockParts {
         received.filter { (order, parts) -> parts.any { it.stepIndex == order.pieces[it.pieceIndex].steps.size } }
 
     /**
-     * O material que a OS deixa de usar ao receber as [parts] (Decisão 9): em cada etapa anterior à de entrada, o consumo
+     * O material que a OS deixa de usar ao receber as [parts]: em cada etapa anterior à de entrada, o consumo
      * automático das peças que passavam por ela menos o das que passam agora, pela conta do [MaterialUse]. A placa só libera
      * cortes inteiros, e o item direto não muda: os kits continuam os mesmos.
      */
@@ -104,9 +104,9 @@ object StockParts {
             order.stockParts.filter { it.pieceIndex == pieceIndex && it.stepIndex > stepIndex }.sumOf { it.quantity.toLong() }
 
     /**
-     * O que a OS devolve ao estoque no encerramento (Decisão 8): de cada etapa k fora da pronta, o menor entre as recebidas em k
+     * O que a OS devolve ao estoque no encerramento: de cada etapa k fora da pronta, o menor entre as recebidas em k
      * e o disponível de k, repartido pelas peças recebidas na ordem em que chegaram (cada uma volta com o custo dela). As
-     * recebidas prontas não voltam: já estão no saldo pronto (Decisão 4).
+     * recebidas prontas não voltam: já estão no saldo pronto.
      */
     fun leftovers(work: OrderInWork, reports: List<StageReport>): List<Pair<StockPart, Int>> {
         val order = work.order
@@ -121,7 +121,7 @@ object StockParts {
     }
 }
 
-/** O que a OS pede do estoque de peças (Decisão 7 do plano do estoque de peças): na liberação e em cada entrada. */
+/** O que a OS pede do estoque de peças: na liberação e em cada entrada. */
 object PartNeeds {
     /**
      * Cada peça cadastrada da OS com lote não iniciado ([StockParts.need]), com os alvos que [targets] dá pela rota dela; sem
@@ -144,7 +144,7 @@ object PartNeeds {
         }
     }
 
-    /** Os alvos da liberação: da pronta até a primeira etapa, o mais adiantado primeiro (Decisão 7). */
+    /** Os alvos da liberação: da pronta até a primeira etapa, o mais adiantado primeiro. */
     fun everyStage(route: List<RouteStep>): List<StageTarget> = (listOf(null) + route.map { it.name }.asReversed()).distinct()
         .mapNotNull { stage -> StockParts.target(route, stage)?.let { StageTarget(stage, it) } }
 
@@ -170,7 +170,7 @@ object PartNeeds {
 
     /**
      * O que as [parts] recebidas na liberação poupam de cada material (o necessário menos o [reservation]), só onde poupam: a
-     * liberação o lança como reservado e devolvido (Decisão 9), para a falta e a cobertura contarem o necessário inteiro.
+     * liberação o lança como reservado e devolvido, para a falta e a cobertura contarem o necessário inteiro.
      */
     fun spared(order: ProductionOrder, parts: List<StockPart>): List<OrderMaterial> =
         order.materials.zip(reservation(order, parts)) { full, net -> full.copy(required = full.required - net.required) }

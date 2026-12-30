@@ -27,7 +27,7 @@ data class Capacity(val kits: Long, val parts: List<PartCapacity>, val bundle: B
 data class KitPart(val partId: UUID, val name: String, val perKit: Int)
 
 /**
- * As linhas do roteiro de uma ficha de kit: toda linha aponta a peça cadastrada. A ficha do produto intermediário (composição, 6.1) tem uma
+ * As linhas do roteiro de uma ficha de kit: toda linha aponta a peça cadastrada. A ficha do produto intermediário tem uma
  * peça sem peça cadastrada e não monta kits.
  */
 fun kitParts(pieces: List<PublishedPiece>): List<KitPart> =

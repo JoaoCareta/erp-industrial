@@ -154,7 +154,7 @@ fun PublicationAuthor.display(account: AccountName?): Shown {
     return Shown.Account(listOfNotNull(snapshot, removed?.name, subject).first(), removed != null)
 }
 
-/** As fichas publicadas para a OS: as dos produtos e, sem produto de mentira, as dos produtos intermediários (composição, 6.1). */
+/** As fichas publicadas para a OS: as dos produtos e, sem produto de mentira, as dos produtos intermediários. */
 @Service
 class PublishedSheets(
     private val sheets: SheetRepository,
@@ -176,7 +176,7 @@ class PublishedSheets(
         return sheet(group, product, version)
     }
 
-    /** A unidade do produto intermediário é a de agora: a de um material com estoque não muda (auditoria 2.15). */
+    /** A unidade do produto intermediário é a de agora: a de um material com estoque não muda. */
     private fun intermediateProduct(group: GroupId, product: UUID, version: Int): ProductionSheet {
         val snapshot = intermediateProducts.publication(group, product, version)?.snapshot ?: notFound("Ficha publicada ausente")
         val unit = checkNotNull(snapshot.intermediateProduct.value.unitId) { "Produto intermediário sem unidade" }
@@ -189,7 +189,7 @@ class PublishedSheets(
     override fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet> =
         sheets.publications(group, versions).map { it.snapshot.published(it.product, it.version) }
 
-    /** Na peça pela ficha dela, o roteiro, os materiais e os minutos saem da ficha congelada na versão (composição, 4.2). */
+    /** Na peça pela ficha dela, o roteiro, os materiais e os minutos saem da ficha congelada na versão. */
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
         val pieces = sheet.pieces.zip(parts) { line, part ->
             PublishedPiece(part.value.name, line.quantity, steps(line), line.partId, inputs(line))

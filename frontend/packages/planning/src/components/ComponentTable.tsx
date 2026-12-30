@@ -20,8 +20,8 @@ function Comparison({ before, after }: Readonly<{ before: number; after: number 
 }
 
 /**
- * Saldos reservados e livres por componente, com o efeito da separação simulada: só as livres que ela tira mudam (R2-06).
- * [simulated] são os kits que a separação de fato faria: zero quando falta peça (terceiro dia, T2-03).
+ * Saldos reservados e livres por componente, com o efeito da separação simulada: só as livres que ela tira mudam.
+ * [simulated] são os kits que a separação de fato faria: zero quando falta peça.
  */
 export function ComponentTable({
   capacity,

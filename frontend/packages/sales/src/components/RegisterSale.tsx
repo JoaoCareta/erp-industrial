@@ -90,7 +90,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
     <>
       {!active.length && <NoChannels />}
       {problem}
-      {/* Decisão do dono (R3CN02): a venda grátis é aceita, mas só depois de confirmada. */}
+      {/* Decisão do dono: a venda grátis é aceita, mas só depois de confirmada. */}
       <ConfirmedEntry
         when={freeSale}
         title="Registrar venda grátis?"

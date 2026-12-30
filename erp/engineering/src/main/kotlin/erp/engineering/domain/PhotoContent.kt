@@ -16,7 +16,7 @@ fun interface PhotoCodec {
 /**
  * Foto de um material ou produto, guardada à parte do cadastro. Aceita somente PNG ou JPEG de até 512 KiB
  * e 4 megapixels; o formato declarado na URL de dados precisa coincidir com o conteúdo. O servidor decodifica a imagem
- * e grava uma codificação nova dela, sem metadados nem bytes extras do arquivo enviado (auditoria 2.9).
+ * e grava uma codificação nova dela, sem metadados nem bytes extras do arquivo enviado.
  */
 class PhotoContent private constructor(val mediaType: String, val bytes: ByteArray) {
     fun dataUrl(): String = "data:$mediaType;base64," + Base64.getEncoder().encodeToString(bytes)
@@ -25,8 +25,9 @@ class PhotoContent private constructor(val mediaType: String, val bytes: ByteArr
         private const val MAX_BYTES = 512 * 1024
         private const val MAX_PIXELS = 4_194_304L
 
-        /** Tamanho em base64 de [MAX_BYTES]: cada grupo de três bytes vira quatro caracteres. */
         private const val INVALID_FILE = "O arquivo da foto é inválido"
+
+        /** Tamanho em base64 de [MAX_BYTES]: cada grupo de três bytes vira quatro caracteres. */
         private const val BASE64_LIMIT = (MAX_BYTES + 2) / 3 * 4
 
         fun stored(mediaType: String, bytes: ByteArray) = PhotoContent(mediaType, bytes)

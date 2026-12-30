@@ -111,7 +111,7 @@ data class ChannelChange(val name: String? = null, val active: Boolean? = null, 
 data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null) {
     /**
      * O que o histórico de acessos registra: o produto e o canal pelo nome e os campos enviados ([auditedFields]), cada um com o
-     * valor que tinha no canal [before] (Terceiro dia, T1-15).
+     * valor que tinha no canal [before].
      */
     fun audited(product: String, before: ChannelSettings) = auditedFields(
         "product" to product,
@@ -193,7 +193,7 @@ object SalesChannels {
 
     /**
      * O preço base para o histórico de acessos, em campos como [ChannelChange.audited]: o anterior ([before]) e o novo, vazio no
-     * lado sem preço (Terceiro dia, T1-15).
+     * lado sem preço.
      */
     fun auditedBasePrice(product: String, before: Long?, cents: Long?) = auditedFields("product" to product, "price" to swap(before, cents))
 

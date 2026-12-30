@@ -35,7 +35,7 @@ interface SalesChannelDirectory {
 
     /**
      * Preço de referência do produto no canal, em reais: a referência gravada no canal ou, sem ela, o preço base do produto;
-     * nulo sem nenhum dos dois (auditoria 1.7).
+     * nulo sem nenhum dos dois.
      */
     fun referencePrice(plant: PlantId, product: UUID, channelId: String): Money?
 

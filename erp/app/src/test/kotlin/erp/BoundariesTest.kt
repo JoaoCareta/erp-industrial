@@ -31,6 +31,7 @@ import erp.dashboard.application.ReportGate
 import erp.harness.KotlinText
 import erp.harness.LoopCalls
 import erp.harness.RepoFiles
+import erp.harness.StrayDocs
 import erp.plant.api.ScheduleRegistry
 import erp.plant.api.SectorRegistry
 import erp.shared.kernel.Keyed
@@ -542,10 +543,12 @@ class BoundariesTest {
         /**
          * O comentário de documentação descreve a declaração logo abaixo dele. Seguido de linha em branco ou de outro
          * comentário de documentação, ficou órfão: a declaração mudou de lugar ou um teste novo entrou no meio. O comentário
-         * comum, de uma estrela só, pode ficar solto (o cabeçalho de um arquivo).
+         * comum, de uma estrela só, pode ficar solto (o cabeçalho de um arquivo). O colado na declaração errada também reprova
+         * ([StrayDocs]).
          */
         fun docsSitOnTheirDeclaration(files: List<File>): List<String> = files.flatMap { file ->
-            orphanDoc.findAll(file.readText().replace("\r\n", "\n")).map { "${file.name}: ${firstLine(it.value)}" }.toList()
+            val text = file.readText().replace("\r\n", "\n")
+            (orphanDoc.findAll(text).map { it.value } + StrayDocs.of(text)).map { "${file.name}: ${firstLine(it)}" }.toList()
         }
 
         private val orphanDoc = Regex("""/\*\*(?:(?!\*/)[\s\S])*\*/[ \t]*\n[ \t]*(?=\n|/\*\*)""")

@@ -11,7 +11,7 @@ function outcomeNotice(outcome: Outcome<Balance>): string {
     case "confirmed":
       return "Movimento registrado.";
     case "refused":
-      // Dia na fábrica, A1-25: o motivo do servidor vem sozinho, como frase; sem ele, o aviso genérico.
+      // O motivo do servidor vem sozinho, como frase; sem ele, o aviso genérico.
       return outcome.error.serverMessage
         ? sentence(outcome.error.serverMessage)
         : "O estoque mudou ou o lançamento foi recusado. Confira o extrato atualizado.";

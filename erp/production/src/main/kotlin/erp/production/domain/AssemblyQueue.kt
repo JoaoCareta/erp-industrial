@@ -6,7 +6,7 @@ package erp.production.domain
  */
 internal object AssemblyQueue {
     /**
-     * Os kits que a 1ª etapa do roteiro do produto tomou: os concluídos ou perdidos nela pelos [reports] (R2-03) e os que o
+     * Os kits que a 1ª etapa do roteiro do produto tomou: os concluídos ou perdidos nela pelos [reports] e os que o
      * terceiro recebeu para fazê-la; sem o roteiro, zero.
      */
     fun taken(work: OrderInWork, reports: List<StageReport>): Long =

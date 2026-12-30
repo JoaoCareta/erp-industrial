@@ -20,7 +20,7 @@ type IntermediateProductLine = ReturnType<typeof intermediateProductOrders>[numb
 
 /**
  * O atalho de um produto intermediário; com OS dele que ainda entrega, a faixa avisa de cada uma, com o link e quanto entrega, e o atalho
- * vira "Criar outra" pelo que falta depois delas; coberta a falta, o atalho some (dia na fábrica, A2-14 e R2-05).
+ * vira "Criar outra" pelo que falta depois delas; coberta a falta, o atalho some.
  */
 function IntermediateProductOrder({ line: m }: Readonly<{ line: IntermediateProductLine }>) {
   const navigate = useNavigate();
@@ -46,7 +46,7 @@ function IntermediateProductOrder({ line: m }: Readonly<{ line: IntermediateProd
   );
 }
 
-/** Composição, 6.3: na falta de um produto intermediário com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
+/** Na falta de um produto intermediário com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
 function IntermediateProductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
   const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
   const { rows: published, problem } = useRows(catalog, "Não foi possível carregar as fichas publicadas.");
@@ -62,9 +62,9 @@ function IntermediateProductOrders({ items }: Readonly<{ items: DraftShortage[] 
 }
 
 /**
- * O único aviso de falta da tela (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS ([actions]), com
+ * O único aviso de falta da tela: os materiais que o saldo livre da fábrica não cobre; na OS ([actions]), com
  * o atalho do 6.3. O material com estoque negativo tem o aviso de que a entrada cobre primeiro o negativo, e o atalho soma essa
- * parte, antes e depois da liberação (terceiro dia, T2-10).
+ * parte, antes e depois da liberação.
  */
 export function ShortageNotice({ items, actions }: Readonly<{ items: DraftShortage[]; actions: boolean }>) {
   const canCreate = usePermission("production.create");

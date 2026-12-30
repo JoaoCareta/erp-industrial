@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-/** O aviso de falta (composição, 5.4): necessário, disponível e falta de cada material, na OS ou antes de criá-la. */
+/** O aviso de falta: necessário, disponível e falta de cada material, na OS ou antes de criá-la. */
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)

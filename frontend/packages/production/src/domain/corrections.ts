@@ -1,6 +1,6 @@
 import { kits } from "@erp/shared/format/quantity";
 
-/** Uma recontagem com a OS e o produto; [missing] são os kits que a divergência aberta ainda espera no saldo (A2-27). */
+/** Uma recontagem com a OS e o produto; [missing] são os kits que a divergência aberta ainda espera no saldo. */
 export type Correction = {
   id: string;
   orderId: string;
@@ -16,13 +16,13 @@ export type Correction = {
 /** "Falta 1 unidade" ou "Faltam N unidades". */
 export const lacking = (count: number) => (count === 1 ? "Falta " : "Faltam ") + kits(count);
 
-/** Os kits que a divergência aberta retém do saldo do produto: a redução, sem o que ainda falta nele (R2-08). */
+/** Os kits que a divergência aberta retém do saldo do produto: a redução, sem o que ainda falta nele. */
 export const retained = (correction: Pick<Correction, "prior" | "counted" | "missing">) =>
   correction.prior - correction.counted - Math.max(0, correction.missing);
 
 /**
  * A divergência aberta: a conferência segue com o que tinha, o saldo retém o que cobre da redução e diz o que falta para
- * conciliar; retido e falta somam a redução (R2-08).
+ * conciliar; retido e falta somam a redução.
  */
 export function pendingText(correction: Pick<Correction, "prior" | "counted" | "missing">): string {
   const missing = Math.max(0, correction.missing);

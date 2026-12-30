@@ -84,7 +84,7 @@ private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores
 
 object CostSimulation {
     /**
-     * Os materiais e os minutos por kit da versão [kit], com a precisão cheia (composição, 4.4): os itens diretos e, de cada
+     * Os materiais e os minutos por kit da versão [kit], com a precisão cheia: os itens diretos e, de cada
      * peça pela ficha congelada ([ItemComposition.parts]), a quantidade por kit × o insumo e os minutos por peça, somados por
      * material, na mesma unidade, e por etapa. A OS reserva a quantidade com as seis casas do estoque; a simulação, não. No kit de produtos
      * (ADR 0028), cada produto vem antes, em unidades, para entrar pelo custo calculado dele.

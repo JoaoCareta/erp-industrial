@@ -17,8 +17,8 @@ data class ReservableAccount(val unitId: UUID, val free: BigDecimal)
  * As linhas da reserva de uma OS, na ordem dos materiais, conferidas contra as contas travadas ([accounts]: só os
  * materiais com conta na fábrica). Uma linha conta o que as anteriores do mesmo material já tomaram, como quando cada
  * uma gravava antes da conferência da seguinte. O material sem conta tem o livre zerado, e a recusa diz o que falta de cada
- * material (composição, 5.1); enquanto o livre de algum material estiver negativo (Economia), a recusa diz quais e quanto.
- * Com [partial] ("Liberar mesmo assim", 5.5a), nada é recusado por falta: cada linha toma o menor entre o pedido e o livre, e
+ * material; enquanto o livre de algum material estiver negativo (Economia), a recusa diz quais e quanto.
+ * Com [partial] ("Liberar mesmo assim"), nada é recusado por falta: cada linha toma o menor entre o pedido e o livre, e
  * a linha que não toma nada fica de fora.
  */
 fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, partial: Boolean = false): List<ReservationLine> {
@@ -42,7 +42,7 @@ fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
 
 /**
  * De onde sai a baixa de um material (Economia): [fromReserve] da reserva que resta da OS, [fromFree] do saldo livre (que entra
- * antes na reserva da OS, composição, 7.2) e [beyondFree] do que passa dos dois, que deixa o estoque negativo.
+ * antes na reserva da OS) e [beyondFree] do que passa dos dois, que deixa o estoque negativo.
  */
 data class ConsumptionDraw(val fromReserve: BigDecimal, val fromFree: BigDecimal, val beyondFree: BigDecimal) {
     /** O que a baixa tira da reserva da OS: o reservado e o livre que entrou nela. */
@@ -61,11 +61,10 @@ data class ConsumptionDraw(val fromReserve: BigDecimal, val fromFree: BigDecimal
 data class ReportDebit(val materialId: UUID, val quantity: BigDecimal, val draw: ConsumptionDraw)
 
 /**
- * O que as peças do estoque poupam a uma OS num material ao chegar depois da liberação (Decisão 9 do plano do estoque de
- * peças): [returned] sai do que resta da reserva dela e volta ao livre; [spared], o que passa desse resto (a falta da liberação
- * ou a baixa além da reserva), nunca foi reservado e entra reservado e devolvido ao mesmo tempo, como o que as peças poupam na
- * liberação. O total reservado continua contando o necessário inteiro, e a cobertura da falta (composição, 5.7) não volta a
- * pedir o que as peças já cobrem.
+ * O que as peças do estoque poupam a uma OS num material ao chegar depois da liberação: [returned] sai do que resta da reserva
+ * dela e volta ao livre; [spared], o que passa desse resto (a falta da liberação ou a baixa além da reserva), nunca foi
+ * reservado e entra reservado e devolvido ao mesmo tempo, como o que as peças poupam na liberação. O total reservado continua
+ * contando o necessário inteiro, e a cobertura da falta não volta a pedir o que as peças já cobrem.
  */
 data class PartSaving(val orderId: UUID, val materialId: UUID, val returned: BigDecimal, val spared: BigDecimal)
 
@@ -151,11 +150,11 @@ private fun refuseNegative(lines: List<ReservationLine>, accounts: Map<UUID, Res
     ensureNoConflict(negative.isEmpty()) { "Estoque negativo de ${Text.series(negative)}: dê entrada do material antes de reservar" }
 }
 
-/** O que uma entrada de saldo livre acrescenta à reserva da OS [orderId] no material [materialId] (composição, 5.7). */
+/** O que uma entrada de saldo livre acrescenta à reserva da OS [orderId] no material [materialId]. */
 data class ShortageCover(val materialId: UUID, val orderId: UUID, val quantity: BigDecimal)
 
 /**
- * Composição, 5.7: o livre das contas travadas ([accounts]) cobre a falta das OS liberadas com falta ([waiting], na ordem de
+ * O livre das contas travadas ([accounts]) cobre a falta das OS liberadas com falta ([waiting], na ordem de
  * liberação), a mais antiga primeiro. Cada OS toma até o necessário menos o que já reservou ([reserved], por OS e material), e
  * nunca além do livre. A OS com outra unidade que a da conta, ou de material sem conta, continua esperando.
  */

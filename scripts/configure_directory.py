@@ -30,15 +30,15 @@ SETTINGS = {
     "publicClient": False, "bearerOnly": False, "enabled": True, "serviceAccountsEnabled": True,
     "standardFlowEnabled": False, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False,
 }
-# Plano da auditoria, P0.1 e P0.2: 5 senhas erradas bloqueiam a conta de 1 a 15 minutos; senha com 12 ou mais caracteres.
+# 5 senhas erradas bloqueiam a conta de 1 a 15 minutos; senha com 12 ou mais caracteres.
 HARDENING = {
     "bruteForceProtected": True, "permanentLockout": False, "failureFactor": 5, "waitIncrementSeconds": 60,
     "minimumQuickLoginWaitSeconds": 60, "maxFailureWaitSeconds": 900,
     "passwordPolicy": "length(12) and notUsername and passwordHistory(3)",
-    # P0.4: HTTPS obrigatório fora da rede local.
+    # HTTPS obrigatório fora da rede local.
     "sslRequired": "external",
 }
-# P0.3: administrador no ERP (o papel abaixo, mantido pela API) entra com OTP, inclusive depois de "Esqueceu sua senha?".
+# Administrador no ERP (o papel abaixo, mantido pela API) entra com OTP, inclusive depois de "Esqueceu sua senha?".
 # Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele.
 ADMIN_ROLE = "erp-administrador"
 BROWSER_FLOW = "erp-navegador"
@@ -232,7 +232,7 @@ def plan_settings(admin, issuer, enable_login_edit):
     edit_roles = perms.get("edit", []) if perms else ["admin", "user"]
     if "admin" not in edit_roles or "admin" not in managed.get("firstName", {}).get("permissions", {}).get("edit", []):
         raise SetupError("O administrador do diretório precisa poder editar username e firstName no perfil.")
-    # P0.4: só o administrador troca o login; o titular nunca.
+    # Só o administrador troca o login; o titular nunca.
     changed = "user" in edit_roles
     if changed:
         restrict_login_edit(admin, realm, enable, username, perms, edit_roles)

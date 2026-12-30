@@ -39,7 +39,7 @@ export type PublishedSheet = {
   productSteps?: StoredStep[];
   bundleLines?: BundledProduct[];
 };
-/** A ficha publicada de uma peça, congelada na versão do produto que a usa pela ficha dela (composição, 4.2). */
+/** A ficha publicada de uma peça, congelada na versão do produto que a usa pela ficha dela. */
 export type FrozenPart = { version: number; snapshot: { part: Item; sheet: components["schemas"]["PartSheet"] } };
 export type Snapshot = {
   version: number;
@@ -58,7 +58,7 @@ export type Snapshot = {
 export type MaterialLine = { materialId: string; quantity: string; unitId: string };
 export type SheetItem = Piece | MaterialLine | BundledProduct;
 export type SheetLine = { key: number; item: SheetItem };
-/** Composição, 6.4: o editor não tem destino da produção; a ficha antiga com destino continua lida pela publicação. */
+/** O editor não tem destino da produção; a ficha antiga com destino continua lida pela publicação. */
 export type EditableSheet = { lines: SheetLine[]; productSteps: RouteStep[] };
 type SheetRequest = {
   pieces: Piece[];
@@ -126,7 +126,7 @@ export function normalizeSteps(
   });
 }
 
-/** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça (composição, 4.1). */
+/** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça. */
 export const isRouted = (piece: { steps: unknown[] }) => piece.steps.length > 0;
 /**
  * A linha antiga que perde todas as etapas passa a seguir a ficha da peça: fica só a peça e a quantidade por unidade.

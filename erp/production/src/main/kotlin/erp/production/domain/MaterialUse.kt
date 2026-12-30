@@ -14,16 +14,16 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Baixa automática do material no apontamento (composição, 7.2). Cada insumo da peça sai na etapa marcada em "Consumido em":
- * N peças apontadas (feitas + perdidas) consomem N × o insumo por peça; o insumo com rendimento sai por ciclo inteiro (decisão 2)
+ * Baixa automática do material no apontamento. Cada insumo da peça sai na etapa marcada em "Consumido em":
+ * N peças apontadas (feitas + perdidas) consomem N × o insumo por peça; o insumo com rendimento sai por ciclo inteiro
  * ou, sem ciclo, pela fração exata: as unidades que cobrem as peças já apontadas na etapa (lote + excedente) menos as que já
  * saíram. Assim, a OS inteira consome o que reservou.
  *
- * O material da etapa da ficha do produto (decisão D2 do ajuste de etapas) sai no apontamento da etapa, uma vez só: na etapa da
+ * O material da etapa da ficha do produto sai no apontamento da etapa, uma vez só: na etapa da
  * peça, a quantidade por kit ÷ as peças por kit, por peça apontada; no roteiro do produto, a quantidade por kit, por kit apontado.
  * Ele não sai de novo no fim, com o item direto.
  *
- * O excedente (Decisão 2 do plano do estoque de peças, revista no terceiro dia, Q2-03) é peça de verdade: o insumo por peça, o
+ * O excedente é peça de verdade: o insumo por peça, o
  * material da etapa e o insumo com rendimento o contam, este pelo ciclo inteiro sobre lote + excedente (o que cabe na sobra do
  * último ciclo não pede outro); o item direto segue os kits, que ele não forma.
  */
@@ -48,7 +48,7 @@ object MaterialUse {
     /** Os roteiros da OS: o de cada peça e, no índice `pieces.size`, o do produto. */
     private fun ProductionOrder.routes(): List<List<RouteStep>> = pieces.map { it.steps } + listOf(productSteps)
 
-    /** O material da etapa (D2) de cada unidade apontada: por kit ÷ peças por kit na peça, por kit no roteiro do produto. */
+    /** O material da etapa de cada unidade apontada: por kit ÷ peças por kit na peça, por kit no roteiro do produto. */
     private fun ProductionOrder.stepMaterials(pieceIndex: Int, stepIndex: Int): List<Pair<UUID, BigDecimal>> {
         val perUnit = pieces.getOrNull(pieceIndex)?.perKit?.toBigDecimal() ?: BigDecimal.ONE
         val step = routes().getOrNull(pieceIndex)?.getOrNull(stepIndex) ?: return emptyList()
@@ -78,7 +78,7 @@ object MaterialUse {
 
     /**
      * A OS do formato novo: alguma peça tem ficha com insumos, ou é de kit de produtos (ADR 0028); cada material dela tem baixa
-     * automática (composição, 7.2).
+     * automática.
      */
     private fun ProductionOrder.partSheets() = bundle || pieces.any { it.inputs.isNotEmpty() }
 
@@ -99,7 +99,7 @@ object MaterialUse {
 
     /**
      * Os itens diretos do produto (a caixa), pelo total do lote: o necessário da OS menos o que sai nas etapas, os insumos das
-     * peças e o material da etapa (D2). O material que é insumo de uma peça e também item direto sai nas duas contas, cada parte
+     * peças e o material da etapa. O material que é insumo de uma peça e também item direto sai nas duas contas, cada parte
      * na sua. A OS do formato antigo não tem: o item direto dela segue informado (decisão A).
      */
     private fun ProductionOrder.direct(): Map<UUID, BigDecimal> {
@@ -137,7 +137,7 @@ object MaterialUse {
     }
 
     /**
-     * Correção 1 da Fase 7 (decisão do controlador): o item direto sai na última etapa, pelos kits que o roteiro terminou entre
+     * O item direto sai na última etapa, pelos kits que o roteiro terminou entre
      * [from] e [to], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS, em qualquer ordem de
      * entrega. Os dois lados são o acumulado de [RoutingProgress.boxed]: cada kit leva a caixa uma vez, com quem o completa. Os que
      * as peças prontas do estoque ou as devolvidas pelo terceiro completam saem na chegada delas ([StockParts.directDebit]).

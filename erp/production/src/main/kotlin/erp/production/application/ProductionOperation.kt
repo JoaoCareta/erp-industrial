@@ -9,11 +9,11 @@ enum class ProductionOperation(override val key: String) : AuditedOperation {
     STAGE_REPORT_REVERSAL("production.report.reverse"),
     STAGE_REPORT_WORKED_CORRECTION("production.report.worked"),
 
-    /** A recontagem de uma conferência de kits, a divergência que a refeita substituiu e a conciliação (terceiro dia, T1-18). */
+    /** A recontagem de uma conferência de kits, a divergência que a refeita substituiu e a conciliação. */
     KIT_RECOUNT("production.recount"),
     KIT_RECOUNT_REPLACE("production.recount.replace"),
     KIT_RECOUNT_RESOLVE("production.recount.resolve"),
 
-    /** A perda da unidade que terminou o roteiro do produto sem conferência, apontada na conferência (A1). */
+    /** A perda da unidade que terminou o roteiro do produto sem conferência, apontada na conferência. */
     ORDER_FINISHED_LOSS("production.finished.loss"),
 }

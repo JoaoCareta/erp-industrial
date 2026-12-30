@@ -10,8 +10,8 @@ const TOO_LONG = `Busque com até ${SEARCH_MAX} caracteres.`;
 
 /**
  * A busca de pessoas ("Buscar pessoa", "Buscar integrante"), paginada por nome. Acima do limite do servidor, a tela recusa
- * com o motivo dele e o campo marcado (`refusal`), sem enviar o pedido nem dizer que ninguém foi encontrado (terceiro dia,
- * T1-04); conta também a busca ainda à espera dos 300 ms, para que ela nunca saia.
+ * com o motivo dele e o campo marcado (`refusal`), sem enviar o pedido nem dizer que ninguém foi encontrado; conta também
+ * a busca ainda à espera dos 300 ms, para que ela nunca saia.
  */
 export function usePeopleSearch(refreshKey = 0) {
   const [search, setSearch] = useState("");

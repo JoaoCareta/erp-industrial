@@ -2235,7 +2235,7 @@
     },
     "/api/units/{plant}/products/{product}/drafts/{id}/preview": {
       "get": {
-        "summary": "Calcular o produto do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8)",
+        "summary": "Calcular o produto do rascunho salvo, para o editor: materiais e minutos por etapa",
         "parameters": [
           {
             "name": "plant",
@@ -2360,7 +2360,7 @@
     },
     "/api/units/{plant}/products/{product}/conversion": {
       "get": {
-        "summary": "Propor a conversão da última versão do produto para as fichas das peças, sem gravar nada (composição, 4.7)",
+        "summary": "Propor a conversão da última versão do produto para as fichas das peças, sem gravar nada",
         "parameters": [
           {
             "name": "plant",
@@ -2403,7 +2403,7 @@
         }
       },
       "post": {
-        "summary": "Criar os rascunhos da conversão: a ficha de cada peça com roteiro e a do produto pelas fichas das peças; nada é publicado (composição, 4.7)",
+        "summary": "Criar os rascunhos da conversão: a ficha de cada peça com roteiro e a do produto pelas fichas das peças; nada é publicado",
         "parameters": [
           {
             "name": "plant",
@@ -2464,7 +2464,7 @@
     },
     "/api/units/{plant}/products/{product}/versions/{version}/republication": {
       "post": {
-        "summary": "Publicar nova versão do produto com a ficha da última versão e a ficha publicada de hoje de cada peça (composição, 4.5)",
+        "summary": "Publicar nova versão do produto com a ficha da última versão e a ficha publicada de hoje de cada peça",
         "parameters": [
           {
             "name": "plant",
@@ -2523,7 +2523,7 @@
     },
     "/api/units/{plant}/products/{product}/versions/{version}/preview": {
       "get": {
-        "summary": "Calcular o produto da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa (composição, 4.8)",
+        "summary": "Calcular o produto da versão publicada: materiais das fichas das peças congeladas nela e minutos por etapa",
         "parameters": [
           {
             "name": "plant",
@@ -3468,7 +3468,7 @@
     },
     "/api/units/{plant}/parts/{part}/outdated-products": {
       "get": {
-        "summary": "Listar os produtos ativos cuja última versão congela uma ficha diferente da atual da peça (composição, 4.5)",
+        "summary": "Listar os produtos ativos cuja última versão congela uma ficha diferente da atual da peça",
         "parameters": [
           {
             "name": "plant",
@@ -3843,26 +3843,26 @@
                     "produced": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
+                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
                     },
                     "checkable": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote"
+                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
                     },
                     "finishedLost": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência (A1); saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
+                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
                     },
                     "finishedLossAllowed": {
                       "type": "boolean",
-                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1)"
+                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
                     },
                     "partnerLost": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
+                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
                     }
                   }
                 }
@@ -3933,7 +3933,7 @@
                     "format": "int32",
                     "minimum": 0,
                     "default": 0,
-                    "description": "Unidades perdidas: no intermediário, as reprovadas; na OS de unidades com roteiro do produto, as que terminaram o roteiro e se perderam sem conferência (A1). Conferidas e perdidas cabem juntas no Por conferir, e a repetição da chave compara as duas."
+                    "description": "Unidades perdidas: no intermediário, as reprovadas; na OS de unidades com roteiro do produto, as que terminaram o roteiro e se perderam sem conferência. Conferidas e perdidas cabem juntas no Por conferir, e a repetição da chave compara as duas."
                   }
                 }
               }
@@ -3981,26 +3981,26 @@
                     "produced": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido (R2-09)"
+                      "description": "O que o roteiro da OS terminou (unidades embaladas ou, sem roteiro do produto, as que as peças fecharam): a OS encerrada separa dele o não produzido"
                     },
                     "checkable": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto (T2-09, T2-12); no intermediário, o que falta do lote"
+                      "description": "Por conferir: as unidades que a conferência interna aceita agora, o que falta do lote sem as unidades com terceiros, até o que o roteiro terminou sem conferência e sem as unidades mandadas na remessa por produto; no intermediário, o que falta do lote"
                     },
                     "finishedLost": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência (A1); saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
+                      "description": "Unidades que terminaram o roteiro do produto e se perderam sem conferência, apontadas na conferência; saem do que falta e do Por conferir. O lost conta só as perdidas no roteiro."
                     },
                     "finishedLossAllowed": {
                       "type": "boolean",
-                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha (A1)"
+                      "description": "A conferência aceita a perda depois do roteiro: só a OS de unidades com roteiro do produto na ficha"
                     },
                     "partnerLost": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele (achado 8 do manual); saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
+                      "description": "Unidades que se perderam no terceiro que fez o produto, ou uma etapa dele; saem do que falta. O lost conta só as perdidas no roteiro da fábrica."
                     }
                   }
                 }
@@ -4497,7 +4497,7 @@
     },
     "/api/units/{plant}/production-orders/materials": {
       "get": {
-        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. No kit de produtos (ADR 0028), antes dos materiais vêm os produtos prontos que o lote leva, diante do disponível de acabados. Exige orders.open na unidade inteira.",
+        "summary": "Aviso de falta antes de criar a OS: necessário, disponível (físico menos reservado) e falta de cada material de quantity unidades da versão escolhida, com o insumo que tem rendimento pelo ciclo inteiro. No kit de produtos (ADR 0028), antes dos materiais vêm os produtos prontos que o lote leva, diante do disponível de acabados. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -4772,7 +4772,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/materials": {
       "get": {
-        "summary": "Aviso de falta da OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira.",
+        "summary": "Aviso de falta da OS: necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira.",
         "parameters": [
           {
             "name": "plant",
@@ -4918,7 +4918,7 @@
     "/api/units/{plant}/production-orders/{id}/corrections/{key}": {
       "put": {
         "summary": "Registrar recontagem",
-        "description": "Com a divergência aberta da conferência, a recontagem refeita a substitui (a aberta passa a replaced e a retenção dela volta ao saldo); voltar ao número vigente só fecha a aberta e devolve a correção fechada (T2-11)",
+        "description": "Com a divergência aberta da conferência, a recontagem refeita a substitui (a aberta passa a replaced e a retenção dela volta ao saldo); voltar ao número vigente só fecha a aberta e devolve a correção fechada",
         "parameters": [
           {
             "name": "plant",
@@ -9520,7 +9520,7 @@
           "quantity": {
             "type": "string",
             "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,2})?$",
-            "description": "Versão anterior: ajuste do operador sobre o previsto do material (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste."
+            "description": "Versão anterior: ajuste do operador sobre o previsto do material, na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste."
           }
         },
         "nullable": true
@@ -9768,7 +9768,7 @@
           "withPartner": {
             "type": "string",
             "pattern": "^[0-9]+$",
-            "description": "Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato (dia na fábrica, R1-07)."
+            "description": "Peças do lote com terceiros nesta etapa (mandadas menos devolvidas e perdidas), já fora de available, em inteiro decimal exato."
           },
           "starts": {
             "type": "array",
@@ -9873,7 +9873,7 @@
             "$ref": "#/components/schemas/StockQuantity"
           },
           "automatic": {
-            "description": "Baixa automática dos insumos das peças e dos itens diretos do produto nos apontamentos (composição, 7.4); ausente na OS antiga, que não tem baixa automática nem sobra",
+            "description": "Baixa automática dos insumos das peças e dos itens diretos do produto nos apontamentos; ausente na OS antiga, que não tem baixa automática nem sobra",
             "allOf": [
               {
                 "$ref": "#/components/schemas/StockQuantity"
@@ -10477,7 +10477,7 @@
           },
           "inputs": {
             "type": "array",
-            "description": "Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado",
+            "description": "Insumos da ficha da peça que o apontamento baixa sozinho; ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado",
             "items": {
               "$ref": "#/components/schemas/PieceInput"
             }
@@ -11376,7 +11376,7 @@
             "items": {
               "$ref": "#/components/schemas/RouteStep"
             },
-            "description": "Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro"
+            "description": "Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela: etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro"
           },
           "stageMinutes": {
             "type": "object",
@@ -11494,7 +11494,7 @@
       },
       "KitPreview": {
         "type": "object",
-        "description": "O calculado do produto do rascunho salvo (composição, 4.8).",
+        "description": "O calculado do produto do rascunho salvo.",
         "required": [
           "materials",
           "stageMinutes",
@@ -11659,7 +11659,7 @@
           },
           "partSheets": {
             "type": "array",
-            "description": "Composição, 4.2: a ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo",
+            "description": "A ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo",
             "items": {
               "type": "object",
               "required": [
@@ -12529,7 +12529,7 @@
       },
       "Correction": {
         "type": "object",
-        "description": "Uma recontagem com a OS e o produto dela; missing são as unidades que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo, T2-11)",
+        "description": "Uma recontagem com a OS e o produto dela; missing são as unidades que a divergência aberta ainda espera no saldo do produto, fora as reservas de venda, para conciliar (zero na aplicada e na substituída); state: pending (divergência aberta), applied ou replaced (a recontagem refeita a substituiu sem mexer no saldo)",
         "properties": {
           "id": {
             "type": "string",
@@ -12770,7 +12770,7 @@
           },
           "stepIndex": {
             "type": "integer",
-            "description": "Etapa feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça (dia na fábrica, R1-07). Na remessa por produto, índice no roteiro do produto; sem ela, o terceiro faz todas as etapas (achado 9 do manual)."
+            "description": "Etapa feita pelo terceiro (índice no roteiro da peça na OS), exigida na remessa por peça. Na remessa por produto, índice no roteiro do produto; sem ela, o terceiro faz todas as etapas."
           },
           "partner": {
             "type": "string"
@@ -13537,7 +13537,7 @@
           "unitCode": {
             "type": "string",
             "nullable": true,
-            "description": "Nulo na linha da peça do produto (composição, 4.4) e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade"
+            "description": "Nulo na linha da peça do produto e na do produto do kit de produtos, que vem antes das demais pelo custo da ficha dele; nenhuma das duas tem unidade"
           },
           "quantity": {
             "type": "string",
@@ -13699,7 +13699,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz (dia na fábrica, R1-07)."
+            "description": "Etapas da peça na OS, na ordem do roteiro; a remessa por peça escolhe a que o terceiro faz."
           }
         }
       },
@@ -13740,7 +13740,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual)."
+            "description": "Etapas do produto na OS, uma das quais, ou todas, o terceiro faz."
           }
         }
       },
@@ -13926,7 +13926,7 @@
             "type": "string"
           },
           "suggestion": {
-            "description": "Sem estimativa e com a OS aberta: o custo calculado da ficha do produto intermediário produzido (composição, 6.2); nulo sem ficha ou sem preço.",
+            "description": "Sem estimativa e com a OS aberta: o custo calculado da ficha do produto intermediário produzido; nulo sem ficha ou sem preço.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EstimateSuggestion"
@@ -14507,7 +14507,7 @@
           "lost": {
             "type": "integer",
             "format": "int32",
-            "description": "Dos consumidos, os perdidos no roteiro do produto (R2-03): a separação os dá por consumidos."
+            "description": "Dos consumidos, os perdidos no roteiro do produto: a separação os dá por consumidos."
           }
         }
       },
@@ -14541,7 +14541,7 @@
           },
           "held": {
             "type": "object",
-            "description": "Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres (R2-06)",
+            "description": "Prontas do estoque que a OS guarda, por peça cadastrada: a separação as tira antes das livres",
             "additionalProperties": {
               "type": "integer",
               "format": "int64"

@@ -96,7 +96,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     }
 
     // A foto e o preço digitado saem junto (`on delete cascade`); estoque, compras, ordens, vendas e outros cadastros barram
-    // pela chave (Dia na fábrica, A1-24).
+    // pela chave.
     override fun delete(group: GroupId, id: UUID, kind: Kind): Boolean = try {
         db.update("delete from item where group_id=? and id=? and kind=?", group.value, id, kind.key)
         true

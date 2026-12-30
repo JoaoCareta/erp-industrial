@@ -32,7 +32,7 @@ const val EXCESS_REVERSAL_REASON = "Estorno do apontamento"
 /** Motivo gravado na devolução das peças do estoque que a OS não usou. */
 const val GIVE_BACK_REASON = "Devolução no encerramento da OS"
 
-/** Motivo gravado na sobra do lote que o encerramento da OS devolve à oferta (A2-26 (2)). */
+/** Motivo gravado na sobra do lote que o encerramento da OS devolve à oferta. */
 const val LEFTOVER_REASON = "Sobra do lote no encerramento da OS"
 
 private val CLOSURE_REASONS = mapOf(PartMoveKind.GIVE_BACK to GIVE_BACK_REASON, PartMoveKind.LEFTOVER to LEFTOVER_REASON)

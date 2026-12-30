@@ -40,7 +40,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
     setView("lots");
     lots.open(id);
   };
-  // Só a confirmação da última ação fica, a do formulário que registrou (Dia na fábrica, A1-43).
+  // Só a confirmação da última ação fica, a do formulário que registrou.
   return (
     <LastAction>
       <div className="page-actions lot-top">

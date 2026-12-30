@@ -22,7 +22,7 @@ const adjustmentLimit = (dispatch: Dispatch) => (n: number) =>
 
 /**
  * Estorno comercial e inspeção física de uma remessa. A inspeção cabe só nos kits estornados ainda não inspecionados; sem
- * estorno, a tela diz o que fazer antes (Dia na fábrica, A1-36). A inspeção lançada errada é estornada na lista abaixo.
+ * estorno, a tela diz o que fazer antes. A inspeção lançada errada é estornada na lista abaixo.
  * O amarelo é só da próxima ação da venda: a expedição enquanto há o que expedir, depois a inspeção. O estorno é vermelho.
  */
 export function DispatchOperations({

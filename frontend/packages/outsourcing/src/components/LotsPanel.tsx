@@ -48,7 +48,7 @@ export function LotsPanel({ lots, refresh }: Readonly<Props>) {
         </label>
         <label>
           Pesquisar OS, peça ou terceiro
-          {/* A busca recusada fica marcada, junto do motivo (Dia na fábrica, R1-11). */}
+          {/* A busca recusada fica marcada, junto do motivo. */}
           <input
             aria-invalid={shipments.refusal !== null}
             value={filter.q}
@@ -61,7 +61,7 @@ export function LotsPanel({ lots, refresh }: Readonly<Props>) {
           {rows.map((s) => (
             <LotButton key={s.id} lot={s} opened={lot?.id === s.id} open={() => lots.open(s.id)} />
           ))}
-          {/* A busca recusada não rodou: só o motivo aparece, junto do campo (Dia na fábrica, A1-42). */}
+          {/* A busca recusada não rodou: só o motivo aparece, junto do campo. */}
           {rows.length === 0 && shipments.refusal === null && <p>{emptyText(filter)}</p>}
           {shipments.nav}
         </nav>

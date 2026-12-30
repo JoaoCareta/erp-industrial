@@ -6,7 +6,7 @@ import { FieldError, refusedField } from "./common";
 
 type Props = {
   max: number;
-  /** A OS com o roteiro do produto: a conferência também aponta as perdidas depois dele, e as conferidas aceitam 0 (A1). */
+  /** A OS com o roteiro do produto: a conferência também aponta as perdidas depois dele, e as conferidas aceitam 0. */
   lossAllowed: boolean;
   batch: ReceiptIntent | null;
   busy: boolean;
@@ -23,8 +23,8 @@ type Props = {
 const notWhole = (amount: string, min: number) => Number(amount) < min || !Number.isInteger(Number(amount));
 
 /**
- * A frase da tela para o que não vai ao servidor (terceiro dia, Q2-05; A1): conferidas e perdidas juntas passam do "Por
- * conferir", um campo não é inteiro, ou as duas somam zero. Nulo quando o envio cabe.
+ * A frase da tela para o que não vai ao servidor: conferidas e perdidas juntas passam do "Por conferir", um campo não é
+ * inteiro, ou as duas somam zero. Nulo quando o envio cabe.
  */
 function refusal(amount: string, lost: string, max: number, lossAllowed: boolean): string | null {
   const min = lossAllowed ? 0 : 1;
@@ -76,15 +76,15 @@ function submitRefusal({ batch, amount, lost, max, lossAllowed }: Readonly<Props
 }
 
 /**
- * A frase do envio digitado (terceiro dia, Q2-05): a frase é da tela, e o navegador não abre a bolha dele. Sem nada digitado,
- * nula até a tentativa de envio; com a perda, as conferidas em branco valem 0 (validação do A1).
+ * A frase do envio digitado: a frase é da tela, e o navegador não abre a bolha dele. Sem nada digitado,
+ * nula até a tentativa de envio; com a perda, as conferidas em branco valem 0.
  */
 function typedRefusal(props: Readonly<Props>): string | null {
   const untouched = props.amount === "" && (!props.lossAllowed || props.lost === "0");
   return untouched ? null : submitRefusal(props);
 }
 
-/** As conferidas e, na OS com o roteiro do produto, as perdidas depois dele (A1); o pendente mostra os números dele. */
+/** As conferidas e, na OS com o roteiro do produto, as perdidas depois dele; o pendente mostra os números dele. */
 function Fields({ props, why }: Readonly<{ props: Readonly<Props>; why: string | undefined }>) {
   const errorId = useId();
   const { max, lossAllowed, batch, amount, lost } = props;
@@ -109,7 +109,7 @@ function Fields({ props, why }: Readonly<{ props: Readonly<Props>; why: string |
   );
 }
 
-/** A conferência de unidades: as conferidas e, na OS com o roteiro do produto, as perdidas depois dele (A1). */
+/** A conferência de unidades: as conferidas e, na OS com o roteiro do produto, as perdidas depois dele. */
 export function FinishedReceiptForm(props: Readonly<Props>) {
   const { batch, busy, editing, setEditing, receive } = props;
   const [tried, setTried] = useState(false);

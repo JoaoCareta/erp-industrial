@@ -65,8 +65,8 @@ data class Purchase(
     val unitPrice: Money get() = Money.of(amount.per(quantity))
 
     /**
-     * O motivo do estorno no histórico de acessos: a quantidade com a unidade e o fornecedor (dia na fábrica, R1-10), e a data e
-     * o valor da compra (Terceiro dia, T1-15), que a tela mostra em dd/mm/aaaa e em reais.
+     * O motivo do estorno no histórico de acessos: a quantidade com a unidade e o fornecedor, e a data e
+     * o valor da compra, que a tela mostra em dd/mm/aaaa e em reais.
      */
     fun reversalReason(unitCode: String) = "$quantity $unitCode de $supplier, compra de $date: $amount"
 }

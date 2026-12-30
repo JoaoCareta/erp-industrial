@@ -28,7 +28,7 @@ const perUnit = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
 /**
  * Informativos, números, tempo e material previsto da etapa para as unidades do cartão. O tempo diz que é o previsto do cartão
- * e, ao lado, o tempo por unidade (dia na fábrica, A2-19). O material vem com nome e unidade, dos materiais da OS ou, na visão
+ * e, ao lado, o tempo por unidade. O material vem com nome e unidade, dos materiais da OS ou, na visão
  * do setor, do previsto da etapa; sem nenhum dos dois, só a quantidade.
  */
 function value(parameter: StepParameter, card: Omit<Props, "parameters">): string {

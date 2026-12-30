@@ -32,7 +32,7 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
         const val NOT_TYPABLE = "O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado"
 
         /**
-         * Composição, decisão 6: o produto intermediário com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
+         * O produto intermediário com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
          * preço digitado. O produto intermediário ainda sem ficha publicada aceita, como o preço copiado do inventário.
          */
         fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { NOT_TYPABLE }

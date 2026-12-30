@@ -22,11 +22,11 @@ data class PartEntry(
     val orderNumber: Long? = null,
     /** O estorno ainda cabe ([reversibleWith]): a tela só oferece "Estornar movimento" com ele. */
     val reversible: Boolean = false,
-    /** Quando foi lançado, em UTC (A2-28). */
+    /** Quando foi lançado, em UTC. */
     val createdAt: Instant? = null,
     /** Quem lançou, só para quem vê `stock.data.people` ([PartDetail.people]); o movimento de sistema sem conta fica sem nome. */
     val actorName: String? = null,
-    /** No estorno, o tipo do movimento que ele desfaz (A2-28). */
+    /** No estorno, o tipo do movimento que ele desfaz. */
     val originKind: PartMoveKind? = null,
 ) {
     /**
@@ -41,7 +41,7 @@ data class PartEntry(
 
 /**
  * Na pronta, a reserva automática não tira o físico: ele ainda conta as peças dadas às OS ([given]), reservadas enquanto a OS
- * está aberta (A2-26) e livres depois do encerramento. O estorno que tira [physical] da pronta leva só o que os movimentos de
+ * está aberta e livres depois do encerramento. O estorno que tira [physical] da pronta leva só o que os movimentos de
  * pronta ([moved]) trouxeram menos o já dado; além disso, leva peças já reservadas para uma OS. Fora da pronta ([stage]) e sem
  * reserva automática vale só o livre.
  */

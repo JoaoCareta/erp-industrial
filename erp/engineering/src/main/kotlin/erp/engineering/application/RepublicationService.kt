@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
-/** Os produtos desatualizados pela ficha republicada de uma peça e a nova versão de cada um (composição, 4.5). */
+/** Os produtos desatualizados pela ficha republicada de uma peça e a nova versão de cada um. */
 @Service
 class RepublicationService(
     private val reads: CompositionReads,

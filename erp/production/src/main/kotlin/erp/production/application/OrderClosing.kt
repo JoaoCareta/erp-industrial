@@ -42,13 +42,12 @@ class OrderClosing(
     private val events: ApplicationEventPublisher,
 ) {
     /**
-     * Encerra a OS, recusada com kits ou peças ainda com terceiros (R1-07): devolve ao estoque as peças do estoque que
+     * Encerra a OS, recusada com kits ou peças ainda com terceiros: devolve ao estoque as peças do estoque que
      * sobraram e lança a sobra do lote, baixa a perda de cada material conferido ([losses], Economia) com o custo médio do
      * momento, grava as perdas e devolve a reserva restante ([ClosureStock.giveBack]), e cancela separações abertas. Intermediários registram o custo final: o informado
-     * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost], dia na fábrica,
-     * A2-23 e R1-07). Os inícios abertos da OS somem, sem fato: ninguém mais aponta nela. A repetição só vale com os
-     * mesmos dados ([ClosureCosts.recorded]) e não grava de novo. As peças da OS travam antes dos materiais e, com ela já
-     * encerrada, entram no total gravado das encerradas ([SettledParts], ADR 0045).
+     * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost]). Os inícios abertos da OS
+     * somem, sem fato: ninguém mais aponta nela. A repetição só vale com os mesmos dados ([ClosureCosts.recorded]) e não grava de novo. As
+     * peças da OS travam antes dos materiais e, com ela já encerrada, entram no total gravado das encerradas ([SettledParts], ADR 0045).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(
@@ -95,7 +94,7 @@ class ClosureStock(
     fun settle(plant: PlantId, id: UUID) = settled.settle(plant, id)
 
     /**
-     * As peças que sobraram ([OrderStockParts.giveBack], A2-26 (2)) entram antes de a perda sair e de a reserva restante voltar
+     * As peças que sobraram ([OrderStockParts.giveBack]) entram antes de a perda sair e de a reserva restante voltar
      * (OS → peças → materiais).
      */
     fun giveBack(group: GroupId, plant: PlantId, work: OrderInWork, lost: List<ReportMaterial>, actor: Actor) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entrada de um cliente novo (auditoria P3, fase 4). Roda no servidor, como o dono dos serviços, com uma sessão kcadm.
+"""Entrada de um cliente novo. Roda no servidor, como o dono dos serviços, com uma sessão kcadm.
 
     python3 onboard_tenant.py --kcadm ~/keycloak/bin/kcadm.sh --group ID --name "Empresa" --plant ID \
         --plant-name "Fábrica" --host empresa.exemplo.com.br --admin-login LOGIN --admin-name "Nome" --admin-email EMAIL \

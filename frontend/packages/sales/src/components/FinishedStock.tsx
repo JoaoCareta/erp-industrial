@@ -7,7 +7,7 @@ type Balance = FinishedProduct["balance"];
 /** [quiet]: a coluna de kit ou de disputa, que só aparece quando algum produto tem número nela. */
 type Column = { label: string; value: (b: Balance) => number; quiet?: true };
 
-/** O físico menos o reservado, os separados para kit e os em disputa por recontagem dá o disponível (Terceiro dia, T1-16). */
+/** O físico menos o reservado, os separados para kit e os em disputa por recontagem dá o disponível. */
 const now: Column[] = [
   { label: "Disponível", value: (b) => b.available },
   { label: "Reservado à venda", value: (b) => b.reserved },

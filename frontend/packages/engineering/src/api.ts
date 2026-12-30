@@ -47,14 +47,14 @@ export function materialCatalogs(api: ApiClient): Promise<[Reference[], Referenc
 export const versionPreviewPath = (product: string, version: number) =>
   urlPath("products", product, "versions", version, "preview");
 
-/** O calculado do produto do rascunho salvo: materiais e minutos por etapa (composição, 4.8). */
+/** O calculado do produto do rascunho salvo: materiais e minutos por etapa. */
 export const draftPreviewPath = (product: string, draft: string) =>
   urlPath("products", product, "drafts", draft, "preview");
 
 /** O rascunho em aberto mais recente de uma ficha ([S]), gravado no servidor, e quando foi gravado. */
 type OpenDraft<S> = { draft: (DraftRef & { sheet: S }) | null; savedAt: string | null };
 
-/** Produto cuja última versão ([version]) congela uma ficha diferente da atual da peça ([partVersion]) (composição, 4.5). */
+/** Produto cuja última versão ([version]) congela uma ficha diferente da atual da peça ([partVersion]). */
 export type OutdatedProduct = { productId: string; code: string; name: string; version: number; partVersion: number };
 
 export const outdatedProductsPath = (part: string) => urlPath("parts", part, "outdated-products");
@@ -63,7 +63,7 @@ export const outdatedProductsPath = (part: string) => urlPath("parts", part, "ou
 export const republishProduct = (api: ApiClient, product: OutdatedProduct) =>
   api<number>(urlPath("products", product.productId, "versions", product.version, "republication"), "POST");
 
-/** A proposta da conversão do produto no formato antigo para as fichas das peças, lida e enviada (composição, 4.7). */
+/** A proposta da conversão do produto no formato antigo para as fichas das peças, lida e enviada. */
 export const conversionPath = (product: string) => urlPath("products", product, "conversion");
 
 /** Cria o rascunho da ficha de cada peça e o do produto; nada é publicado. */

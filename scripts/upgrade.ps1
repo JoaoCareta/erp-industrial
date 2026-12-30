@@ -32,7 +32,7 @@ function Compare-Schema([string]$Left, [string]$Right) {
     "[$(Get-Content -Raw $Left),$(Get-Content -Raw $Right)]" | Invoke-Python @('scripts/database_compare.py','diff')
 }
 
-# As baselines são imutáveis (M4): só um reset muda a V1 de um módulo.
+# As baselines são imutáveis: só um reset muda a V1 de um módulo.
 function Test-Reset {
     foreach ($module in 'platform/access/src/main/resources/db/platform', 'erp/app/src/main/resources/db/erp') {
         $current = Get-Item "$module/V1__*.sql"
@@ -79,7 +79,7 @@ try {
     & $Gradle :erp:app:test --rerun --tests erp.RecentUpgradeTest
     Copy-Item erp/app/build/test-results/test/TEST-erp.RecentUpgradeTest.xml reports/upgrade-recent.xml
     if (-not $upgraded) { $upgraded = Save-Schema erp_upgrade_recent }
-    # ADR 0011 (M9): o banco que sobe de versão e o instalado do zero têm o mesmo esquema.
+    # ADR 0011: o banco que sobe de versão e o instalado do zero têm o mesmo esquema.
     Compare-Schema $fresh $upgraded
 } finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }

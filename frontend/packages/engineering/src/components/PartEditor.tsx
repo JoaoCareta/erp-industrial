@@ -62,7 +62,7 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
 export function PartEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
   const replace = (next: PartLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === next.key ? next : line)) });
-  // O cartão da etapa lista os insumos consumidos nela e cria o insumo já consumido nela (decisão D1).
+  // O cartão da etapa lista os insumos consumidos nela e cria o insumo já consumido nela.
   const inputs = useMemo(
     () => ({ at: (step: string) => inputsAt(sheet, all, step), add: (step: string) => change(withInput(sheet, step)) }),
     [sheet, all, change],

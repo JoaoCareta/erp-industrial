@@ -6,7 +6,7 @@ import org.springframework.jdbc.core.JdbcOperations
 import java.util.UUID
 
 /**
- * O nome de quem registrou cada um dos [ids] da fábrica (achado 18 do manual). [select] é o `select id,display_actor from` na visão de
+ * O nome de quem registrou cada um dos [ids] da fábrica. [select] é o `select id,display_actor from` na visão de
  * autor do próprio contexto; o registro sem conta conhecida fica fora do mapa.
  */
 fun JdbcOperations.authors(select: String, plant: PlantId, ids: Collection<UUID>): Map<UUID, String> =

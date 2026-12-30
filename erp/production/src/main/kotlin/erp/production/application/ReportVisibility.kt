@@ -30,7 +30,7 @@ class ReportVisibility(
     }
 
     /**
-     * Dia na fábrica, A2-15: o estorno vale no setor da etapa do apontamento ("Estornar apontamento" nesse setor), para quem
+     * O estorno vale no setor da etapa do apontamento ("Estornar apontamento" nesse setor), para quem
      * vê a etapa no Kanban ou em Ordens; a resposta vem recortada pela tela em que a pessoa vê a etapa. Quem não vê a etapa
      * recebe a OS como inexistente.
      */

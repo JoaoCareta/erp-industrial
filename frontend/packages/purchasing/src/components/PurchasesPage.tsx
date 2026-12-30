@@ -34,7 +34,7 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
       fields={[
         { name: "material", label: "Matéria-prima", options },
         { name: "supplier", label: "Fornecedor", maxLength: 160 },
-        // Dia na fábrica, A1-30: a data começa em hoje, no calendário da fábrica.
+        // A data começa em hoje, no calendário da fábrica.
         { name: "date", label: "Data da compra", kind: "date", defaultValue: todayIn(timeZone) },
         { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.01" },
         // A compra de valor zero é recusada (decisão de 11/12): o valor total começa num centavo, como no servidor.
@@ -123,7 +123,7 @@ const unitOf = (materials: PurchaseMaterial[], id: string): MaterialUnit =>
 
 /**
  * Compras de matéria-prima com resumo de preço por material e estorno único. A compra aberta por link ([purchaseId]) vem do
- * endereço: "Ver todas as compras" volta ao endereço de Compras, e recarregar mostra o que se vê (Terceiro dia, T1-09).
+ * endereço: "Ver todas as compras" volta ao endereço de Compras, e recarregar mostra o que se vê.
  */
 export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchaseId?: string }>) {
   const api = useApi();
@@ -148,7 +148,7 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
   const all = materials.value;
   const searched = Object.values({ ...filter, supplier }).some(Boolean);
   const unit = unitOf(all, filter.material);
-  // O registro e cada estorno do histórico são ações da mesma tela: só a confirmação da última fica (V09).
+  // O registro e cada estorno do histórico são ações da mesma tela: só a confirmação da última fica.
   return (
     <LastAction>
       {canWrite && <PurchaseForm materials={all} done={reload} />}

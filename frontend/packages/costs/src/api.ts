@@ -36,7 +36,7 @@ export type Valuation = {
   remainingValue: string;
   adjustment: string;
   lossValue: string;
-  /** Sem estimativa: o custo calculado da ficha do produto intermediário produzido (composição, 6.2). */
+  /** Sem estimativa: o custo calculado da ficha do produto intermediário produzido. */
   suggestion?: { unitCost: string; source: string } | null;
   consumptions: {
     orderId: string;

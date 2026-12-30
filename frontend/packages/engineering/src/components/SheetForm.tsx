@@ -18,7 +18,7 @@ const unsectored = (form: HTMLFormElement) =>
 
 /**
  * Formulário de uma ficha em edição: os campos dela e os botões de salvar o rascunho, publicar e cancelar. Publicar com etapa
- * sem setor não envia: marca o "Setor" de cada etapa sem ele e põe o foco no primeiro (dia na fábrica, R2-01).
+ * sem setor não envia: marca o "Setor" de cada etapa sem ele e põe o foco no primeiro.
  */
 export function SheetForm({ canPublish, submit, cancel, saved, children }: Readonly<Props>) {
   const [publishing, setPublishing] = useState(false);

@@ -38,7 +38,7 @@ type Props = {
 type State = ItemSheet<EditableSheet, SheetBody, Snapshot>;
 type SheetProps = Readonly<Pick<Props, "all" | "onCatalog" | "bundle"> & { state: State }>;
 
-/** A última versão em consulta, ainda no formato antigo: alguma peça com roteiro na linha (composição, 4.7). */
+/** A última versão em consulta, ainda no formato antigo: alguma peça com roteiro na linha. */
 const convertible = ({ view, versions, resumable }: State) =>
   !resumable &&
   view?.version === Math.max(...(versions ?? [])) &&
@@ -90,7 +90,7 @@ function PublishedKit({ state, view, convert }: Readonly<{ state: State; view: S
 }
 
 /**
- * A composição em edição e, depois de salvo o rascunho, o calculado do produto e o custo do produto (composição, 4.8).
+ * A composição em edição e, depois de salvo o rascunho, o calculado do produto e o custo do produto.
  */
 function Editing({ state, all, onCatalog, sheet, bundle }: SheetProps & { sheet: EditableSheet }) {
   const canPublish = usePermission("engineering.publish");

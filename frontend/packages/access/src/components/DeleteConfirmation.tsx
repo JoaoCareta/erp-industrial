@@ -7,7 +7,7 @@ type Kind = "people" | "teams" | "profiles";
 const nouns: Record<Kind, string> = { people: "usuário", teams: "equipe", profiles: "perfil" };
 
 /**
- * Dia na fábrica, A1-18 e R1-12: quantos perdem os acessos do perfil ou da equipe, no número certo; sem ninguém, só isso.
+ * Quantos perdem os acessos do perfil ou da equipe, no número certo; sem ninguém, só isso.
  */
 function lost(kind: "teams" | "profiles", users: number) {
   if (!users) return kind === "profiles" ? "Ninguém usa este perfil." : "Ninguém está nesta equipe.";

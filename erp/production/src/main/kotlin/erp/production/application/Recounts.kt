@@ -24,14 +24,14 @@ import java.util.UUID
 /** O saldo do produto sem conta de acabados na fábrica: nenhum kit cobre a divergência. */
 private val NO_KITS = KitBalance(0, 0, 0)
 
-/** A divergência que a volta ao número vigente fecha (T2-11): a [open] ou, na repetição, a que fechou com o mesmo [reason]. */
+/** A divergência que a volta ao número vigente fecha: a [open] ou, na repetição, a que fechou com o mesmo [reason]. */
 private fun closed(earlier: List<StoredRecount>, open: StoredRecount?, reason: Reason) =
     open ?: earlier.firstOrNull { it.recount.resolution == reason.text }
 
 /** O que a pessoa digitou numa recontagem: a conferência, a revisão que ela viu, o total contado e o motivo. */
 data class RecountRequest(val receiptId: UUID, val revision: Int, val counted: Int, val reason: Reason)
 
-/** Uma recontagem com a OS e o produto dela; [missing] são os kits que a divergência aberta ainda espera no saldo (A2-27). */
+/** Uma recontagem com a OS e o produto dela; [missing] são os kits que a divergência aberta ainda espera no saldo. */
 data class Correction(
     val id: UUID,
     val orderId: UUID,
@@ -86,7 +86,7 @@ class RecountService(
         return (replay ?: record(plant, work, key, request, actor)).view(plant, work.order)
     }
 
-    /** A recontagem nova da conferência, ou a divergência que a volta ao número vigente fechou (T2-11). */
+    /** A recontagem nova da conferência, ou a divergência que a volta ao número vigente fechou. */
     private fun record(plant: PlantId, work: OrderInWork, key: UUID, request: RecountRequest, actor: Actor): StoredRecount {
         val order = work.order
         val id = order.id
@@ -128,7 +128,7 @@ class RecountService(
     }
 
     /**
-     * T2-11: a recontagem refeita substitui a divergência aberta da conferência ([replace]). A que volta ao número vigente só a
+     * A recontagem refeita substitui a divergência aberta da conferência ([replace]). A que volta ao número vigente só a
      * fecha e devolve a fechada, também na repetição, em que a aberta já não existe; nulo quando a recontagem segue como nova.
      */
     private fun redo(plant: PlantId, order: ProductionOrder, line: ReceiptRevision, request: RecountRequest, actor: Actor): StoredRecount? {
@@ -139,7 +139,7 @@ class RecountService(
 
     /**
      * A recontagem refeita substitui a divergência [open] da mesma conferência, que nunca mexeu no saldo: a retenção dela volta,
-     * e o [reason] da nova fica como a resolução dela (T2-11).
+     * e o [reason] da nova fica como a resolução dela.
      */
     private fun replace(plant: PlantId, order: ProductionOrder, open: StoredRecount, reason: Reason, actor: Actor) {
         stock.release(plant, order, open.recount)
@@ -149,7 +149,7 @@ class RecountService(
     }
 
     /**
-     * A correção no Histórico de acessos (T1-18): o alvo diz a OS pelo número, a conferência (o id, que a tela não mostra) e de
+     * A correção no Histórico de acessos: o alvo diz a OS pelo número, a conferência (o id, que a tela não mostra) e de
      * quanto para quanto ("OS 1/12->0 unidades"); o motivo ([why]) é o da [operation].
      */
     private fun audit(

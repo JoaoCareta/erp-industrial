@@ -57,7 +57,7 @@ data class PersonInput(
         validateRules(rules, sectors)
     }
 
-    /** Terceiro dia, T1-01: as regras com o que cada ação e cada campo exigem ([validateRuleRequirements]); o administrador tem tudo. */
+    /** As regras com o que cada ação e cada campo exigem ([validateRuleRequirements]); o administrador tem tudo. */
     fun validateRequirements(prior: List<PersonRule>, inherited: (String, String?) -> Boolean) {
         if (!administrator) validateRuleRequirements(rules, prior, inherited)
     }
@@ -128,21 +128,21 @@ data class ProfileInput(
         ensure(trimmedName.length in 1..Limits.RECORD_NAME && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
-        // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
+        // O perfil sem acesso nenhum não serve a ninguém.
         ensure(rights.isNotEmpty()) { "Marque ao menos um acesso" }
         rights.forEach(::validatePermissionKey)
         if (scope == ProfileScope.SECTORS.key) validateSectorRights(rights)
         validateRequirements(rights)
     }
 
-    /** Dois perfis da fábrica não têm o mesmo nome, sem contar caixa, acento nem espaço (dia na fábrica, A1-12). */
+    /** Dois perfis da fábrica não têm o mesmo nome, sem contar caixa, acento nem espaço. */
     fun requireFreeName(id: UUID, profiles: List<AdminProfile>) {
         val key = Text.key(trimmedName)
         ensureNoConflict(profiles.none { it.id != id && Text.key(it.name) == key }) { "Já existe um perfil com esse nome" }
     }
 }
 
-/** O setor das regras de um perfil por setor no histórico: os setores das equipes da pessoa (dia na fábrica, R1-03). */
+/** O setor das regras de um perfil por setor no histórico: os setores das equipes da pessoa. */
 const val TEAM_SECTORS = "@teams"
 
 /** Os direitos do perfil como regras, para o histórico: no alcance `sectors`, valem nos setores das equipes ([TEAM_SECTORS]). */
@@ -249,7 +249,7 @@ data class DirectoryView(
 data class AuditEntry(
     val id: Long,
     val at: java.time.Instant,
-    /** Quem fez, com "(Removido)" quando a conta já foi removida (dia na fábrica, A1-20). */
+    /** Quem fez, com "(Removido)" quando a conta já foi removida. */
     val actorName: Shown.Account?,
     val action: String,
     val target: String,
@@ -263,7 +263,7 @@ data class AuditEntry(
 /**
  * Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. [names] dá o nome das pessoas que o alvo
  * ou o motivo citam pelo id, inclusive as removidas, e o dos perfis, equipes e setores já excluídos, que a tela não acha mais
- * no diretório (varredura V12).
+ * no diretório.
  */
 data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, Shown> = emptyMap())
 

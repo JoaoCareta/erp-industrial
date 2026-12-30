@@ -54,7 +54,7 @@ class RecountStock(
     }
 
     /**
-     * O acréscimo da recontagem só vai às separações com os kits delas que já passaram pela 1ª etapa do produto (R2-07). Na OS
+     * O acréscimo da recontagem só vai às separações com os kits delas que já passaram pela 1ª etapa do produto. Na OS
      * encerrada, o total das peças anda junto ([SettledParts.revise]).
      */
     private fun revise(plant: PlantId, work: OrderInWork, recount: KitRecount) {

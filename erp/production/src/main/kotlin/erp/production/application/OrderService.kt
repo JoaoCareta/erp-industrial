@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
-/** Os materiais de [quantity] kits da ficha publicada, com o insumo que rende peças pelo ciclo inteiro (composição, decisão 2). */
+/** Os materiais de [quantity] kits da ficha publicada, com o insumo que rende peças pelo ciclo inteiro. */
 internal fun ProductionSheet.orderMaterials(quantity: Int): List<OrderMaterial> = ProductionOrder.materials(
     materials.map { MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts) },
     quantity,
@@ -92,7 +92,7 @@ class OrderService(
 
     override fun get(plant: PlantId, id: UUID): OrderView = views(plant, listOf(aggregate(plant, id))).single()
 
-    /** A falta que resta das OS liberadas com falta, pelo reservado de agora, lido de uma vez (composição, 5.7). */
+    /** A falta que resta das OS liberadas com falta, pelo reservado de agora, lido de uma vez. */
     fun views(plant: PlantId, list: List<ProductionOrder>): List<OrderView> {
         val waiting = list.filter { it.waits }.map { it.id }
         val reserved = reservations.reserved(plant, waiting)
@@ -115,10 +115,10 @@ class OrderService(
         PartnerWork.waiting(progress.order(plant, id), reports.forOrder(plant, id), pieceIndex, stepIndex)
 }
 
-/** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação (composição, 5.7). */
+/** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação. */
 @Service
 class OrderWaitingList(private val orders: OrderRepository, private val reports: StageReports) : WaitingOrders {
-    /** O necessário de cada OS soma a perda líquida dela, para o que chega cobrir também a perda (Correção 1 da Fase 7). */
+    /** O necessário de cada OS soma a perda líquida dela, para o que chega cobrir também a perda. */
     override fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation> {
         val among = materials.toSet()
         val waiting = orders.waiting(plant, among)
@@ -133,7 +133,7 @@ class StockOrderNumbers(private val orders: OrderRepository) : OrderNumbers {
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 }
 
-/** A separação do Planejamento na OS com roteiro do produto ([SeparatedKits], A2-31), sobre os apontamentos da OS. */
+/** A separação do Planejamento na OS com roteiro do produto ([SeparatedKits]), sobre os apontamentos da OS. */
 @Service
 class SeparatedKitRoute(
     private val progress: OrderProgress,
@@ -149,8 +149,8 @@ class SeparatedKitRoute(
 
     /**
      * Depois do apontamento, do estorno ou da perda depois do roteiro ([reports], os da OS [work] já com ele) e antes do fato:
-     * grava em cada separação ativa os kits perdidos no roteiro do produto, depois dele (A1) e no terceiro que saem dela
-     * ([SeparatedKits.lost], R2-03); sem separação ativa, nada lê.
+     * grava em cada separação ativa os kits perdidos no roteiro do produto, depois dele e no terceiro que saem dela
+     * ([SeparatedKits.lost]); sem separação ativa, nada lê.
      */
     fun lose(plant: PlantId, work: OrderInWork, reports: List<StageReport>) {
         if (work.separations.all { it.cancelled }) return

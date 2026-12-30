@@ -46,7 +46,7 @@ function Calculated({ preview, bundle }: Readonly<{ preview: Preview; bundle?: b
 type Props = { path: string; bundle?: boolean; revision?: number; children?: React.ReactNode };
 
 /**
- * O calculado do produto (composição, 4.8) do rascunho salvo ou da versão publicada: os materiais com as seis casas que
+ * O calculado do produto do rascunho salvo ou da versão publicada: os materiais com as seis casas que
  * a OS reservaria e os minutos por etapa, das peças pela ficha publicada delas e dos itens diretos. Só leitura. O custo
  * do produto ([children]) só aparece com todas as peças publicadas: com alguma pendente o servidor o recusa, e a falta
  * já está citada no calculado.

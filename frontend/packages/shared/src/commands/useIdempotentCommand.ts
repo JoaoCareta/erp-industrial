@@ -54,7 +54,7 @@ export const COMMAND_PREFIX = "erp.command.";
 export const ENTRY_PREFIX = "erp.entry.";
 const NO_SPACE = "Nada foi enviado: o navegador está sem espaço. Feche a aba e abra o sistema de novo.";
 
-/** Ao sair, nenhum rascunho fica no computador para a próxima pessoa (plano da auditoria, P2.4). */
+/** Ao sair, nenhum rascunho fica no computador para a próxima pessoa. */
 export function forgetAllCommands() {
   const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
   const command = (key: string) => key.startsWith(COMMAND_PREFIX) || key.startsWith(ENTRY_PREFIX);

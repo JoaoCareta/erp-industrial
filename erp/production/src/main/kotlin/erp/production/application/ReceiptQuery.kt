@@ -38,7 +38,7 @@ class ReceiptQuery(
     )
 
     /**
-     * O saldo da OS de kits, sem os perdidos no roteiro do produto (R2-02), depois dele (A1) nem no terceiro no que falta
+     * O saldo da OS de kits, sem os perdidos no roteiro do produto, depois dele nem no terceiro no que falta
      * conferir.
      */
     private fun kits(plant: PlantId, work: OrderInWork, reported: List<StageReport>) = ReceiptPolicy.balance(
@@ -77,7 +77,7 @@ class ReceiptQuery(
     fun current(plant: PlantId, id: UUID): ReceiptTotals = totals(plant, progress.order(plant, id), reports.forOrder(plant, id))
 
     /**
-     * O saldo da conferência, o que já ficou pronto e, nos kits, o que a conferência interna aceita agora (T2-12). Os kits prontos
+     * O saldo da conferência, o que já ficou pronto e, nos kits, o que a conferência interna aceita agora. Os kits prontos
      * são os recebidos, também os do terceiro, os perdidos depois do roteiro e os que ninguém conferiu.
      */
     fun totals(plant: PlantId, work: OrderInWork, reported: List<StageReport>): ReceiptTotals {
@@ -148,9 +148,9 @@ private fun ExternalKitBacklog.returned(plant: PlantId, order: UUID) = returnedK
 
 /**
  * O saldo da conferência com o que a OS terminou ([produced], também o que o terceiro devolveu): a OS encerrada separa dele o não
- * produzido (R2-09).
- * [checkable] é o "Por conferir" da OS de kits ([ReceiptPolicy.checkable], T2-12); no intermediário, o que falta do lote.
- * [finishedLost] são as unidades perdidas depois do roteiro do produto, que só a OS com ele aponta ([finishedLossAllowed], A1), e
+ * produzido.
+ * [checkable] é o "Por conferir" da OS de kits ([ReceiptPolicy.checkable]); no intermediário, o que falta do lote.
+ * [finishedLost] são as unidades perdidas depois do roteiro do produto, que só a OS com ele aponta ([finishedLossAllowed]), e
  * [partnerLost], as que se perderam no terceiro que as montou.
  */
 data class ReceiptTotals(

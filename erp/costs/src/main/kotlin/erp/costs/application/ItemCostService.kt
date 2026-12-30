@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Custo por unidade calculado da ficha do item (composição, decisão 6), pelo preço em uso no método da simulação. */
+/** Custo por unidade calculado da ficha do item, pelo preço em uso no método da simulação. */
 @Service
 class ItemCostService(
     private val compositions: CompositionCatalog,

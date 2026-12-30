@@ -54,7 +54,7 @@ class ValueJson {
 }
 
 /**
- * Liga os [READ_LIMITS] (auditoria 2.13) antes de qualquer bean. O Spring cria a fábrica do `JsonMapper` antes de ler os
+ * Liga os [READ_LIMITS] antes de qualquer bean. O Spring cria a fábrica do `JsonMapper` antes de ler os
  * personalizadores, e um bean que pede o mapper cedo (o `KeycloakDirectory` vem antes na varredura) o faria nascer sem
  * eles; um pós-processador da fábrica de beans roda antes de todos.
  */

@@ -32,7 +32,7 @@ import java.util.UUID
 
 /**
  * A OS na separação do Planejamento, com as peças que ela guarda, concluídas nela ou prontas do estoque ([held]): a separação
- * as tira primeiro (R2-06). Os kits a separar ([remaining]) são os que a separação aceita (R2-02).
+ * as tira primeiro. Os kits a separar ([remaining]) são os que a separação aceita.
  */
 data class AssemblyOrder(
     val orderId: UUID,
@@ -105,7 +105,7 @@ class SeparationService(
 ) {
     /**
      * O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. A separação tira
-     * primeiro as que a OS guarda, depois as livres, e grava as que tirou da OS (R2-07). Na OS de kit de produtos
+     * primeiro as que a OS guarda, depois as livres, e grava as que tirou da OS. Na OS de kit de produtos
      * (ADR 0028), separa os produtos acabados pelo disponível de cada um ([bundled]).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -166,7 +166,7 @@ data class Restock(
 class Replenishment(private val windows: MaterialBalances, private val directory: PlantDirectory) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun check(group: GroupId, plant: PlantId, material: UUID, query: RestockQuery): Restock {
-        // P5.1: o consumo do período é somado no banco, na janela que o pedido define.
+        // O consumo do período é somado no banco, na janela que o pedido define.
         val (start, end) = query.window(query.offset ?: directory.timeZone(plant))
         val rows = windows.between(group, plant, start, end, material)
         val balance = rows.singleOrNull { it.materialId == material } ?: notFound("Material ausente nesta fábrica")

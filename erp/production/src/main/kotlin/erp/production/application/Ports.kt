@@ -72,7 +72,7 @@ interface OrderRepository {
     /** As OS da fábrica entre [ids], liberadas ou não. */
     fun orders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
 
-    /** As liberadas e abertas que ficaram com falta de algum dos [materials], na ordem de liberação (composição, 5.7). */
+    /** As liberadas e abertas que ficaram com falta de algum dos [materials], na ordem de liberação. */
     fun waiting(plant: PlantId, materials: Collection<UUID>): List<ProductionOrder>
 
     fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder?
@@ -124,7 +124,7 @@ data class StageReportEntry(
     val actor: String,
     val occurredAt: Instant,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
-    /** O excedente do apontamento, como em [StageReport] (Decisão 15 do plano do estoque de peças). */
+    /** O excedente do apontamento, como em [StageReport]. */
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
@@ -177,7 +177,6 @@ interface StageReports {
     )
 }
 
-/** As correções do tempo dos apontamentos pelo administrador: lançamento só de inclusão, a mais recente vale. */
 interface StageStarts {
     /** Os inícios abertos de cada uma das [orders] (OS → inícios), em lotes de `IN_CHUNK`. */
     fun open(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<StageStart>>
@@ -192,6 +191,7 @@ interface StageStarts {
     fun removeAll(plant: PlantId, order: UUID)
 }
 
+/** As correções do tempo dos apontamentos pelo administrador: lançamento só de inclusão, a mais recente vale. */
 interface WorkedFixes {
     /** O apontamento e os minutos que a correção [request] já gravou, ou nulo. */
     fun correction(plant: PlantId, order: UUID, request: UUID): Pair<UUID, Long>?
@@ -213,7 +213,7 @@ interface KitReceiptRepository {
 
     fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String)
 
-    /** As unidades perdidas depois do roteiro do produto (A1), somadas, de cada OS de [orders] que tem perda. */
+    /** As unidades perdidas depois do roteiro do produto, somadas, de cada OS de [orders] que tem perda. */
     fun finishedLost(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
     /** A perda depois do roteiro que a chave [request] da conferência gravou, ou nulo. */
@@ -241,11 +241,11 @@ interface RecountRepository {
 
     fun find(plant: PlantId, order: UUID, id: UUID): StoredRecount?
 
-    /** As correções da [revision] da conferência [receipt], da mais nova para a mais antiga: só uma não foi substituída (T2-11). */
+    /** As correções da [revision] da conferência [receipt], da mais nova para a mais antiga: só uma não foi substituída. */
     fun ofRevision(plant: PlantId, order: UUID, receipt: UUID, revision: Int): List<StoredRecount>
 
     fun insert(plant: PlantId, order: UUID, id: UUID, recount: KitRecount, actor: Actor)
 
-    /** Fecha a divergência no [state]: aplicada na conciliação ou substituída pela recontagem refeita (T2-11). */
+    /** Fecha a divergência no [state]: aplicada na conciliação ou substituída pela recontagem refeita. */
     fun resolve(plant: PlantId, order: UUID, id: UUID, reason: String, actor: Actor, state: RecountState)
 }

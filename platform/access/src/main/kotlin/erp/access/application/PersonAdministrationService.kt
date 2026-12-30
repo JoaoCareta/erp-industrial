@@ -66,7 +66,7 @@ class PersonAdministrationService(
 
     /**
      * Valida a ficha contra os setores, as equipes e o perfil da fábrica e devolve a pessoa atual, se existir; as regras vêm
-     * com o que exigem, sobre o que o perfil e as equipes já dão (terceiro dia, T1-01).
+     * com o que exigem, sobre o que o perfil e as equipes já dão.
      */
     private fun validated(plant: PlantId, id: UUID, input: PersonInput): AdminPerson? {
         input.validate(gate.sectorIds(plant))

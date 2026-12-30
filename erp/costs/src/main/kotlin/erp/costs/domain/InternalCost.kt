@@ -42,7 +42,7 @@ data class InternalValuation(
     val remainingValue: Money,
     val consumptions: List<ValuedUse>,
     val lossValue: Money,
-    /** Sem estimativa, a da ficha do produto intermediário produzido, para preencher o campo (composição, 6.2). */
+    /** Sem estimativa, a da ficha do produto intermediário produzido, para preencher o campo. */
     val suggestion: EstimateSuggestion? = null,
 )
 
@@ -95,7 +95,7 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
         /** Só a OS aberta e ainda sem estimativa recebe a sugestão. */
         fun wantsSuggestion(valuation: InternalValuation, closedAt: Instant?) = valuation.estimatedUnitCost == null && closedAt == null
 
-        /** Composição, 6.2: o custo calculado com a precisão cheia só arredonda aqui, na exibição; sem custo, nada a sugerir. */
+        /** O custo calculado com a precisão cheia só arredonda aqui, na exibição; sem custo, nada a sugerir. */
         fun suggestion(cost: CalculatedCost?): EstimateSuggestion? =
             cost?.total?.let { EstimateSuggestion(Money.of(it), "Ficha do produto intermediário V${cost.version}") }
 

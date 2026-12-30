@@ -24,7 +24,7 @@ export function ReplenishmentSimulator() {
   const materials = useRead<{ id: string; name: string }[]>(api, planningPaths.stockMaterials);
   const [asked, setAsked] = useState<Asked | null>(null);
   const result = useRead<ReplenishmentResult>(api, asked?.path ?? null);
-  // A recusa do servidor vale para o período simulado: mudar uma data a tira e a marca das datas sai (Terceiro dia, Q2-02).
+  // A recusa do servidor vale para o período simulado: mudar uma data a tira e a marca das datas sai.
   const [edited, setEdited] = useState(false);
   return (
     <section>

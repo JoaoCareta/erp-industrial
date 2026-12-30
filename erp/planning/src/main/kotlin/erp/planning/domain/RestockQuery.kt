@@ -42,8 +42,8 @@ class RestockQuery private constructor(
 
     /**
      * Precisa repor quando o saldo da base não passa do limite informado ou, sem ele, fica abaixo do consumo do período, a regra
-     * do Resumo semanal e do Painel: 0 contra 0 é saldo suficiente (terceiro dia, T2-02, decisão do usuário). O consumo
-     * digitado como limite reproduz a planilha (aba 9, F:G), em que a igualdade repõe.
+     * do Resumo semanal e do Painel: 0 contra 0 é saldo suficiente. O consumo digitado como limite reproduz a planilha (aba 9,
+     * F:G), em que a igualdade repõe.
      */
     fun needsRestock(physical: BigDecimal, available: BigDecimal, consumed: BigDecimal): Boolean {
         val balance = if (basis == RestockBasis.AVAILABLE) available else physical

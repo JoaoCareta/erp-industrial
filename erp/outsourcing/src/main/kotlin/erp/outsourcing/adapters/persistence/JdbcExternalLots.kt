@@ -45,7 +45,7 @@ internal const val LOST = "(select coalesce(sum(lost),0) from external_return wh
 internal const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
 private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
 
-/** A remessa do kit em que o terceiro faz todas as etapas do produto; com etapa, ela segue no roteiro da OS (achado 9 do manual). */
+/** A remessa do kit em que o terceiro faz todas as etapas do produto; com etapa, ela segue no roteiro da OS. */
 private const val WHOLE_KIT = "s.contract_unit='kit' and s.step_index is null"
 internal const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
 
@@ -171,7 +171,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     /**
      * As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros e o serviço reconhecido (preço
      * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa. Os lotes da remessa por kit vêm
-     * juntos, na peça -1 e etapa 0: os kits mandados levam as prontas da OS (T2-09). O lote antigo por peça fica de fora.
+     * juntos, na peça -1 e etapa 0: os kits mandados levam as prontas da OS. O lote antigo por peça fica de fora.
      */
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->

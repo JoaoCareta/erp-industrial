@@ -37,7 +37,7 @@ export type Ask = (proceed: () => void, leaving?: boolean) => void;
 /**
  * Formulários da tela com algo digitado depois da última gravação. Um formulário que saiu da tela (Cancelar, Fechar
  * cadastros) não conta. Ele conta como salvo quando a gravação dele parte ([guarded]), e volta a contar se o servidor recusa
- * ou não responde; o envio que a própria tela recusa não grava nada (achado 2 do manual). O que só calcula e nunca grava
+ * ou não responde; o envio que a própria tela recusa não grava nada. O que só calcula e nunca grava
  * (`data-calculates`: custo, separação e reposição) não conta.
  *
  * Com um deles aberto, o que passa por `ask` e o Voltar do navegador abrem a [UnsavedDialog] (`dialog`), e recarregar ou

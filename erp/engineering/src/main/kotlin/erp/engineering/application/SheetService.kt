@@ -44,7 +44,7 @@ class SheetService(
         return snapshot
     }
 
-    /** A última ficha publicada de cada peça sem roteiro na linha, a congelar na versão (composição, 4.2). */
+    /** A última ficha publicada de cada peça sem roteiro na linha, a congelar na versão. */
     private fun published(group: GroupId, snapshot: PublicationSnapshot): Map<UUID, PartVersion> {
         val parts = snapshot.sheet.pieces.filterNot(PieceLine::routed).map { it.partId }
         return partSheets.latest(group, parts).associate { it.product to PartVersion(it.version, it.snapshot) }
@@ -80,7 +80,7 @@ class SheetService(
         return next
     }
 
-    /** Rascunho em aberto mais recente do produto, para a tela retomar a edição depois de recarregar (C11). */
+    /** Rascunho em aberto mais recente do produto, para a tela retomar a edição depois de recarregar. */
     fun openDraft(group: GroupId, product: UUID): OpenDraft<Draft> {
         catalog.get(group, product, Kind.PRODUCT)
         return sheets.openDraft(product)
@@ -117,12 +117,12 @@ class SheetService(
 
     /**
      * A cópia que o rascunho salvo [id] publicaria agora, conferida com os cadastros de hoje e com a última ficha publicada de
-     * cada peça, para o custo e o calculado do kit antes de publicar (composição, 4.4 e 4.8).
+     * cada peça, para o custo e o calculado do kit antes de publicar.
      */
     fun draftSnapshot(group: GroupId, product: UUID, id: UUID): PublicationSnapshot = frozen(group, saved(group, product, id))
 
     /**
-     * O calculado do kit do rascunho salvo [id], para o editor (composição, 4.8): os materiais com as seis casas que a OS
+     * O calculado do kit do rascunho salvo [id], para o editor: os materiais com as seis casas que a OS
      * reservaria e os minutos por etapa, com as peças que já têm ficha publicada; as demais vão pelo nome em `pending`.
      */
     fun preview(group: GroupId, product: UUID, id: UUID): KitPreview {
@@ -159,5 +159,5 @@ fun PublicationSnapshot.kitPreview(pending: List<String> = emptyList()): KitPrev
 /** Material do kit na prévia do rascunho, com a quantidade por kit que a OS reservaria (seis casas). */
 data class PreviewMaterial(val materialId: UUID, val code: String, val name: String, val unitCode: String, val perKit: Quantity)
 
-/** O calculado do kit do rascunho (composição, 4.8); [pending] são as peças ainda sem ficha publicada, fora da conta. */
+/** O calculado do kit do rascunho; [pending] são as peças ainda sem ficha publicada, fora da conta. */
 data class KitPreview(val materials: List<PreviewMaterial>, val stageMinutes: Map<String, Quantity>, val pending: List<String>)

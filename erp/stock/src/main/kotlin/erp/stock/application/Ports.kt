@@ -139,7 +139,7 @@ interface Reservations {
     /** O que resta da reserva de cada uma das [orders] em cada um dos [materials] (o reservado menos o baixado e o devolvido), em lotes. */
     fun left(plant: PlantId, orders: Collection<UUID>, materials: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
 
-    /** Acrescenta [quantity] à reserva da OS no material, criando-a quando a liberação não reservou nada dele (composição, 5.7). */
+    /** Acrescenta [quantity] à reserva da OS no material, criando-a quando a liberação não reservou nada dele. */
     fun add(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
 
     /**

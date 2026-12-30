@@ -104,7 +104,7 @@ class SalesController(private val sales: SalesService, private val authorizer: A
     fun open(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody input: OpeningInput): KitBalance =
         sales.open(access.group, access.plant, product, id, input.quantity.kits(0), access.actor)
 
-    /** Só administrador corrige o inventário inicial (auditoria N6). */
+    /** Só administrador corrige o inventário inicial. */
     @PutMapping("/products/{product}/opening/correction")
     @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
     fun correctOpening(access: PlantAccess, @PathVariable product: UUID, @RequestBody input: OpeningCorrectionInput): KitBalance =
@@ -167,7 +167,7 @@ class SalesController(private val sales: SalesService, private val authorizer: A
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 
-    /** O estorno da inspeção tira kits do estoque e por isso exige, como ela, escrita no Estoque (Dia na fábrica, A1-36). */
+    /** O estorno da inspeção tira kits do estoque e por isso exige, como ela, escrita no Estoque. */
     @PutMapping("/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}")
     @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE)
     fun reverseInspection(

@@ -8,8 +8,8 @@ import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /**
  * `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. `steps`: as etapas da peça
- * na OS, uma das quais o terceiro faz (Dia na fábrica, R1-07). `kits`: a OS produz kits; a de produto intermediário não, e só manda
- * peças (A1-42). `productSteps`: as etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual).
+ * na OS, uma das quais o terceiro faz. `kits`: a OS produz kits; a de produto intermediário não, e só manda
+ * peças. `productSteps`: as etapas do produto na OS, uma das quais, ou todas, o terceiro faz.
  */
 export type SourceOrder = {
   id: string;
@@ -62,7 +62,7 @@ export const unitOf = (unit: ContractUnit, count: number) => pluralOf(count, ...
 
 /**
  * As remessas por produto da OS: todas as etapas dele (a unidade volta pronta) e cada etapa (ela volta à etapa seguinte da
- * fábrica); sem etapas do produto, só a montagem (achado 9 do manual, decisão de 22/12/2026).
+ * fábrica); sem etapas do produto, só a montagem.
  */
 function productOptions(order: SourceOrder, label: string) {
   if (!order.kits) return [];
@@ -78,7 +78,7 @@ function productOptions(order: SourceOrder, label: string) {
 
 /**
  * Serviço da remessa: `orderId|kit` para todas as etapas do produto, `orderId|kit|etapa` para uma delas ou `orderId|peça|etapa`
- * para a etapa de uma peça que o terceiro faz (R1-07). O valor volta ao servidor como `contractUnit` ou `pieceIndex` e
+ * para a etapa de uma peça que o terceiro faz. O valor volta ao servidor como `contractUnit` ou `pieceIndex` e
  * `stepIndex`.
  */
 export function serviceOptions(orders: SourceOrder[], label: (number: number) => string) {
@@ -103,7 +103,7 @@ export function sheetOfOrder(order: Pick<components["schemas"]["ProductionOrder"
   return routes.engineeringSheet(order.bundleLines?.length ? "bundle" : "product", order.productId);
 }
 
-/** As OS com peça sem vínculo com o cadastro. A de produto intermediário fica de fora: a ficha dele não tem esse vínculo (achado 10). */
+/** As OS com peça sem vínculo com o cadastro. A de produto intermediário fica de fora: a ficha dele não tem esse vínculo. */
 export const unlinkedOrders = (orders: SourceOrder[]) =>
   orders.filter((o) => o.kits && o.pieces.some((p) => !p.registered));
 
@@ -113,7 +113,7 @@ export function unregisteredPieces(orders: SourceOrder[], label: (number: number
 }
 
 /**
- * O retorno não vem antes do envio nem passa do que está com o terceiro, como o servidor recusa (A1-42); o servidor ainda
+ * O retorno não vem antes do envio nem passa do que está com o terceiro, como o servidor recusa; o servidor ainda
  * confere o saldo de cada dia no retorno retroativo.
  */
 export const returnCheck = (lot: Shipment) =>
@@ -133,7 +133,7 @@ export const returnCheck = (lot: Shipment) =>
 
 /**
  * O complemento não vem antes do envio nem passa das perdas ainda a repor ([remaining]), como o servidor recusa; o servidor
- * ainda confere as perdas a repor na data do complemento retroativo (Terceiro dia, T1-11).
+ * ainda confere as perdas a repor na data do complemento retroativo.
  */
 export const supplementCheck = (lot: Shipment, remaining: number) =>
   firstOf(
@@ -183,12 +183,12 @@ export function completion(lot: Shipment): string {
   return shareOf(lot.delivered, lot.quantity);
 }
 
-/** O lote liberado antes de voltar tudo: encerrado com a perda (Terceiro dia, Q1-11). */
+/** O lote liberado antes de voltar tudo: encerrado com a perda. */
 const closedWithLoss = (lot: Shipment) => lot.releasedOn !== null && lot.delivered < lot.quantity;
 
 /**
- * "Encerrar com a perda" vale para o lote por conclusão ainda aberto em que nada está com o terceiro e ao menos uma peça voltou
- * (Terceiro dia, Q1-11); é a regra de `ExternalLot.closeWithLoss`, que o servidor confere.
+ * "Encerrar com a perda" vale para o lote por conclusão ainda aberto em que nada está com o terceiro e ao menos uma peça
+ * voltou; é a regra de `ExternalLot.closeWithLoss`, que o servidor confere.
  */
 export const canCloseWithLoss = (lot: Shipment) =>
   lot.releaseOnCompletion &&

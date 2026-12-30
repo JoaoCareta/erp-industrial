@@ -31,7 +31,7 @@ data class StageProgress(
     val fromStock: Quantity = Quantity.ZERO,
     /** As peças do lote que o estoque já entregou adiante desta etapa: não passam por ela e já saíram de [available]. */
     val coveredByStock: Quantity = Quantity.ZERO,
-    /** As peças do lote que estão com terceiros nesta etapa (dia na fábrica, R1-07); já saíram de [available]. */
+    /** As peças do lote que estão com terceiros nesta etapa; já saíram de [available]. */
     val withPartner: Quantity = Quantity.ZERO,
     /** Os inícios abertos na etapa, do mais antigo: o cartão diz "Em andamento desde" o primeiro. */
     val starts: List<StageStartView> = emptyList(),
@@ -55,7 +55,7 @@ data class PieceProgress(
 
 /**
  * O material da OS na execução: [consumed] é a baixa [automatic] dos apontamentos mais os ajustes do operador
- * ([adjusted], a perda positiva e a sobra negativa; na OS antiga, o consumo informado), em separado (composição, 7.4).
+ * ([adjusted], a perda positiva e a sobra negativa; na OS antiga, o consumo informado), em separado.
  */
 data class MaterialProgress(
     val materialId: UUID,

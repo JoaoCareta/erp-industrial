@@ -13,8 +13,8 @@ import { goTo } from "@erp/shared/ui/goTo";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 
 /**
- * Dia na fábrica, A1-09 e A2-15: o que cada alcance oferece e o que fica de fora. Terceiro dia, T1-02: a dica da unidade
- * inteira cita as caixas pelo nome que elas têm, e são as que "Corrigir conferência" marca junto.
+ * O que cada alcance oferece e o que fica de fora. A dica da unidade inteira cita as caixas pelo nome que elas têm, e
+ * são as que "Corrigir conferência" marca junto.
  */
 const scopeHints: Record<ProfileScope, string> = {
   sectors:
@@ -55,7 +55,7 @@ export function ProfileEditor({
 }: Readonly<EditorProps<ProfileInput> & { profile?: Profile; naming: Naming }>) {
   const [rights, setRights] = useState(profile?.rights ?? []);
   const [scope, setScope] = useState<ProfileScope>(profile?.scope ?? "sectors");
-  // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
+  // O perfil sem acesso nenhum não serve a ninguém.
   const [empty, setEmpty] = useState(false);
   const [tried, setTried] = useState(false);
   const modules = grantableModules(directory, scope === "sectors");

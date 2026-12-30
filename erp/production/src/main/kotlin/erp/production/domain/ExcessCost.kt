@@ -20,11 +20,11 @@ private val MINUTES_PER_HOUR = 60.toBigDecimal()
 data class ExcessLabor(val rates: Map<String, Money>, val minutesPerPiece: Map<String, BigDecimal>? = null)
 
 /**
- * Custo unitário com que o excedente entra no estoque de peças (Decisão 5 do plano do estoque de peças): por etapa até a de
- * entrada, o R$ dos materiais da peça nos apontamentos vivos dela (o insumo marcado na etapa e o material da etapa, nunca o
- * item direto do kit, mesmo quando é o mesmo material: [MaterialUse.ofPiece]) ÷ as peças concluídas nela (lote + excedente),
- * mais os minutos por peça ([ExcessLabor]) pelo R$/hora. A linha de material sem custo médio fica fora (como na [Economy]); a
- * etapa sem R$/hora conta só o material; a etapa sem peça concluída não soma. Nada valorado: nulo ("sem custo").
+ * Custo unitário com que o excedente entra no estoque de peças: por etapa até a de entrada, o R$ dos materiais da peça nos
+ * apontamentos vivos dela (o insumo marcado na etapa e o material da etapa, nunca o item direto do kit, mesmo quando é o
+ * mesmo material: [MaterialUse.ofPiece]) ÷ as peças concluídas nela (lote + excedente), mais os minutos por peça
+ * ([ExcessLabor]) pelo R$/hora. A linha de material sem custo médio fica fora (como na [Economy]); a etapa sem R$/hora conta
+ * só o material; a etapa sem peça concluída não soma. Nada valorado: nulo ("sem custo").
  */
 object ExcessCost {
     /** O custo com os [reports] da OS, do mais novo para o mais antigo, e os [materials] de cada um. */

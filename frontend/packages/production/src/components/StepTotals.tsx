@@ -6,8 +6,8 @@ import type { Execution, PieceProgress, StepProgress } from "../domain/execution
 import { StepParametersView } from "./StepParametersView";
 
 /**
- * O custo, o preço e as comissões da OS que a concessão libera: valores da OS, num bloco à parte, e não parâmetros da etapa
- * (dia na fábrica, A2-21).
+ * O custo, o preço e as comissões da OS que a concessão libera: valores da OS, num bloco à parte, e não parâmetros da
+ * etapa.
  */
 function OrderValues({ fields = [] }: Readonly<{ fields?: NonNullable<StepProgress["fields"]> }>) {
   if (!fields.length) return null;

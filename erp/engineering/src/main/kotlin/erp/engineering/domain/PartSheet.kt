@@ -30,7 +30,7 @@ internal data class Yield(val pieces: Int, val units: Int)
 /** O rendimento digitado no insumo; com a quantidade por peça, nenhum. */
 internal fun PartInput.yields(): Yield? = piecesPerUnit?.let { Yield(it, unitsPerCycle ?: 1) }
 
-/** Ficha da peça (composição, decisão 1): os insumos e os minutos por peça. Uma peça é a mesma em qualquer produto. */
+/** Ficha da peça: os insumos e os minutos por peça. Uma peça é a mesma em qualquer produto. */
 data class PartSheet(val inputs: List<PartInput>, val steps: List<RouteStep>, val stageMinutes: Map<String, BigDecimal> = emptyMap()) {
     fun references(): Set<UUID> = inputs.flatMap { listOf(it.materialId, it.unitId) }.toSet()
 
@@ -49,7 +49,7 @@ data class PartSheet(val inputs: List<PartInput>, val steps: List<RouteStep>, va
     fun consumedAt(input: PartInput): String = input.step ?: steps.first().name
 
     /**
-     * Os insumos como a OS os baixa (composição, 7.1): cada um na etapa "Consumido em"; o que tem rendimento ([Yield]) pelo
+     * Os insumos como a OS os baixa: cada um na etapa "Consumido em"; o que tem rendimento ([Yield]) pelo
      * ciclo inteiro, os demais pela quantidade por peça.
      */
     fun published(): List<PublishedInput> = inputs.map { input ->

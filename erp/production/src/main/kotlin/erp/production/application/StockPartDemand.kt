@@ -37,7 +37,7 @@ class StockPartDemand(
     private val boxes: StockPartBoxes,
 ) : PartDemand {
     /**
-     * Grava as peças novas em cada OS, devolve ao livre o material que elas deixam de usar (Decisão 9), numa leitura só, e
+     * Grava as peças novas em cada OS, devolve ao livre o material que elas deixam de usar, numa leitura só, e
      * baixa a caixa dos kits que as prontas completam ([StockParts.directDebit]), pela reserva, com a chave da recepção; a
      * repetição não muda nada. As contas dos materiais das OS travam juntas, antes da devolução e da baixa. Os apontamentos e o
      * andamento só são lidos quando chega peça pronta.
@@ -55,7 +55,7 @@ class StockPartDemand(
     /**
      * As OS liberadas e abertas que podem receber a peça [part] parada em [stage] (cadastrada, com a etapa na rota e lote
      * não iniciado), travadas em ordem de liberação, com o que cada uma pede relido depois da trava: uma leitura das OS, a
-     * trava, uma leitura dos apontamentos e uma do andamento (a peça mandada da 1ª etapa já iniciou o lote, R1-07).
+     * trava, uma leitura dos apontamentos e uma do andamento (a peça mandada da 1ª etapa já iniciou o lote).
      */
     @Transactional(propagation = MANDATORY)
     override fun lockNeeds(plant: PlantId, part: UUID, stage: String?): List<StockNeed> {

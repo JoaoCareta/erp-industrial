@@ -28,6 +28,19 @@ SILENCED = re.compile(r"\b" + "NO" + r"SONAR\b")
 # Arquivos rastreados que o SonarCloud analisa: o código, os scripts e a configuração.
 ANALYZED = {".py", ".kt", ".kts", ".java", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".ps1", ".sh", ".sql", ".yml", ".yaml", ".xml"}
 
+# Comentário de cada linguagem. Os textos entre aspas são lidos e descartados, para `"MP-12"` e `"http://x"` não contarem.
+TEXT = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
+SLASHED = re.compile(r'"""[\s\S]*?"""|' + TEXT + r"|`[^`]*`|(/\*[\s\S]*?\*/|//[^\n]*)")
+HASHED = re.compile(r'("""[\s\S]*?""")|' + TEXT + r"|((?:(?<=\s)|^)#[^\n]*)", re.MULTILINE)
+SLASH_FILES = {".kt", ".kts", ".java", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".css"}
+HASH_FILES = {".py", ".ps1", ".sh", ".yml", ".yaml", ".toml", ".properties"}
+# Código de achado, de decisão de plano ou de seção de auditoria: uma letra e um número (o exemplo de cada um está no teste).
+# `V9` é migração, e só conta como achado escrito `V09` ou depois de "varredura". ADR, OS e regra do Sonar têm outra forma.
+FINDING = re.compile(r"\b(?:RAN|[A-UW-Z])\d{1,2}(?:-\d{1,3})?\b|\bV0\d\b|\bR\d[A-Z]+\d*\b|(?i:varredura)[\s*/#]+V\d|"
+                     r"(?i:\bachado|\bdecisão|\bdecisões|\bcomposição,|\bauditoria)[\s*/#]+\d")
+# Teste cita o achado que ele prova; o código de produção explica a regra.
+TEST_FILE = re.compile(r"/src/test(?:Fixtures)?/|/tests/|/e2e/|(?:^|/)test_|\.(?:test|spec)\.")
+
 
 def generator_builders(source):
     return [
@@ -44,6 +57,24 @@ def pinned_versions(source):
 
 def silenced(source):
     return [number for number, line in enumerate(source.splitlines(), 1) if SILENCED.search(line)]
+
+
+def finding_codes(source, suffix):
+    """(linha, código) de cada código de achado nos comentários: quem lê o código não tem a lista de onde ele veio."""
+    found = []
+    for match in (HASHED if suffix in HASH_FILES else SLASHED).finditer(source):
+        for group in range(1, match.re.groups + 1):
+            found += [(source.count("\n", 0, match.start(group) + code.start()) + 1, code.group())
+                      for code in FINDING.finditer(match.group(group) or "")]
+    return found
+
+
+def production_files(root):
+    """O código de produção com comentário. A migração fica fora: o Flyway confere o conteúdo da publicada, e nem o comentário
+    dela muda."""
+    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
+    return [root / name for name in tracked if Path(name).suffix in SLASH_FILES | HASH_FILES and not TEST_FILE.search(name)
+            and (root / name).is_file()]
 
 
 def mutation_runs_that_stop(source):
@@ -135,6 +166,36 @@ class Rules(unittest.TestCase):
         for path in analyzed_files(ROOT):
             with self.subTest(path=path.relative_to(ROOT).as_posix()):
                 self.assertEqual([], silenced(path.read_text(encoding="utf-8", errors="replace")))
+
+    def test_finding_codes_are_caught_in_comments(self):
+        wrong = {
+            ".kt": ["/** O lote com a perda (terceiro dia, Q1-11). */", "// A1: a perda", "/**\n * vê (auditoria\n * 2.9)\n */",
+                    "/** O limite (N4 e N9). */", "/** Só um (Decisão 5 do plano). */", "/* Varredura V21: o nome */"],
+            ".tsx": ["{/* Revalidação R3AN03: travado */}", "// A última ação (V09).", "/** O terceiro (achado 8 do manual). */"],
+            ".css": ["/* Revalidação RAN03: o nome */"],
+            ".py": ["# P0.4: HTTPS", '"""Entrada (auditoria P3)."""'],
+            ".ps1": ["# As baselines são imutáveis (M4)."],
+        }
+        for suffix, sources in wrong.items():
+            for source in sources:
+                with self.subTest(source=source):
+                    self.assertNotEqual([], finding_codes(source, suffix))
+        right = {
+            ".kt": ["/** O saldo (ADR 0045), como a V14 o deixou; a OS-0001 e a decisão de 30/12/2026. */", 'val code = "A1-46"',
+                    "/** O SHA-256 do UTF-8, sem a auditoria. */"],
+            ".tsx": ['const url = "http://x/A1-02"', "const T1 = `// R2-07`"],
+            ".toml": ['# Plugins (kotlin:S6624)', 'item = "# P0.4"'],
+        }
+        for suffix, sources in right.items():
+            for source in sources:
+                with self.subTest(source=source):
+                    self.assertEqual([], finding_codes(source, suffix))
+        self.assertEqual([(2, "R2-07")], finding_codes("/**\n * tira (R2-07)\n */", ".kt"))
+
+    def test_comments_explain_the_rule_and_not_the_finding(self):
+        for path in production_files(ROOT):
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                self.assertEqual([], finding_codes(path.read_text(encoding="utf-8"), path.suffix))
 
     def test_gradle_dependency_versions_live_in_the_catalog(self):
         for path in build_files(ROOT):

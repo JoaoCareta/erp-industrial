@@ -5,9 +5,8 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.Text
 
 /**
- * Permissão do catálogo. [bySector]: vale num setor; as demais só valem em todos os setores da unidade (revalidação R3AN01).
- * [requires]: as caixas do mesmo módulo que ela exige para valer, que a tela marca junto (dia na fábrica, R1-02; terceiro
- * dia, T1-06).
+ * Permissão do catálogo. [bySector]: vale num setor; as demais só valem em todos os setores da unidade.
+ * [requires]: as caixas do mesmo módulo que ela exige para valer, que a tela marca junto.
  */
 data class PermissionOption(
     val key: Permission,
@@ -59,7 +58,7 @@ private val SECTOR_KEYS = SECTOR_OPENS + setOf(
 
 /**
  * Ações cujas rotas devolvem registros completos, sem projeção (`UnitProjectionGuard`): na unidade inteira, só valem com
- * todos os campos do módulo, e a tela só as oferece com `<ação>.unit` (B3, A4; terceiro dia, T1-06).
+ * todos os campos do módulo, e a tela só as oferece com `<ação>.unit`.
  */
 private val WHOLE_RECORD_ACTIONS = setOf(
     Permission.ORDERS_CORRECT,
@@ -70,7 +69,7 @@ private val WHOLE_RECORD_ACTIONS = setOf(
     Permission.STOCK_WRITE,
 )
 
-/** Consultas que, sem os campos do módulo, devolvem a lista vazia: só valem com eles (terceiro dia, Q2-08). */
+/** Consultas que, sem os campos do módulo, devolvem a lista vazia: só valem com eles. */
 private val OPEN_NEEDS_FIELDS = setOf(Permission.TEAM_OPEN)
 
 /**
@@ -202,7 +201,7 @@ object PermissionCatalog {
 
     /**
      * A recusa da ação ou do campo [key] que vale sem o que exige ([PermissionOption.requires]), com o nome do que falta, ou
-     * nula quando [granted] tem tudo (dia na fábrica, R1-02; terceiro dia, T1-06).
+     * nula quando [granted] tem tudo.
      */
     fun unmet(key: String, granted: (String) -> Boolean): String? {
         val option = options[key] ?: return null
@@ -238,7 +237,7 @@ object PermissionCatalog {
         return when {
             module == Permission.ADMIN_OPEN.module -> OPERATIONS_ADMINISTRATION
             key == Permission.DASHBOARD_MANAGEMENT.key -> LEGACY_MANAGEMENT
-            // Dia na fábrica, A1-10: a conta legada estornava com a correção da produção.
+            // A conta legada estornava com a correção da produção.
             key == Permission.BOARD_REVERSE.key -> "production.correct"
             action == "data.costs" || module == "board" && action in setOf("data.prices", "data.margin") -> "costs.read"
             action.startsWith("data.") -> legacy("$module.open")

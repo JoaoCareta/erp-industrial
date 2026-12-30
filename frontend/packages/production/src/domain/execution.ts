@@ -31,7 +31,7 @@ export type StepProgress = {
   fromStock?: string;
   /** Peças do lote que o estoque já entregou adiante desta etapa: não passam por ela e já saíram de `available`. */
   coveredByStock?: string;
-  /** Peças do lote com terceiros nesta etapa (Dia na fábrica, R1-07), já fora de `available`. */
+  /** Peças do lote com terceiros nesta etapa, já fora de `available`. */
   withPartner?: string;
   /** Peças perdidas nesta etapa (as do terceiro entram aqui sem apontamento). */
   lost?: string;
@@ -57,7 +57,7 @@ export type MaterialUse = {
   initial: string;
   consumed: string;
   remaining: string;
-  /** Composição, 7.4: a baixa automática dos insumos das peças e os ajustes do operador, em separado. */
+  /** A baixa automática dos insumos das peças e os ajustes do operador, em separado. */
   automatic?: string;
   adjusted?: string;
   /** A falta que resta na OS liberada com falta, enquanto ela espera; aí `initial` é o que a reserva cobriu. */
@@ -153,7 +153,7 @@ const SHARE_DIGITS = 3;
 /** A base decimal das casas. */
 const TEN = 10n;
 
-/** O real acima de duas vezes o previsto pede confirmação (A2-16). */
+/** O real acima de duas vezes o previsto pede confirmação. */
 const DOUBLE = 2n;
 
 /** Uma quantidade com ponto em milionésimos, as casas do razão, sem ponto flutuante. */
@@ -186,9 +186,9 @@ export function prefilledConsumption(step: StepProgress, pieces: number): Planne
 }
 
 /**
- * Dia na fábrica, A2-16: o consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear: "2 GL de
+ * O consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear: "2 GL de
  * Tinta é mais que o dobro do previsto, 0,03 GL. Confirma?". O material sem previsto (o incluído) não tem com o que comparar.
- * O aviso do excedente que nasce ([excess], terceiro dia, T2-06) vem antes, na mesma pergunta.
+ * O aviso do excedente que nasce ([excess]) vem antes, na mesma pergunta.
  */
 export function overrunQuestion(
   lines: { name: string; unitCode: string; planned?: string; real: string }[],

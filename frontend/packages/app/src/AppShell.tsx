@@ -59,7 +59,7 @@ function useAccountContext(token: () => Promise<string>) {
         setMessage("");
       } catch (error) {
         if (signal.aborted || limit.aborted) return;
-        // Dia na fábrica, A2-18: sem rede, a unidade já aberta continua na tela, com o que a pessoa escolheu ou digitou.
+        // Sem rede, a unidade já aberta continua na tela, com o que a pessoa escolheu ou digitou.
         const passing = transient(error);
         setContext((current) => (passing ? current : null));
         setMessage(passing ? OFFLINE : (error as Error).message);

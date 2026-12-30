@@ -24,7 +24,7 @@ import java.util.Optional
 
 /**
  * Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica, como frase com ponto
- * final ([Text.sentence], Dia na fábrica, R1-11).
+ * final ([Text.sentence]).
  */
 data class ErrorBody(val error: String?)
 
@@ -48,7 +48,7 @@ class ErrorHandler {
     /**
      * Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número, também nos filtros que a
      * rota recebe num objeto. A mensagem é fixa: o texto da biblioteca (`No enum constant…`, `Invalid UUID string…`) expõe
-     * detalhes internos (auditoria 2.16 e 3.7).
+     * detalhes internos.
      */
     @ExceptionHandler(
         IllegalArgumentException::class,
@@ -148,7 +148,7 @@ fun JsonNode.positiveDecimal(format: String, positive: String): java.math.BigDec
     return value
 }
 
-/** Decimal com sinal e diferente de zero, como texto com até 12 inteiros e duas casas: o ajuste de material (composição, 7.3). */
+/** Decimal com sinal e diferente de zero, como texto com até 12 inteiros e duas casas: o ajuste de material. */
 fun JsonNode.nonZeroDecimal(format: String, zero: String): java.math.BigDecimal {
     val text = decimalText(format)
     val value = erp.shared.kernel.DecimalText.parse(text.removePrefix("-")) { format }
