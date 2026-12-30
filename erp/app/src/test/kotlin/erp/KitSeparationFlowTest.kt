@@ -259,6 +259,61 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(listOf(8L, 0L, 8L, 0L, 2L), stock())
     }
 
+    /** O ajuste do estoque leva as Paredes prontas a [target]. */
+    private fun adjusted(target: Int) = send(
+        "$units/stock/parts/$wall/adjustments/${UUID.randomUUID()}",
+        mapOf("current" to stock().first(), "target" to target),
+        204,
+    )
+
+    /**
+     * ADR 0055: a 1ª OS guarda 8 Paredes e a 2ª, 4; a contagem achou 9. As 12 seguem reservadas, e as livres ficam em -3. A
+     * separação tira só o que há: a da 2ª e a dos 2 kits da 1ª são recusadas, e a de 1 kit da 1ª passa. A perda sai da OS escolhida,
+     * e a contagem que acha as 3 zera a falta.
+     */
+    @Test fun anAdjustmentBelowWhatTheOrdersKeepLeavesTheFreePartsNegative() {
+        publish()
+        val (first, second) = listOf(2, 1).map { kits -> released(kits).also { order -> report(order, 0, 0, kits * 4) } }
+        assertEquals(listOf(12L, 12L, 0L, 0L, 0L), stock())
+        adjusted(9)
+        assertEquals(listOf(9L, 12L, -3L, 0L, 0L), stock())
+        assertEquals(8L, choice(first)["held"][wall.toString()].longValue())
+        refused(separation(second), "Saldo livre insuficiente para Parede. $KEPT", mapOf("quantity" to 1))
+        val rival = KEPT.replace("OS-0001", "OS-0002")
+        refused(separation(first), "Saldo livre insuficiente para Parede. $rival", mapOf("quantity" to 2))
+        send(separation(first), mapOf("quantity" to 1))
+        assertEquals(listOf(9L, 12L, -3L, 0L, 0L), stock())
+        send(movement(), loss(4, first))
+        assertEquals(listOf(5L, 8L, -3L, 0L, 0L), stock())
+        adjusted(8)
+        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
+    }
+
+    /**
+     * ADR 0055: com 2 vendidas a expedir, o ajuste leva o produto de 2 para 1, e o disponível fica em -1. A conferência corrigida
+     * para mais entra no estoque; a corrigida para menos fica retida.
+     */
+    @Test fun aRecountUpwardsEntersEvenWithNegativeAvailable() {
+        publish(steps = emptyList())
+        opening(16)
+        val order = released(4)
+        val receipt = UUID.randomUUID()
+        send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 2))
+        sell(2)
+        val product = "$units/stock/products/$house"
+        send("$product/adjustments/${UUID.randomUUID()}", mapOf("current" to 2, "target" to 1), 204)
+        fun balance() = read(product).let { shown -> listOf("physical", "available").map { shown[it].longValue() } }
+        assertEquals(listOf(1L, -1L), balance())
+        fun recount(revision: Int, counted: Int) = send(
+            "$orders/$order/corrections/${UUID.randomUUID()}",
+            mapOf("receiptId" to receipt, "revision" to revision, "counted" to counted, "reason" to "Recontagem"),
+        )["state"].stringValue()
+        assertEquals("applied", recount(0, 3))
+        assertEquals(listOf(2L, 0L), balance())
+        assertEquals(3L, read("$orders/$order/finished-receipts")["received"].longValue())
+        assertEquals("pending", recount(1, 2))
+    }
+
     /** Duas OS guardam 4 Paredes cada uma, e há 4 livres: a perda sai só da OS escolhida, e nem as livres a repõem. */
     @Test fun aLostPartLeavesOnlyTheChosenOrder() {
         publish()

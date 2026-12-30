@@ -288,10 +288,17 @@ class StockAdjustmentFlowTest @Autowired constructor(
         assertEquals(listOf("20", "14"), get(productPath).values("physical", "available"))
     }
 
-    /** O produto que nunca teve kit também se ajusta, e o inventário inicial dele continua por lançar. */
-    @Test fun aProductWithoutAnOpeningIsAdjustedToo() {
+    /** O produto que nunca teve kit também se ajusta; depois disso, mesmo de volta a zero, não há mais inventário inicial a lançar. */
+    @Test fun anAdjustedProductNoLongerTakesAnOpening() {
+        val opening = "/api/units/$plant/sales/products/$kit/opening"
+        assertEquals("false", get("$stock/products").single()["opened"].asString())
         adjust(productPath, counted(0, 3))
-        assertEquals(listOf("3", "false"), get(productPath).values("physical", "opened"))
+        assertEquals(listOf("3", "true"), get(productPath).values("physical", "opened"))
+        assertEquals("Inventário inicial já registrado.", put("$opening/${UUID.randomUUID()}", mapOf("quantity" to 14), 409))
+        adjust(productPath, counted(3, 0))
+        assertEquals("true", get("$stock/products").single()["opened"].asString())
+        put("$opening/${UUID.randomUUID()}", mapOf("quantity" to 14), 409)
+        assertEquals("0", get(productPath)["physical"].asString())
     }
 
     @Test fun onlyTheAdministratorAdjusts() {

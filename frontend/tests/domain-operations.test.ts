@@ -40,6 +40,7 @@ import {
   stockStageLabel,
 } from "../packages/stock/src/domain/partStages";
 import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import { recountPreview } from "../packages/production/src/components/KitRecount";
 import { lacking, pendingText, receiptNote } from "../packages/production/src/domain/corrections";
 import {
   canReverse as canReverseStock,
@@ -79,6 +80,14 @@ describe("montagem", () => {
       { part: capacity.parts[1], missing: 1 },
       { part: capacity.parts[2], missing: 12 },
     ]);
+  });
+
+  /** ADR 0055: as livres negativas são o que falta às OS; a separação usa o que há, como o servidor confere. */
+  test("a OS que guarda peças separa as que há, mesmo com as livres negativas", () => {
+    const short = { ...capacity, parts: [part("A", 1, -10, 0)] };
+    expect(shortages(short, 20, { A: 30 })).toEqual([]);
+    expect(shortages(short, 21, { A: 30 })).toEqual([{ part: short.parts[0], missing: 1 }]);
+    expect(shortages(short, 1)).toEqual([{ part: short.parts[0], missing: 11 }]);
   });
 
   test("textos de falta e de separação", () => {
@@ -507,6 +516,15 @@ describe("decimal", () => {
   test("JsonDecimal guarda o texto válido e recusa o inválido", () => {
     expect(new JsonDecimal("0.1").text).toBe("0.1");
     expect(() => new JsonDecimal("1,5")).toThrow(new Error("Decimal inválido: 1,5"));
+  });
+});
+
+describe("recontagem com o disponível negativo", () => {
+  test("a correção para mais entra; só a redução fica por conciliar", () => {
+    const line = { id: "rec", quantity: 10, effective: 10, revision: 0, actor: null, receivedAt: null };
+    const preview = (counted: string) => recountPreview([line], -5, { receipt: "rec|0", counted });
+    expect(preview("12")).toBe("Ajuste de 2 unidades. Saldo projetado: -3.");
+    expect(preview("9")).toBe("Ajuste de -1 unidade. Faltam 6 unidades para conciliar.");
   });
 });
 

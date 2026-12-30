@@ -97,6 +97,36 @@ class StockAdjustmentRulesTest {
         assertNull(parts().adjust(adjustment(-3, 5), emptyList(), -3).first.average)
     }
 
+    /** O médio é o de antes também com as concluídas em OS, que não estão nos movimentos, e indo a zero e voltando. */
+    @Test fun aPartAdjustmentNeverChangesTheAverageCost() {
+        val ledger = parts(opening(10, null, cost("2.5")))
+        assertEquals(cost("2.5"), ledger.adjust(adjustment(40, 25), emptyList(), 40).first.average)
+        val zero = ledger.adjust(adjustment(40, 0), emptyList(), 40).first
+        assertEquals(cost("2.5"), zero.average)
+        val back = adjustment(0, 40, id = UUID(2, 2))
+        assertEquals(cost("2.5"), (ledger + zero).adjust(back, emptyList(), 0).first.average)
+    }
+
+    /** Com as livres negativas, o que devolve às livres ou não mexe nelas vale; o que tira delas continua recusado. */
+    @Test fun negativeFreePartsOnlyStopWhatTakesFromThem() {
+        fun event(kind: PartMoveKind, quantity: Int, physical: Int, reserved: Int) =
+            PartEvent(UUID(6, kind.ordinal.toLong()), part, kind, quantity, physical, reserved, "Contagem", null)
+        fun move(kind: PartMoveKind, quantity: Int, origin: UUID? = null) =
+            PartMove(UUID(7, 1), part, kind, quantity, "Contagem", origin)
+        val loss = event(PartMoveKind.LOSS, 3, -3, 0)
+        val ledger = parts(event(PartMoveKind.RESERVE, 8, 0, 8), loss)
+        val none = PartBalance(0, 8)
+        assertEquals(-5, ledger.move(move(PartMoveKind.RELEASE, 5), none).first.reserved)
+        assertEquals(3, ledger.move(move(PartMoveKind.REVERSAL, 3, loss.id), none).first.physical)
+        assertEquals(4, ledger.move(move(PartMoveKind.OPENING, 4), none).first.physical)
+        val some = PartBalance(5, 8)
+        assertEquals(-2, ledger.move(move(PartMoveKind.ASSEMBLE_RESERVED, 2), some).first.physical)
+        conflict("Estoque insuficiente: 5 em estoque, 6 pedidas") { ledger.move(move(PartMoveKind.ASSEMBLE_RESERVED, 6), some) }
+        for (kind in listOf(PartMoveKind.RESERVE, PartMoveKind.LOSS, PartMoveKind.ASSEMBLY)) {
+            conflict("Saldo livre insuficiente: -3 livres, 1 pedida") { ledger.move(move(kind, 1), some) }
+        }
+    }
+
     @Test fun aPartAdjustmentHappensInAStageOfTheRouteOrInOneThatHasMoved() {
         val ledger = parts(opening(4, "Lixa", null))
         assertEquals("Corte", ledger.adjust(adjustment(0, 6, "Corte"), listOf("Corte"), 0).first.stage)

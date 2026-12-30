@@ -463,6 +463,7 @@ integration|erp.KitSeparationFlowTest#aLostPartLeavesOnlyTheChosenOrder
 integration|erp.KitSeparationFlowTest#aPartKeptByAnOpenOrderCanBeLostAndComesBack
 integration|erp.KitSeparationFlowTest#aPieceLostAtThePartnerLeavesTheKitsItCompletes
 integration|erp.KitSeparationFlowTest#aRecountDoesNotAddTheSeparatedUnitTwice
+integration|erp.KitSeparationFlowTest#aRecountUpwardsEntersEvenWithNegativeAvailable
 integration|erp.KitSeparationFlowTest#aSeparatedKitLostInTheRouteIsConsumedAndItsPartsDoNotComeBack
 integration|erp.KitSeparationFlowTest#aSeparatedKitTheAssemblyTookCannotBeCancelled
 integration|erp.KitSeparationFlowTest#aSeparationAfterTheOrdersOwnKitsTakesTheFreePartsAndReachesTheAssembly
@@ -470,6 +471,7 @@ integration|erp.KitSeparationFlowTest#aSeparationNeverTakesPartsCutForAnOpenOrde
 integration|erp.KitSeparationFlowTest#aSeparationOfTheOrdersOwnPartsDoesNotAddAUnitToCheck
 integration|erp.KitSeparationFlowTest#aSupplementTakesTheSeparatedKitsThatWaitInTheStep
 integration|erp.KitSeparationFlowTest#aWrongRecountIsRedoneWhileTheDivergenceIsOpen
+integration|erp.KitSeparationFlowTest#anAdjustmentBelowWhatTheOrdersKeepLeavesTheFreePartsNegative
 integration|erp.KitSeparationFlowTest#anOldSeparationNoLongerLeavesItsPartsWithTheOrder
 integration|erp.KitSeparationFlowTest#anUncheckedSeparatedKitInTheRouteHoldsTheClosure
 integration|erp.KitSeparationFlowTest#kitsSentToAPartnerTakeTheOrdersReadyParts
@@ -802,7 +804,7 @@ integration|erp.StepMaterialFlowTest#theStepMaterialLeavesAtItsReportOnceAndNotA
 integration|erp.StockAdjustmentFlowTest#aMaterialAdjustedBelowTheReservedStaysNegative
 integration|erp.StockAdjustmentFlowTest#aPartIsAdjustedInTheReadyStockAndInEachStage
 integration|erp.StockAdjustmentFlowTest#aProductIsAdjustedAtAnyMomentWithoutTouchingItsOpening
-integration|erp.StockAdjustmentFlowTest#aProductWithoutAnOpeningIsAdjustedToo
+integration|erp.StockAdjustmentFlowTest#anAdjustedProductNoLongerTakesAnOpening
 integration|erp.StockAdjustmentFlowTest#anAdjustmentOverAStaleBalanceIsRefusedAndTheRepeatedOneIsNot
 integration|erp.StockAdjustmentFlowTest#anAdjustmentWithBadDataIsRefused
 integration|erp.StockAdjustmentFlowTest#onlyTheAdministratorAdjusts
@@ -1218,6 +1220,7 @@ ui|tests/domain-operations.test.ts#estoque > intenções de estoque guardadas
 ui|tests/domain-operations.test.ts#estoque > rótulo da origem de um estorno vem do servidor quando a origem está em outra página
 ui|tests/domain-operations.test.ts#estoque > só inventário inicial e entradas são estornáveis, uma vez
 ui|tests/domain-operations.test.ts#estoque > títulos e mensagem de leitura
+ui|tests/domain-operations.test.ts#montagem > a OS que guarda peças separa as que há, mesmo com as livres negativas
 ui|tests/domain-operations.test.ts#montagem > componentes que limitam a capacidade
 ui|tests/domain-operations.test.ts#montagem > faltas para separar kits
 ui|tests/domain-operations.test.ts#montagem > textos de falta e de separação
@@ -1232,6 +1235,7 @@ ui|tests/domain-operations.test.ts#movimentos de peças > o movimento de sistema
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulo da peça mostra a etapa ou pronta
 ui|tests/domain-operations.test.ts#movimentos de peças > rótulos, operações manuais e fluxos
 ui|tests/domain-operations.test.ts#plural > singular só para um
+ui|tests/domain-operations.test.ts#recontagem com o disponível negativo > a correção para mais entra; só a redução fica por conciliar
 ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
@@ -1960,6 +1964,7 @@ ui|tests/sales.test.tsx#o estoque de acabados aberto na tela > uma releitura que
 ui|tests/sales.test.tsx#o estoque de acabados mostra os separados para kit e os usados em kits
 ui|tests/sales.test.tsx#o estorno e depois a expedição da venda deixam uma confirmação só, a da expedição
 ui|tests/sales.test.tsx#o filtro sem resultado diz que nenhuma venda foi encontrada
+ui|tests/sales.test.tsx#o movimento de acabados mostra os ajustes do estoque só quando há
 ui|tests/sales.test.tsx#os kits em disputa por recontagem aparecem no estoque de acabados, e a venda recusada cita a disputa
 ui|tests/sales.test.tsx#reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho
 ui|tests/sales.test.tsx#registra uma venda e consulta o total no histórico
@@ -3133,10 +3138,12 @@ unit|erp.stock.domain.StockAdjustmentRulesTest#aMaterialAdjustmentTellsFromHowMu
 unit|erp.stock.domain.StockAdjustmentRulesTest#aMaterialMovesByTheDifference
 unit|erp.stock.domain.StockAdjustmentRulesTest#aPartAdjustmentHappensInAStageOfTheRouteOrInOneThatHasMoved
 unit|erp.stock.domain.StockAdjustmentRulesTest#aPartAdjustmentIsUndoneByAnotherAdjustment
+unit|erp.stock.domain.StockAdjustmentRulesTest#aPartAdjustmentNeverChangesTheAverageCost
 unit|erp.stock.domain.StockAdjustmentRulesTest#aPartMovesByTheDifferenceAndKeepsItsAverageCost
 unit|erp.stock.domain.StockAdjustmentRulesTest#aProductAdjustmentRepeatsOnlyWithTheSameData
 unit|erp.stock.domain.StockAdjustmentRulesTest#aRepeatedMaterialAdjustmentPostsNothing
 unit|erp.stock.domain.StockAdjustmentRulesTest#aRepeatedPartAdjustmentRecordsNothing
+unit|erp.stock.domain.StockAdjustmentRulesTest#negativeFreePartsOnlyStopWhatTakesFromThem
 unit|erp.stock.domain.StockAdjustmentRulesTest#thePartAdjustmentNamesThePartAndTheStage
 unit|erp.stock.domain.StockAdjustmentRulesTest#theProductBalanceCountsTheAdjustmentAndMayGoBelowZero
 unit|erp.stock.domain.StockAdjustmentRulesTest#theShownBalanceKeepsItsSignAndItsPlaces
