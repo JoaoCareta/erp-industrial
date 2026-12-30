@@ -1799,12 +1799,12 @@ test("abrir a OS foca o título, e voltar foca a linha na aba da situação dela
   await open();
   await click(/OS-0019/);
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBe(document.activeElement);
-  expect(document.title).toBe("OS-0019 · ERP Fábrica");
+  await waitFor(() => expect(document.title).toBe("OS-0019 · ERP Fábrica"));
   await click("Voltar para ordens");
   const row = await screen.findByRole("button", { name: /OS-0019/ });
   await waitFor(() => expect(document.activeElement).toBe(row));
   expect(screen.getByRole("tab", { name: "Rascunhos" }).getAttribute("aria-selected")).toBe("true");
-  expect(document.title).toBe("Ordens de produção · ERP Fábrica");
+  await waitFor(() => expect(document.title).toBe("Ordens de produção · ERP Fábrica"));
   await settled();
 });
 
