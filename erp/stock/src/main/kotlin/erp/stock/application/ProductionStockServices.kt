@@ -11,11 +11,11 @@ import erp.stock.api.KitBalance
 import erp.stock.api.MaterialPosted
 import erp.stock.api.MovementKind
 import erp.stock.api.NegativeStock
-import erp.stock.api.OrderDebit
-import erp.stock.api.ReservationLine
 import erp.stock.api.StockAlert
-import erp.stock.api.StockReservations
 import erp.stock.api.StockWentNegative
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.ReservationLine
+import erp.stock.api.production.StockReservations
 import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening

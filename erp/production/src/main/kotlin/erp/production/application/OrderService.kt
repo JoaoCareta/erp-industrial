@@ -21,10 +21,10 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.InternalProductionStock
-import erp.stock.api.OrderNumbers
-import erp.stock.api.StockReservations
-import erp.stock.api.WaitingOrders
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.OrderNumbers
+import erp.stock.api.production.StockReservations
+import erp.stock.api.production.WaitingOrders
+import erp.stock.api.production.WaitingReservation
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Propagation.MANDATORY

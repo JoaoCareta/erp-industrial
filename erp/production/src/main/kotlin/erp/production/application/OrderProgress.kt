@@ -14,7 +14,7 @@ import erp.production.domain.TakenParts
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AssemblyStock
-import erp.stock.api.StockReservations
+import erp.stock.api.production.StockReservations
 import org.springframework.stereotype.Component
 import java.time.Instant
 import java.util.UUID

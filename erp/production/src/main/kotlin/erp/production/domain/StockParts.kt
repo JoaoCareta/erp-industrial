@@ -6,10 +6,10 @@ import erp.production.domain.MaterialUse.Pieces
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.stock.api.KitBalance
-import erp.stock.api.ReservationLine
-import erp.stock.api.StageTarget
-import erp.stock.api.StockNeed
-import erp.stock.api.StockPart
+import erp.stock.api.production.ReservationLine
+import erp.stock.api.production.StageTarget
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockPart
 import java.math.BigDecimal
 import java.util.UUID
 

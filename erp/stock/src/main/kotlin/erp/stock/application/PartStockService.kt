@@ -8,10 +8,10 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
-import erp.stock.api.CompletedParts
-import erp.stock.api.OrderNumbers
-import erp.stock.api.PartBalance
-import erp.stock.api.PartStock
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.planning.PartStock
+import erp.stock.api.production.CompletedParts
+import erp.stock.api.production.OrderNumbers
 import erp.stock.domain.PartBalances
 import erp.stock.domain.PartDetail
 import erp.stock.domain.PartMove

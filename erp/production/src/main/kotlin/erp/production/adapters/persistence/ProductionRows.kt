@@ -12,7 +12,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.UnitCost
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import org.springframework.jdbc.core.RowMapper
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue

@@ -9,8 +9,8 @@ import erp.stock.api.MovementKind
 import erp.stock.api.PriceInUse
 import erp.stock.api.PriceSource
 import erp.stock.api.PurchaseOrigin
-import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
+import erp.stock.api.production.ReservationLine
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag

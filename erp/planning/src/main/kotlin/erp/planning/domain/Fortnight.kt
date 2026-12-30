@@ -4,7 +4,7 @@ import erp.planning.api.DaySale
 import erp.planning.api.Direction
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
-import erp.stock.api.ItemUse
+import erp.stock.api.planning.ItemUse
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant

@@ -28,6 +28,8 @@ class ModuleGraphTest {
 
     @Test fun contractsHoldOnlyWhatOthersUse() = assertEquals(emptyList<String>(), contractsHoldOnlyWhatOthersUse(graph))
 
+    @Test fun wideContractsSplitByConsumer() = assertEquals(emptyList<String>(), wideContractsSplitByConsumer(graph))
+
     @Test fun contractsAndFilesStaySmall() = assertEquals(emptyList<String>(), contractsAndFilesStaySmall(graph))
 
     /** Um projeto Gradle: `path` como `:erp:stock`, a pasta e os projetos que o `build.gradle.kts` dele declara. */
@@ -132,6 +134,26 @@ class ModuleGraphTest {
             .filter { (type, contexts) -> contexts.isEmpty() && !type.fact }.keys
             .map { "${it.module.path} publica ${it.simpleName}, que nenhum outro contexto usa" }
 
+        /** Linhas de código, contadas como em [NCLOC_MAX], acima das quais o contrato de mais de um consumidor se divide. */
+        const val SHARED_CONTRACT_MAX = 200
+
+        /**
+         * O contrato largo se divide por quem o usa, antes do teto (ADR 0047): o `-api` acima de [SHARED_CONTRACT_MAX] linhas
+         * que serve a mais de um contexto reprova e diz quais tipos têm um consumidor só, os candidatos a
+         * `erp/<contexto>-<consumidor>-api`.
+         */
+        fun wideContractsSplitByConsumer(graph: List<Module>): List<String> = consumers(graph).entries
+            .groupBy { (type, _) -> type.module }
+            .mapValues { (_, types) -> types.filterNot { (type, _) -> type.fact } }
+            .filterValues { types -> types.flatMap { it.value }.toSet().size > 1 }
+            .map { (module, types) -> Triple(module, mainFiles(module).sumOf { ncloc(it.readText()) }, types) }
+            .filter { (_, lines) -> lines > SHARED_CONTRACT_MAX }
+            .map { (module, lines, types) ->
+                val single = types.filter { it.value.size == 1 }.groupBy({ it.value.single() }, { it.key.simpleName }).toSortedMap()
+                "${module.path} tem $lines linhas; com um consumidor só: " +
+                    single.map { (context, names) -> "$context (${names.sorted().joinToString(", ")})" }.joinToString("; ")
+            }
+
         /** Os outros contextos que chegam a cada declaração dos `-api`: pelo `import` ou por outra declaração que a cita. */
         private fun consumers(graph: List<Module>): Map<Published, Set<String>> {
             val published = published(graph.filter(Module::api))
@@ -186,13 +208,19 @@ class ModuleGraphTest {
         fun ncloc(text: String): Int = Regex("""/\*[\s\S]*?\*/""").replace(text) { match -> "\n".repeat(match.value.count { it == '\n' }) }
             .lines().count { it.isNotBlank() && !it.trimStart().startsWith("//") }
 
-        /** O pacote raiz de cada módulo; `null` para o `erp:app`, dono de tudo que nenhum outro módulo tem. */
+        /**
+         * O pacote raiz de cada módulo; `null` para o `erp:app`, dono de tudo que nenhum outro módulo tem. O contrato de um
+         * consumidor só (`stock-production-api`) é subpacote do contrato do contexto: `erp.stock.api.production`.
+         */
         fun packageOf(path: String): String? = when (path) {
             APP -> null
             ":platform:kernel" -> "erp.shared.kernel"
             ":platform:persistence" -> "erp.shared.adapters.persistence"
             ":platform:web" -> "erp.shared.web"
-            else -> path.substringAfterLast(':').let { if (it.endsWith("-api")) "erp.${it.removeSuffix("-api")}.api" else "erp.$it" }
+            else -> path.substringAfterLast(':').let { name ->
+                val (context, consumer) = name.removeSuffix("-api").let { it.substringBefore('-') to it.substringAfter('-', "") }
+                if (name.endsWith("-api")) "erp.$context.api.$consumer".removeSuffix(".") else "erp.$name"
+            }
         }
 
         /** O módulo do pacote mais longo que prefixa o nome; sem nenhum, o `erp:app`. */

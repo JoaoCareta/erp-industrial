@@ -12,7 +12,7 @@ import erp.production.domain.StageReport
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag

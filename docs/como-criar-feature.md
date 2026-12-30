@@ -47,7 +47,7 @@ Em qualquer passo, nada cala o lint: nenhum `@Suppress` do detekt ou do ktlint (
 
 ## 5. Contrato
 
-- Rota e esquemas em `docs/openapi.json`. Um módulo `-api` com mais de 250 linhas de código reprova em `ModuleGraphTest.contractsAndFilesStaySmall`: divida o contrato pelo consumidor ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)).
+- Rota e esquemas em `docs/openapi.json`. Um módulo `-api` com mais de 250 linhas de código reprova em `ModuleGraphTest.contractsAndFilesStaySmall`. Antes disso, com mais de 200 linhas e mais de um consumidor, `wideContractsSplitByConsumer` reprova e diz os tipos que só um contexto usa: leve-os para `erp/<contexto>-<consumidor>-api`, no pacote `erp.<contexto>.api.<consumidor>`, com o `include`, a dependência de quem importa e a linha do `CONTEXTS` em `scripts/coverage.py` ([ADR 0047](adr/0047-contrato-por-consumidor.md)). Exemplo: `erp/stock-production-api`.
 - Regenerar os tipos do front: em `frontend/`, `npm run api:types` (grava `packages/shared/src/api/schema.d.ts`). Os dois arquivos vão no mesmo commit.
 
 ## 6. Front

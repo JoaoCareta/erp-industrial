@@ -42,8 +42,8 @@ import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
 import erp.stock.api.KitBalance
 import erp.stock.api.Separation
-import erp.stock.api.StockPart
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.StockPart
+import erp.stock.api.production.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull

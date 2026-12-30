@@ -28,7 +28,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.notFound
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID

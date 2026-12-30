@@ -24,8 +24,8 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.stock.api.MaterialBalances
 import erp.stock.api.MovementKind
+import erp.stock.api.planning.MaterialBalances
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals

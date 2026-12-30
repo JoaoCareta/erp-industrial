@@ -4,7 +4,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.conflict
 import erp.shared.kernel.forbidden
-import erp.stock.api.ReservationLine
+import erp.stock.api.production.ReservationLine
 import java.math.BigDecimal
 import java.util.UUID
 

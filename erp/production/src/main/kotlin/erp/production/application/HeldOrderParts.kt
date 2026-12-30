@@ -3,8 +3,8 @@ package erp.production.application
 import erp.production.domain.LostParts
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.HeldLoss
-import erp.stock.api.HeldParts
+import erp.stock.api.production.HeldLoss
+import erp.stock.api.production.HeldParts
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional

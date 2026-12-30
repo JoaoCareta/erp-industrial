@@ -11,8 +11,8 @@ import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.production.domain.StageReport
-import erp.stock.api.PartStockEntries
-import erp.stock.api.StockedParts
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StockedParts
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.util.UUID

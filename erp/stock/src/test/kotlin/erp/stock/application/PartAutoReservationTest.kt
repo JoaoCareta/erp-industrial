@@ -3,10 +3,10 @@ package erp.stock.application
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.PartDemand
-import erp.stock.api.PartStockEntries
-import erp.stock.api.StockNeed
-import erp.stock.api.StockPart
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test

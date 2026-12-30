@@ -15,8 +15,8 @@ import erp.production.domain.SeparatedKits
 import erp.production.domain.StepTotal
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.CompletedParts
-import erp.stock.api.OrderParts
+import erp.stock.api.production.CompletedParts
+import erp.stock.api.production.OrderParts
 import org.springframework.stereotype.Service
 import java.util.UUID
 

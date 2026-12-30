@@ -15,9 +15,9 @@ import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
 import erp.stock.api.NegativeStock
-import erp.stock.api.PartDemand
-import erp.stock.api.StockPart
 import erp.stock.api.StockPartsAllocated
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach

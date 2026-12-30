@@ -20,8 +20,8 @@ import erp.production.domain.StageStartRules.withStarts
 import erp.production.domain.Worked
 import erp.production.domain.WorkedTime
 import erp.shared.kernel.PlantId
-import erp.stock.api.OrderDebit
-import erp.stock.api.StockReservations
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service

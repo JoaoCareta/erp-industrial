@@ -280,6 +280,7 @@ class HarnessSelfTest {
         assertCites("LoopFixture.direct lê MaterialAccounts.find num laço", violations)
         assertCites("LoopFixture.indirect lê MaterialAccounts.physical num laço", violations)
         assertCites("LoopFixture.participle lê MaterialAccounts.reserved num laço", violations)
+        assertCites("LoopFixture.published lê StockReservations.left num laço", violations)
         assertTrue(violations.none { "lock" in it }, "travar em laço não é leitura: $violations")
     }
 
@@ -348,6 +349,11 @@ class HarnessSelfTest {
         assertCites(
             "ContractFixture.kt: fun c(minutes: Int) = ensure(minutes < 60)",
             BoundariesTest.refusalsAreBornInTheDomain(listOf(file("ContractFixture.kt", contract))),
+        )
+        val narrow = "package erp.stock.api.production\n\nfun c(kits: Int) = ensure(kits > 0) { \"kits\" }\n"
+        assertCites(
+            "NarrowFixture.kt: fun c(kits: Int) = ensure(kits > 0)",
+            BoundariesTest.refusalsAreBornInTheDomain(listOf(file("NarrowFixture.kt", narrow))),
         )
         val adapter = "package erp.costs.adapters.web\n\nfun d(text: String) = ensureNotNull(keyed<Kind>(text)) { \"tipo\" }\n"
         assertCites(
@@ -693,6 +699,30 @@ class HarnessSelfTest {
         assertEquals(
             listOf(":erp:stock-api publica Lonely, que nenhum outro contexto usa"),
             ModuleGraphTest.contractsHoldOnlyWhatOthersUse(modules),
+        )
+    }
+
+    /** O contrato largo com dois consumidores reprova; o de um consumidor só e o que cabe no limite, não. */
+    @Test fun wideContractsSplitByConsumer() {
+        val modules = graph(
+            ":erp:stock-api" to "",
+            ":erp:stock-sales-api" to "",
+            ":erp:costs-api" to "",
+            ":erp:sales" to "",
+            ":erp:planning" to "",
+        )
+        val body = { lines: Int -> (1..lines).joinToString("\n") { "    val v$it: Int" } }
+        val shared = "interface Balance {\n${body(196)}\n}\ninterface Sold { val balance: Balance }\ninterface Week { val day: Int }\n"
+        file("erp/stock-api/src/main/kotlin/Api.kt", "package erp.stock.api\n$shared")
+        file("erp/stock-sales-api/src/main/kotlin/Narrow.kt", "package erp.stock.api.sales\ninterface Order {\n${body(230)}\n}\n")
+        file("erp/costs-api/src/main/kotlin/Costs.kt", "package erp.costs.api\ninterface Rate {\n${body(197)}\n}\n")
+        val sales = "import erp.stock.api.Sold\nimport erp.stock.api.sales.Order\nimport erp.costs.api.Rate\n"
+        file("erp/sales/src/main/kotlin/Sale.kt", "package erp.sales\n\n$sales")
+        val planning = "import erp.stock.api.Balance\nimport erp.stock.api.Week\nimport erp.costs.api.Rate\n"
+        file("erp/planning/src/main/kotlin/Plan.kt", "package erp.planning\n\n$planning")
+        assertEquals(
+            listOf(":erp:stock-api tem 201 linhas; com um consumidor só: planning (Week); sales (Sold)"),
+            ModuleGraphTest.wideContractsSplitByConsumer(modules),
         )
     }
 

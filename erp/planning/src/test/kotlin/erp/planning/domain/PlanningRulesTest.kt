@@ -9,8 +9,8 @@ import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.RouteStep
-import erp.stock.api.PartBalance
 import erp.stock.api.Separation
+import erp.stock.api.planning.PartBalance
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull

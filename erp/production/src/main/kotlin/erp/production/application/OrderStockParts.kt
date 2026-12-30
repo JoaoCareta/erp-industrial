@@ -8,9 +8,9 @@ import erp.production.domain.StockParts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.PartStockEntries
-import erp.stock.api.StockPart
-import erp.stock.api.StockedParts
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StockPart
+import erp.stock.api.production.StockedParts
 import org.springframework.stereotype.Service
 import java.util.UUID
 

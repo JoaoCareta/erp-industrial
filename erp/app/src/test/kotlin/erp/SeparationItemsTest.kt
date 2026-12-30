@@ -13,7 +13,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.FinishedStock
-import erp.stock.api.PartStock
+import erp.stock.api.planning.PartStock
 import erp.stock.domain.PartBalances
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag

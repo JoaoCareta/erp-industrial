@@ -10,9 +10,9 @@ import erp.production.domain.StageReport
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.PartStockEntries
-import erp.stock.api.StockReservations
-import erp.stock.api.StockedParts
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StockReservations
+import erp.stock.api.production.StockedParts
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service

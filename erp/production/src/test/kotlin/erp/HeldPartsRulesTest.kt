@@ -25,9 +25,9 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.stock.api.AssemblyStock
-import erp.stock.api.HeldLoss
 import erp.stock.api.Separation
-import erp.stock.api.StockPart
+import erp.stock.api.production.HeldLoss
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame

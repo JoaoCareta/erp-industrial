@@ -21,8 +21,8 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.isMoneyText
-import erp.stock.api.StockPart
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.StockPart
+import erp.stock.api.production.WaitingReservation
 import java.time.Instant
 import java.util.UUID
 

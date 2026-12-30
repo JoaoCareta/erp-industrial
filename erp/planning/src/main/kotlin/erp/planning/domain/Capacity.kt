@@ -7,7 +7,7 @@ import erp.engineering.api.SheetVersion
 import erp.shared.kernel.Text
 import erp.shared.kernel.notFound
 import erp.stock.api.KitBalance
-import erp.stock.api.PartBalance
+import erp.stock.api.planning.PartBalance
 import java.util.UUID
 
 data class PartCapacity(

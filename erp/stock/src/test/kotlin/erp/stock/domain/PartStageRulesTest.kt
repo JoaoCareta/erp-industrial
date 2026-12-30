@@ -13,10 +13,10 @@ import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.adapters.web.StockJson
-import erp.stock.api.PartBalance
-import erp.stock.api.StageTarget
-import erp.stock.api.StockNeed
-import erp.stock.api.StockedParts
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.production.StageTarget
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockedParts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
