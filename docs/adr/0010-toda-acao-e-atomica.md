@@ -12,7 +12,7 @@ Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com o
 - A trava é a do dono do dado, sempre a mesma para quem decide sobre ele:
   - fábrica: `PlantLock.lock` (compras, canais, preço base, taxas das etapas, criação de OS);
   - grupo, na administração de acesso: `AdministrationGate.lockedGroup` (pessoas, perfis, equipes, setores e decisões operacionais);
-  - catálogo do grupo, para publicar fichas: `SheetRepository.lockCatalog` (`catalog_lock`);
+  - catálogo do grupo, para salvar rascunhos, publicar fichas e mudar ou excluir cadastros: `SheetRepository.lockCatalog` (`catalog_lock`);
   - item do catálogo, ao trocar o cadastro: `CatalogRepository.lock`; a abertura de conta de estoque espera por ele pela chave estrangeira `stock_account → item`;
   - OS: `aggregate(..., lock = true)` / `ProductionOrders.lock`; conta de estoque, de peças e de acabados: o `lock` de cada uma.
 - Quem trava mais de um dono segue a mesma ordem em todo comando: OS, peças, materiais e acabados. Dentro de uma tabela, as linhas travam todas num comando só, com `order by`, ou uma por vez, em ordem crescente, nunca dos dois jeitos: o MariaDB ordena o `uuid` pelo fim dele, e o Kotlin, pelo começo. Quem vai mexer em algumas linhas e depois em outras trava todas antes: o encerramento com perda e a chegada de peças do estoque, as contas de todos os materiais da OS; a conferência e a recontagem, o saldo do produto e o dos produtos do kit.
