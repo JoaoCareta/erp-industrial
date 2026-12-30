@@ -12,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver
 import java.sql.SQLException
 import java.sql.SQLTransactionRollbackException
@@ -22,6 +23,13 @@ import java.sql.SQLTransactionRollbackException
 class WebErrorsTest {
     @Test fun malformedInputGetsAFixedMessage() {
         assertEquals(ErrorBody("Dados inválidos."), ErrorHandler().invalid())
+    }
+
+    /** O parâmetro de consulta que falta é uma entrada malformada como as outras: mesma frase, sem o nome do parâmetro. */
+    @Test fun aMissingParameterGetsTheSameMessage() {
+        val method = ExceptionHandlerMethodResolver(ErrorHandler::class.java)
+            .resolveMethod(MissingServletRequestParameterException("revision", "long"))
+        assertEquals(ErrorBody("Dados inválidos."), checkNotNull(method) { "Parâmetro ausente sem tratamento" }.invoke(ErrorHandler()))
     }
 
     /** Volta ao 10/10, 2.1: a chave única violada é um 409 de mensagem fixa, não um 500 que cita a chave. */
