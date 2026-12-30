@@ -493,6 +493,7 @@ event|erp.sales.api.SaleConfirmed
 event|erp.sales.api.SaleDispatched
 event|erp.sales.api.SaleInspectionReversed
 event|erp.sales.api.SaleReturned
+event|erp.sales.application.SaleAdjusted
 event|erp.stock.api.MaterialPosted
 event|erp.stock.api.PartMoved
 event|erp.stock.api.StockPartsAllocated
@@ -1457,6 +1458,7 @@ class|erp.sales.api.SaleInspectionReversed
 class|erp.sales.api.SaleReturned
 class|erp.sales.application.ProductBalance
 class|erp.sales.application.ProductChannelTerms
+class|erp.sales.application.SaleAdjusted
 class|erp.sales.application.SaleChannelRates
 class|erp.sales.application.SaleChannelTerms
 class|erp.sales.application.SaleRepository

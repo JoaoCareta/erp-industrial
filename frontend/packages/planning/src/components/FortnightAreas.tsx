@@ -70,7 +70,8 @@ function OpenPlanning() {
  */
 export function FortnightAreas({ path, refresh, compact = false }: Readonly<Props>) {
   const api = useApi();
-  const result = useRead<FortnightView>(api, path, refresh);
+  // O resumo do Painel (`compact`) relê sozinho e espera a leitura em curso.
+  const result = useRead<FortnightView>(api, path, refresh, compact);
   const view = result.value && result.value !== "error" ? result.value : null;
   // A meia-noite e o botão releem sem apagar a tela: as áreas ficam montadas até a resposta chegar.
   useSnapshotExpiry(view, result.refresh);

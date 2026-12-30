@@ -49,6 +49,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0043](0043-edicao-pela-revisao-da-tela.md) | A edição de um cadastro manda a revisão que a tela mostrava; se outra pessoa salvou antes, é recusada, e a tela mantém o que foi digitado |
 | [0044](0044-a-oferta-de-pecas-fica-gravada-ate-ser-feita.md) | A oferta de peças às OS fica gravada com a entrada até ser feita: a que falhou é refeita na próxima entrada de qualquer peça ou na subida do sistema |
 | [0048](0048-dominio-sem-biblioteca-de-fora.md) | O domínio não usa biblioteca de JSON nem de imagem: o campo que some quando vazio é declarado no adaptador, por mix-in, e a foto é lida por uma porta, com as regras no domínio |
+| [0050](0050-mapa-de-contextos.md) | O conceito que cruza módulos diz quem decide, quem guarda e quem consome, num mapa que o CI confere contra o glossário |
 
 ## Formato
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { ItemSearch } from "./ItemSearch";
 import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Item, Kind } from "../domain/catalog";
 import type { Words } from "../domain/cycle";

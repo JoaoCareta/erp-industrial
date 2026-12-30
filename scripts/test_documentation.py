@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from documentation import (ROOT, Topic, added_lines, changed_topics, imports, missing, topic_of, topics, touched, unjustified,
-                           unproved)
+                           unmapped, unproved)
 
 TX = Topic("Spring: transação", "https://docs.spring.io/tx.html", ["org.springframework.transaction"])
 AFTER = Topic("Spring: evento após commit", "https://docs.spring.io/event.html", ["org.springframework.transaction.event"])
@@ -118,6 +118,37 @@ class Documentation(unittest.TestCase):
 
     def test_every_adr_of_the_project_is_justified(self):
         self.assertEqual([], unjustified(ROOT, topics()))
+
+    def test_a_term_with_two_owners_needs_its_row_in_the_context_map(self):
+        head = "| Interface | Código | Contexto dono | Observação |\n|---|---|---|---|\n"
+        rule = "| Conceito | Quem decide | Quem guarda | Quem consome |\n|---|---|---|---|\n"
+        shared, mapped = "| Separação | `Separation` | {} | |\n", "| Separação | Planejamento | Estoque | Produção |\n"
+        cases = {"com a linha": (shared.format("Planning / Stock"), mapped, []),
+                 "um dono só": (shared.format("Planning"), "", []),
+                 "sem a linha": (shared.format("Planning / Stock"), "", ["Separação"]),
+                 "donos com vírgula": (shared.format("Planning, Stock"), "", ["Separação"]),
+                 "donos com e": (shared.format("Planning e Stock"), "", ["Separação"]),
+                 "um dono em cada linha": (shared.format("Planning") + shared.format("Stock"), "", ["Separação"]),
+                 "sem quem guarda": (shared.format("Planning / Stock"), "| Separação | Planejamento | | Produção |\n", ["Separação"]),
+                 "só a linha de outro termo": (shared.format("Planning / Stock") + shared.format("Stock").replace("Separação", "Reserva"),
+                                               mapped.replace("Separação", "Reserva"), ["Separação"]),
+                 "um dono só, sem quem consome": (shared.format("Planning"), "| Separação | Planejamento | Estoque | |\n", ["Separação"]),
+                 "um dono só, com três colunas": (shared.format("Planning"), "| Separação | Planejamento | Estoque |\n", ["Separação"]),
+                 "termo fora do glossário": (shared.format("Planning"), mapped.replace("Separação", "Reserva"), ["Reserva"])}
+        for name, (glossary, context_map, expected) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                root = repository(folder, {"docs/glossario.md": head + glossary,
+                                           "docs/adr/0050-mapa-de-contextos.md": rule + context_map})
+                self.assertEqual(expected, unmapped(root))
+
+    def test_a_glossary_row_out_of_format_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = repository(folder, {"docs/glossario.md": "| Separação | Planning / Stock |\n",
+                                       "docs/adr/0050-mapa-de-contextos.md": "# Mapa\n"})
+            self.assertRaises(SystemExit, unmapped, root)
+
+    def test_every_shared_term_of_the_project_is_mapped(self):
+        self.assertEqual([], unmapped(ROOT))
 
     def test_the_summary_covers_every_imported_api(self):
         self.assertEqual({}, missing(ROOT, topics()))

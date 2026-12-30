@@ -2,7 +2,7 @@ import React, { useContext } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import type { SectorParameter } from "@erp/shared/domain/parameters";
 import { NumberInput } from "@erp/shared/ui/AmountInput";
-import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { ItemSearch } from "./ItemSearch";
 import { keyed } from "@erp/shared/ui/keyed";
 import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Kind } from "../domain/catalog";

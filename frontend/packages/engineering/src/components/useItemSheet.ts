@@ -1,42 +1,95 @@
 import { useContext, useState } from "react";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { itemSheetApi, removeVersion, type DraftRef, type SheetOwner } from "../api";
-import type { RouteSector } from "../domain/sheet";
+import { currentProduct } from "../domain/legacyCut";
+import {
+  editPublishedSheet,
+  firstSheet,
+  requireSectors,
+  toSheet,
+  type EditableSheet,
+  type PublishedSheet,
+  type RouteSector,
+  type Snapshot,
+} from "../domain/sheet";
 import { hasUntypedNumber } from "../domain/typedRoute";
 import { SectorSteps } from "./SectorSteps";
 import { DRAFT_SAVED, NO_OUTCOME, refusedNear, sheetPublished, versionRemoved, type Outcome, type Run } from "./useRun";
 
 /**
- * Como a ficha de um tipo de cadastro vai e volta do editor ([E]): o publicado ([S]) vira editor, a primeira ficha começa
- * em branco e o editor vira o pedido do contrato. A etapa sem setor gravado pega o setor da fábrica ([RouteSector]) pelo nome.
+ * Como a ficha de um tipo de cadastro vai e volta do editor ([E]): o publicado ([S]) vira editor, a primeira ficha
+ * começa em branco e o editor vira o pedido do contrato. A etapa sem setor gravado pega o setor da fábrica
+ * ([RouteSector]) pelo nome.
  */
-export type SheetModel<E, S> = {
+export type SheetModel<E, S, V> = {
   owner: SheetOwner;
   edit: (sheet: S, sectors: RouteSector[]) => E;
   first: () => E;
   request: (editor: E) => unknown;
+  /** A versão lida, quando o corpo gravado precisa ser traduzido para a tela. */
+  read?: (view: V) => V;
+  /** Recusa a ficha que ainda não pode ser publicada. */
+  publishable?: (editor: E) => void;
 };
 
+/** A ficha do produto ou do kit ([bundle]). A versão antiga chega com o corte a laser pelos campos do cliente. */
+export const productModel = (bundle: boolean): SheetModel<EditableSheet, PublishedSheet, Snapshot> => ({
+  owner: "products",
+  edit: editPublishedSheet,
+  first: () => firstSheet(bundle),
+  request: toSheet,
+  read: currentProduct,
+  publishable: requireSectors,
+});
+
 /**
- * [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016). [savedAt]:
- * quando foi gravado o que veio do servidor; salvo nesta tela, sem data, para o aviso de rascunho sair.
+ * [rounded]: o gravado tinha mais de duas casas e abriu arredondado; publicar grava antes o arredondado (ADR 0016).
+ * [savedAt]: quando foi gravado o que veio do servidor; salvo nesta tela, sem data, para o aviso de rascunho sair.
  */
 type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean; savedAt?: string | null };
 
+/** O que o servidor tem da ficha, já no formato da tela: a versão publicada e o rascunho em aberto. */
+function sheetReader<E, S, V>(
+  sheets: ReturnType<typeof itemSheetApi>,
+  model: SheetModel<E, S, V>,
+  sectors: RouteSector[],
+) {
+  return {
+    version: async (id: string, version: number) => {
+      const read = await sheets.version<V>(id, version);
+      return model.read ? model.read(read) : read;
+    },
+    /** [base]: a versão publicada sobre a qual o rascunho pode ser retomado. */
+    draft: async (id: string, base?: number): Promise<Draft<E> | null> => {
+      const read = await sheets.openDraft<S>(id);
+      if (!read.draft) return null;
+      return {
+        ...read.draft,
+        saved: model.edit(read.draft.sheet, sectors),
+        baseVersion: base,
+        rounded: hasUntypedNumber(read.draft.sheet),
+        savedAt: read.savedAt,
+      };
+    },
+  };
+}
+
 /**
- * Estado da ficha de um produto intermediário ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
- * e rascunho em edição. O rascunho gravado no servidor volta ao escolher o cadastro e só é retomado sobre a versão que o
- * originou, ou excluído. [initial]: o cadastro recém-criado, que abre com a primeira ficha em branco.
+ * Estado da ficha de um produto, de um produto intermediário ou de uma peça: versões publicadas, versão em consulta
+ * ([V]) e rascunho em edição. O rascunho gravado no servidor volta ao escolher o cadastro, sobre a versão mais recente,
+ * e só é retomado sobre a versão que o originou, ou excluído. [initial]: o cadastro recém-criado, que abre com a
+ * primeira ficha em branco.
  */
 export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
   run: Run,
-  model: SheetModel<E, S>,
+  model: SheetModel<E, S, V>,
   initial = "",
 ) {
   const api = useApi();
   const sheets = itemSheetApi(api, model.owner);
   const canEdit = usePermission("engineering.edit");
   const sectors = useContext(SectorSteps);
+  const reader = sheetReader(sheets, model, sectors);
   const [item, setItem] = useState(initial);
   const [sheet, setSheet] = useState<E | null>(() => (initial ? model.first() : null));
   const [draft, setDraft] = useState<Draft<E> | null>(null);
@@ -56,21 +109,12 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
   const showLatest = async (id: string) => {
     const list = await sheets.versions(id);
     setVersions(list);
-    if (list.length) setView(await sheets.version<V>(id, Math.max(...list)));
+    if (list.length) setView(await reader.version(id, Math.max(...list)));
     return list;
   };
-  /** Rascunho em aberto do servidor; quem não edita fichas não o consulta. */
+  /** Quem não edita fichas não consulta o rascunho. */
   const loadDraft = async (id: string, base?: number) => {
-    const read = canEdit ? await sheets.openDraft<S>(id) : null;
-    const loaded = read?.draft
-      ? {
-          ...read.draft,
-          saved: model.edit(read.draft.sheet, sectors),
-          baseVersion: base,
-          rounded: hasUntypedNumber(read.draft.sheet),
-          savedAt: read.savedAt,
-        }
-      : null;
+    const loaded = canEdit ? await reader.draft(id, base) : null;
     setDraft(loaded);
     return loaded;
   };
@@ -107,6 +151,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
     void run(
       refusedNear(setSaved, async () => {
         if (!sheet) return;
+        if (publish) model.publishable?.(sheet);
         const clean = draft?.saved === sheet && !draft.rounded ? draft : null;
         const next = clean ?? (await sheets.saveDraft(item, draft, model.request(sheet)));
         // Sem mudança nada foi gravado de novo: o rascunho continua o de antes, com a data dele.
@@ -121,7 +166,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
     );
   const consult = (version: number) =>
     run(async () => {
-      setView(await sheets.version<V>(item, version));
+      setView(await reader.version(item, version));
       change(null);
     });
   const edit = () => {

@@ -16,12 +16,19 @@ export function readRefusal(error: unknown): string | null {
 /**
  * Leitura que pertence à tela montada: respostas atrasadas, de outro caminho ou de uma tela já
  * desmontada são descartadas. `null` enquanto carrega, `"error"` quando falha; `refusal` traz o motivo de uma recusa.
+ * Um `refreshKey` novo aborta a leitura em andamento e lê de novo. Com `waits`, das telas que releem sozinhas, ele espera
+ * a resposta e lê uma vez depois dela: o servidor lento não acumula pedidos, e o último aviso não se perde.
  */
-export function useRead<T>(api: ApiClient, path: string | null, refreshKey = 0) {
+export function useRead<T>(api: ApiClient, path: string | null, refreshKey = 0, waits = false) {
   const [result, setResult] = useState<Result<T> | null>(null);
   const current = result?.path === path ? result : null;
   const value = current ? current.value : null;
   const [generation, setGeneration] = useState(0);
+  const [held, setHeld] = useState({ path, key: refreshKey });
+  const [settled, setSettled] = useState("");
+  const request = `${generation}:${waits ? held.key : refreshKey}:${path}`;
+  // O caminho novo já leva a chave atual: sem isso, a chave que esperava pedia uma segunda leitura dele.
+  if (held.path !== path || (held.key !== refreshKey && settled === request)) setHeld({ path, key: refreshKey });
   const setValue = useCallback((next: Value<T>) => setResult({ path, value: next, refusal: null }), [path]);
   useEffect(() => {
     if (path === null) return;
@@ -29,14 +36,18 @@ export function useRead<T>(api: ApiClient, path: string | null, refreshKey = 0) 
     const { signal } = controller;
     api<T>(path, "GET", undefined, signal).then(
       (next) => {
-        if (!signal.aborted) setResult({ path, value: next, refusal: null });
+        if (signal.aborted) return;
+        setSettled(request);
+        setResult({ path, value: next, refusal: null });
       },
       (error: unknown) => {
-        if (!signal.aborted) setResult({ path, value: "error", refusal: readRefusal(error) });
+        if (signal.aborted) return;
+        setSettled(request);
+        setResult({ path, value: "error", refusal: readRefusal(error) });
       },
     );
     return () => controller.abort();
-  }, [api, path, generation, refreshKey]);
+  }, [api, path, request]);
   /** Volta ao estado de consulta (`null`) e lê de novo: para o botão Tentar novamente. */
   const reload = useCallback(() => {
     setResult({ path, value: null, refusal: null });

@@ -39,6 +39,7 @@ import erp.sales.api.SaleConfirmed
 import erp.sales.api.SaleDispatched
 import erp.sales.api.SaleInspectionReversed
 import erp.sales.api.SaleReturned
+import erp.sales.application.SaleAdjusted
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -3386,10 +3387,34 @@ class ProductionOrderTest @Autowired constructor(
         val shipments = get("$sale/dispatches").values()
         assertEquals(listOf(2, 8), shipments.map { it["quantity"].asInt() })
         assertTrue(shipments.all { Instant.parse(it["recordedAt"].asString()) <= Instant.now() })
-        // Fatos só quando grava: recusas não publicam; estorno e inspeção publicam o mesmo fato.
+        // Fatos só quando grava: recusas não publicam; só a inspeção diz que o produto voltou.
         assertEquals(listOf(2, 8), events.stream(SaleDispatched::class.java).map { it.quantity }.toList())
-        assertEquals(listOf(2, 1), events.stream(SaleReturned::class.java).map { it.quantity }.toList())
+        assertEquals(listOf(2), events.stream(SaleAdjusted::class.java).map { it.quantity }.toList())
+        assertEquals(listOf(1), events.stream(SaleReturned::class.java).map { it.quantity }.toList())
         assertEquals(listOf(other.substringAfterLast('/')), events.stream(SaleCancelled::class.java).map { it.saleId.toString() }.toList())
+    }
+
+    @Test fun aCommercialAdjustmentNeverSaysTheProductCameBack(events: ApplicationEvents) {
+        val day = "2026-11-24"
+        val sales = "/api/units/$plant/sales"
+        val sale = "$sales/${UUID.randomUUID()}"
+        val shipment = "$sale/dispatches/${UUID.randomUUID()}"
+        fun physical() = get("$sales/products").single()["balance"]["physical"].intValue()
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 5))
+        put(sale, saleOf("date" to day, "productId" to product, "quantity" to 5, "channel" to "Loja", "unitPrice" to "10"))
+        put(shipment, mapOf("date" to day, "quantity" to 5))
+
+        val credit = mapOf("date" to day, "quantity" to 3, "reason" to "Acordo comercial")
+        val adjustment = "$shipment/adjustments/${UUID.randomUUID()}"
+        repeat(2) { put(adjustment, credit) }
+        assertEquals(0, physical())
+        assertEquals(listOf(3), events.stream(SaleAdjusted::class.java).map { it.quantity }.toList())
+        assertEquals(0, events.stream(SaleReturned::class.java).count())
+
+        put("$shipment/inspections/${UUID.randomUUID()}", mapOf("date" to day, "good" to 1, "damaged" to 1, "reason" to "Conferência"))
+        assertEquals(1, physical())
+        assertEquals(listOf(2), events.stream(SaleReturned::class.java).map { it.quantity }.toList())
+        assertEquals(1, events.stream(SaleAdjusted::class.java).count())
     }
 
     @Test fun channelNegotiationReservesOnceAndKeepsHistoricalTermsOnRetry() {

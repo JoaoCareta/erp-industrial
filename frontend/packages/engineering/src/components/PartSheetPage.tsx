@@ -37,7 +37,7 @@ type Props = {
   onNew: (kind: FormKind) => void;
 };
 
-const model: SheetModel<EditablePart, PublishedPart> = {
+const model: SheetModel<EditablePart, PublishedPart, PartSnapshot> = {
   owner: "parts",
   edit: (sheet, sectors) => editPart(currentPart(sheet), sectors),
   first: firstPart,

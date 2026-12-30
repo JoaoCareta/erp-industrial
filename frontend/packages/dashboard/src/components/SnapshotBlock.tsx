@@ -21,7 +21,7 @@ type Props<T> = {
 export function SnapshotBlock<T>({ quiet, children, ...props }: Readonly<Props<T>>) {
   const api = useApi();
   const { title, source, empty, refresh, onRead } = props;
-  const result = useRead<Snapshot<T>>(api, "dashboard/current/" + source, refresh);
+  const result = useRead<Snapshot<T>>(api, "dashboard/current/" + source, refresh, true);
   const snapshot = loaded(result.value);
   useSnapshotExpiry(snapshot, result.reload);
   const asOf = snapshot?.asOf;

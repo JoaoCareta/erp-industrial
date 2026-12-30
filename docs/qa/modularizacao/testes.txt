@@ -118,6 +118,7 @@ e2e|access.spec.ts#o Financeiro abre em outra aba e a tela aberta continua
 e2e|access.spec.ts#regional escolhe e retoma a unidade
 e2e|access.spec.ts#setor e suspensão com o mesmo token
 e2e|access.spec.ts#troca de operador no mesmo posto
+e2e|accessibility.spec.ts#nenhuma tela do menu tem violação de acessibilidade séria ou crítica
 e2e|assembly.spec.ts#painel abre a ficha de montagem, simula um kit e confirma a separação pela OS
 e2e|assembly.spec.ts#simulação de reposição mantém a ação à direita do formulário
 e2e|bundle.spec.ts#a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar
@@ -551,6 +552,7 @@ integration|erp.ProductOfPartsFlowTest#theKitOfThePlanCostsTheSameByItsPartsAndI
 integration|erp.ProductOfPartsFlowTest#thePublicationFreezesThePartSheetsAndProductionReadsTheKit
 integration|erp.ProductOfPartsFlowTest#thePublishedVersionShowsTheKitCalculatedFromThePartSheets
 integration|erp.ProductRouteCostTest#theKitCostTakesTheProductRouteTimeAndTheStepMaterials
+integration|erp.ProductionOrderTest#aCommercialAdjustmentNeverSaysTheProductCameBack
 integration|erp.ProductionOrderTest#aCorrectionKeyRepeatsOnlyWithTheSameDataEvenAfterAReversal
 integration|erp.ProductionOrderTest#aMistakenInspectionIsReversedAndItsKitsLeaveTheFinishedStock
 integration|erp.ProductionOrderTest#aPersonHasOneOpenStartPerStage
@@ -939,7 +941,10 @@ ui|tests/dashboard-access.test.tsx#painel acompanha concessões de módulo, seto
 ui|tests/dashboard-access.test.tsx#sem nenhum movimento liberado, o painel avisa no lugar das datas e não consulta os movimentos
 ui|tests/dashboard-access.test.tsx#trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos
 ui|tests/dashboard-access.test.tsx#uma sessão aberta recebe e perde módulos e campos quando o administrador altera as permissões
+ui|tests/dashboard-live.test.tsx#a burst of facts refreshes once
+ui|tests/dashboard-live.test.tsx#a slow read is not stacked, and the last refresh is read after it
 ui|tests/dashboard-live.test.tsx#além do limite de telas, a espera tenta de novo a cada 30 s e avisa até voltar
+ui|tests/dashboard-live.test.tsx#na volta à aba, o primeiro fato depois do retorno relê
 ui|tests/dashboard-live.test.tsx#o cursor cobre alterações entre consultas, falha temporária e saída do posto
 ui|tests/dashboard-live.test.tsx#o cursor que só chega depois de uma falha relê: os blocos já podem estar velhos
 ui|tests/dashboard-live.test.tsx#o painel além do limite de telas mostra o aviso discreto
@@ -1582,8 +1587,10 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D1: shared 
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D2: import do interior de outro contexto, pelo pacote ou por caminho relativo
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D4: contexto não depende do shell, e o shell depende de todos
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: dependência declarada é a importada, e o tsconfig referencia as mesmas
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D6: módulo do shared usado por um pacote só é reprovado; o de dois, ou usado dentro do shared, fica
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
+ui|tests/package-graph.test.ts#pacotes do front > D6: nenhum módulo do shared tem um só pacote usuário
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
 ui|tests/partner-statement.test.tsx#a falha passageira do resumo oferece tentar de novo sem derrubar a tela
 ui|tests/partner-statement.test.tsx#a frase do que falta entregar só existe com lote em aberto e cita só a unidade que falta
