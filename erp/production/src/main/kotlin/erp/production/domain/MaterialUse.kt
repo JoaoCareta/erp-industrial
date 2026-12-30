@@ -65,6 +65,10 @@ object MaterialUse {
             .groupBy({ it.first }, { it.second ?: BigDecimal.ZERO })
             .mapValues { (_, perKit) -> perKit.fold(BigDecimal.ZERO, BigDecimal::add) * quantity.toBigDecimal() }
 
+    /** Soma, material a material, dois consumos. */
+    private fun Map<UUID, BigDecimal>.plus(other: Map<UUID, BigDecimal>) =
+        (keys + other.keys).associateWith { (this[it] ?: BigDecimal.ZERO) + (other[it] ?: BigDecimal.ZERO) }
+
     /** O consumo na etapa das [units] peças (ou kits) apontadas depois de [before]: os insumos da peça e o material da etapa. */
     internal fun automatic(order: ProductionOrder, pieceIndex: Int, stepIndex: Int, before: Pieces, units: Pieces): Map<UUID, BigDecimal> {
         fun share(perUnit: BigDecimal, count: Long) = (perUnit * count.toBigDecimal()).setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
@@ -161,10 +165,6 @@ object MaterialUse {
             .plus(direct(work.order, RoutingProgress.boxed(work, reports), RoutingProgress.boxed(work, reports + reported)))
     }
 }
-
-/** Soma, material a material, dois consumos. */
-private fun Map<UUID, BigDecimal>.plus(other: Map<UUID, BigDecimal>) =
-    (keys + other.keys).associateWith { (this[it] ?: BigDecimal.ZERO) + (other[it] ?: BigDecimal.ZERO) }
 
 /** O previsto da baixa automática ([MaterialUse.planned]) com nome e unidade de cada material, como o Kanban o mostra. */
 object PlannedMaterials {
