@@ -1844,6 +1844,7 @@ ui|tests/purchases.test.tsx#o histórico de compras diz quem registrou cada uma
 ui|tests/purchases.test.tsx#o histórico filtrado sem resultado diz que nenhuma compra foi encontrada
 ui|tests/purchases.test.tsx#sem nenhuma compra, a tela diz por onde a primeira entra a quem pode registrar
 ui|tests/purchases.test.tsx#só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior
+ui|tests/quote-memory.test.tsx#a cotação sem os valores mostra — em todos, e não pede compra nem preço
 ui|tests/read-failures.test.tsx#OS > a conferência avisa o custo e o estoque que não vieram, sem apagar o digitado
 ui|tests/read-failures.test.tsx#OS > a releitura do consumo que falha depois do estorno não apaga o digitado no encerramento
 ui|tests/read-failures.test.tsx#OS > com material, a falha do andamento aparece num aviso só

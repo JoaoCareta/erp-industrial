@@ -49,8 +49,9 @@ function directCost(quote: Quote | null) {
   return currency(quote.direct === null ? known : minorUnits(quote.direct));
 }
 
+/** A mão de obra só vem nula a quem não vê os custos; aí o valor nulo não é pendência, e a tela não pede compra. */
 const shown = (quote: Quote | null, value: string | null | undefined) => {
-  if (!quote) return "—";
+  if (quote?.labor == null) return "—";
   return value ? money(value) : "Pendente";
 };
 
@@ -66,7 +67,7 @@ export function QuoteSummary({ quote, note }: Readonly<{ quote: Quote | null; no
       <h2>Custo direto por unidade</h2>
       <strong className="price-result">{directCost(quote)}</strong>
       {!quote && note && <p>{note}</p>}
-      {quote && <Missing quote={quote} />}
+      {quote?.labor && <Missing quote={quote} />}
       {rows.map(([label, value]) => (
         <div className="price-row" key={label}>
           <span>{label}</span>
@@ -79,6 +80,7 @@ export function QuoteSummary({ quote, note }: Readonly<{ quote: Quote | null; no
 
 /** A memória da conta, uma linha por material e por etapa. */
 export function QuoteLines({ quote }: Readonly<{ quote: Quote }>) {
+  const pending = (text: string) => (quote.labor === null ? "—" : text);
   const materials = quote.materials.map((m) => ({
     id: "material|" + m.name + "|" + m.unit,
     cells: [
@@ -87,8 +89,8 @@ export function QuoteLines({ quote }: Readonly<{ quote: Quote }>) {
         {m.calculated && <small>custo calculado da ficha</small>}
       </>,
       amount(m.quantity) + " " + m.unit,
-      m.unitCost === null ? "Sem custo" : money(m.unitCost),
-      m.amount === null ? "Pendente" : money(m.amount),
+      m.unitCost === null ? pending("Sem custo") : money(m.unitCost),
+      m.amount === null ? pending("Pendente") : money(m.amount),
     ],
   }));
   const stages = quote.stages.map((s) => ({
