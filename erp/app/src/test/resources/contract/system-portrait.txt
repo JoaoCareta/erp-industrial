@@ -1566,6 +1566,8 @@ class|erp.shared.kernel.Quantity
 class|erp.shared.kernel.Quantity$Companion
 class|erp.shared.kernel.Reason
 class|erp.shared.kernel.Reason$Companion
+class|erp.shared.kernel.Revised
+class|erp.shared.kernel.Revised$DefaultImpls
 class|erp.shared.kernel.RouteKt
 class|erp.shared.kernel.RouteStep
 class|erp.shared.kernel.Search
