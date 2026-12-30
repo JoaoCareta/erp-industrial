@@ -61,6 +61,7 @@ class LockOrderTest {
         val group = "select id from business_group where id=(select group_id from plant where id=?) for update"
         assertEquals(setOf("business_group"), locked(group))
         assertEquals(setOf("item"), locked("delete from item where group_id=? and id=?"))
+        assertEquals(setOf("item"), locked("select m.id from item m join item u on u.id=m.unit_id where m.id=? lock in share mode"))
         assertEquals(setOf("finished_stock"), locked(touch(low).sql))
         assertEquals(emptySet<String>(), locked("insert into product_sale(plant_id,id) values(?,?)"))
         assertEquals(emptySet<String>(), locked("select * from item where id=?"))
@@ -81,8 +82,8 @@ class LockOrderTest {
 
     @Test fun manyRowsAreLockedInOrder() {
         val sorted = lock("stock_account", "material_id", low, high)
-        val loose = "select * from item where id in (?,?) for update"
-        val seen = manyRowsAreLockedInOrder(listOf(sorted, Query(loose, listOf(low, high))))
-        assertEquals(listOf("várias linhas sem order by: $loose"), seen)
+        val loose = listOf("for update", "lock in share mode").map { "select * from item where id in (?,?) $it" }
+        val seen = manyRowsAreLockedInOrder(listOf(sorted) + loose.map { Query(it, listOf(low, high)) })
+        assertEquals(loose.map { "várias linhas sem order by: $it" }, seen)
     }
 }

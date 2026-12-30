@@ -13,11 +13,12 @@ import java.util.concurrent.ConcurrentHashMap
  * - `commandsNeverLockInOppositeOrders`: a tabela que um comando trava antes de outra nunca é travada depois dela por outro;
  * - `keysOfATableAreLockedInOrder`: as linhas de uma tabela de [ACCOUNTS] são travadas num comando só ou, uma por vez, em
  *   ordem crescente. Não vale misturar: o MariaDB ordena o `uuid` pelo fim dele, e o Kotlin, pelo começo;
- * - `manyRowsAreLockedInOrder`: o `for update` de várias linhas (`in (...)`) tem `order by`.
+ * - `manyRowsAreLockedInOrder`: a leitura que trava várias linhas (`in (...)`) tem `order by`.
  *
- * Conta como trava `select ... for update`, `insert ... on duplicate key update`, `update` e `delete`, na primeira vez da
- * tabela na transação. Ficam de fora a linha que o `insert` simples cria, a linha-mãe que a chave estrangeira segura e a
- * linha de um dono já travado ([OWNED]).
+ * Conta como trava `select ... for update`, `select ... lock in share mode`, `insert ... on duplicate key update`, `update` e
+ * `delete`, na primeira vez da tabela na transação. Ficam de fora a linha que o `insert` simples cria, a linha de um dono já
+ * travado ([OWNED]) e a linha-mãe que a chave estrangeira segura. Por esta última, a regra não vê o impasse conhecido do ADR
+ * 0010, entre o comando que trava a fábrica e o que abre a primeira conta de um material ou peça já com outras linhas travadas.
  */
 class LockOrder : TestExecutionListener {
     override fun afterTestClass(testContext: TestContext) {
@@ -48,13 +49,21 @@ class LockOrder : TestExecutionListener {
             "access_team" to "business_group",
             "account" to "business_group",
             "user_policy" to "business_group",
+            "access_profile_right" to "business_group",
+            "access_team_right" to "business_group",
+            "access_team_member" to "business_group",
+            "person_rule" to "business_group",
+            "team_schedule" to "business_group",
         )
 
-        /** Inversões entre tabelas aceitas: a [Order] e o motivo de ela não prender ninguém. */
-        private val ACCEPTED = mapOf(
-            Order("stock_account", "item") to
-                "a baixa só trava o item do material sem conta na fábrica, e quem recebe esse material não espera conta nenhuma",
-        )
+        private const val SHARED_ITEM = "a entrada e a baixa só compartilham a trava do item, e o cadastro, que a toma inteira, não " +
+            "trava conta nem reserva; ao abrir a primeira conta, resta o impasse conhecido do ADR 0010, com a fábrica"
+
+        /**
+         * Inversões entre tabelas aceitas: a [Order] e o motivo. A baixa do material ainda sem conta na fábrica trava o item depois
+         * das contas e, na OS que recebeu peças do estoque, da reserva; a entrada trava o item antes das duas.
+         */
+        private val ACCEPTED = mapOf(Order("stock_account", "item") to SHARED_ITEM, Order("stock_reservation", "item") to SHARED_ITEM)
 
         private val orders = ConcurrentHashMap<Order, String>()
         private val outOfOrder: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -76,11 +85,13 @@ class LockOrder : TestExecutionListener {
             while (parentheses.containsMatchIn(outer)) outer = parentheses.replace(outer, " ")
             val reads = outer.startsWith("select", ignoreCase = true)
             return when {
-                reads && FOR_UPDATE in outer.lowercase() -> read.findAll(outer).map { it.groupValues[1].lowercase() }.toSet()
+                reads && locksRows(outer.lowercase()) -> read.findAll(outer).map { it.groupValues[1].lowercase() }.toSet()
                 reads || outer.startsWith("insert", ignoreCase = true) && ON_DUPLICATE !in outer.lowercase() -> emptySet()
                 else -> setOfNotNull(written.find(outer)?.run { groupValues[1].lowercase() })
             }
         }
+
+        private fun locksRows(select: String) = " for update" in select || " lock in share mode" in select
 
         /** Cada par de tabelas disputadas que a transação travou, na ordem da primeira trava de cada uma. */
         fun orders(transaction: List<Query>): List<Order> {
@@ -127,7 +138,7 @@ class LockOrder : TestExecutionListener {
         }
 
         fun manyRowsAreLockedInOrder(transaction: List<Query>): List<String> = transaction.map { it.sql.lowercase() }
-            .filter { FOR_UPDATE in it && " in (" in it && " order by " !in it }.map { "várias linhas sem order by: $it" }
+            .filter { locksRows(it) && " in (" in it && " order by " !in it }.map { "várias linhas sem order by: $it" }
 
         /** Os valores de [column] no comando: os do `where` (`=` ou `in`) ou, no `insert`, o da posição dela. */
         private fun keys(query: Query, column: String): List<UUID> {
@@ -144,7 +155,6 @@ class LockOrder : TestExecutionListener {
             return places.mapNotNull { parameters.getOrNull(it) as? UUID }.distinct()
         }
 
-        private const val FOR_UPDATE = " for update"
         private const val ON_DUPLICATE = "on duplicate key update"
     }
 

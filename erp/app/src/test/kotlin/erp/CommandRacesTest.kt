@@ -925,6 +925,49 @@ class CommandRacesTest @Autowired constructor(
         }
     }
 
+    /**
+     * A Roda pronta que chega completa o kit de uma OS: baixa a caixa e poupa a placa. Ao mesmo tempo, outras OS com os dois
+     * materiais encerram. A reserva da peça roda depois do commit da entrada, que responde 200 de qualquer jeito: o saldo dos
+     * dois materiais, conferido a cada rodada, prova que ela chegou à OS. A caixa é o primeiro dos dois na ordem do banco.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+    )
+    fun aReadyPartAndClosuresOfTheSameMaterialsNeverDeadlock() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        for (name in listOf("Material A", "Material B")) {
+            val opening = "$unitPath/stock/materials/${item(Kind.MATERIAL, name, family, unit)}/opening/${UUID.randomUUID()}"
+            put(opening, mapOf("unitId" to unit, "quantity" to "1000"))
+        }
+        val byId = "select id from item where group_id=? and kind='material' order by id"
+        val (box, board) = db.query(byId, { row, _ -> row.getObject(1, UUID::class.java) }, group)
+        val author = Actor("teste", "Direção")
+        val cut = listOf(RouteStep("Corte"))
+        fun line(material: UUID) = MaterialLine(material, unit, BigDecimal.ONE)
+        val part = parts.create(GroupId(group), wheel, PartSheet(listOf(PartInput(board, unit, BigDecimal.ONE)), cut))
+        parts.publish(GroupId(group), wheel, part.id, part.revision, author, PlantId("eduk"))
+        val kit = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1)), listOf(line(box))))
+        sheets.publish(GroupId(group), product, kit.id, kit.revision, author, PlantId("eduk"))
+        val other = item(Kind.PRODUCT, "Caixa de ferramentas")
+        val pieces = listOf(PieceLine(item(Kind.PART, "Lateral"), 1, cut))
+        val draft = sheets.create(GroupId(group), other, Sheet(pieces, listOf(line(box), line(board))))
+        sheets.publishIn(db, plant, GroupId(group), other, draft, draft.revision, author)
+        fun balances() = listOf(box, board).map { material ->
+            get("$unitPath/stock/materials/$material").let { balance -> listOf("physical", "available").map { balance[it].stringValue() } }
+        }
+        repeat(ROUNDS) { round ->
+            released(product, 1)
+            val closures = List(3) { putting("$base/${released(other, 1)}/closure", mapOf("reason" to "Fim do lote")) }
+            val gain = mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada")
+            val arrival = putting("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", gain)
+            assertEquals(List(4) { 200 }, race(arrival, *closures.toTypedArray()), "rodada $round")
+            assertEquals(listOf(List(2) { "${999 - round}" }, List(2) { "1000" }), balances(), "rodada $round")
+        }
+    }
+
     /** A recontagem de uma OS e a conferência de outra do mesmo kit mexem no saldo do kit e no do produto dele, na mesma ordem. */
     @Test
     @Tag("concurrency")
