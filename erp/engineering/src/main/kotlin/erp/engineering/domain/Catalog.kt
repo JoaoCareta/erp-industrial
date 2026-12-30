@@ -108,11 +108,17 @@ object CatalogRules {
     /** O código é único no grupo, sem caixa, acento nem invisíveis; o banco barra a repetição e a recusa nasce aqui. */
     fun requireUniqueCode(written: Boolean) = ensureNoConflict(written) { "Código já cadastrado" }
 
-    /** Material com estoque lançado não troca de unidade; o cadastro novo e os demais tipos não têm essa trava. */
-    fun requireUnitKept(kind: Kind, current: Item?, input: ItemInput, stocked: (UUID) -> Boolean) {
-        if (current == null || kind != Kind.MATERIAL) return
-        ensureNoConflict(current.value.unitId == input.unitId || !stocked(current.id)) {
+    /**
+     * Material usado não troca de unidade: o saldo ([stocked]), a quantidade da ficha publicada e o preço ([used]) estão gravados
+     * nela. O cadastro novo e os demais tipos não têm essa trava.
+     */
+    fun requireUnitKept(kind: Kind, current: Item?, input: ItemInput, stocked: (UUID) -> Boolean, used: (UUID) -> Boolean) {
+        if (current == null || kind != Kind.MATERIAL || current.value.unitId == input.unitId) return
+        ensureNoConflict(!stocked(current.id)) {
             "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
+        }
+        ensureNoConflict(!used(current.id)) {
+            "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo"
         }
     }
 

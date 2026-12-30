@@ -1,6 +1,7 @@
 package erp.purchasing.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
@@ -142,15 +143,22 @@ object PurchaseMath {
     }
 
     /**
-     * Preço em uso de cada material, na unidade de referência: o digitado ([typed]) quando é mais recente que a última compra
-     * ([MaterialPrice.prevailsOver]); senão o das compras ([rows]), pela última ou pela média ponderada. Sem compra, vale o
-     * digitado; sem nenhum dos dois, o material fica fora do mapa.
+     * Preço em uso de cada material, com a unidade em que ele está: a das compras ou, no digitado, a do material ([units]). Vale o
+     * digitado ([typed]) quando é mais recente que a última compra ([MaterialPrice.prevailsOver]); senão o das compras ([rows]),
+     * pela última ou pela média ponderada. Sem compra, vale o digitado; sem nenhum dos dois, o material fica fora do mapa.
      */
-    fun unitCosts(rows: List<Purchase>, method: PriceMethod, typed: Map<UUID, MaterialPrice>, zone: ZoneId): Map<UUID, UnitCost> {
+    fun unitCosts(
+        rows: List<Purchase>,
+        method: PriceMethod,
+        typed: Map<UUID, MaterialPrice>,
+        units: Map<UUID, UUID>,
+        zone: ZoneId,
+    ): Map<UUID, UnitPrice> {
         val bought = rows.groupBy { it.materialId }
         return (bought.keys + typed.keys).associateWith { material ->
             val purchases = bought[material].orEmpty()
-            typed[material]?.takeIf { it.prevailsOver(purchases.firstOrNull(), zone) }?.let { UnitCost.of(it.unitPrice.amount) }
+            typed[material]?.takeIf { it.prevailsOver(purchases.firstOrNull(), zone) }
+                ?.let { UnitPrice(UnitCost.of(it.unitPrice.amount), units.getValue(material)) }
                 ?: purchased(purchases, method)
         }
     }
@@ -166,14 +174,10 @@ object PurchaseMath {
         else -> null
     }
 
-    /** Custo unitário das compras de um material, pela última ou pela média ponderada. */
-    private fun purchased(purchases: List<Purchase>, method: PriceMethod): UnitCost {
-        val first = purchases.first()
-        return UnitCost.of(
-            when (method) {
-                PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
-                PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
-            },
-        )
+    /** Custo unitário das compras de um material, pela última ou pela média ponderada das que estão na unidade da última. */
+    private fun purchased(purchases: List<Purchase>, method: PriceMethod): UnitPrice {
+        val last = purchases.first()
+        val counted = if (method == PriceMethod.LAST) listOf(last) else purchases.filter { it.unitId == last.unitId }
+        return UnitPrice(UnitCost.of(counted.amount().per(counted.quantity(), Limits.UNIT_COST_SCALE)), last.unitId)
     }
 }

@@ -148,4 +148,12 @@ describe("custo por unidade", () => {
       ]),
     ).toBe("Custo indeterminado: falta o preço de Primer, o preço de Verniz e o R$/hora de Pintura.");
   });
+  test("o preço em unidade diferente da ficha diz que falta o preço na unidade dela", () => {
+    expect(
+      missingText([
+        { gap: "unit", name: "Tinta branca" },
+        { gap: "rate", name: "Pintura" },
+      ]),
+    ).toBe("Custo indeterminado: falta o preço de Tinta branca na unidade da ficha e o R$/hora de Pintura.");
+  });
 });

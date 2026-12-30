@@ -485,6 +485,7 @@ integration|erp.PortContractTest#aFactoryWithoutMovementHasAnEmptyFortnight
 integration|erp.PortContractTest#aMaterialWithoutAccountHasNothingAvailable
 integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
 integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
+integration|erp.PortContractTest#aMaterialWithoutTypedPriceIsNotPriced
 integration|erp.PortContractTest#aMovementWithoutPurchaseHasNoOrigin
 integration|erp.PortContractTest#aNewPlantHasNoNegativeStock
 integration|erp.PortContractTest#aPartWithoutMovementsHasNoStagesNorAverages
@@ -518,6 +519,7 @@ integration|erp.PortContractTest#salesChannelsRefuseUnknownChannels
 integration|erp.PortContractTest#sectorsWithoutAScheduleHaveNoHours
 integration|erp.PortContractTest#stageLocatorAnswersEmptyForUnknownReports
 integration|erp.PortContractTest#trustedIssuersIgnoreUnknownIssuers
+integration|erp.PortContractTest#unknownMaterialsHaveNoUnit
 integration|erp.PortContractTest#unknownVersionsHaveNoStageTimes
 integration|erp.ProductOfPartsFlowTest#aPartWithoutPublishedSheetOrInactiveRefusesThePublication
 integration|erp.ProductOfPartsFlowTest#costsListsTheStagesOfEverySheetInForce
@@ -1052,6 +1054,7 @@ ui|tests/domain-fortnight.test.ts#textos das áreas > a contagem diz quantos ped
 ui|tests/domain-fortnight.test.ts#textos das áreas > a sugestão fala o verbo da área, com unidade só na matéria-prima e no produto intermediário
 ui|tests/domain-fortnight.test.ts#textos das áreas > a tendência diz a seta, a palavra e a variação
 ui|tests/domain-intermediate-product.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
+ui|tests/domain-intermediate-product.test.ts#custo por unidade > o preço em unidade diferente da ficha diz que falta o preço na unidade dela
 ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a conta ao lado não zera nem dobra com o rendimento grande
 ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a ficha do produto intermediário abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas
 ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a unidade do produto intermediário sai em palavras no rendimento; a de plural incerto, pelo código
@@ -1381,6 +1384,7 @@ ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam materia
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
 ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
 ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
+ui|tests/industrial.test.tsx#o material com preço em unidade diferente da ficha não se confunde com o que não tem preço
 ui|tests/industrial.test.tsx#o produto intermediário com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta
 ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
 ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a quinzena antes da ficha e da reposição
@@ -2093,6 +2097,7 @@ unit|erp.ConversionTest#theProposalShowsTheRoutedPartsTheOtherRoutesAndTheDirect
 unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aPartCostsItsShareOfTheIntermediateProductAtTheCalculatedCost
+unit|erp.CostRollupTest#aPriceInAnotherUnitIsNoPrice
 unit|erp.CostRollupTest#aRawMaterialOfThePartEntersAtItsPrice
 unit|erp.CostRollupTest#anIndeterminateIntermediateProductLeavesThePartIndeterminate
 unit|erp.CostRollupTest#anIntermediateProductMadeOfAnotherCostsEveryLevelBelow
@@ -2102,6 +2107,7 @@ unit|erp.CostRollupTest#theIntermediateProductGoesUpWithFullPrecision
 unit|erp.CostRollupTest#theKitPricesAnIntermediateProductByItsCalculatedCost
 unit|erp.CostRollupTest#thePaintedPlateCostsFortyFourReaisAndTenCents
 unit|erp.CostRollupTest#thePriceMethodIsTheSimulationOne
+unit|erp.CostRollupTest#theSimulationKeepsEachUnitOfAMaterialApart
 unit|erp.CostRollupTest#whatIsMissingBelowGoesUpEveryLevelOnce
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
@@ -2147,6 +2153,8 @@ unit|erp.EconomyTest#uncostedMaterialShowsQuantitiesOnly
 unit|erp.EconomyTest#withoutCostsPermissionThereIsNoMoney
 unit|erp.EngineeringRulesTest#aBundleCopiesItsProducts
 unit|erp.EngineeringRulesTest#aBundleIsPublishedOnlyWithTheSheetOfEachProduct
+unit|erp.EngineeringRulesTest#aMaterialInAPublishedSheetKeepsItsUnit
+unit|erp.EngineeringRulesTest#aMaterialWithAPriceKeepsItsUnit
 unit|erp.EngineeringRulesTest#aPublishedProductKeepsWhatItIs
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
@@ -2723,6 +2731,7 @@ unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceOvertakenByAPurcha
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceTiedWithThePurchaseStoresItAgain
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingThePriceInUseChangesNothing
 unit|erp.purchasing.domain.PurchasingRulesTest#theHistoryStateIsValidOrReversed
+unit|erp.purchasing.domain.PurchasingRulesTest#thePriceComesWithTheUnitOfItsPurchases
 unit|erp.purchasing.domain.PurchasingRulesTest#thePriceInUseNamesItsSource
 unit|erp.purchasing.domain.PurchasingRulesTest#theReversalTellsTheQuantityWithItsUnit
 unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear

@@ -161,8 +161,8 @@ erp.costs.domain.Replacement
   {"value":"value-a"}
   {"value":"value-b"}
 erp.costs.domain.RoutedMaterial
-  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","perKit":"7.25"}
-  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","perKit":"3.5"}
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a","perKit":"7.25"}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b","perKit":"3.5"}
 erp.costs.domain.SaleOutcome
   {"fees":{"commission":7,"fixed":7,"payment":7,"tax":7},"total":7,"net":7,"margin":7}
   {"fees":{"commission":3,"fixed":3,"payment":3,"tax":3},"total":3,"net":3,"margin":3}

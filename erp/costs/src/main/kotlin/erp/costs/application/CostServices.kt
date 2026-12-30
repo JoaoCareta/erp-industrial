@@ -95,7 +95,7 @@ class CostingService(
         // Sem custos visíveis a simulação não lê os preços de Compras: nenhum valor derivado deles chega à resposta.
         val method = keyed<PriceMethod>(input.method)?.takeIf { visible.costs }
         val ids = materials.map { it.materialId }.toSet()
-        val unitCosts = method?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
+        val unitCosts = method?.let { prices.unitCosts(group, plant, it, ids) }.orEmpty()
         // O produto do kit (ADR 0028) entra pelo custo calculado da ficha dele, como o produto intermediário.
         val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) + itemCosts.products(group, plant, it, kit) }.orEmpty()
         return CostSimulation.quote(materials, sheet.steps(), minutes, input, unitCosts, visible, calculated)
@@ -136,7 +136,8 @@ class StageRateService(
 @Service
 class AverageMaterialCosts(private val prices: PurchasePrices, private val itemCosts: ItemCostService) : MaterialCosts {
     override fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> {
-        val purchased = prices.unitCosts(plant, PriceMethod.AVERAGE, materials).mapValues { it.value.amount }
+        // A baixa sai da conta de estoque, na unidade da qual o preço de Compras também está.
+        val purchased = prices.unitCosts(group, plant, PriceMethod.AVERAGE, materials).mapValues { it.value.cost.amount }
         val calculated = itemCosts.calculated(group, plant, PriceMethod.AVERAGE, materials)
         return CostRollup.priced(purchased, calculated).mapValues { UnitCost.of(it.value) }
     }

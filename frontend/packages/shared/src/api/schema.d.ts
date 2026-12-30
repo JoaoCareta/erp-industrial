@@ -13854,7 +13854,7 @@ export interface components {
             labor: string | null;
             direct?: string | null;
             price?: string | null;
-            /** @description O que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
+            /** @description O material com preço em unidade diferente da ficha e o que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
             missing: components["schemas"]["MissingCost"][];
         };
         ItemCost: {
@@ -13902,10 +13902,10 @@ export interface components {
         };
         MissingCost: {
             /**
-             * @description price: matéria-prima sem preço; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada
+             * @description price: matéria-prima sem preço; unit: preço em unidade diferente da ficha; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada
              * @enum {string}
              */
-            gap: "price" | "rate" | "sheet";
+            gap: "price" | "unit" | "rate" | "sheet";
             name: string;
         };
         ShiftEvent: {

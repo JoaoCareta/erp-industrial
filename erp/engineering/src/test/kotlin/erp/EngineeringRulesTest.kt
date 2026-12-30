@@ -94,17 +94,45 @@ class EngineeringRulesTest {
         )
     }
 
+    /** A ficha publicada e o preço guardam números na unidade do material: só o material que já existe, e só ao trocar de unidade. */
+    private fun keepsItsUnit(use: (UUID) -> Boolean) {
+        val other = material.value.copy(unitId = UUID.randomUUID())
+        CatalogRules.requireUnitKept(Kind.MATERIAL, null, other, { false }, use)
+        CatalogRules.requireUnitKept(Kind.PRODUCT, product, product.value.copy(unitId = unit.id), { false }, use)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, material.value.copy(name = "Tinta fosca"), { false }, use)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, { false }, { false })
+        val refused = assertThrows<DomainError.Conflict> {
+            CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, { false }, use)
+        }
+        assertEquals(
+            "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo",
+            refused.message,
+        )
+    }
+
+    @Test fun aMaterialInAPublishedSheetKeepsItsUnit() {
+        val sheets = setOf(material.id)
+        keepsItsUnit { it in sheets }
+    }
+
+    @Test fun aMaterialWithAPriceKeepsItsUnit() {
+        val prices = mapOf(material.id to "7.90")
+        keepsItsUnit { it in prices }
+    }
+
     /** Volta ao 10/10, 4.6: material com estoque lançado não troca de unidade; os novos e os demais cadastros não têm a trava. */
     @Test fun aStockedMaterialKeepsItsUnit() {
         val other = material.value.copy(unitId = UUID.randomUUID())
         val asked = mutableListOf<UUID>()
         val stocked = { id: UUID -> true.also { asked += id } }
-        CatalogRules.requireUnitKept(Kind.MATERIAL, null, other, stocked)
-        CatalogRules.requireUnitKept(Kind.PRODUCT, product, product.value.copy(unitId = unit.id), stocked)
-        CatalogRules.requireUnitKept(Kind.MATERIAL, material, material.value, stocked)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, null, other, stocked, stocked)
+        CatalogRules.requireUnitKept(Kind.PRODUCT, product, product.value.copy(unitId = unit.id), stocked, stocked)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, material.value, stocked, stocked)
         assertEquals(emptyList<UUID>(), asked)
-        CatalogRules.requireUnitKept(Kind.MATERIAL, material, other) { false }
-        val changed = assertThrows<DomainError.Conflict> { CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, stocked) }
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, { false }, { false })
+        val changed = assertThrows<DomainError.Conflict> {
+            CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, stocked) { error("com estoque, não pergunta o resto") }
+        }
         assertEquals(
             "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo",
             changed.message,

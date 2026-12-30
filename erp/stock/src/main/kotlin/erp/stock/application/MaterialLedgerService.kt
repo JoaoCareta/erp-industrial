@@ -18,6 +18,7 @@ import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialBalances
 import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
+import erp.stock.api.MaterialUnits
 import erp.stock.api.MovementKind
 import erp.stock.api.OrderNumbers
 import erp.stock.api.StockMaterial
@@ -59,6 +60,14 @@ private fun materials(catalogued: List<MaterialReference>, opened: List<StockAcc
 @Service
 class OpenedMaterialAccounts(private val accounts: MaterialAccounts) : StockedMaterials {
     override fun stocked(material: UUID) = accounts.opened(material)
+}
+
+/** A unidade gravada na conta vale sobre a do cadastro. */
+@Service
+class AccountUnits(private val catalog: StockCatalog, private val accounts: MaterialAccounts) : MaterialUnits {
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun units(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UUID> =
+        catalog.units(group, materials) + accounts.all(plant).filter { it.materialId in materials }.associate { it.materialId to it.unitId }
 }
 
 /** Abertura, entradas e estornos de matéria-prima, com o extrato devolvido após cada lançamento. */

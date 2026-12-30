@@ -22,6 +22,7 @@ import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
 import erp.production.api.BoardAmount
 import erp.production.api.ProtectedField
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
@@ -30,6 +31,7 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
+import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -53,9 +55,11 @@ class CostRulesTest {
         .keyedEnums().build()
     private val custom = "0f8fad5b-d9cb-469f-a165-70867728950e"
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
-    private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", "PL", Quantity.of(BigDecimal("0.5")))
-    private val glue = RoutedMaterial(UUID.randomUUID(), "Cola", "g", Quantity.of(BigDecimal("0.25")))
-    private val prices = mapOf(mdf.materialId to BigDecimal("10"), glue.materialId to BigDecimal("4"))
+    private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "PL", Quantity.of(BigDecimal("0.5")))
+    private val glue = RoutedMaterial(UUID.randomUUID(), "Cola", UUID.randomUUID(), "g", Quantity.of(BigDecimal("0.25")))
+    private fun price(line: RoutedMaterial, text: String) =
+        line.materialId to UnitPrice(UnitCost.of(text.toBigDecimal()), checkNotNull(line.unitId))
+    private val prices = mapOf(price(mdf, "10"), price(glue, "4"))
     private val minutes = mapOf("Corte" to Quantity.of(BigDecimal("3")), "Pintura" to Quantity.of(BigDecimal("1.5")))
     private val shop = Estimate(
         "average",
@@ -295,7 +299,7 @@ class CostRulesTest {
     }
 
     @Test fun quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions() {
-        val material = RoutedMaterial(id(), "MDF", "PL", Quantity.of("0.5".toBigDecimal()))
+        val material = RoutedMaterial(id(), "MDF", id(), "PL", Quantity.of("0.5".toBigDecimal()))
         val estimate = Estimate("average", listOf(StageRate("Corte", rate = "60")), "1", "Loja", "10", "5", "5")
         val minutes = mapOf("Corte" to Quantity.of("3".toBigDecimal()))
         val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)
@@ -306,7 +310,7 @@ class CostRulesTest {
             listOf("Corte"),
             minutes,
             estimate,
-            mapOf(material.materialId to BigDecimal.TEN),
+            mapOf(price(material, "10")),
             CostFields.ALL,
         )
         assertEquals(reais("9.00"), priced.direct)

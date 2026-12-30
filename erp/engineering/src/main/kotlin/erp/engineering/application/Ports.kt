@@ -193,6 +193,9 @@ interface CompositionReads {
 
     /** A última versão de cada produto ativo do grupo que tem alguma das [parts] numa linha, em lotes de `IN_CHUNK`. */
     fun citing(group: GroupId, parts: Collection<UUID>): List<SheetVersion>
+
+    /** Alguma versão publicada do grupo, também a excluída que as OS seguem, é a ficha de [item] ou o cita no corpo gravado. */
+    fun published(group: GroupId, item: UUID): Boolean
 }
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)

@@ -91,6 +91,7 @@ function fixture(
         labor: "1.66",
         direct: "6.16",
         price: body.margin === "99.99" ? null : body.margin ? "26.05" : null,
+        missing: [],
       };
     if (path.startsWith("costs/channels?") || path === "costs/channels") return structuredClone(rows);
     if (path.includes("/outcome?")) return outcomeOf(rows, path);

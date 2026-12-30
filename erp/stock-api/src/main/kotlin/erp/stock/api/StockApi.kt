@@ -124,6 +124,11 @@ fun interface PricesInUse {
     fun inUse(group: GroupId, plant: PlantId, material: UUID): PriceInUse?
 }
 
+/** A unidade de cada um dos materiais na fábrica: a da conta aberta ou, sem conta, a do cadastro, ativo ou não. */
+fun interface MaterialUnits {
+    fun units(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UUID>
+}
+
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
 interface MaterialStock {
     fun list(group: GroupId, plant: PlantId): List<StockMaterial>

@@ -3,6 +3,7 @@ package erp.engineering.adapters.persistence
 import erp.engineering.api.SheetVersion
 import erp.engineering.application.CompositionReads
 import erp.engineering.domain.FrozenPart
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import org.springframework.jdbc.core.JdbcTemplate
@@ -45,4 +46,13 @@ class JdbcCompositionReads(private val db: JdbcTemplate) : CompositionReads {
             *chunk.map(UUID::toString).toTypedArray(),
         )
     }.distinct()
+
+    override fun published(group: GroupId, item: UUID): Boolean = db.one(
+        """select exists(select 1 from publication p join item i on i.id=p.product_id
+           where i.group_id=? and (i.id=? or json_search(p.body,'one',?) is not null))""",
+        Boolean::class.java,
+        group.value,
+        item,
+        item.toString(),
+    )
 }

@@ -8,6 +8,7 @@ import erp.access.api.SectorShifts
 import erp.access.api.WorkWindow
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CompositionCatalog
+import erp.engineering.api.PricedMaterials
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
 import erp.engineering.application.CatalogService
@@ -43,6 +44,7 @@ import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.InternalProductionStock
 import erp.stock.api.MaterialBalances
+import erp.stock.api.MaterialUnits
 import erp.stock.api.NegativeStock
 import erp.stock.api.OrderNumbers
 import erp.stock.api.OrderParts
@@ -57,6 +59,7 @@ import erp.stock.api.StockReservations
 import erp.stock.api.WaitingOrders
 import erp.stock.application.PieceMovements
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -99,6 +102,8 @@ class PortContractTest @Autowired constructor(
     private val accounts: AccountNames,
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
+    private val priced: PricedMaterials,
+    private val units: MaterialUnits,
     private val available: AvailableMaterials,
     private val waiting: WaitingOrders,
     private val numbers: OrderNumbers,
@@ -255,8 +260,17 @@ class PortContractTest @Autowired constructor(
 
     /** A simulação de custos trata material sem compra nem preço digitado como sem preço, nunca como zero. */
     @Test fun purchasePricesListOnlyBoughtMaterials() {
-        for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
+        for (method in PriceMethod.entries) {
+            assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(GroupId("mundo-eduk"), plant, method, setOf(UUID.randomUUID())))
+        }
     }
+
+    /** O Cadastro troca a unidade do material que Compras não precificou. */
+    @Test fun aMaterialWithoutTypedPriceIsNotPriced() = assertFalse(priced.priced(UUID.randomUUID()))
+
+    /** Compras pergunta a unidade do preço digitado: o material fora do cadastro e sem conta fica fora do mapa. */
+    @Test fun unknownMaterialsHaveNoUnit() =
+        assertEquals(emptyMap<UUID, Any>(), units.units(GroupId("mundo-eduk"), plant, setOf(UUID.randomUUID())))
 
     /** O custo médio para a Produção também deixa o material sem compra nem preço digitado fora do mapa, nunca como zero. */
     @Test fun materialCostsListOnlyPricedMaterials() {

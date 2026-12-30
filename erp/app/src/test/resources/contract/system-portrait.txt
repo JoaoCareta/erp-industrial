@@ -168,6 +168,7 @@ route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapter
 route|PUT /api/units/{plant}/user-administration/teams/{id}|erp.access.adapters.web.UserAdministrationController#updateTeam|auth=Authorizer|unit=administration
 bean|accessHistoryQuery|erp.access.application.AccessHistoryQuery
 bean|accessWebConfiguration|erp.access.adapters.web.AccessWebConfiguration
+bean|accountUnits|erp.stock.application.AccountUnits
 bean|accountsController|erp.access.adapters.web.AccountsController
 bean|administrationGate|erp.access.application.AdministrationGate
 bean|administrationQuery|erp.access.application.AdministrationQuery
@@ -279,6 +280,7 @@ bean|materialLedgerService|erp.stock.application.MaterialLedgerService
 bean|materialPriceQuery|erp.purchasing.application.MaterialPriceQuery
 bean|materialPriceService|erp.purchasing.application.MaterialPriceService
 bean|materialReferences|erp.engineering.application.MaterialReferences
+bean|materialUse|erp.engineering.application.MaterialUse
 bean|materialWindowQuery|erp.stock.application.MaterialWindowQuery
 bean|migrations|erp.shared.adapters.persistence.Migrations
 bean|nestedPool|erp.shared.adapters.persistence.NestedPool
@@ -388,6 +390,7 @@ bean|teamSchedules|erp.access.application.TeamSchedules
 bean|tenantController|erp.access.adapters.web.TenantController
 bean|tenantLoginQuery|erp.access.application.TenantLoginQuery
 bean|transactionManager|erp.shared.adapters.persistence.SuspensionMarker
+bean|typedMaterialPrices|erp.purchasing.application.TypedMaterialPrices
 bean|userAdministrationController|erp.access.adapters.web.UserAdministrationController
 bean|valueJson|erp.shared.web.ValueJson
 bean|workContextQuery|erp.access.application.WorkContextQuery
@@ -841,6 +844,7 @@ class|erp.engineering.api.EngineeringApiKt
 class|erp.engineering.api.ItemComposition
 class|erp.engineering.api.ItemPhoto
 class|erp.engineering.api.MaterialReference
+class|erp.engineering.api.PricedMaterials
 class|erp.engineering.api.ProductionCatalog
 class|erp.engineering.api.ProductionSheet
 class|erp.engineering.api.PublishedBundleLine
@@ -873,6 +877,7 @@ class|erp.engineering.application.KitCompositions
 class|erp.engineering.application.KitPreview
 class|erp.engineering.application.MaterialReferenceRepository
 class|erp.engineering.application.MaterialReferences
+class|erp.engineering.application.MaterialUse
 class|erp.engineering.application.OpenDraft
 class|erp.engineering.application.PartSheetService
 class|erp.engineering.application.PortsKt
@@ -1380,6 +1385,7 @@ class|erp.purchasing.api.PriceMethod
 class|erp.purchasing.api.PurchasePrices
 class|erp.purchasing.api.PurchaseRecorded
 class|erp.purchasing.api.PurchaseReversed
+class|erp.purchasing.api.UnitPrice
 class|erp.purchasing.application.MaterialPriceQuery
 class|erp.purchasing.application.MaterialPriceRepository
 class|erp.purchasing.application.MaterialPriceService
@@ -1390,6 +1396,7 @@ class|erp.purchasing.application.PurchaseRepository
 class|erp.purchasing.application.PurchaseService
 class|erp.purchasing.application.PurchaseServiceKt
 class|erp.purchasing.application.StockPurchaseOrigins
+class|erp.purchasing.application.TypedMaterialPrices
 class|erp.purchasing.domain.MaterialPrice
 class|erp.purchasing.domain.MaterialPrice$Companion
 class|erp.purchasing.domain.Purchase
@@ -1576,6 +1583,7 @@ class|erp.stock.api.MaterialBalances$DefaultImpls
 class|erp.stock.api.MaterialPosted
 class|erp.stock.api.MaterialStock
 class|erp.stock.api.MaterialStock$DefaultImpls
+class|erp.stock.api.MaterialUnits
 class|erp.stock.api.Movement
 class|erp.stock.api.MovementKind
 class|erp.stock.api.NegativeStock
@@ -1610,6 +1618,7 @@ class|erp.stock.api.StockWentNegative
 class|erp.stock.api.StockedParts
 class|erp.stock.api.WaitingOrders
 class|erp.stock.api.WaitingReservation
+class|erp.stock.application.AccountUnits
 class|erp.stock.application.AssemblyStockService
 class|erp.stock.application.AssemblyStockService$move$1
 class|erp.stock.application.AssemblyStockService$move$2

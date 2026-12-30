@@ -7,11 +7,13 @@ import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.access.api.auditSegment
+import erp.engineering.api.PricedMaterials
 import erp.engineering.api.StockCatalog
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
+import erp.purchasing.api.UnitPrice
 import erp.purchasing.domain.MaterialPrice
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
@@ -24,9 +26,9 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
+import erp.stock.api.MaterialUnits
 import erp.stock.api.PriceInUse
 import erp.stock.api.PurchaseOrigin
 import erp.stock.api.PurchaseOrigins
@@ -83,8 +85,17 @@ class StockPurchaseOrigins(private val purchases: PurchaseRepository) : Purchase
 interface MaterialPriceRepository {
     fun stored(plant: PlantId, materials: Set<UUID>): Map<UUID, MaterialPrice>
 
+    /** O [material] tem preço digitado em alguma fábrica. */
+    fun typed(material: UUID): Boolean
+
     /** Grava o [price] no instante atual, no lugar do anterior. */
     fun store(plant: PlantId, material: UUID, price: Money, actor: Actor)
+}
+
+/** O preço digitado vale por unidade do material; o Cadastro recusa trocá-la. */
+@Service
+class TypedMaterialPrices(private val prices: MaterialPriceRepository) : PricedMaterials {
+    override fun priced(material: UUID) = prices.typed(material)
 }
 
 private const val PURCHASE_MISSING = "Compra ausente nesta fábrica"
@@ -101,14 +112,19 @@ class PurchasePriceQuery(
     private val purchases: PurchaseRepository,
     private val prices: MaterialPriceRepository,
     private val stock: MaterialStock,
+    private val units: MaterialUnits,
     private val calendar: PlantDirectory,
 ) : PurchasePrices {
-    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> = PurchaseMath.unitCosts(
-        if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials),
-        method,
-        prices.stored(plant, materials),
-        calendar.timeZone(plant),
-    )
+    override fun unitCosts(group: GroupId, plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitPrice> {
+        val typed = prices.stored(plant, materials)
+        return PurchaseMath.unitCosts(
+            if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials),
+            method,
+            typed,
+            if (typed.isEmpty()) emptyMap() else units.units(group, plant, typed.keys),
+            calendar.timeZone(plant),
+        )
+    }
 
     /** O preço em uso contra a última compra não estornada (o método LAST), com a origem. */
     fun inUse(plant: PlantId, material: UUID): PriceInUse? = PurchaseMath.inUse(
