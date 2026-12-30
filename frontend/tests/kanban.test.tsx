@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { checkNotNull } from "./support/checkNotNull";
-import { materialRow, orderListPath } from "./support/production";
+import { idleStage, materialRow, orderListPath, receiptTotals } from "./support/production";
 
 const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [{ id: "corte", name: "Corte" }] };
 /** Economia: o previsto do disponível inteiro, que a tela reparte pelas peças apontadas (60 peças, 12 placas). */
@@ -27,8 +27,16 @@ const initial = {
       name: "Casinha Branca",
       total: "300",
       steps: [
-        { stepIndex: 0, name: "Corte Laser", available: "300", completed: "0", planned: [plates], starts: [mine] },
-        { stepIndex: 1, name: "Limpeza", available: "0", completed: "0" },
+        {
+          stepIndex: 0,
+          name: "Corte Laser",
+          ...idleStage,
+          available: "300",
+          completed: "0",
+          planned: [plates],
+          starts: [mine],
+        },
+        { stepIndex: 1, name: "Limpeza", ...idleStage, available: "0", completed: "0" },
       ],
     },
   ],
@@ -48,6 +56,7 @@ const report = {
   pieceIndex: 0,
   stepIndex: 0,
   quantity: 60,
+  lost: 0,
   actor: "Ana",
   occurredAt: "2026-11-27T13:00:00Z",
   consumption: [{ materialId: "branca", quantity: "12" }],
@@ -439,7 +448,7 @@ test("o cartão do produto mostra o nome do produto", async () => {
     name: "Vila Natalina",
     total: "150",
     product: true,
-    steps: [{ stepIndex: 0, name: "Limpeza", available: "40", completed: "0" }],
+    steps: [{ stepIndex: 0, name: "Limpeza", ...idleStage, available: "40", completed: "0" }],
   };
   const routed = { ...initial, pieces: [...initial.pieces, kit] };
   portal((path) => (path === board ? [routed] : routed), ["production.read"]);
@@ -507,7 +516,7 @@ test("a etapa do produto na visão do setor diz o tempo previsto e o por kit, e 
     name: "Casinha Branca",
     total: "20",
     product: true,
-    steps: [{ stepIndex: 0, name: "Montagem", available: "19", completed: "0", parameters, planned }],
+    steps: [{ stepIndex: 0, name: "Montagem", ...idleStage, available: "19", completed: "0", parameters, planned }],
   };
   const work = { ...initial, quantity: 20, partial: true, materials: [], pieces: [kit] };
   portal((path) => (path === board ? [work] : work), ["board.open", "board.report"], true);
@@ -526,7 +535,7 @@ test("a etapa do produto pede e mostra kits, não peças", async () => {
     name: "Casinha Branca",
     total: "20",
     product: true,
-    steps: [{ stepIndex: 0, name: "Montagem", available: "10", completed: "10", parameters: [] }],
+    steps: [{ stepIndex: 0, name: "Montagem", ...idleStage, available: "10", completed: "10", parameters: [] }],
   };
   const done = { ...report, requestId: "kits", pieceIndex: 1, quantity: 9, lost: 1, consumption: [] };
   const work = { ...initial, quantity: 20, pieces: [initial.pieces[0], kit], reports: [done] };
@@ -631,7 +640,8 @@ test("ligação entre OS e quadro preserva a seleção e mostra as reservas apó
   let reads = 0;
   portal((path) => {
     if (path === board) return [afterCut, { ...initial, orderId: "other", number: 2 }];
-    if (path.endsWith("/finished-receipts")) return { received: 0, lost: 0, remaining: order.quantity, stock: 0 };
+    if (path.endsWith("/finished-receipts"))
+      return receiptTotals({ received: 0, lost: 0, remaining: order.quantity, stock: 0 });
     if (path === "production-orders") return { items: [order], next: null };
     if (path.endsWith("/consumption")) return { saving: null, excess: null, net: null, materials: [] };
     if (path === execution || path === "production-orders/vila/execution")
@@ -1021,6 +1031,7 @@ test("as peças além do saldo da primeira etapa pedem confirmação antes de gr
   const painting = {
     stepIndex: 0,
     name: "Pintura",
+    ...idleStage,
     available: "20",
     completed: "0",
     planned: [{ ...plates, quantity: "20" }],

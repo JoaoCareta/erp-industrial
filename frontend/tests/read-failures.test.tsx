@@ -15,6 +15,7 @@ import { ApiError } from "../packages/shared/src/api/http";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { settled } from "./support/settled";
+import { idleStage, receiptTotals } from "./support/production";
 
 /** Falha de leitura aparece como falha, nunca como lista vazia, zero ou campo em branco. */
 afterEach(() => {
@@ -92,7 +93,7 @@ describe("OS", () => {
     ["/consumption", consumption],
     ["/execution", execution],
     ["/materials", []],
-    ["finished-receipts", { received: 0, remaining: 100, stock: 0 }],
+    ["finished-receipts", receiptTotals({ received: 0, remaining: 100, stock: 0 })],
     ["receipt-lines", []],
     ["production-orders/o1", shown],
   ];
@@ -119,11 +120,12 @@ describe("OS", () => {
       pieceIndex: 0,
       stepIndex: 0,
       quantity: 40,
+      lost: 0,
       consumption: [],
       actor: "Ana",
       occurredAt: "2026-11-27T15:00:00Z",
     };
-    const step = { stepIndex: 0, name: "Corte", completed: "40", available: "360" };
+    const step = { stepIndex: 0, name: "Corte", ...idleStage, completed: "40", available: "360" };
     const work = {
       orderId: "o1",
       materials: [],

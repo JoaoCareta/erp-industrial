@@ -10,7 +10,7 @@ const order = (id: string) => urlPath(orders, id);
 /**
  * [missing]: os kits que a divergência aberta da OS ainda espera no saldo; nulo sem divergência aberta. [lost]: os kits
  * perdidos no roteiro do produto, fora do que falta conferir. [produced]: o que o roteiro terminou.
- * [checkable]: o "Por conferir", os kits que a conferência interna aceita agora; sem ele, o que falta do lote.
+ * [checkable]: o "Por conferir", os kits que a conferência interna aceita agora, e não o lote que falta.
  * [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência do intermediário exige.
  */
 export type FinishedBalance = components["schemas"]["ReceiptBalance"];

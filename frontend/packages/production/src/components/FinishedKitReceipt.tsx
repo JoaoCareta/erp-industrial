@@ -28,8 +28,8 @@ type Props = {
 const otherLosses = (totals: FinishedBalance): [string, number][] =>
   (
     [
-      ["Perdidas depois do roteiro", totals.finishedLost ?? 0],
-      ["Perdidas no terceiro", totals.partnerLost ?? 0],
+      ["Perdidas depois do roteiro", totals.finishedLost],
+      ["Perdidas no terceiro", totals.partnerLost],
     ] satisfies [string, number][]
   ).filter(([, count]) => count > 0);
 
@@ -47,19 +47,16 @@ function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
  * no terceiro e não produzido: somam o lote com os recebidos. A perda no terceiro que o complemento repôs passa dele.
  */
 function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
-  const lostAfter = totals.finishedLost ?? 0;
-  const unreceived = Math.max(0, (totals.produced ?? totals.received) - totals.received - lostAfter);
+  const lostAfter = totals.finishedLost;
+  const unreceived = Math.max(0, totals.produced - totals.received - lostAfter);
   const rows: [string, number][] = [
     ["Produzidas e não recebidas", unreceived],
-    ["Perdidas no roteiro", totals.lost ?? 0],
+    ["Perdidas no roteiro", totals.lost],
     ...otherLosses(totals),
     ["Unidades não produzidas", Math.max(0, totals.remaining - unreceived)],
   ];
   return <Rows rows={rows} />;
 }
-
-/** O "Por conferir": as unidades que a conferência interna aceita agora, e não o lote que falta. */
-const checkable = (totals: FinishedBalance) => totals.checkable ?? totals.remaining;
 
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
@@ -67,7 +64,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
       <progress
         aria-label="Unidades conferidas no lote"
         value={totals.received}
-        max={totals.received + totals.remaining + (totals.finishedLost ?? 0)}
+        max={totals.received + totals.remaining + totals.finishedLost}
       />
       <dl className="order-log">
         <div>
@@ -77,7 +74,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         {closed ? (
           <ClosedTotals totals={totals} />
         ) : (
-          <Rows rows={[["Por conferir", checkable(totals)], ...otherLosses(totals)]} />
+          <Rows rows={[["Por conferir", totals.checkable], ...otherLosses(totals)]} />
         )}
         <div>
           <dt>Saldo do produto na fábrica</dt>
@@ -150,9 +147,9 @@ export function FinishedKitReceipt({
         totals && (
           <>
             <Totals totals={totals} closed={closed} />
-            {canReceive && (batch || checkable(totals) > 0) && (
+            {canReceive && (batch || totals.checkable > 0) && (
               <FinishedReceiptForm
-                max={checkable(totals)}
+                max={totals.checkable}
                 lossAllowed={!!totals.finishedLossAllowed}
                 batch={batch}
                 busy={command.busy}

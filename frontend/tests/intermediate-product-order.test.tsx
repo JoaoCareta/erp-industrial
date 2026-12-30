@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
-import { materialAccount, orderListPath } from "./support/production";
+import { materialAccount, orderListPath, receiptTotals } from "./support/production";
 import { settled } from "./support/settled";
 
 /** Composição, 6.3: a falta de um produto intermediário com ficha publicada abre a OS dele, já preenchida com o que falta. */
@@ -71,7 +71,7 @@ function portal(
     "production-orders/open?productId=pintada": opened,
     "production-orders/kits/execution": { reports: [], materials: [] },
     "production-orders/kits/consumption": { saving: null, excess: null, net: null, materials: [] },
-    "production-orders/kits/finished-receipts": { received: 0, remaining: 100, stock: 0 },
+    "production-orders/kits/finished-receipts": receiptTotals({ received: 0, remaining: 100, stock: 0 }),
   };
   vi.stubGlobal(
     "fetch",

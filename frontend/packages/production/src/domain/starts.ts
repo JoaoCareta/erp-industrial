@@ -26,7 +26,7 @@ const sinceLabel = (instant: string, reference: Date, timeZone: string) =>
 
 /** A etapa sem peças do lote nem excedente: nada a apontar, nada a iniciar. */
 export const idleStep = (step: Pick<StepProgress, "available" | "excess">) =>
-  step.available === "0" && (step.excess ?? "0") === "0";
+  step.available === "0" && step.excess === "0";
 
 /**
  * O início aberto da própria conta, com a chave que o "Cancelar início" usa. É ele que o apontamento fecha: com ele, o tempo é

@@ -4,6 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import { ApiError } from "../packages/shared/src/api/http";
 import { FinishedKitReceipt } from "../packages/production/src/components/FinishedKitReceipt";
 import { parseReceipt } from "../packages/production/src/domain/intents";
+import { receiptTotals } from "./support/production";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(() => {
@@ -14,15 +15,7 @@ afterEach(() => {
 type Balance = Record<string, unknown>;
 
 /** A OS com o roteiro do produto: 9 conferidas e 1 unidade que terminou o roteiro sem conferência (A1). */
-const open: Balance = {
-  received: 9,
-  remaining: 1,
-  stock: 9,
-  lost: 0,
-  checkable: 1,
-  finishedLost: 0,
-  finishedLossAllowed: true,
-};
+const open: Balance = receiptTotals({ received: 9, remaining: 1, stock: 9, finishedLossAllowed: true });
 const afterLoss: Balance = { ...open, remaining: 0, checkable: 0, finishedLost: 1 };
 
 /** A conferência com o servidor de mentira: [reply] responde o PUT, e os corpos enviados ficam em [sent]. */

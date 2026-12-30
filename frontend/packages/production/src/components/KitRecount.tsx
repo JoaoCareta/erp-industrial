@@ -60,7 +60,7 @@ export function recountPreview(
  */
 export function recountRefusal(
   receipts: ReceiptLine[],
-  { lot, checkable }: { lot: number; checkable?: number },
+  { lot, checkable }: { lot: number; checkable: number },
   { receipt, counted }: Recounted,
   open?: Correction,
 ): string {
@@ -72,7 +72,7 @@ export function recountRefusal(
   const total = checked + delta;
   const sum = (most: number) => ": as conferências somariam " + total + " de no máximo " + kits(most) + ".";
   if (total > lot) return "A correção passa do lote da OS" + sum(lot);
-  if (delta <= 0 || checkable === undefined || delta <= checkable) return "";
+  if (delta <= 0 || delta <= checkable) return "";
   const made = sum(checked + checkable);
   return "A correção passa do que a última etapa do roteiro terminou" + made + " Aponte antes a produção que falta.";
 }
@@ -112,7 +112,7 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
   if (!lines.value || !history.items || !balance.value) return <StatusLine>Consultando conferências…</StatusLine>;
   const receipts = lines.value;
   const available = balance.value.stock;
-  const { received, remaining, lost = 0, checkable } = balance.value;
+  const { received, remaining, lost, checkable } = balance.value;
   const limits = { lot: received + remaining + lost, checkable };
   const corrections = history.items;
   const open = (v: Record<string, string>) => openDivergence(corrections, v.receipt ?? "");

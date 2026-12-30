@@ -55,7 +55,7 @@ function StockDeduction({ piece, step }: Readonly<{ piece: PieceProgress; step: 
 
 /** O nome da etapa, o saldo dela, os parâmetros da ficha e os valores da OS. */
 export function StepTotals({ work, piece, step, finished, perKit, product }: Readonly<Props>) {
-  const excess = step.excess ?? "0";
+  const excess = step.excess;
   return (
     <>
       {finished && <span className="order-label">Última etapa</span>}
