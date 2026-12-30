@@ -54,6 +54,12 @@ object ReportMaterials {
         }
     }
 
+    /** De cada material da OS, a soma do que [lines] dá em cada um dos [reports]: o consumo real ou o previsto. */
+    fun total(order: ProductionOrder, reports: List<StageReport>, lines: (StageReport) -> List<Consumption>): Map<UUID, Quantity> {
+        val uses = reports.flatMap(lines).groupBy({ it.materialId }, { it.quantity })
+        return order.materials.associate { it.materialId to uses[it.materialId].orEmpty().fold(Quantity.ZERO, Quantity::plus) }
+    }
+
     /** O consumo de um apontamento sem os materiais zerados, para comparar a repetição em qualquer ordem da lista. */
     fun used(consumption: List<Consumption>): Map<UUID, Quantity> =
         consumption.filterNot { it.quantity.isZero }.associate { it.materialId to it.quantity }

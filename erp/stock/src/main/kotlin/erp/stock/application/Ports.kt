@@ -237,7 +237,11 @@ interface BundleAccounts {
 }
 
 interface Separations {
+    /** O efeito das separações que ainda contam por si ([AssemblyStock.effects]): as da OS encerrada estão no total dela ([settleAll]). */
     fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect>
+
+    /** O que as separações da OS usaram de cada peça ([AssemblyStock.used]). */
+    fun used(plant: PlantId, order: UUID): Map<UUID, Long>
 
     fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>>
 
@@ -253,7 +257,8 @@ interface Separations {
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
-    fun cancelAll(plant: PlantId, order: UUID)
+    /** Cancela as separações em aberto da OS que se encerra e tira todas do [effects]: o que usaram entra no total dela (ADR 0045). */
+    fun settleAll(plant: PlantId, order: UUID)
 
     fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>)
 
@@ -273,7 +278,7 @@ interface PieceMovements {
     /** Histórico da peça [part], do mais novo para o mais antigo. */
     fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>
 
-    /** O saldo manual pronto (etapa nula) de cada peça; com [parts], só delas. */
+    /** O saldo manual pronto (etapa nula) de cada peça; com [parts], só delas. Como as outras somas, sai do total gravado (ADR 0045). */
     fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
 
     /** Os movimentos somados por peça·etapa, a pronta inclusive; com [parts], só delas. */

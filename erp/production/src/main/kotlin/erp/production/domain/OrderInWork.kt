@@ -5,29 +5,35 @@ import erp.production.api.PartnerStep
 import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.Separation
 import erp.stock.api.StockPart
+import java.util.UUID
 
 /**
  * A OS com tudo o que aconteceu com ela fora da própria linha (ADR 0041): as [separations] do Planejamento ([SeparatedKits]),
  * cujos kits entram na 1ª etapa do roteiro do produto (A2-31), o que terceiros fazem nela ([partner], R1-07) e as unidades que
  * terminaram o roteiro do produto e se perderam sem conferência ([finishedLost], A1). Só `OrderProgress` a monta, com as quatro
- * partes: a conta que precisa delas pede este tipo, e a [ProductionOrder] sozinha não serve no lugar.
+ * partes: a conta que precisa delas pede este tipo, e a [ProductionOrder] sozinha não serve no lugar. [parts] é a peça cadastrada
+ * de cada linha: na OS antiga com separação ou, aberta, com roteiro do produto, que não a gravou, a da ficha publicada.
  */
 class OrderInWork internal constructor(
     val order: ProductionOrder,
     val separations: List<Separation>,
     val partner: PartnerProgress,
     val finishedLost: Long,
+    val parts: List<UUID?> = order.pieces.map { it.partId },
 ) {
     /** A OS como ficaria com a [separation]: a de mesmo id troca de lugar com ela, e a nova entra por último. */
     fun with(separation: Separation): OrderInWork {
         val known = separations.any { it.id == separation.id }
         val changed = if (known) separations.map { if (it.id == separation.id) separation else it } else separations + separation
-        return OrderInWork(order, changed, partner, finishedLost)
+        return OrderInWork(order, changed, partner, finishedLost, parts)
     }
 
-    /** A OS como fica com as [parts] do estoque que acaba de receber ([StockParts]). */
-    fun receiving(parts: List<StockPart>) =
-        OrderInWork(order.copy(stockParts = order.stockParts + parts), separations, partner, finishedLost)
+    /** A OS como fica com as peças [received] do estoque que acaba de receber ([StockParts]). */
+    fun receiving(received: List<StockPart>) =
+        OrderInWork(order.copy(stockParts = order.stockParts + received), separations, partner, finishedLost, parts)
+
+    /** A OS como fica com as peças [returned] que o terceiro acaba de devolver. */
+    fun returning(returned: PartnerStep) = OrderInWork(order, separations, partner.returning(returned), finishedLost, parts)
 
     /**
      * Decide o encerramento. Devolve falso quando a OS já foi encerrada com os mesmos dados ([recorded], os gravados; nulo na OS
@@ -53,7 +59,7 @@ class OrderInWork internal constructor(
  * O que terceiros fazem na OS, das remessas dela ([all], de Terceiros): as etapas das peças e do produto ([steps]) e os kits da
  * remessa por kit (lotes e complementos), que levam as prontas da OS (R1-07, decisão de 11/12/2026).
  */
-class PartnerProgress(all: List<PartnerStep>) {
+class PartnerProgress(private val all: List<PartnerStep>) {
     private val kits = all.filter(PartnerWork::wholeKit)
 
     /** As etapas feitas por terceiros ([PartnerWork]). */
@@ -67,4 +73,7 @@ class PartnerProgress(all: List<PartnerStep>) {
 
     /** Dos [sentKits], os que ainda estão com o terceiro. */
     val awayKits: Long = kits.sumOf { it.sent - it.returned } - lostKits
+
+    /** O mesmo andamento com mais uma devolução. */
+    fun returning(returned: PartnerStep) = PartnerProgress(all + returned)
 }

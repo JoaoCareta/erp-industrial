@@ -332,7 +332,8 @@ interface FinishedStock {
  * Separação de peças para [quantity] kits de uma OS, com os [consumed] que saíram dela: os que as conferências levaram e os
  * [lost], perdidos no roteiro do produto (R2-03, decisão de 11/12/2026). Ela grava o que a OS tinha quando foi feita (R2-07,
  * fora da resposta da API): [assembledBefore], os kits que a 1ª etapa do roteiro do produto já tinha tomado, e [held], por
- * peça, as prontas que ela tirou das que a OS guardava; o resto saiu do livre.
+ * peça, as que ela tirou das que a OS guardava; o resto saiu do livre. A separação antiga só gravou em [held] as prontas do
+ * estoque; as concluídas na OS saem da hora em que foi feita ([madeAt], nula na que ainda não foi gravada).
  */
 data class Separation(
     val id: UUID,
@@ -342,6 +343,7 @@ data class Separation(
     @get:JsonIgnore val assembledBefore: Int = 0,
     @get:JsonIgnore val held: Map<UUID, Int> = emptyMap(),
     val lost: Int = 0,
+    @get:JsonIgnore val madeAt: Instant? = null,
 ) {
     /** Kits separados que ainda aguardam montagem. */
     fun outstanding() = if (cancelled) 0 else quantity - consumed
@@ -355,8 +357,11 @@ data class AssemblyEffect(val used: Long, val reserved: Long)
  * que os produtos deixam de ter separado ou usado volta ao disponível de acabados, e o que passam a ter sai dele.
  */
 interface AssemblyStock {
-    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. */
+    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. As da OS que o [close] encerrou ficam fora. */
     fun effects(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, AssemblyEffect>
+
+    /** O que as separações da OS montaram de cada peça, também com ela encerrada: entra no total das OS encerradas (ADR 0045). */
+    fun used(plant: PlantId, order: UUID): Map<UUID, Long>
 
     fun forOrder(plant: PlantId, order: UUID): List<Separation>
 
@@ -375,6 +380,7 @@ interface AssemblyStock {
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
+    /** Cancela as separações em aberto da OS; dali em diante, o que todas usaram conta pelo total dela ([used]), e não no [effects]. */
     fun close(plant: PlantId, order: UUID)
 
     /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos (R2-03). */

@@ -49,6 +49,8 @@ import erp.shared.kernel.Quantity
 import erp.shared.web.TrustedIssuers
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
+import erp.stock.api.HeldLoss
+import erp.stock.api.HeldParts
 import erp.stock.api.InternalProductionStock
 import erp.stock.api.MaterialBalances
 import erp.stock.api.MaterialUnits
@@ -135,6 +137,7 @@ class PortContractTest @Autowired constructor(
     private val assemblies: PartAssemblies,
     private val windows: MaterialBalances,
     private val internal: InternalProductionStock,
+    private val heldParts: HeldParts,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -224,6 +227,27 @@ class PortContractTest @Autowired constructor(
 
     /** O Estoque oferece a peça que entrou às OS liberadas (Decisão 7): a fábrica sem OS não tem necessidade. */
     @Test fun noOrderNeedsAPartInANewPlant() = assertTrue(demand.lockNeeds(plant, UUID.randomUUID(), "Corte").isEmpty())
+
+    /** O Estoque tira das OS a peça que quebrou (decisão de 30/12/2026): na fábrica sem OS ninguém a guarda, e nada volta. */
+    @Test fun noOrderKeepsAPartInANewPlant() {
+        val (group, part) = GroupId("mundo-eduk") to UUID.randomUUID()
+        assertTrue(heldParts.lock(group, plant, part, null).isEmpty())
+        assertTrue(heldParts.lock(group, plant, part, UUID.randomUUID()).isEmpty())
+        assertTrue(heldParts.restore(plant, UUID.randomUUID(), UUID.randomUUID(), emptyList()).isEmpty())
+        val loss = HeldLoss(part, UUID.randomUUID(), 1)
+        assertThrows<DomainError.Conflict> { heldParts.lose(group, plant, loss, emptyList()) }
+    }
+
+    /** A perda trava as OS antes das peças (ADR 0010): fora de uma transação, a Produção recusa antes de ler. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun losingHeldPartsOutsideATransactionIsRefused() {
+        val (group, part) = GroupId("mundo-eduk") to UUID.randomUUID()
+        assertThrows<IllegalTransactionStateException> { heldParts.lock(group, plant, part, null) }
+        val loss = HeldLoss(part, UUID.randomUUID(), 1)
+        assertThrows<IllegalTransactionStateException> { heldParts.lose(group, plant, loss, listOf(order)) }
+        assertThrows<IllegalTransactionStateException> { heldParts.restore(plant, loss.movement, UUID.randomUUID(), listOf(order)) }
+    }
 
     /** A reserva automática trava as OS antes das peças (ADR 0010): fora de uma transação, a Produção recusa antes de ler. */
     @Test

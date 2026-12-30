@@ -65,6 +65,10 @@ object MaterialUse {
             .groupBy({ it.first }, { it.second ?: BigDecimal.ZERO })
             .mapValues { (_, perKit) -> perKit.fold(BigDecimal.ZERO, BigDecimal::add) * quantity.toBigDecimal() }
 
+    /** Soma, material a material, dois consumos. */
+    private fun Map<UUID, BigDecimal>.plus(other: Map<UUID, BigDecimal>) =
+        (keys + other.keys).associateWith { (this[it] ?: BigDecimal.ZERO) + (other[it] ?: BigDecimal.ZERO) }
+
     /** O consumo na etapa das [units] peças (ou kits) apontadas depois de [before]: os insumos da peça e o material da etapa. */
     internal fun automatic(order: ProductionOrder, pieceIndex: Int, stepIndex: Int, before: Pieces, units: Pieces): Map<UUID, BigDecimal> {
         fun share(perUnit: BigDecimal, count: Long) = (perUnit * count.toBigDecimal()).setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
@@ -111,25 +115,40 @@ object MaterialUse {
     }
 
     /**
+     * Dos materiais [lines] do apontamento [report], o real que foi para a peça, pela ficha da OS: os insumos dela na etapa e o
+     * material da etapa, sem o item direto dos kits que ele terminou. [earlier] são os apontamentos vivos da etapa antes dele. O
+     * material dos dois usos sai numa linha só, e o real dela se reparte pelo previsto de cada uso; sem previsto, o que o
+     * operador informou é da peça.
+     */
+    internal fun ofPiece(
+        order: ProductionOrder,
+        report: StageReport,
+        earlier: List<StageReport>,
+        lines: List<ReportMaterial>,
+    ): List<Pair<ReportMaterial, BigDecimal>> {
+        val own = automatic(order, report.pieceIndex, report.stepIndex, earlier.pieces(), report.pieces())
+        return lines.mapNotNull { line ->
+            val piece = own[line.materialId]?.let { Quantity.of(it).value } ?: return@mapNotNull null
+            val planned = line.planned.value
+            when {
+                piece >= planned -> line to line.actual.value
+                piece.signum() == 0 -> null
+                else -> line to (line.actual.value * piece).divide(planned, MathContext.DECIMAL128)
+            }
+        }
+    }
+
+    /**
      * Correção 1 da Fase 7 (decisão do controlador): o item direto sai na última etapa, pelos kits que o roteiro terminou entre
-     * [from] e [to], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS. Os kits que as peças
-     * prontas do estoque completam saem na recepção ([StockParts.directDebit]): o apontamento os tem nos dois lados.
+     * [from] e [to], com conta cumulativa: com o lote inteiro terminado, sai o necessário inteiro da OS, em qualquer ordem de
+     * entrega. Os dois lados são o acumulado de [RoutingProgress.boxed]: cada kit leva a caixa uma vez, com quem o completa. Os que
+     * as peças prontas do estoque ou as devolvidas pelo terceiro completam saem na chegada delas ([StockParts.directDebit]).
      */
     internal fun direct(order: ProductionOrder, from: Long, to: Long): Map<UUID, BigDecimal> {
         val lot = order.quantity.toBigDecimal()
         fun BigDecimal.consumed(kits: Long) = (this * kits.toBigDecimal()).divide(lot, Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
         return order.direct().mapValues { (_, total) -> total.consumed(to) - total.consumed(from) }.filterValues { it.signum() != 0 }
     }
-
-    private fun Map<UUID, BigDecimal>.plus(other: Map<UUID, BigDecimal>) =
-        (keys + other.keys).associateWith { (this[it] ?: BigDecimal.ZERO) + (other[it] ?: BigDecimal.ZERO) }
-
-    /** O consumo automático de cada material da OS em todos os [reports]: o das peças em cada etapa e o dos kits terminados. */
-    fun automatic(work: OrderInWork, reports: List<StageReport>): Map<UUID, BigDecimal> =
-        reports.groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, reported) ->
-            automatic(work.order, at.first, at.second, Pieces(0), reported.pieces()).entries
-        }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
-            .plus(direct(work.order, RoutingProgress.finished(work, emptyList()), RoutingProgress.finished(work, reports)))
 
     /**
      * O previsto de um apontamento ([command]) sobre os já gravados ([reports]): o que a baixa automática leva de cada material
@@ -143,7 +162,7 @@ object MaterialUse {
             StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
         val units = Pieces(command.quantity.toLong() + command.lost, command.excess.toLong() + command.excessLost)
         return automatic(work.order, command.pieceIndex, command.stepIndex, before, units)
-            .plus(direct(work.order, RoutingProgress.finished(work, reports), RoutingProgress.finished(work, reports + reported)))
+            .plus(direct(work.order, RoutingProgress.boxed(work, reports), RoutingProgress.boxed(work, reports + reported)))
     }
 }
 

@@ -26,12 +26,13 @@ import java.util.UUID
 class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     private fun report(row: ResultSet, used: Map<UUID, List<ReportMaterial>>): StageReport {
         val request = row.getObject("request_id", UUID::class.java)
+        val materials = used[request].orEmpty()
         return StageReport(
             request,
             row.getInt("piece_index"),
             row.getInt("step_index"),
             row.getInt("quantity"),
-            used[request].orEmpty().map { Consumption(it.materialId, it.actual) },
+            materials.map { Consumption(it.materialId, it.actual) },
             row.getString("display_actor"),
             row.moment("occurred_at"),
             row.getInt("lost"),
@@ -43,6 +44,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             row.minutes("fixed_minutes") ?: row.minutes("worked_minutes"),
             row.getBoolean("worked_typed"),
             row.minutes("fixed_minutes") != null,
+            materials.map { Consumption(it.materialId, it.planned) },
         )
     }
 
@@ -69,20 +71,21 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         order,
     )
 
-    override fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>> {
-        val used = materials(
-            """select m.* from production_report_material m join production_order o on o.plant_id=m.plant_id and o.id=m.order_id
-                where m.plant_id=? and o.released_at is not null and o.closed_at is null order by m.request_id,m.material_id""",
-            plant.value,
-        )
-        return db.query(
-            """select r.* from stage_report_author r join production_order o
-            on o.plant_id=r.plant_id and o.id=r.order_id where r.plant_id=? and o.released_at is not null
-            and o.closed_at is null order by r.sequence_id desc""",
-            { row, _ -> row.getObject("order_id", UUID::class.java) to report(row, used) },
-            plant.value,
-        ).groupBy({ it.first }, { it.second })
-    }
+    override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<StageReport>> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            val marks = chunk.joinToString(",") { "?" }
+            val used = materials(
+                "select * from production_report_material where plant_id=? and order_id in ($marks) order by request_id,material_id",
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+            db.query(
+                "select * from stage_report_author where plant_id=? and order_id in ($marks) order by sequence_id desc",
+                { row, _ -> row.getObject("order_id", UUID::class.java) to report(row, used) },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.groupBy({ it.first }, { it.second })
 
     override fun adjusted(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
@@ -130,21 +133,25 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         )
     }
 
-    override fun assemblyProgress(plant: PlantId): List<StepTotal> = db.query(
-        """select r.order_id,r.piece_index,r.step_index,sum(r.quantity) as amount,sum(r.lost) as lost from production_stage_report r
-            join production_order o on o.id=r.order_id and o.plant_id=r.plant_id where r.plant_id=? and o.stock_output is null
-            and ${live("r")} group by r.order_id,r.piece_index,r.step_index""",
-        { row, _ ->
-            StepTotal(
-                row.getObject("order_id", UUID::class.java),
-                row.getInt("piece_index"),
-                row.getInt("step_index"),
-                row.getLong("amount"),
-                row.getLong("lost"),
+    override fun assemblyProgress(plant: PlantId, orders: Collection<UUID>): List<StepTotal> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select r.order_id,r.piece_index,r.step_index,sum(r.quantity) as amount,sum(r.lost) as lost
+                    from production_stage_report r where r.plant_id=? and r.order_id in (${chunk.joinToString(",") { "?" }})
+                    and ${live("r")} group by r.order_id,r.piece_index,r.step_index""",
+                { row, _ ->
+                    StepTotal(
+                        row.getObject("order_id", UUID::class.java),
+                        row.getInt("piece_index"),
+                        row.getInt("step_index"),
+                        row.getLong("amount"),
+                        row.getLong("lost"),
+                    )
+                },
+                plant.value,
+                *chunk.toTypedArray(),
             )
-        },
-        plant.value,
-    )
+        }
 
     override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef> {
         val wanted = reports.toSet()

@@ -9,7 +9,7 @@ import java.util.UUID
  * A separação do Planejamento na OS com roteiro do produto (A2-31): os kits separados entram na 1ª etapa dele
  * ([RoutingProgress.balances]), passam pelo roteiro como os da OS e só chegam à conferência embalados. Sem roteiro do produto, a
  * separação monta o kit e ele vai direto à conferência ([ReceiptPolicy.unchecked]). A separação grava o que a OS tinha quando foi
- * feita (R2-07): as prontas que tirou dela ([Separation.held]) e os kits que a 1ª etapa já tinha tomado
+ * feita (R2-07): as peças que tirou das que ela guardava ([Separation.held]) e os kits que a 1ª etapa já tinha tomado
  * ([Separation.assembledBefore]); a OS lê as separações dela em [OrderInWork.separations].
  */
 object SeparatedKits {
@@ -33,17 +33,11 @@ object SeparatedKits {
     }
 
     /**
-     * As prontas da peça [index] da OS que as separações tiraram dela (R2-07): as da ativa, e as dos kits que saíram da
-     * cancelada. Elas não fecham kits da OS nem ficam guardadas para ela; a OS antiga sem a peça gravada não tem.
+     * As peças [index] que a OS guardava e as separações tiraram dela (R2-07): as da ativa, e as dos kits que saíram da
+     * cancelada. Não fecham kits da OS, e nenhuma fica guardada para ela. A [part] é a peça cadastrada da linha.
      */
-    fun held(work: OrderInWork, index: Int): Long {
-        val piece = work.order.pieces[index]
-        val part = piece.partId ?: return 0
-        return work.separations.sumOf {
-            val held = (it.held[part] ?: 0).toLong()
-            if (it.cancelled) minOf(held, it.consumed.toLong() * piece.perKit) else held
-        }
-    }
+    fun held(work: OrderInWork, index: Int, part: UUID? = work.parts[index]): Long =
+        work.separations.sumOf { TakenParts.out(it, part, work.order.pieces[index].perKit) }
 
     /**
      * Os [kits] novos, com as prontas [held] que tiram da OS, cabem na 1ª etapa do produto: no lote, além do que as peças da OS
@@ -77,7 +71,7 @@ object SeparatedKits {
         val taken = AssemblyQueue.before(work, reports)
 
         // Cada kit a mais tira da OS no máximo as prontas de um kit, que fechariam no máximo 1 kit: cabe até um ponto, e depois não.
-        fun fits(kits: Int) = kits <= room(work, reports, kits, fromHeld(order, kits, held), taken)
+        fun fits(kits: Int) = kits <= room(work, reports, kits, fromHeld(work, kits, held), taken)
         var (low, high) = 0 to order.quantity
         while (low < high) {
             val middle = (low + high + 1) / 2
@@ -97,8 +91,9 @@ object SeparatedKits {
     }
 
     /** As prontas que a separação de [kits] tira da OS: das que ela guarda ([held]), até as dos kits, por peça. */
-    private fun fromHeld(order: ProductionOrder, kits: Int, held: Map<UUID, Long>): Map<UUID, Int> = order.pieces
-        .mapNotNull { piece -> piece.partId?.let { it to minOf(held.getOrDefault(it, 0L), kits.toLong() * piece.perKit).toInt() } }.toMap()
+    private fun fromHeld(work: OrderInWork, kits: Int, held: Map<UUID, Long>): Map<UUID, Int> = work.order.pieces.zip(work.parts)
+        .mapNotNull { (piece, part) -> part?.let { it to minOf(held.getOrDefault(it, 0L), kits.toLong() * piece.perKit).toInt() } }
+        .toMap()
 
     /**
      * Cancelar a separação [id] da OS tira da 1ª etapa do produto os kits que ela ainda não entregou: nem a etapa nem o

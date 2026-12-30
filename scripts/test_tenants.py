@@ -159,9 +159,12 @@ class TenantScriptsTest(unittest.TestCase):
         self.assertEqual(["--where=group_id='acme'", "erp", "account", "plant"], dumps[0][-4:])
         self.assertEqual(["--where=plant_id in ('acme-sp')", "erp", "user_policy"], dumps[1][-3:])
         with gzip.open(str(target)) as exported:
-            lines = exported.read().decode().split("\n", 2)
+            content = exported.read()
+        # Com gatilhos, a carga somaria de novo o que já vem somado: a recusa vem antes de qualquer linha (ADR 0045).
+        self.assertTrue(content.startswith(offboard_tenant.REFUSES_TRIGGERS))
+        lines = content[len(offboard_tenant.REFUSES_TRIGGERS):].decode().split("\n", 2)
         self.assertEqual(["-- grupo", "-- fabrica"], lines[:2])
-        # A carga soma cada lançamento na conta, que já vem somada: o arquivo termina refazendo o físico pelo razão (ADR 0046).
+        # O arquivo termina refazendo o físico pelo razão (ADR 0046).
         self.assertEqual("update stock_account a set a.physical=(select coalesce(sum(m.quantity),0) from stock_movement m "
                          "where m.plant_id=a.plant_id and m.material_id=a.material_id) where a.plant_id in ('acme-sp');",
                          lines[2].strip())
@@ -169,7 +172,7 @@ class TenantScriptsTest(unittest.TestCase):
     def test_a_group_without_plants_has_no_balance_to_rebuild(self):
         target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", plants=b"")
         with gzip.open(str(target)) as exported:
-            self.assertEqual(b"-- grupo\n", exported.read())
+            self.assertEqual(offboard_tenant.REFUSES_TRIGGERS + b"-- grupo\n", exported.read())
 
 
 if __name__ == "__main__":

@@ -60,6 +60,13 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         plant.value,
     )
 
+    override fun unsettled(plant: PlantId): List<ProductionOrder> = db.query(
+        """select * from production_order where plant_id=? and parts_settled_at is null and released_at is not null
+            and stock_output is null order by plant_number desc""",
+        order,
+        plant.value,
+    )
+
     override fun open(plant: PlantId, product: UUID): List<ProductionOrder> = db.query(
         "select * from production_order where plant_id=? and product_id=? and closed_at is null order by plant_number desc",
         order,
@@ -75,16 +82,6 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         product,
         version,
     )
-
-    override fun assemblyOrders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder> = ids.chunked(IN_CHUNK).flatMap { chunk ->
-        db.query(
-            """select * from production_order where plant_id=? and released_at is not null and stock_output is null
-                and id in (${chunk.joinToString(",") { "?" }})""",
-            order,
-            plant.value,
-            *chunk.toTypedArray(),
-        )
-    }
 
     override fun waiting(plant: PlantId, materials: Collection<UUID>): List<ProductionOrder> =
         materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
@@ -109,8 +106,7 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
     override fun insertIfAbsent(order: NewOrder) = with(order) {
         db.update(
             """insert into production_order(plant_id,id,product_id,version,quantity,product_code,product_name,
-            materials,pieces,created_by,created_issuer,stock_output,product_steps,bundle_lines) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            on duplicate key update id=values(id)""",
+            materials,pieces,created_by,created_issuer,stock_output,product_steps,bundle_lines) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, id, productId, version, quantity, productCode, productName,
             json.writeValueAsString(materials), json.writeValueAsString(pieces), actor.subject, actor.issuer,
             output?.let(json::writeValueAsString), productSteps.takeIf { it.isNotEmpty() }?.let(json::writeValueAsString),

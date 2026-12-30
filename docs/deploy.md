@@ -119,6 +119,10 @@ where a.physical <> (select coalesce(sum(m.quantity), 0) from stock_movement m
 
 Cada linha é uma conta cujo saldo não bate com os lançamentos. O razão é que vale: descubra o que gravou a diferença antes de corrigir a conta.
 
+### Versão anterior de volta depois da `V7` do ERP
+
+Quando a entrega falha, ou quando a versão anterior é posta de volta, ela roda sobre o banco já migrado. As telas e os saldos continuam certos. Só uma coisa muda para quem usa: na OS que a versão nova já encerrou, corrigir a conferência (recontagem) ou lançar volta ou reposição do terceiro responde erro 500. Nada é gravado, nem pela metade. Não repita a operação nem mexa no banco: espere a versão nova voltar e refaça o lançamento nela. As OS abertas, e as encerradas pela versão anterior, seguem sem mudança. [ADR 0045](adr/0045-pecas-das-os-encerradas-num-total-gravado.md)
+
 ## Corte das migrações (ADR 0011 e 0036)
 
 A release que refaz as baselines não sobe sobre o banco em uso: o Flyway acusa o checksum da `V1` e a API nova recusa o banco antigo, como a antiga recusa o novo. O corte é feito na máquina local, sobre uma réplica da produção, e chega ao servidor por restauração num banco novo. O banco atual fica intacto e é o caminho de volta. Os dados do cliente ficam só em `.erp-local/` (fora do git); os relatórios em `.erp-local/replica/ensaio/` têm só contagens e hashes. [ADR 0011](adr/0011-migracoes-por-modulo.md) · [ADR 0036](adr/0036-reset-das-migracoes.md) · [Ferramenta](../scripts/cutover.ps1)
@@ -179,6 +183,20 @@ Se o cliente também tem staging, instale antes o `copy-data.sh` deste repositó
 O banco recusa o que não começa por `https://`. As telas abertas recebem o item na próxima leitura do contexto, em até 10 segundos; `finance_url=null` o tira do mesmo jeito.
 
 **Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). A conta de material vai no arquivo já somada, e na carga o gatilho soma de novo cada lançamento; por isso o arquivo termina com um `update` que refaz o físico pela soma do razão nas fábricas do grupo. Carregue-o inteiro, até a última linha, e [confira o físico](#conferir-o-físico-dos-materiais). Isso vale só para o físico: num banco que já tem os gatilhos, os gatilhos de numeração dão às OS e às remessas um número novo. `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
+
+**Carregar o arquivo de saída.** Ele só se carrega num banco **sem gatilhos**, como a carga do corte: esquema, carga, gatilhos. Os totais já vêm somados no arquivo (o físico dos materiais, os movimentos de peças e as peças das OS encerradas), e com os gatilhos seriam somados de novo; as OS e as remessas ganhariam número novo, e parte da história seria recusada. A primeira instrução do arquivo confere isso e recusa o banco que tenha gatilhos, sem gravar nada. Use a conta de migração, que enxerga os gatilhos, e nunca `--force`, que passaria por cima da recusa.
+
+1. Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e aplique nele as migrações **da mesma versão que gerou o arquivo**, a de `/erp-release.json`, a partir do código dela: `ERP_CUTOVER=triggers`, com `DB_URL` no banco novo, em `./gradlew :erp:app:test --rerun --tests erp.CutoverTest`, o passo do [corte](#corte-das-migrações-adr-0011-e-0036) que completa as baselines. O `ERP_CUTOVER=schema` não serve aqui: ele para na `V2`, e as tabelas do arquivo têm as colunas das migrações seguintes.
+2. Guarde os gatilhos num arquivo, retire-os do banco, carregue os dados e crie os gatilhos de novo:
+
+   ```sh
+   mariadb-dump --no-data --no-create-info --triggers BANCO > gatilhos.sql
+   mariadb -N -e "select concat('drop trigger \`', trigger_name, '\`;') from information_schema.triggers where trigger_schema = database()" BANCO | mariadb BANCO
+   zcat acme-<data>.sql.gz | mariadb --binary-mode BANCO
+   mariadb BANCO < gatilhos.sql
+   ```
+
+3. Confira que a contagem de `information_schema.triggers` voltou a ser a de antes e [confira o físico](#conferir-o-físico-dos-materiais). Se a carga parar no meio, apague o banco e recomece: carregar de novo por cima repete linhas.
 
 ## Registro de validação em 26/11/2026
 

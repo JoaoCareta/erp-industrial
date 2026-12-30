@@ -99,7 +99,12 @@ class StageReversalOrderTest {
         val refusal = assertThrows<DomainError.Conflict> {
             RoutingProgress.acceptsReversal(pair.inWork(), listOf(unpaid), emptyMap(), UUID.randomUUID(), unpaid.requestId) { it }
         }
-        assertEquals("As peças prontas do estoque já completaram unidades com este apontamento", refusal.message)
+        assertEquals(
+            "As peças prontas do estoque já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+                "lance as peças que faltam em Estoque › Peças como Perda confirmada, " +
+                "e a diferença de material como perda ao encerrar a OS",
+            refusal.message,
+        )
         val paid = unpaid.copy(consumption = listOf(Consumption(box.materialId, q(10))))
         assertTrue(RoutingProgress.acceptsReversal(pair.inWork(), listOf(paid), emptyMap(), UUID.randomUUID(), paid.requestId) { it })
         val half = unpaid.copy(consumption = listOf(Consumption(box.materialId, q(5))))

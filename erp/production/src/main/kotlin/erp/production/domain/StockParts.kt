@@ -86,13 +86,12 @@ object StockParts {
     }
 
     /**
-     * O item direto (a caixa) dos kits que as [parts] completam ao chegar, com os [reports] da OS: sai na recepção, porque
-     * nenhum apontamento termina esses kits; os kits que o apontamento termina seguem levando o dele.
+     * O item direto (a caixa) dos kits que peças vindas de fora do roteiro completam ao chegar, as prontas do estoque ou as que o
+     * terceiro devolveu: a OS [before] e [after] a chegada, com os [reports] dela. Sai na chegada, porque nenhum apontamento
+     * termina esses kits; os kits que o apontamento termina seguem levando o dele.
      */
-    fun directDebit(work: OrderInWork, reports: List<StageReport>, parts: List<StockPart>): List<ReservationLine> {
-        val kits = RoutingProgress.finished(work, reports) to RoutingProgress.finished(work.receiving(parts), reports)
-        return lines(work.order, MaterialUse.direct(work.order, kits.first, kits.second))
-    }
+    fun directDebit(before: OrderInWork, after: OrderInWork, reports: List<StageReport>): List<ReservationLine> =
+        lines(before.order, MaterialUse.direct(before.order, RoutingProgress.boxed(before, reports), RoutingProgress.boxed(after, reports)))
 
     private fun lines(order: ProductionOrder, amounts: Map<UUID, BigDecimal>) = order.materials.mapNotNull { material ->
         amounts[material.materialId]?.takeIf { it.signum() > 0 }?.let {

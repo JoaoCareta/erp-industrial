@@ -377,6 +377,12 @@ class PartStageRulesTest {
                 PartStages.requireReversible(refused, null, balances, emptyList())
             }
         }
+        // As que a OS do apontamento guarda são dela: o estorno as tira, menos as que já saíram do estoque.
+        val cut = mapOf(wheel to 8L)
+        PartStages.requireReversible(cut, null, mapOf(wheel to PartBalance(8, 8)), emptyList(), held = cut)
+        conflict("As peças deste apontamento já seguiram no roteiro") {
+            PartStages.requireReversible(cut, null, mapOf(wheel to PartBalance(8, 8, unbacked = 6)), emptyList(), held = cut)
+        }
     }
 
     /**

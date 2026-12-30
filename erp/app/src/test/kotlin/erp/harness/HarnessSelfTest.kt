@@ -508,6 +508,47 @@ class HarnessSelfTest {
         )
     }
 
+    @Test fun partTotalsHaveOneWriter() {
+        val text = """
+            package erp.production.adapters.persistence
+
+            /** Nunca "update piece_movement_total set physical=?". */
+            val a = "update piece_movement_total set physical=physical+? where plant_id=? and part_id=?"
+            val b = "insert into production_settled_part(plant_id,part_id,completed,assembled) values(?,?,?,?)"
+            val c = "update production_order set parts_settled_at=null where plant_id=? and id=?"
+            val d = "select completed from production_settled_part where plant_id=?"
+            val e = "update production_order set closed_at=utc_timestamp(6) where plant_id=? and id=?"
+            val f = "update assembly_separation set settled=true where plant_id=? and order_id=?"
+            val g = "update assembly_separation set lost=? where plant_id=? and order_id=?"
+        """.trimIndent()
+        val separation = "\"update assembly_separation set settled=true where plant_id=? and order_id=?\""
+        val movement = "\"update piece_movement_total set physical=physical+? where plant_id=? and part_id=?\""
+        assertEquals(
+            listOf(
+                "TotalFixture.kt: $movement",
+                "TotalFixture.kt: \"insert into production_settled_part(plant_id,part_id,completed,assembled) values(?,?,?,?)\"",
+                "TotalFixture.kt: \"update production_order set parts_settled_at=null where plant_id=? and id=?\"",
+                "TotalFixture.kt: $separation",
+            ),
+            BoundariesTest.partTotalsHaveOneWriter(listOf(file("TotalFixture.kt", text))),
+        )
+        // O dono grava a soma das OS, e nem ele grava a dos movimentos.
+        assertEquals(
+            listOf("JdbcSettledParts.kt: $movement", "JdbcSettledParts.kt: $separation"),
+            BoundariesTest.partTotalsHaveOneWriter(listOf(file("JdbcSettledParts.kt", text))),
+        )
+    }
+
+    /** O número diferente e a chave que só um dos lados tem. */
+    @Test fun settledPartsMatchTheHistory() = assertEquals(
+        listOf(
+            "fabrica, a: gravado 1, contado 2",
+            "fabrica, b: gravado 3, contado null",
+            "fabrica, c: gravado null, contado 4",
+        ),
+        SettledPartsCheck.differences("fabrica", mapOf("a" to 1, "b" to 3, "d" to 5), mapOf("a" to 2, "c" to 4, "d" to 5)),
+    )
+
     /** A regra casa a anotação inteira: uma configuração de teste do Spring sem nenhum teste não é teste sem tag. */
     @Test fun springFreeTestsAreTaggedIgnoresATestConfiguration() = assertEquals(
         emptyList<String>(),

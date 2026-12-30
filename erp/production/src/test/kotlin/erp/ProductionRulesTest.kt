@@ -559,6 +559,12 @@ class ProductionRulesTest {
         val separated = order.inWork(listOf(Separation(id(), 1, 0, cancelled = false, held = mapOf(part to 4))))
         val toCheck = listOf(order.inWork(), separated).map { ReceiptPolicy.unchecked(it, 0, 0, RoutingProgress.finished(it, emptyList())) }
         assertEquals(listOf(1L, 1L), toCheck)
+        // O mesmo com as 4 que a OS concluiu; a caixa saiu com o corte delas, e a separação não a devolve nem a repete.
+        val cut = order.copy(stockParts = emptyList())
+        val reports = listOf(StageReport(id(), 0, piece.steps.lastIndex, 4, emptyList(), null, now))
+        val works = listOf(cut.inWork(), cut.inWork(separated.separations))
+        assertEquals(listOf(1L, 1L), works.map { ReceiptPolicy.unchecked(it, 0, 0, RoutingProgress.finished(it, reports)) })
+        assertEquals(listOf(1L, 1L), works.map { RoutingProgress.boxed(it, reports) })
     }
 
     /**

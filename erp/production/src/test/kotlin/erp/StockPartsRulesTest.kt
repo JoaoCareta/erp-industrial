@@ -76,27 +76,29 @@ class StockPartsRulesTest {
     }
 
     /**
-     * A2-26 e R2-07 (dia na fábrica): as prontas que a OS aberta recebeu do estoque ficam com ela até os kits do roteiro as
-     * levarem, depois do concluído na última etapa, ou a separação dela tirá-las da OS (as que ela gravou); a peça parada numa
-     * etapa não conta, e a OS encerrada não guarda nada.
+     * A2-26, R2-07 e decisão de 30/12/2026: as 95 que a OS aberta concluiu e as 5 prontas que recebeu do estoque ficam com ela
+     * até os kits do roteiro as levarem ou a separação dela tirá-las da OS (as que ela gravou); a peça parada numa etapa não
+     * conta, e a OS encerrada não guarda nada.
      */
     @Test fun anOpenOrderHoldsTheReadyPartsItsKitsHaveNotTaken() {
         val received = order.copy(stockParts = listOf(stock(3, 5), stock(1, 4)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
         fun held(on: ProductionOrder, kits: Long, separated: List<Separation> = emptyList()) =
             ProductionOrder.heldParts(listOf(on.inWork(separated)), progress, mapOf(on.id to kits)) { emptyList() }[on.id]
-        assertEquals(mapOf(part to 5L), held(received, 0))
+        assertEquals(mapOf(part to 100L), held(received, 0))
         assertEquals(mapOf(part to 5L), held(received, 95))
         assertEquals(mapOf(part to 3L), held(received, 97))
         assertEquals(mapOf(part to 0L), held(received, 100))
-        // A separação aberta de 2 kits e a cancelada que já montou 1 usam 3 das 5; a cancelada sem montar devolve as dela.
+        // A separação aberta de 2 kits e a cancelada que já montou 1 usam 3 das 100; a cancelada sem montar devolve as dela.
         val open = Separation(UUID.randomUUID(), 2, 0, false, held = mapOf(part to 2))
         val separated = listOf(open, Separation(UUID.randomUUID(), 4, 1, true, held = mapOf(part to 4)))
-        assertEquals(mapOf(part to 2L), held(received, 0, separated))
-        assertEquals(mapOf(part to 0L), held(received, 0, separated + Separation(UUID.randomUUID(), 9, 0, false, held = mapOf(part to 2))))
+        assertEquals(mapOf(part to 97L), held(received, 0, separated))
+        assertEquals(mapOf(part to 95L), held(received, 0, separated + Separation(UUID.randomUUID(), 9, 0, false, held = mapOf(part to 2))))
         // A separação que tirou as peças do livre não leva as que a OS guarda (R2-07).
-        assertEquals(mapOf(part to 5L), held(received, 0, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
-        assertEquals(emptyMap<UUID, Long>(), held(order, 0))
+        assertEquals(mapOf(part to 100L), held(received, 0, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
+        assertEquals(mapOf(part to 95L), held(order, 0))
+        val untouched = ProductionOrder.heldParts(listOf(order.inWork()), emptyMap(), emptyMap()) { emptyList() }
+        assertEquals(mapOf(order.id to emptyMap<UUID, Long>()), untouched)
         assertNull(held(received.copy(closedAt = now), 0))
     }
 
@@ -293,7 +295,7 @@ class StockPartsRulesTest {
     )
 
     private fun boxes(on: ProductionOrder, reports: List<StageReport>, vararg parts: StockPart) =
-        StockParts.directDebit(on.inWork(), reports, parts.toList()).associate { it.name to it.quantity }
+        StockParts.directDebit(on.inWork(), on.inWork().receiving(parts.toList()), reports).associate { it.name to it.quantity }
 
     /** A caixa dos kits que as prontas do estoque completam sai na recepção, uma vez: antes ou depois dos apontamentos. */
     @Test fun readyStockPaysTheBoxOfTheKitsItCompletes() {
@@ -313,7 +315,6 @@ class StockPartsRulesTest {
      */
     @Test fun reportsNeverPayTheBoxOfReadyStockKits() {
         val received = boxed.copy(stockParts = listOf(stock(3, 5)))
-        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(received.inWork(), emptyList()))
         val cut = report(0, 10)
         assertNull(MaterialUse.planned(received.inWork(), emptyList(), StageCommand(0, 0, 10))[box.materialId])
         assertNull(MaterialUse.planned(received.inWork(), listOf(cut.copy(reversed = true)), StageCommand(0, 0, 10))[box.materialId])

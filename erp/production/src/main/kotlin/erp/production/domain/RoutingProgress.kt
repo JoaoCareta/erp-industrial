@@ -21,21 +21,6 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /**
- * Saldo numérico de uma etapa, do lote e do excedente ([ExcessRules]); o contrato o leva como texto para não perder precisão no
- * navegador.
- */
-internal data class StepBalance(
-    val available: Long,
-    val done: Long,
-    val lost: Long,
-    val excessAvailable: Long = 0,
-    val excessDone: Long = 0,
-    val excessLost: Long = 0,
-    val fromStock: Long = 0,
-    val withPartner: Long = 0,
-)
-
-/**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
  * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
@@ -80,16 +65,19 @@ object RoutingProgress {
     /**
      * Kits que as peças já terminaram: em cada peça, o concluído na última etapa mais as prontas do estoque, dividido pela
      * quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa nas peças, o lote inteiro; na OS de kit de produtos,
-     * nenhum: as unidades vêm só das separações (ADR 0028). As prontas que as separações tiraram da OS ([SeparatedKits.held],
-     * A2-26 e R2-07) não fecham kits por aqui (A2-31).
+     * nenhum: as unidades vêm só das separações (ADR 0028). As peças que as separações tiraram da OS ([SeparatedKits.held],
+     * A2-26 e R2-07), prontas do estoque ou concluídas nela, não fecham kits por aqui (A2-31); só a caixa ([boxed]) conta as
+     * concluídas, porque sai uma vez, com o apontamento que as completou. As que quebraram no estoque enquanto a OS as guardava
+     * ([ProductionOrder.lost]) não fecham kit, e a caixa delas não volta.
      */
-    private fun kits(work: OrderInWork, balances: List<List<StepBalance>>): Long = if (work.order.bundle) {
+    private fun kits(work: OrderInWork, balances: List<List<StepBalance>>, boxes: Boolean = false): Long = if (work.order.bundle) {
         0
     } else {
         work.order.pieces.zip(balances).withIndex().filter { (_, it) -> it.first.steps.isNotEmpty() && it.first.perKit > 0 }
             .minOfOrNull { (index, it) ->
                 val ready = StockParts.ready(work.order, index) - SeparatedKits.held(work, index)
-                (it.second.last().done + maxOf(0, ready)) / it.first.perKit
+                val done = it.second.last().done - if (boxes) 0 else work.order.lost(index)
+                (if (boxes) done + maxOf(0, ready) else maxOf(0, done + ready)) / it.first.perKit
             }
             ?: work.order.quantity.toLong()
     }
@@ -101,6 +89,17 @@ object RoutingProgress {
     fun finished(work: OrderInWork, reports: List<StageReport>): Long {
         val balances = balances(work, reports)
         return balances.getOrNull(work.order.pieces.size)?.last()?.done ?: kits(work, balances)
+    }
+
+    /**
+     * Dos kits [finished], os que levam a caixa da fábrica: todos, menos os que o terceiro devolveu da última etapa do roteiro do
+     * produto, cujo material é dele (decisão de 22/12/2026).
+     */
+    internal fun boxed(work: OrderInWork, reports: List<StageReport>): Long {
+        val route = work.order.productSteps
+        val made = if (route.isEmpty()) kits(work, balances(work, reports), boxes = true) else finished(work, reports)
+        return made - work.partner.steps.filter { PartnerWork.inProduct(work.order, it) && it.stepIndex == route.lastIndex }
+            .sumOf { it.returned }
     }
 
     /**
@@ -127,7 +126,9 @@ object RoutingProgress {
      * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. A reserva inicial é a que o
      * Estoque reservou ([initial]), no máximo o necessário: o que as peças do estoque pouparam nunca foi reservado, e o
      * material sem linha de reserva não teve nenhuma (achado 12 do manual). Na OS liberada com falta, enquanto ela espera, a
-     * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material.
+     * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material. A baixa
+     * automática é a soma do previsto de cada apontamento: a caixa que sai na chegada das peças ([StockParts.directDebit]) não
+     * é de nenhum deles, e por isso não vira sobra nem esconde perda.
      */
     fun of(
         work: OrderInWork,
@@ -166,11 +167,9 @@ object RoutingProgress {
             )
         }
         val live = reports.filterNot { it.reversed }
-        val consumed = live.flatMap { it.consumption }.groupBy { it.materialId }
-            .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
-        val automatic = MaterialUse.automatic(work, live)
-        val auto = order.materials.associate { it.materialId to Quantity.of(automatic[it.materialId] ?: BigDecimal.ZERO) }
-        val adjusted = auto.mapValues { (id, automated) -> consumed.getOrDefault(id, Quantity.ZERO) - automated }
+        val consumed = ReportMaterials.total(order, live) { it.consumption }
+        val automatic = ReportMaterials.total(order, live) { it.planned }
+        val adjusted = consumed.mapValues { (id, used) -> used - automatic.getValue(id) }
         val missing = covered?.takeIf { order.waits }?.let { order.remaining(it, adjusted) }.orEmpty().associateBy { it.materialId }
         val materials = order.materials.map { material ->
             val id = material.materialId
@@ -179,9 +178,9 @@ object RoutingProgress {
                 material.name,
                 material.unitCode,
                 if (initial == null) material.required else minOf(initial[id] ?: Quantity.ZERO, material.required),
-                consumed.getOrDefault(id, Quantity.ZERO),
+                consumed.getValue(id),
                 left[id] ?: Quantity.ZERO,
-                auto.getValue(id).takeIf { MaterialUse.isAutomatic(order, material) },
+                automatic.getValue(id).takeIf { MaterialUse.isAutomatic(order, material) },
                 adjusted.getValue(id),
                 missing[id]?.quantity,
             )
@@ -256,29 +255,34 @@ object RoutingProgress {
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {
             "Estorne antes os apontamentos mais recentes desta etapa"
         }
-        val kits = finished(work, after) to finished(work, reports)
-        if (kits.first < kits.second) undoesKits(order, target, newer, kits)
+        val kits = boxed(work, after) to boxed(work, reports)
+        if (kits.first < kits.second) undoesKits(work, target, newer, kits)
         return true
     }
 
     /**
      * O estorno que derruba [kits] terminados (depois e antes) só vale para quem os terminou, porque a caixa (item direto) saiu
-     * com ele: com apontamento vivo mais novo numa última etapa, foi esse que terminou; com peças prontas do estoque, a recepção
-     * paga a caixa dos kits que completa, e o [target] só desfaz os kits cuja caixa levou. Senão o novo apontamento a levaria de
-     * novo.
+     * com ele: com apontamento vivo mais novo numa última etapa, foi esse que terminou; com peças prontas do estoque ou
+     * devolvidas pelo terceiro, a chegada delas paga a caixa dos kits que completa, e o [target] só desfaz os kits cuja caixa
+     * levou. Senão o novo apontamento a levaria de novo.
      */
-    private fun undoesKits(order: ProductionOrder, target: StageReport, newer: List<StageReport>, kits: Pair<Long, Long>) {
+    private fun undoesKits(work: OrderInWork, target: StageReport, newer: List<StageReport>, kits: Pair<Long, Long>) {
+        val order = work.order
         fun last(report: StageReport) =
             report.stepIndex == (order.pieces.getOrNull(report.pieceIndex)?.steps ?: order.productSteps).lastIndex
         // O apontamento só de excedente não termina kit: não segura o estorno.
         ensureNoConflict(newer.none { !it.reversed && it.quantity > 0 && last(it) }) {
             "Estorne antes o apontamento mais recente que terminou unidades"
         }
-        if (order.pieces.indices.none { StockParts.ready(order, it) > 0 }) return
+        val fromStock = order.pieces.indices.any { StockParts.ready(order, it) > 0 }
+        if (!fromStock && !PartnerWork.completesKits(work)) return
         val paid = target.consumption.associate { it.materialId to it.quantity.value }
         val undone = MaterialUse.direct(order, kits.first, kits.second)
         ensureNoConflict(undone.all { (material, boxes) -> (paid[material] ?: BigDecimal.ZERO) >= boxes }) {
-            "As peças prontas do estoque já completaram unidades com este apontamento"
+            (if (fromStock) "As peças prontas do estoque" else "As peças devolvidas pelo terceiro") +
+                " já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+                "lance as peças que faltam em Estoque › Peças como Perda confirmada, " +
+                "e a diferença de material como perda ao encerrar a OS"
         }
     }
 

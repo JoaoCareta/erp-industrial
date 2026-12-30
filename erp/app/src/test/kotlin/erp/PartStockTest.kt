@@ -192,6 +192,7 @@ class PartStockTest @Autowired constructor(
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 10))
         // O Kanban lê a OS com a separação dela.
         assertTrue(get("/api/units/$plant/production-orders/kanban").values().any { it["orderId"].stringValue() == "$id" })
+        // As 30 do lote ficam com a OS aberta, e a separação dela tira 10 delas: só as do inventário estão livres.
         // A montagem lançada à mão conta como montada, e o estorno dela devolve; o inventário fica em "ajustes".
         move(chalet, "assembly", 4)
         val mistake = UUID.randomUUID()
@@ -203,7 +204,7 @@ class PartStockTest @Autowired constructor(
         assertEquals(listOf("Vila Natalina 2" to 1), usedIn)
         val fields = arrayOf("produced", "adjusted", "assembled", "physical", "reserved", "free")
         val (produced, adjusted, assembled, physical) = balance(detail, *fields)
-        assertEquals(listOf(30L, 20L, 4L, 46L, 10L, 36L), balance(detail, *fields))
+        assertEquals(listOf(30L, 20L, 4L, 46L, 30L, 16L), balance(detail, *fields))
         assertEquals(physical, produced + adjusted - assembled)
     }
 

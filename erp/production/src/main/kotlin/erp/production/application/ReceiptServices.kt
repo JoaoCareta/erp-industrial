@@ -4,6 +4,7 @@ import erp.access.api.OperationAudit
 import erp.production.api.FinishedBalance
 import erp.production.api.KitReceiving
 import erp.production.api.OrderView
+import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.domain.KitCheck
 import erp.production.domain.OrderInWork
@@ -12,6 +13,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.SeparatedKits
 import erp.production.domain.finishedProducts
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
@@ -19,6 +21,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
@@ -30,6 +33,7 @@ class ReceiptService(
     private val entries: KitEntries,
     private val intermediates: IntermediateReceipts,
     private val reports: StageReports,
+    private val boxes: StockPartBoxes,
     private val events: ApplicationEventPublisher,
 ) : KitReceiving {
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance = query.balance(plant, order)
@@ -43,6 +47,15 @@ class ReceiptService(
         if (lost == 0) return
         entries.lose(plant, progress.order(plant, order, lock = true), reports.forOrder(plant, order))
     }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    override fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor) {
+        if (returned == null) return
+        boxes.debit(group, plant, progress.order(plant, order, lock = true), reports.forOrder(plant, order), returned, delivery, actor)
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T = entries.revising(plant, order, change)
 
     /**
      * A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. Na OS de unidades com
@@ -95,7 +108,11 @@ class KitEntries(
     private val finished: FinishedStock,
     private val route: SeparatedKitRoute,
     private val audit: OperationAudit,
+    private val settled: SettledParts,
 ) {
+    /** A [change] de Terceiros na OS [order], com o total das peças das encerradas junto ([SettledParts.revise]). */
+    fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T = settled.revise(plant, order, change)
+
     /** O saldo do produto e, no kit, os dos produtos dele travam antes de qualquer leitura, como na recontagem ([RecountStock.lock]). */
     fun lock(plant: PlantId, order: ProductionOrder) = finished.lock(plant, order.finishedProducts())
 

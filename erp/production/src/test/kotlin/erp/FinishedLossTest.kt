@@ -39,7 +39,7 @@ class FinishedLossTest {
     private val now = Instant.parse("2026-12-21T12:00:00Z")
     private val routed = ProductionOrder(
         id(), 7, id(), "KN", "Kit Ninja", 1, 10, now, now,
-        listOf(OrderPiece("Casinha", 2, listOf(RouteStep("Corte")))), emptyList(),
+        listOf(OrderPiece("Casinha", 2, listOf(RouteStep("Corte")), id())), emptyList(),
         productSteps = listOf(RouteStep("Embalagem")),
     )
 
@@ -93,7 +93,7 @@ class FinishedLossTest {
         }
         val loose = routed.copy(id = id(), productSteps = emptyList())
         val intermediate = routed.copy(id = id(), output = OrderOutput(id(), "MDF-C", "MDF cortado", id(), "UN"))
-        val progress = OrderProgress(unused(), unused(), receipts, unused(), assembly, unused())
+        val progress = OrderProgress(unused(), unused(), receipts, unused(), assembly, unused(), unused())
         val read = progress.orders(PlantId("fabrica"), listOf(loose, routed, intermediate), emptyMap())
         assertEquals(listOf(routed.id), asked)
         assertEquals(listOf(0L, 1L, 0L), read.map { it.finishedLost })

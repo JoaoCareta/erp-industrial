@@ -1,5 +1,6 @@
 package erp.production.domain
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.production.api.MaterialShortage
@@ -12,6 +13,7 @@ import erp.production.api.OrderView
 import erp.production.api.StageReport
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
@@ -75,6 +77,12 @@ data class ProductionOrder(
     val stockParts: List<StockPart> = emptyList(),
     /** Kit de produtos (ADR 0028): os produtos por unidade do kit, que a OS recebe só pela separação ([SeparatedKits]). */
     val bundleLines: List<OrderBundleLine> = emptyList(),
+    /** As peças que quebraram no estoque enquanto a OS as guardava ([LostParts]): os kits que dependiam delas não fecham. */
+    @get:JsonIgnore val lostParts: List<LostPart> = emptyList(),
+    /** O grupo da fábrica da OS, onde está a ficha publicada de uma OS antiga. */
+    @get:JsonIgnore val groupId: GroupId? = null,
+    /** Quando as peças da OS encerrada entraram no total gravado (ADR 0045); nulo na aberta e na encerrada antes dele. */
+    @get:JsonIgnore val partsSettledAt: Instant? = null,
 ) {
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
@@ -166,8 +174,20 @@ data class ProductionOrder(
     fun partOf(index: Int, legacy: () -> List<UUID?>): UUID =
         pieces[index].partId ?: checkNotNull(legacy()[index]) { "Peça do roteiro sem cadastro na ficha publicada" }
 
+    /** As peças da linha [index] que quebraram no estoque enquanto a OS as guardava. */
+    fun lost(index: Int): Long = lostParts.filter { it.pieceIndex == index }.sumOf { it.quantity.toLong() }
+
     /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
     fun lacksPartIds() = pieces.any { it.partId == null }
+
+    /**
+     * A OS antiga cujo andamento precisa das peças da ficha publicada: a que já tem separação ([separated]), também encerrada, e a
+     * aberta de unidades com roteiro do produto, onde a primeira separação ainda vai entrar.
+     */
+    fun needsSheetParts(separated: Boolean) = lacksPartIds() && (separated || finishedLossAllowed && status != OrderStatus.CLOSED)
+
+    /** A OS aberta que recebeu peças do estoque: ela as guarda mesmo sem apontamento. */
+    fun holdsStockParts() = status == OrderStatus.RELEASED && stockParts.isNotEmpty()
 
     /**
      * As peças que o apontamento [report] pôs no estoque de peças ([completedParts]): o concluído na última etapa da peça, por
@@ -207,7 +227,8 @@ data class ProductionOrder(
         ): Map<UUID, Long> = orders.filter { (kits[it.order.id] ?: 0) > 0 }.flatMap { work ->
             val order = work.order
             order.routedPieces().map { (index, _) ->
-                order.partOf(index) { legacy(order) } to work.used(index, progress, kits).second
+                val part = order.partOf(index) { legacy(order) }
+                part to work.used(index, part, progress, kits)
             }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
@@ -229,11 +250,10 @@ data class ProductionOrder(
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }.filterValues { it > 0 }
 
         /**
-         * Por OS ainda aberta entre as [orders], as peças prontas do estoque que ela recebeu e que nem os kits do roteiro dela nem
-         * as separações dela levaram, por peça cadastrada: ficam reservadas para a OS (A2-26) até o encerramento devolvê-las
-         * ao livre. O kit do roteiro leva primeiro o concluído na última etapa ([assembledParts]), depois as prontas; a separação
-         * leva as que tirou da OS quando foi feita ([SeparatedKits.held], R2-07), e as dos kits que a OS já montou não estão mais
-         * ali.
+         * Por OS ainda aberta entre as [orders], as peças prontas do estoque que ela recebeu (A2-26) e as que ela concluiu na
+         * última etapa (decisão de 30/12/2026), que nem os kits do roteiro dela nem as separações dela levaram, por peça cadastrada:
+         * ficam reservadas para a OS até o encerramento devolvê-las ao livre. A separação leva as que tirou da OS quando foi
+         * feita ([SeparatedKits.held], R2-07), e as dos kits que a OS já montou não estão mais ali.
          */
         fun heldParts(
             orders: List<OrderInWork>,
@@ -242,17 +262,25 @@ data class ProductionOrder(
             legacy: (ProductionOrder) -> List<UUID?>,
         ): Map<UUID, Map<UUID, Long>> = orders.filter { it.order.status == OrderStatus.RELEASED }.associate { work ->
             val order = work.order
-            order.id to order.pieces.indices.filter { StockParts.ready(order, it) > 0 }.map { index ->
-                val (done, used) = work.used(index, progress, kits)
-                val left = StockParts.ready(order, index) - SeparatedKits.held(work, index) - maxOf(0, used - done)
-                order.partOf(index) { legacy(order) } to maxOf(0, left)
-            }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+            order.id to heldLines(work, progress, kits, legacy).groupBy({ it.partId }, { it.quantity })
+                .mapValues { (_, amounts) -> amounts.sum() }
+        }
+
+        /** As mesmas [heldParts] da OS [work], linha a linha das peças dela. */
+        fun heldLines(
+            work: OrderInWork,
+            progress: Map<UUID, List<StepTotal>>,
+            kits: Map<UUID, Long>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): List<HeldLine> = work.order.pieces.indices.filter { work.made(it, progress) > 0 }.map { index ->
+            val part = work.order.partOf(index) { legacy(work.order) }
+            HeldLine(index, part, work.left(index, part, progress) - work.used(index, part, progress, kits))
         }
 
         /**
-         * A sobra do lote da OS [work] no encerramento, por peça cadastrada (A2-26 (2), decisão de 11/12/2026): as concluídas na
-         * última etapa que os kits do roteiro dela ([kits]) não levaram e as prontas do estoque que ela ainda guardava
-         * ([heldParts]). As separações em aberto não usam nada: o encerramento as cancela. Entra no estoque como "Sobra da OS",
+         * A sobra do lote da OS [work] no encerramento, por peça cadastrada (A2-26 (2), decisão de 11/12/2026): as que ela ainda
+         * guardava ([heldParts]), concluídas na última etapa ou prontas do estoque, que os kits do roteiro dela ([kits]) não levaram. As
+         * separações em aberto não usam nada: o encerramento as cancela. Entra no estoque como "Sobra da OS",
          * que a reserva automática oferece às outras OS.
          */
         fun leftoverParts(
@@ -261,27 +289,27 @@ data class ProductionOrder(
             kits: Map<UUID, Long>,
             legacy: (ProductionOrder) -> List<UUID?>,
         ): Map<UUID, Long> {
-            val order = work.order
             val closing = work.separations.fold(work) { closed, separation -> closed.with(separation.copy(cancelled = true)) }
-            val held = heldParts(listOf(closing), progress, kits, legacy).getOrDefault(order.id, emptyMap())
-            val done = order.routedPieces().map { (index, _) ->
-                val (finished, used) = closing.used(index, progress, kits)
-                order.partOf(index) { legacy(order) } to maxOf(0, finished - used)
-            }
-            return (done + held.toList()).groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
-                .filterValues { it > 0 }
+            return heldParts(listOf(closing), progress, kits, legacy).getOrDefault(work.order.id, emptyMap()).filterValues { it > 0 }
         }
 
         /**
-         * O concluído na última etapa da peça [index] e o que os kits do roteiro da OS ([kits]) levam dela: até o concluído mais
-         * as prontas do estoque que as separações não tiraram dela, que seguem no saldo pronto até aqui.
+         * O que a peça [index] tem na OS: o concluído na última etapa dela mais as prontas do estoque que a OS recebeu, sem as
+         * que quebraram enquanto ela as guardava ([LostParts]).
          */
-        private fun OrderInWork.used(index: Int, progress: Map<UUID, List<StepTotal>>, kits: Map<UUID, Long>): Pair<Long, Long> {
-            val piece = order.pieces[index]
-            val done = progress[order.id].orEmpty().filter { it.piece == index && it.step == piece.steps.lastIndex }.sumOf { it.amount }
-            val ready = StockParts.ready(order, index) - SeparatedKits.held(this, index)
-            return done to minOf(kits.getOrDefault(order.id, 0L) * piece.perKit, done + ready)
+        private fun OrderInWork.made(index: Int, progress: Map<UUID, List<StepTotal>>): Long {
+            val last = order.pieces[index].steps.lastIndex
+            return StockParts.ready(order, index) - order.lost(index) +
+                progress[order.id].orEmpty().filter { it.piece == index && it.step == last }.sumOf { it.amount }
         }
+
+        /** Do que a peça [index] tem na OS ([made]), o que as separações não tiraram dela, que segue no saldo pronto até aqui. */
+        private fun OrderInWork.left(index: Int, part: UUID, progress: Map<UUID, List<StepTotal>>): Long =
+            maxOf(0, made(index, progress) - SeparatedKits.held(this, index, part))
+
+        /** O que os kits do roteiro da OS ([kits]) levam da peça [index], até o que ela tem ([left]). */
+        private fun OrderInWork.used(index: Int, part: UUID, progress: Map<UUID, List<StepTotal>>, kits: Map<UUID, Long>): Long =
+            minOf(kits.getOrDefault(order.id, 0L) * order.pieces[index].perKit, left(index, part, progress))
 
         /** O lote de uma OS, de 1 a [Caps.KITS] como na criação: a prévia da falta recusa o lote que a criação recusaria. */
         fun lot(quantity: Int): Int {

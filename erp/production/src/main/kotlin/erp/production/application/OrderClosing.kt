@@ -47,7 +47,8 @@ class OrderClosing(
      * momento, grava as perdas e devolve a reserva restante ([ClosureStock.giveBack]), e cancela separações abertas. Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost], dia na fábrica,
      * A2-23 e R1-07). Os inícios abertos da OS somem, sem fato: ninguém mais aponta nela. A repetição só vale com os
-     * mesmos dados ([ClosureCosts.recorded]) e não grava de novo.
+     * mesmos dados ([ClosureCosts.recorded]) e não grava de novo. As peças da OS travam antes dos materiais e, com ela já
+     * encerrada, entram no total gravado das encerradas ([SettledParts], ADR 0045).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(
@@ -65,11 +66,13 @@ class OrderClosing(
         val lost = costs.priced(reading.group, plant, ClosureMaterials.of(order, losses))
         val closure = Closure(reason.text, lost.associate { it.materialId to it.actual }, typed)
         if (!inWork.close(closure, costs.recorded(plant, order), work.outstandingKits(plant, id))) return order.view()
+        stock.lockParts(plant, order)
         costs.settle(plant, inWork, typed, lost)
         work.requireClosable(plant, inWork)
         stock.giveBack(reading.group, plant, inWork, lost, actor)
         work.cancel(plant, id)
         orders.markClosed(plant, id, actor, reason.text)
+        stock.settle(plant, id)
         audit.record(actor, ProductionOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
         events.publishEvent(OrderClosed(plant, id))
         return orders.required(plant, id).view()
@@ -83,8 +86,14 @@ class ClosureStock(
     private val completed: CompletedOrderParts,
     private val stockParts: OrderStockParts,
     private val reservations: StockReservations,
+    private val settled: SettledParts,
     private val clock: Clock,
 ) {
+    fun lockParts(plant: PlantId, order: ProductionOrder) = settled.lock(plant, order)
+
+    /** Depois de tudo o que o encerramento muda na OS: a conta dela é a da OS encerrada. */
+    fun settle(plant: PlantId, id: UUID) = settled.settle(plant, id)
+
     /**
      * As peças que sobraram ([OrderStockParts.giveBack], A2-26 (2)) entram antes de a perda sair e de a reserva restante voltar
      * (OS → peças → materiais).

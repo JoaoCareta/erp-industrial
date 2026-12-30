@@ -18,6 +18,8 @@ import java.util.UUID
 class AssemblyStockService(private val separations: Separations, private val accounts: BundleAccounts) : AssemblyStock {
     override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = separations.effects(plant, parts)
 
+    override fun used(plant: PlantId, order: UUID): Map<UUID, Long> = separations.used(plant, order)
+
     override fun forOrder(plant: PlantId, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()
 
     override fun forOrders(plant: PlantId, orders: Collection<UUID>) = separations.forOrders(plant, orders)
@@ -47,7 +49,7 @@ class AssemblyStockService(private val separations: Separations, private val acc
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun close(plant: PlantId, order: UUID) = synced(plant, order) { separations.cancelAll(plant, order) }
+    override fun close(plant: PlantId, order: UUID) = synced(plant, order) { separations.settleAll(plant, order) }
 
     @Transactional(propagation = MANDATORY)
     override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = synced(plant, order) { separations.lose(plant, order, lost) }

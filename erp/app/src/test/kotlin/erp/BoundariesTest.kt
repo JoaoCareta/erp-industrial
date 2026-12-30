@@ -183,6 +183,7 @@ class BoundariesTest {
     @Test fun debitsHaveACeiling() = assertEquals(emptyList<String>(), debitsHaveACeiling(RepoFiles.kotlinMain()))
 
     @Test fun onlyTheLedgerMovesTheBalance() = assertEquals(emptyList<String>(), onlyTheLedgerMovesTheBalance(RepoFiles.kotlinMain()))
+    @Test fun partTotalsHaveOneWriter() = assertEquals(emptyList<String>(), partTotalsHaveOneWriter(RepoFiles.kotlinMain()))
 
     @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
@@ -748,6 +749,26 @@ class BoundariesTest {
                 """|\bupdate\b[^;]*\bstock_account\b[^;]*\bset\b[^;]*\bphysical\s*=""",
             RegexOption.IGNORE_CASE,
         )
+         * ADR 0045: o total dos movimentos de peças (`piece_movement_total`) só muda pelo gatilho do movimento, e nenhum comando do
+         * código o grava; o das OS encerradas (`production_settled_part` e a marca `parts_settled_at`), só no `JdbcSettledParts`,
+         * atrás do `SettledParts`, que soma e tira a mesma conta; e a marca das separações que ele já inclui
+         * (`assembly_separation.settled`), só no `JdbcSeparations`. Um segundo escritor deixaria o saldo diferente da história.
+         */
+        fun partTotalsHaveOneWriter(files: List<File>): List<String> = files.flatMap { file ->
+            val foreign = storedPartTotals.filterValues { it != file.name }.keys
+            KotlinText.codeLiterals(file.readText()).filter { sql -> foreign.any { it.containsMatchIn(sql) } }
+                .map { "${file.name}: ${it.lines().first().trim()}" }
+        }
+
+        private const val WRITE = """\b(?:insert\s+(?:ignore\s+)?into|replace\s+into|update|delete\s+from)\s+"""
+
+        /** O que cada comando grava e o único arquivo que pode; nulo, nenhum. */
+        private val storedPartTotals = mapOf(
+            "piece_movement_total\\b" to null,
+            "production_settled_part\\b" to "JdbcSettledParts.kt",
+            "production_order\\b[^;]*\\bparts_settled_at\\b" to "JdbcSettledParts.kt",
+            "assembly_separation\\b[^;]*\\bsettled\\b" to "JdbcSeparations.kt",
+        ).mapKeys { (table, _) -> Regex(WRITE + table, RegexOption.IGNORE_CASE) }
 
         private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")
         private val signedDelta = Regex("""fun (\w+)\([^)]*\b(?:delta|\w+Change)\s*:\s*(?:Int|Long|BigDecimal)\b""")

@@ -529,13 +529,51 @@ class MaterialUseFlowTest @Autowired constructor(
      */
     @Test fun theBoxLeavesWhenStockPartsCompleteWhatThePartnerReturned() {
         val order = releasedVillage()
-        val lot = "$units/outsourcing/${UUID.randomUUID()}"
-        val day = "2026-12-12"
-        val service = mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to 4, "partner" to "Corte externo", "unitPrice" to "2")
-        ok(put(lot, service + mapOf("orderId" to order.substringAfterLast('/'), "date" to day)))
-        ok(put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to day, "returned" to 4, "lost" to 0, "note" to "Cortadas")))
+        returnHouses(sendHouses(order, 4), 4)
         assertEquals(listOf("100", "10", "90"), balance(carton))
         receiveReady(order, 10, 16)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /** O terceiro recebe [quantity] Casinhas da OS para cortar; devolve o endereço do lote. */
+    private fun sendHouses(order: String, quantity: Int): String {
+        val lot = "$units/outsourcing/${UUID.randomUUID()}"
+        val service = mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to quantity, "partner" to "Corte externo", "unitPrice" to "2")
+        ok(put(lot, service + mapOf("orderId" to order.substringAfterLast('/'), "date" to "2026-12-12")))
+        return lot
+    }
+
+    private fun returnHouses(lot: String, returned: Int, id: UUID = UUID.randomUUID()) =
+        ok(put("$lot/returns/$id", mapOf("date" to "2026-12-12", "returned" to returned, "lost" to 0, "note" to "Cortadas")))
+
+    /**
+     * Os 10 Chalés montados esperam as Casinhas do terceiro: cada devolução leva a caixa das unidades que completa (4 e depois
+     * 6), a repetida não leva de novo, e a OS fecha nas 10 caixas, sem reserva sobrando. O Chalé, que não levou caixa, não se
+     * estorna mais.
+     */
+    @Test fun theBoxLeavesWhenThePartnerReturnCompletesTheKit() {
+        val order = releasedVillage()
+        ok(report(order, 0, 0, 10))
+        val chalets = reported(order, 0, 1, 10)
+        val lot = sendHouses(order, 20)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        val first = UUID.randomUUID()
+        repeat(2) { returnHouses(lot, 8, first) }
+        assertEquals(listOf("96", "6", "90"), balance(carton))
+        returnHouses(lot, 12)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        refused(reversal(order, chalets), "As peças devolvidas pelo terceiro$PAID_ON_ARRIVAL")
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        assertEquals("0", leftoverOfCartons(order))
+    }
+
+    /** As Casinhas do terceiro voltam antes: quem completa as unidades é o Chalé montado, e saem as mesmas 10 caixas. */
+    @Test fun theBoxLeavesWithTheReportWhenThePartnerReturnsFirst() {
+        val order = releasedVillage()
+        returnHouses(sendHouses(order, 20), 20)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        ok(report(order, 0, 0, 10))
+        ok(report(order, 0, 1, 10))
         assertEquals(listOf("90", "0", "90"), balance(carton))
     }
 
@@ -579,6 +617,10 @@ class MaterialUseFlowTest @Autowired constructor(
 
     private fun reversal(order: String, report: UUID) = put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
 
+    /** O ajuste das caixas na OS: as que saem na chegada das peças não viram sobra. */
+    private fun leftoverOfCartons(order: String) =
+        read("$order/execution")["materials"].values().first { it["name"].stringValue() == "Caixa" }["adjusted"].stringValue()
+
     private fun refused(response: MockHttpServletResponse, message: String) {
         assertEquals(409, response.status, response.contentAsString)
         assertEquals(Text.sentence(message), json.readTree(response.contentAsString)["error"].stringValue())
@@ -611,14 +653,15 @@ class MaterialUseFlowTest @Autowired constructor(
         val chalets = reported(order, 0, 1, 10)
         receiveReady(order, 0, 20)
         assertEquals(listOf("90", "0", "90"), balance(carton))
-        refused(reversal(order, chalets), "As peças prontas do estoque já completaram unidades com este apontamento")
+        refused(reversal(order, chalets), "As peças prontas do estoque$PAID_ON_ARRIVAL")
         assertEquals(listOf("90", "0", "90"), balance(carton))
+        assertEquals("0", leftoverOfCartons(order))
     }
 
     /**
      * A2-31 (dia na fábrica): com roteiro do produto, os kits separados entram na Montagem (o Kanban os mostra "do estoque"), a
      * conferência espera a Embalagem, e os apontamentos baixam a cola da Montagem e a caixa e o manual dos kits embalados. As
-     * peças separadas são as que sobraram do lote de outra OS; cancelar a separação depois que a Montagem as usou é recusado.
+     * peças separadas são as que sobraram do lote de outra OS, encerrada; cancelar a separação depois que a Montagem as usou é recusado.
      */
     @Test fun separatedKitsGoThroughTheProductRouteAndTakeItsMaterials() {
         db.update("insert into sector(plant_id,id,name) values('eduk','embalagem','Embalagem')")
@@ -638,6 +681,7 @@ class MaterialUseFlowTest @Autowired constructor(
         val first = create(2).also { ok(put("$it/release")) }
         ok(report(first, 0, 0, 2))
         ok(report(first, 1, 0, 4))
+        ok(put("$first/closure", mapOf("reason" to "Lote encerrado")))
         val order = create(10).also { ok(put("$it/release")) }
         val separation = "$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}"
         ok(put(separation, mapOf("quantity" to 2)))
@@ -656,3 +700,7 @@ class MaterialUseFlowTest @Autowired constructor(
         refused(receipt(1), unfinished)
     }
 }
+
+/** A recusa do estorno cujas unidades a chegada das peças completou, depois de quem as trouxe. */
+private const val PAID_ON_ARRIVAL = " já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+    "lance as peças que faltam em Estoque › Peças como Perda confirmada, e a diferença de material como perda ao encerrar a OS"

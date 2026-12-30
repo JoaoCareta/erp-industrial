@@ -214,7 +214,7 @@ OPERADOR|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afb
 LIDER|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/dashboard/current/assembly|200|38c441c270eae806583762c6802d3d8a3d45b56e9f99b268d371c75b7b87b962|q=20
+ADMIN|GET /api/units/eduk/dashboard/current/assembly|200|38c441c270eae806583762c6802d3d8a3d45b56e9f99b268d371c75b7b87b962|q=19
 ANONYMOUS|GET /api/units/birigui/dashboard/current/assembly|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -228,7 +228,7 @@ OPERADOR|GET /api/units/eduk/dashboard/current/fortnight|403|e3b0c44298fc1c149af
 LIDER|GET /api/units/eduk/dashboard/current/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/dashboard/current/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/dashboard/current/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/dashboard/current/fortnight|200|c96e96154003a23d2a1cded7415f494bf82dc595487e175074b8d8c3d6cdeb28|q=36
+ADMIN|GET /api/units/eduk/dashboard/current/fortnight|200|c96e96154003a23d2a1cded7415f494bf82dc595487e175074b8d8c3d6cdeb28|q=35
 ANONYMOUS|GET /api/units/birigui/dashboard/current/fortnight|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/dashboard/current/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/dashboard/current/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -256,7 +256,7 @@ OPERADOR|GET /api/units/eduk/dashboard/current/stages|403|e3b0c44298fc1c149afbf4
 LIDER|GET /api/units/eduk/dashboard/current/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/dashboard/current/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/dashboard/current/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/dashboard/current/stages|200|38c441c270eae806583762c6802d3d8a3d45b56e9f99b268d371c75b7b87b962|q=15
+ADMIN|GET /api/units/eduk/dashboard/current/stages|200|38c441c270eae806583762c6802d3d8a3d45b56e9f99b268d371c75b7b87b962|q=13
 ANONYMOUS|GET /api/units/birigui/dashboard/current/stages|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/dashboard/current/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/dashboard/current/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -480,7 +480,7 @@ OPERADOR|GET /api/units/eduk/planning/fortnight|403|e3b0c44298fc1c149afbf4c8996f
 LIDER|GET /api/units/eduk/planning/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/planning/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/planning/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/planning/fortnight|200|c96e96154003a23d2a1cded7415f494bf82dc595487e175074b8d8c3d6cdeb28|q=29
+ADMIN|GET /api/units/eduk/planning/fortnight|200|c96e96154003a23d2a1cded7415f494bf82dc595487e175074b8d8c3d6cdeb28|q=28
 ANONYMOUS|GET /api/units/birigui/planning/fortnight|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/planning/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/planning/fortnight|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -578,12 +578,12 @@ OPERADOR|GET /api/units/eduk/production-orders/kanban|403|e3b0c44298fc1c149afbf4
 LIDER|GET /api/units/eduk/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/production-orders/kanban|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=10
+ADMIN|GET /api/units/eduk/production-orders/kanban|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=8
 ANONYMOUS|GET /api/units/birigui/production-orders/kanban|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 LIDER|GET /api/units/birigui/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-REGIONAL|GET /api/units/birigui/production-orders/kanban|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=10
+REGIONAL|GET /api/units/birigui/production-orders/kanban|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=8
 GERENTE_BIRIGUI|GET /api/units/birigui/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 ADMIN|GET /api/units/birigui/production-orders/kanban|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 ANONYMOUS|GET /api/units/eduk/production-orders/materials|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
@@ -1096,12 +1096,12 @@ OPERADOR|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427a
 LIDER|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=24
+ADMIN|GET /api/units/eduk/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=23
 ANONYMOUS|GET /api/units/birigui/stock/parts|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 LIDER|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-REGIONAL|GET /api/units/birigui/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=24
+REGIONAL|GET /api/units/birigui/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=23
 GERENTE_BIRIGUI|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 ADMIN|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 ANONYMOUS|GET /api/units/eduk/stock/parts/00000000-0000-4000-8000-00000000a007|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0

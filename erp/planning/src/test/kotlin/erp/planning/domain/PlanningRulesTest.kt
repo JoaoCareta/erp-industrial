@@ -72,10 +72,15 @@ class PlanningRulesTest {
                 AssemblyRules.requireFree(1, listOf(KitPart(id(), "Eixo", 1)), balances, emptyMap())
             }.message,
         )
-        // A2-26: as prontas que a própria OS guarda somam ao livre na separação dela.
+        // A2-26: as que a própria OS guarda somam ao livre na separação dela.
         AssemblyRules.requireFree(5, parts, balances, mapOf(part to 4L, other to 2L))
         val short = conflict { AssemblyRules.requireFree(6, parts, balances, mapOf(part to 6L)) }
         assertEquals("Saldo livre insuficiente para Base", short.message)
+        // Decisão de 30/12/2026: a recusa diz com qual outra OS aberta as peças estão, nunca a própria.
+        val kept = mapOf(part to PartBalance(10, 10, holders = mapOf(7L to 4L, 12L to 6L)))
+        val refusal = conflict { AssemblyRules.requireFree(4, listOf(KitPart(part, "Tampa", 2)), kept, mapOf(part to 4L), own = 7) }
+        val guidance = "A OS-0012 guarda peças destas: separe os produtos dela no Planejamento ou encerre-a, e a sobra fica livre"
+        assertEquals("Saldo livre insuficiente para Tampa. $guidance", refusal.message)
     }
 
     @Test fun theRestockQueryChecksTheRequestAndComparesTheChosenBalance() {

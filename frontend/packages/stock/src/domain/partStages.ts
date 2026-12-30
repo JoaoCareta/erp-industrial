@@ -30,8 +30,9 @@ export function freeAt(
 
 /**
  * Por que parte das livres não vai para as OS (A2-26): a reserva automática só oferece as que vieram de lançamentos,
- * excedentes e sobras de OS encerradas e ainda não foram dadas a uma OS (ADR 0017; a sobra, decisão de 11/12); as concluídas
- * no lote de uma OS aberta esperam o encerramento dela. A separação do Planejamento usa todas. Vazio quando todas vão.
+ * excedentes e sobras de OS encerradas e ainda não foram dadas a uma OS (ADR 0017; a sobra, decisão de 11/12). As concluídas
+ * no lote de uma OS aberta não são livres: ficam reservadas para ela até o encerramento (decisão de 30/12/2026). A separação do
+ * Planejamento usa todas as livres. Vazio quando todas vão.
  */
 export function offeredText(free: number, offered: number): string {
   if (offered >= free) return "";
@@ -40,8 +41,8 @@ export function offeredText(free: number, offered: number): string {
     offered +
     " de " +
     counted(free, "livre", "livres") +
-    ": só as que vieram de inventário, ajuste, excedente ou sobra de OS encerrada e ainda não foram dadas a uma OS; as " +
-    "concluídas no lote de uma OS aberta ficam com ela e entram na oferta quando ela for encerrada. A separação do " +
-    "Planejamento usa todas as livres."
+    ": só as que vieram de inventário, ajuste, excedente ou sobra de OS encerrada e ainda não foram dadas a uma OS. As " +
+    "concluídas no lote de uma OS aberta não estão entre as livres: ficam reservadas para ela até o encerramento. A " +
+    "separação do Planejamento usa todas as livres."
   );
 }

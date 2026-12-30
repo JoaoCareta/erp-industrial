@@ -80,15 +80,38 @@ class ExcessRulesTest {
     private val cut = report(0, 100, excess = 5, to = NEXT)
 
     @Test fun firstStepAcceptsExcessOnlyAfterTheLot() {
+        val over = "Excedente acima do lote da peça (100)"
         assertTrue(accepts(command(0, 100, excess = 5, to = NEXT)))
         assertTrue(accepts(command(0, 100, excess = 98, excessLost = 2, to = STOCK)))
-        assertEquals("Excedente acima do lote da peça (100)", refusal(command(0, 100, excess = 99, excessLost = 2, to = STOCK)))
+        assertEquals("$over: ainda cabem 100 peças nesta OS", refusal(command(0, 100, excess = 99, excessLost = 2, to = STOCK)))
         assertEquals("Aponte o lote da etapa antes do excedente", refusal(command(0, 50, excess = 5, to = NEXT)))
-        assertEquals("Excedente acima do lote da peça (100)", refusal(command(0, 100, excess = 101, to = NEXT)))
+        assertEquals("$over: ainda cabem 100 peças nesta OS", refusal(command(0, 100, excess = 101, to = NEXT)))
         val pairs = order.copy(pieces = listOf(panel.copy(perKit = 2)))
         assertTrue(accepts(command(0, 200, excess = 200, to = NEXT), on = pairs))
-        assertEquals("Excedente acima do lote da peça (200)", refusal(command(0, 200, excess = 201, to = NEXT), on = pairs))
+        val overPairs = "Excedente acima do lote da peça (200): ainda cabem 200 peças nesta OS"
+        assertEquals(overPairs, refusal(command(0, 200, excess = 201, to = NEXT), on = pairs))
         assertTrue(accepts(command(0, 0, excess = 5, to = NEXT), listOf(report(0, 100))))
+    }
+
+    /**
+     * Decisão de 30/12/2026: o excedente da OS inteira vai até um lote. No lote de 10, depois de 6 o segundo leva até 4, com as
+     * perdidas contadas; a recusa diz quanto cabe. Estornado o de 6, o lote volta a caber. A OS que já passou de um lote antes
+     * da regra não recebe mais nenhum.
+     */
+    @Test fun theExcessOfAllReportsStaysWithinOneLot() {
+        val ten = order.copy(quantity = 10)
+        val lot = report(0, 10)
+        val six = report(0, 0, excess = 6, to = STOCK)
+        val over = "Excedente acima do lote da peça (10)"
+        for (beyond in listOf(command(0, 0, excess = 5, to = STOCK), command(0, 0, excess = 4, excessLost = 1, to = NEXT))) {
+            assertEquals("$over: ainda cabem 4 peças nesta OS", refusal(beyond, listOf(six, lot), ten))
+        }
+        assertTrue(accepts(command(0, 0, excess = 4, to = STOCK), listOf(six, lot), ten))
+        val lost = report(0, 0).copy(excessLost = 3)
+        assertEquals("$over: ainda cabe 1 peça nesta OS", refusal(command(0, 0, excessLost = 2), listOf(lost, six, lot), ten))
+        val full = List(2) { report(0, 0, excess = 7, to = STOCK) } + lot
+        assertEquals("$over: já não cabe nenhuma peça nesta OS", refusal(command(0, 0, excess = 1, to = STOCK), full, ten))
+        assertTrue(accepts(command(0, 0, excess = 10, to = STOCK), listOf(six.copy(reversed = true), lot), ten))
     }
 
     /**
@@ -323,7 +346,7 @@ class ExcessRulesTest {
         val lostExcess = report(1, 100, excess = 2).copy(excessLost = 2)
         assertEquals(mapOf(glue.materialId to "0.5"), planned(command(1, 0, excess = 1), listOf(cut, lostExcess)))
         assertEquals(mapOf(varnish.materialId to "20.6"), planned(command(2, 100, excess = 3)))
-        val all = MaterialUse.automatic(order.inWork(), listOf(cut, report(1, 100, excess = 4)))
+        val all = order.inWork().automaticUse(listOf(cut, report(1, 100, excess = 4)))
         val totals = listOf(plate, paint, glue).map { all.getValue(it.materialId).stripTrailingZeros().toPlainString() }
         assertEquals(listOf("11", "10.5", "52"), totals)
     }

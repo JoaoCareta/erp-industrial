@@ -125,6 +125,7 @@ enum class ExcessDestination(override val key: String) : Keyed {
 /**
  * Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. [excess] e [excessLost] são
  * as peças além do lote, concluídas e perdidas, e [excessTo] o destino do excedente concluído (nulo na última etapa: estoque).
+ * [planned] é o que a baixa automática levava de cada material quando ele foi apontado; fica fora da resposta.
  */
 data class StageReport(
     val requestId: UUID,
@@ -144,6 +145,7 @@ data class StageReport(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val workedMinutes: Long? = null,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedTyped: Boolean = false,
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedFixed: Boolean = false,
+    @get:JsonIgnore val planned: List<Consumption> = emptyList(),
 )
 
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
@@ -199,7 +201,7 @@ data class PieceProgress(
 )
 
 /**
- * O material da OS na execução: [consumed] é a baixa [automatic] dos insumos das peças mais os ajustes do operador
+ * O material da OS na execução: [consumed] é a baixa [automatic] dos apontamentos mais os ajustes do operador
  * ([adjusted], a perda positiva e a sobra negativa; na OS antiga, o consumo informado), em separado (composição, 7.4).
  */
 data class MaterialProgress(
@@ -264,8 +266,9 @@ data class StageTotal(
 data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean)
 
 /**
- * A OS na separação do Planejamento: as prontas do estoque que ela guarda, por peça cadastrada ([held], A2-26), que a separação
- * usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação ([room], R2-02); sem ele, o lote.
+ * A OS na separação do Planejamento: as peças que ela guarda, por peça cadastrada ([held]: as prontas do estoque, A2-26, e as que
+ * ela concluiu), que a separação usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação
+ * ([room], R2-02); sem ele, o lote.
  */
 data class SeparableOrder(val held: Map<UUID, Long>, val room: Int)
 
@@ -333,6 +336,15 @@ interface KitReceiving {
 
     /** Na transação do chamador, com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
     fun loseExternal(plant: PlantId, order: UUID, lost: Int)
+
+    /**
+     * Na transação do chamador, antes de ele gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
+     * completar kits da OS, e a caixa deles sai do estoque. Nulo é a devolução sem peça de etapa: nada a fazer.
+     */
+    fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor)
+
+    /** Na transação do chamador, com a OS travada: a volta ou a reposição muda as peças da OS, também da encerrada (ADR 0045). */
+    fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T
 }
 
 /**
