@@ -44,8 +44,10 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
   // As linhas que o servidor tem, até onde esta tela sabe. A edição só passa à revisão relida se a lista ainda for essa, e
   // nunca com um envio em curso: a lista igual à de antes pode ser de outra pessoa, gravada por cima da enviada.
   const [clean, setClean] = useState(rows);
+  // Não serve o `admin.busy`: ele cai antes de `clean` receber as linhas gravadas, e a revisão avançaria nesse meio.
+  const [sending, setSending] = useState(false);
   const untouched = rows === clean;
-  if (base !== sector && (untouched || (!admin.busy && same(sector.parameters, clean)))) {
+  if (base !== sector && (untouched || (!sending && same(sector.parameters, clean)))) {
     setBase(sector);
     if (untouched) {
       const next = rowsOf(sector);
@@ -69,7 +71,9 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
     }
     const parameters = listed(rows);
     const item = { id: base.id, revision: base.revision };
+    setSending(true);
     void admin.submit({ kind: "sectors", mode: "edit", item, data: { parameters } }).then((saved) => {
+      setSending(false);
       if (!saved) return;
       // Trocadas por uma releitura durante o envio, as linhas do servidor são as dela.
       setClean((current) => (current === clean ? rows : current));
