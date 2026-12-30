@@ -250,7 +250,7 @@ $K update realms/REALM -s resetPasswordAllowed=false
    done
    ```
 
-7. Confira antes de liberar: a versão em `$K get serverinfo --fields 'systemInfo(version)'`; o login, a senha errada e o "Sair" no endereço de cada cliente, com o visual da estação; o código de saída de `check-directory`; a edição do nome de uma conta de teste pelo ERP; e, onde houver o Financeiro, a mesma edição por ele.
+7. Confira antes de liberar: a versão em `$K get serverinfo --fields 'systemInfo(version)'`; o login, a senha errada e o "Sair" no endereço de cada cliente, com o visual da estação; o código de saída de `check-directory`; a edição do nome de uma conta de teste pelo ERP; e, onde houver o Financeiro, a inclusão nele de uma pessoa que já tem login.
 8. Religue "Esqueceu sua senha?" nos realms que têm caixa de envio (`-s resetPasswordAllowed=true`) e faça uma troca completa pelo e-mail com uma conta de teste.
 
 **Endereço de retorno dos realms que já existem.** Os realms novos aceitam só a raiz do endereço ([ADR 0033](adr/0033-o-login-volta-sempre-para-a-raiz.md)). Nos antigos, faça a troca **depois** que a tela que volta sempre para a raiz estiver no ar naquele endereço. A tela anterior volta para a página aberta, e o Keycloak recusaria o login dela.
