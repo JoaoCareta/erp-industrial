@@ -13,6 +13,7 @@ O físico de um material era a soma do razão inteiro dele (`stock_movement`) a 
 - **A ordem das travas não muda.** Todo comando já trava a conta antes de lançar (ADR 0010), e o gatilho grava essa mesma linha.
 - **O que resta da reserva é uma coluna calculada.** `stock_reservation.remaining` (`quantity - consumed - relinquished`), gravada pelo banco, com o índice `(plant_id, remaining, material_id)`: a leitura do reservado busca só as que ainda prendem algo.
 - **A janela de consumo começa pela data.** Com o índice `(plant_id, kind, occurred_at)`, as baixas vêm do intervalo, e a devolução de cada uma é buscada pela baixa que ela desfez (`source_id`). A regra é a de antes: a devolução desconta no instante da baixa, mesmo que o estorno tenha sido depois do intervalo, e o estorno de uma baixa anterior a ele não conta.
+- **A OS do alerta vem pelo extrato do material.** A última baixa sem devolução de cada material negativo é buscada pelo índice `stock_movement_page` (`plant_id, material_id, sequence_id`), dirigido com `force index`. Sem isso o banco preferia a chave primária, que já dá a ordem, e percorria o razão de todas as fábricas até achar uma baixa daquele material.
 - **Ninguém mais grava o físico.** `BoundariesTest.onlyTheLedgerMovesTheBalance` reprova o comando do código que o escreva: contaria duas vezes, ou sem lançamento.
 
 Alternativa recusada: somar no repositório, num segundo comando ao lado do lançamento. Seria atômico, mas a versão anterior da API, que volta quando uma publicação falha, lançaria sem somar, e o saldo ficaria errado sem aviso.
@@ -35,6 +36,7 @@ Alternativa recusada: somar no repositório, num segundo comando ao lado do lan�
 
 ## Justificativa na documentação
 
+- [MariaDB: FORCE INDEX](https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/force-index): limita a escolha do banco aos índices citados. A página não fala de `order by`; que a ordem também passa a vir do índice foi visto no plano do 11.8, e `MaterialBalanceTest.readingsNeverWalkTheLedger` guarda isso.
 - [MariaDB: visão geral dos gatilhos](https://mariadb.com/docs/server/server-usage/triggers-events/triggers/trigger-overview): com um mecanismo transacional, o gatilho roda na mesma transação da instrução que o disparou, e o erro nele impede a instrução. É o que mantém o razão e a conta iguais.
 - [MariaDB: CREATE TRIGGER](https://mariadb.com/docs/server/server-usage/triggers-events/triggers/create-trigger): o gatilho de inclusão dispara a cada linha nova, e `NEW` dá os valores dela.
 - [MariaDB: colunas geradas](https://mariadb.com/docs/server/reference/sql-statements/data-definition/create/generated-columns): a coluna gravada é recalculada quando a linha é incluída ou alterada, aceita índice, e não aceita valor informado; a expressão não pode ter subconsulta nem função não determinística. A de `remaining` só subtrai colunas da mesma linha.
