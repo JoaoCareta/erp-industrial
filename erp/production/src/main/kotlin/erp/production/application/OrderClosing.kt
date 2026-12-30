@@ -108,7 +108,7 @@ class ClosureStock(
      */
     fun giveBack(group: GroupId, plant: PlantId, work: OrderInWork, lost: List<ReportMaterial>, actor: Actor) {
         val order = work.order
-        stockParts.giveBack(group, plant, work, completed.leftovers(group, plant, order.id), actor)
+        stockParts.giveBack(group, plant, work, completed.leftovers(plant, order.id), actor)
         writeOff(group, plant, order, lost, actor)
         reservations.releaseRemaining(plant, order.id, order.materials.map { it.materialId })
     }

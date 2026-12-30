@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.engineering.api.ProductionCatalog
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
@@ -20,7 +19,6 @@ class OrderStockParts(
     private val stockParts: StockPartOrders,
     private val reports: StageReports,
     private val entries: PartStockEntries,
-    private val catalog: ProductionCatalog,
     private val boxes: StockPartBoxes,
 ) {
     /**
@@ -52,17 +50,16 @@ class OrderStockParts(
         val left = leftovers.map { (part, quantity) ->
             StockedParts(UUID.nameUUIDFromBytes("leftover:${order.id}:$part".toByteArray()), order.id, part, null, quantity.toInt(), null)
         }
-        entries.giveBack(group, plant, order.id, returned(group, plant, work), left, actor)
+        entries.giveBack(group, plant, order.id, returned(plant, work), left, actor)
     }
 
     /** As peças recebidas que ainda esperam na etapa; sem peças do estoque, nem lê os apontamentos. */
-    private fun returned(group: GroupId, plant: PlantId, work: OrderInWork): List<StockedParts> {
+    private fun returned(plant: PlantId, work: OrderInWork): List<StockedParts> {
         val order = work.order
         if (order.stockParts.isEmpty()) return emptyList()
-        val legacy by lazy { catalog.sheet(group, order.productId, order.version).pieces.map { it.partId } }
         return StockParts.leftovers(work, reports.forOrder(plant, order.id, emptyMap())).map { (part, quantity) ->
             val id = UUID.nameUUIDFromBytes("giveBack:${order.id}:${part.movementId}".toByteArray())
-            StockedParts(id, order.id, order.partOf(part.pieceIndex) { legacy }, StockParts.stage(order, part), quantity, part.unitCost)
+            StockedParts(id, order.id, work.partOf(part.pieceIndex), StockParts.stage(order, part), quantity, part.unitCost)
         }
     }
 }

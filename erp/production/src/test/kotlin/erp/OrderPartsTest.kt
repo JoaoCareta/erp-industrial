@@ -24,7 +24,6 @@ class OrderPartsTest {
         listOf(OrderPiece("Roda", 2, listOf(RouteStep("Corte")))), emptyList(),
         productSteps = listOf(RouteStep("Montagem")),
     )
-    private val sheet = { _: ProductionOrder -> listOf(part) }
 
     /**
      * Das 30 Rodas cortadas, 10 unidades da OS usam 20 e 10 ficam guardadas para ela; das 3 unidades separadas, a Montagem tomou
@@ -34,11 +33,11 @@ class OrderPartsTest {
         val cut = mapOf(legacy.id to listOf(StepTotal(legacy.id, 0, 0, 30)))
         val kits = mapOf(legacy.id to 10L)
         val work = listOf(legacy.inWork(parts = listOf(part)))
-        assertEquals(mapOf(part to 20L), ProductionOrder.assembledParts(work, cut, kits, sheet))
-        assertEquals(mapOf(legacy.id to mapOf(part to 10L)), ProductionOrder.heldParts(work, cut, kits, sheet))
+        assertEquals(mapOf(part to 20L), ProductionOrder.assembledParts(work, cut, kits))
+        assertEquals(mapOf(legacy.id to mapOf(part to 10L)), ProductionOrder.heldParts(work, cut, kits))
         val separated = legacy.inWork(listOf(Separation(UUID.randomUUID(), 3, 0, cancelled = false)), parts = listOf(part))
         val assembled = mapOf(legacy.id to listOf(StepTotal(legacy.id, 1, 0, 2)))
-        assertEquals(mapOf(part to 4L), ProductionOrder.separatedParts(listOf(separated), assembled, sheet))
+        assertEquals(mapOf(part to 4L), ProductionOrder.separatedParts(listOf(separated), assembled))
     }
 
     /** Só a OS aberta guarda as peças que recebeu do estoque, mesmo sem apontamento: a encerrada já as devolveu. */

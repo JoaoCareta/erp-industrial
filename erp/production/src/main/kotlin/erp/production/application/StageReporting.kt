@@ -125,7 +125,7 @@ class ReportConsumption(private val costs: MaterialCosts, private val excess: Ex
         val order = work.order
         val used = ReportMaterials.of(work, before, command, wholePlant)
         val ids = used.map { it.materialId }.toSet()
-        val part = excess.lock(access, order, command)
+        val part = excess.lock(access, work, command)
         reservations.lock(access.plant, ids)
         val prices = if (ids.isEmpty()) emptyMap() else costs.average(access.group, access.plant, ids)
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }

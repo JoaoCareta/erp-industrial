@@ -393,15 +393,14 @@ class RoutingRulesTest {
     @Test fun aReversedLastStepGivesBackItsCompletedParts() {
         val (house, wheel) = UUID.randomUUID() to UUID.randomUUID()
         val registered = order.copy(pieces = order.pieces.zip(listOf(house, wheel)) { piece, part -> piece.copy(partId = part) })
-        val sheet = { error("A OS com a peça gravada não lê a ficha") }
-        assertEquals(mapOf(house to 5L), registered.completedBy(reports[1], sheet))
-        assertEquals(emptyMap<UUID, Long>(), registered.completedBy(reports[0], sheet))
-        assertEquals(emptyMap<UUID, Long>(), registered.completedBy(report(0, 1, 0, lost = 2), sheet))
-        assertEquals(mapOf(wheel to 10L), order.completedBy(reports[2]) { listOf(house, wheel) })
+        assertEquals(mapOf(house to 5L), registered.inWork().completedBy(reports[1]))
+        assertEquals(emptyMap<UUID, Long>(), registered.inWork().completedBy(reports[0]))
+        assertEquals(emptyMap<UUID, Long>(), registered.inWork().completedBy(report(0, 1, 0, lost = 2)))
+        assertEquals(mapOf(wheel to 10L), order.inWork(parts = listOf(house, wheel)).completedBy(reports[2]))
         val intermediate = registered.copy(output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un"))
-        assertEquals(emptyMap<UUID, Long>(), intermediate.completedBy(reports[1], sheet))
+        assertEquals(emptyMap<UUID, Long>(), intermediate.inWork().completedBy(reports[1]))
         val packing = registered.copy(productSteps = listOf(RouteStep("Embalagem")))
-        assertEquals(emptyMap<UUID, Long>(), packing.completedBy(report(2, 0, 2), sheet))
+        assertEquals(emptyMap<UUID, Long>(), packing.inWork().completedBy(report(2, 0, 2)))
     }
 
     /** No intermediário, a conferência tira do roteiro as aprovadas e as perdidas. */

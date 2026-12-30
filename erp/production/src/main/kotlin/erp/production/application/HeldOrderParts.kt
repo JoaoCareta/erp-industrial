@@ -26,7 +26,7 @@ class HeldOrderParts(
     /** As linhas são lidas com a OS e a peça já travadas. */
     @Transactional(propagation = MANDATORY)
     override fun lose(group: GroupId, plant: PlantId, loss: HeldLoss) {
-        val lines = completed.lines(group, plant, loss.partId)[loss.orderId].orEmpty()
+        val lines = completed.lines(plant, loss.partId)[loss.orderId].orEmpty()
         stockParts.lose(plant, mapOf(loss.orderId to LostParts.share(loss, lines)))
     }
 

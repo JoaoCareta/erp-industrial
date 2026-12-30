@@ -71,7 +71,7 @@ class StockPartsRulesTest {
         assertEquals(100L, RoutingProgress.finished(received.inWork(), reports))
         assertEquals(5L, RoutingProgress.finished(received.inWork(), emptyList()))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
-        assertEquals(mapOf(part to 95L), ProductionOrder.completedParts(listOf(received), progress) { emptyList() })
+        assertEquals(mapOf(part to 95L), ProductionOrder.completedParts(listOf(received.inWork()), progress))
         assertEquals(q("95"), steps(received, reports).last().completed)
     }
 
@@ -84,7 +84,7 @@ class StockPartsRulesTest {
         val received = order.copy(stockParts = listOf(stock(3, 5), stock(1, 4)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
         fun held(on: ProductionOrder, kits: Long, separated: List<Separation> = emptyList()) =
-            ProductionOrder.heldParts(listOf(on.inWork(separated)), progress, mapOf(on.id to kits)) { emptyList() }[on.id]
+            ProductionOrder.heldParts(listOf(on.inWork(separated)), progress, mapOf(on.id to kits))[on.id]
         assertEquals(mapOf(part to 100L), held(received, 0))
         assertEquals(mapOf(part to 5L), held(received, 95))
         assertEquals(mapOf(part to 3L), held(received, 97))
@@ -97,7 +97,7 @@ class StockPartsRulesTest {
         // A separação que tirou as peças do livre não leva as que a OS guarda (R2-07).
         assertEquals(mapOf(part to 100L), held(received, 0, listOf(Separation(UUID.randomUUID(), 2, 0, false))))
         assertEquals(mapOf(part to 95L), held(order, 0))
-        val untouched = ProductionOrder.heldParts(listOf(order.inWork()), emptyMap(), emptyMap()) { emptyList() }
+        val untouched = ProductionOrder.heldParts(listOf(order.inWork()), emptyMap(), emptyMap())
         assertEquals(mapOf(order.id to emptyMap<UUID, Long>()), untouched)
         assertNull(held(received.copy(closedAt = now), 0))
     }
@@ -110,7 +110,7 @@ class StockPartsRulesTest {
         val received = order.copy(stockParts = listOf(stock(3, 5)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
         fun left(on: ProductionOrder, kits: Long, separated: List<Separation> = emptyList()) =
-            ProductionOrder.leftoverParts(on.inWork(separated), progress, mapOf(on.id to kits)) { emptyList() }
+            ProductionOrder.leftoverParts(on.inWork(separated), progress, mapOf(on.id to kits))
         assertEquals(mapOf(part to 100L), left(received, 0))
         assertEquals(mapOf(part to 3L), left(received, 97))
         assertEquals(emptyMap<UUID, Long>(), left(received, 100))
@@ -128,7 +128,7 @@ class StockPartsRulesTest {
         val received = order.copy(pieces = listOf(panel, box), stockParts = listOf(stock(3, 5)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 1, 95), StepTotal(received.id, 0, 2, 90)))
         fun assembled(on: ProductionOrder, kits: Long) =
-            ProductionOrder.assembledParts(listOf(on.inWork()), progress, mapOf(on.id to kits)) { emptyList() }
+            ProductionOrder.assembledParts(listOf(on.inWork()), progress, mapOf(on.id to kits))
         assertEquals(mapOf(part to 40L), assembled(received, 40))
         assertEquals(mapOf(part to 95L), assembled(received, 100))
         assertEquals(emptyMap<UUID, Long>(), assembled(received, 0))
@@ -136,9 +136,7 @@ class StockPartsRulesTest {
         // Sem apontamento, só as prontas do estoque; cada peça conta só os apontamentos dela, e a de zero por kit não entra.
         assertEquals(
             mapOf(part to 5L),
-            ProductionOrder.assembledParts(listOf(received.inWork()), emptyMap(), mapOf(received.id to 40L)) {
-                emptyList()
-            },
+            ProductionOrder.assembledParts(listOf(received.inWork()), emptyMap(), mapOf(received.id to 40L)),
         )
         val lid = UUID.randomUUID()
         val pieces =
@@ -186,7 +184,7 @@ class StockPartsRulesTest {
         // A Montagem tomou 5 dos 6 kits separados: 2 conferidos e 1 perdido saíram da separação; 2 ficam abertos, de 1 Painel.
         val separation = Separation(UUID.randomUUID(), 6, 3, false, lost = 1)
         val progress = mapOf(packing.id to listOf(StepTotal(packing.id, 1, 0, 4, lost = 1)))
-        fun separated(on: ProductionOrder) = ProductionOrder.separatedParts(listOf(on.inWork(listOf(separation))), progress) { emptyList() }
+        fun separated(on: ProductionOrder) = ProductionOrder.separatedParts(listOf(on.inWork(listOf(separation))), progress)
         assertEquals(mapOf(part to 2L), separated(packing))
         assertEquals(mapOf(separation.id to 2L), SeparatedKits.open(listOf(separation), taken = 5))
         assertEquals(emptyMap<UUID, Long>(), separated(order))
@@ -218,10 +216,10 @@ class StockPartsRulesTest {
         val received = order.copy(stockParts = listOf(stock(3, 5)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 2, 95)))
         fun kits(sent: Long) = ReceiptPolicy.routed(listOf(received.sending(sent)), mapOf(received.id to 90), emptyMap(), progress)
-        fun left(sent: Long) = ProductionOrder.leftoverParts(received.sending(sent), progress, kits(sent)) { emptyList() }
+        fun left(sent: Long) = ProductionOrder.leftoverParts(received.sending(sent), progress, kits(sent))
         assertEquals(mapOf(part to 10L), left(sent = 0))
         assertEquals(emptyMap<UUID, Long>(), left(sent = 10))
-        val held = ProductionOrder.heldParts(listOf(received.sending(10)), progress, kits(10)) { emptyList() }
+        val held = ProductionOrder.heldParts(listOf(received.sending(10)), progress, kits(10))
         assertEquals(mapOf(part to 0L), held[received.id])
     }
 
