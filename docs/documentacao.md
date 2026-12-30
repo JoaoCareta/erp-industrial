@@ -214,6 +214,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Container: BeanFactoryPostProcessor - <https://docs.spring.io/spring-framework/reference/7.0/core/beans/factory-extension.html> · `org.springframework.beans.factory.config.BeanFactoryPostProcessor`
 - Kotlin: classes abertas para o proxy (plugin spring) - <https://docs.spring.io/spring-framework/reference/7.0/languages/kotlin/spring-projects-in.html>
 - Boot: @SpringBootApplication e runApplication - <https://docs.spring.io/spring-boot/4.0/api/java/org/springframework/boot/autoconfigure/SpringBootApplication.html> · `org.springframework.boot.autoconfigure.SpringBootApplication` `org.springframework.boot.runApplication`
+- Boot: ApplicationRunner - <https://docs.spring.io/spring-boot/4.0/reference/features/spring-application.html> · `org.springframework.boot.ApplicationRunner` `org.springframework.boot.ApplicationArguments` `org.springframework.boot.DefaultApplicationArguments`
 - Boot: configuração externa - <https://docs.spring.io/spring-boot/4.0/reference/features/external-config.html> · `arquivo:*application.properties`
 - Boot: propriedades da versão 4.0 - <https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html> · `arquivo:*application.properties`
 - Boot: @ConditionalOnBooleanProperty - <https://docs.spring.io/spring-boot/4.0/api/java/org/springframework/boot/autoconfigure/condition/ConditionalOnBooleanProperty.html> · `org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty`

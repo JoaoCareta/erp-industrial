@@ -5,7 +5,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.PartBalance
-import erp.stock.api.PartMoved
 import erp.stock.api.PartStock
 import erp.stock.api.PartStockEntries
 import erp.stock.api.StockNeed
@@ -19,7 +18,6 @@ import erp.stock.domain.PartMoveKind
 import erp.stock.domain.PartStage
 import erp.stock.domain.PartStageTotal
 import erp.stock.domain.PartStages
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
@@ -52,7 +50,7 @@ class PartEntryService(
     private val assembly: AssemblyStock,
     private val movements: PieceMovements,
     private val stock: PartStock,
-    private val events: ApplicationEventPublisher,
+    private val movedParts: MovedParts,
 ) : PartStockEntries {
     /** O `EXCESS` de id igual ao apontamento, com a etapa, a OS e o custo; a entrada não tira do livre, que não decide. */
     @Transactional(propagation = MANDATORY)
@@ -91,10 +89,7 @@ class PartEntryService(
         val ids = entries.map { it.first.partId }.distinct()
         assembly.lockParts(plant, ids)
         val known = movements.forMoves(plant, entries.map { it.first.request }, ids).toMutableList()
-        val moved = entries.mapNotNull { entry ->
-            enter(plant, entry, known, actor)?.let { PartMoved(plant, group, it.partId, it.stage) }
-        }
-        moved.distinct().forEach(events::publishEvent)
+        movedParts.announce(group, plant, entries.mapNotNull { enter(plant, it, known, actor) })
     }
 
     /** O movimento da [entry] (as peças e o tipo) sobre os movimentos [known], que ganham o novo; nulo na repetição. */
@@ -167,7 +162,7 @@ class PartEntryService(
         val (event, isNew) = PartLedger(movements.forMove(plant, move.id, move.partId)).move(move, current)
         if (isNew) {
             movements.insert(plant, event, actor)
-            events.publishEvent(PartMoved(plant, group, move.partId, move.stage))
+            movedParts.announce(group, plant, listOf(event))
         }
     }
 }

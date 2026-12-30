@@ -2,6 +2,7 @@ package erp.stock.application
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.UnitCost
@@ -284,4 +285,23 @@ interface PieceMovements {
     fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal>
 
     fun insert(plant: PlantId, event: PartEvent, actor: Actor)
+}
+
+/** A peça [partId] parada em [stage] (nula é a pronta) que ainda falta oferecer às OS da fábrica. */
+data class PartOffer(val plant: PlantId, val group: GroupId, val partId: UUID, val stage: String?)
+
+/**
+ * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça deixa a dele, na transação dele, e quem faz
+ * a oferta apaga as que tinha lido. A tabela só guarda o que ainda não foi oferecido.
+ */
+interface PartOffers {
+    fun add(group: GroupId, plant: PlantId, entered: List<PartEvent>)
+
+    /** As que faltam na fábrica, cada peça·etapa uma vez, com os movimentos que a deixaram. */
+    fun pending(plant: PlantId): Map<PartOffer, List<UUID>>
+
+    /** As que faltam em todas as fábricas. */
+    fun pending(): Map<PartOffer, List<UUID>>
+
+    fun remove(plant: PlantId, movements: List<UUID>)
 }

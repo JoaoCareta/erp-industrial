@@ -242,6 +242,7 @@ bean|jdbcMaterialPrices|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 bean|jdbcMaterialReferenceRepository|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
 bean|jdbcMaterialWindows|erp.stock.adapters.persistence.JdbcMaterialWindows
 bean|jdbcOrders|erp.production.adapters.persistence.JdbcOrders
+bean|jdbcPartOffers|erp.stock.adapters.persistence.JdbcPartOffers
 bean|jdbcPartSheetRepository|erp.engineering.adapters.persistence.JdbcPartSheetRepository
 bean|jdbcPartners|erp.outsourcing.adapters.persistence.JdbcPartners
 bean|jdbcPersonPolicies|erp.access.adapters.persistence.JdbcPersonPolicies
@@ -283,6 +284,7 @@ bean|materialReferences|erp.engineering.application.MaterialReferences
 bean|materialUse|erp.engineering.application.MaterialUse
 bean|materialWindowQuery|erp.stock.application.MaterialWindowQuery
 bean|migrations|erp.shared.adapters.persistence.Migrations
+bean|movedParts|erp.stock.application.MovedParts
 bean|nestedPool|erp.shared.adapters.persistence.NestedPool
 bean|numberedPartStock|erp.stock.application.NumberedPartStock
 bean|openWork|erp.production.application.OpenWork
@@ -304,6 +306,7 @@ bean|outsourcingService|erp.outsourcing.application.OutsourcingService
 bean|ownInstallation|erp.access.adapters.OwnInstallation
 bean|partAutoReservation|erp.stock.application.PartAutoReservation
 bean|partEntryService|erp.stock.application.PartEntryService
+bean|partOfferService|erp.stock.application.PartOfferService
 bean|partPlanning|erp.planning.application.PartPlanning
 bean|partSheetController|erp.engineering.adapters.web.PartSheetController
 bean|partSheetService|erp.engineering.application.PartSheetService
@@ -493,7 +496,7 @@ event|erp.stock.api.StockPartsAllocated
 event|erp.stock.api.StockWentNegative
 listener|erp.shared.kernel.CatalogChanged|erp.dashboard.application.PlantChangeRelay#on
 listener|erp.shared.kernel.PlantEvent|erp.dashboard.application.PlantChangeRelay#on
-listener|erp.stock.api.PartMoved|erp.stock.application.PartAutoReservation#offer
+listener|erp.stock.application.PartsToOffer|erp.stock.application.PartAutoReservation#offer
 error|erp.shared.kernel.DomainError.Conflict|409
 error|erp.shared.kernel.DomainError.Forbidden|403
 error|erp.shared.kernel.DomainError.Invalid|400
@@ -511,6 +514,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|3|V3__erp_baseline_triggers.sql|-28173788
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|4|V4__erp_number_under_plant_lock.sql|-717687545
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__erp_add_revision.sql|969428845
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__stock_create_part_offer.sql|1501199695
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|792962034
 property|server.forward-headers-strategy=native
@@ -1556,6 +1560,7 @@ class|erp.stock.adapters.persistence.JdbcFinishedAccountsKt
 class|erp.stock.adapters.persistence.JdbcInternalLots
 class|erp.stock.adapters.persistence.JdbcMaterialAccounts
 class|erp.stock.adapters.persistence.JdbcMaterialWindows
+class|erp.stock.adapters.persistence.JdbcPartOffers
 class|erp.stock.adapters.persistence.JdbcPieceMovements
 class|erp.stock.adapters.persistence.JdbcPieceMovements$Companion
 class|erp.stock.adapters.persistence.JdbcReservations
@@ -1644,6 +1649,7 @@ class|erp.stock.application.MaterialLedgerServiceKt
 class|erp.stock.application.MaterialWindowQuery
 class|erp.stock.application.MaterialWindows
 class|erp.stock.application.MaterialWindows$DefaultImpls
+class|erp.stock.application.MovedParts
 class|erp.stock.application.NewMovement
 class|erp.stock.application.NumberedPartStock
 class|erp.stock.application.OpenedMaterialAccounts
@@ -1652,7 +1658,11 @@ class|erp.stock.application.PartAutoReservationKt
 class|erp.stock.application.PartEntryService
 class|erp.stock.application.PartEntryService$offer$1$1
 class|erp.stock.application.PartEntryServiceKt
+class|erp.stock.application.PartOffer
+class|erp.stock.application.PartOfferService
+class|erp.stock.application.PartOffers
 class|erp.stock.application.PartStockService
+class|erp.stock.application.PartsToOffer
 class|erp.stock.application.PieceMovements
 class|erp.stock.application.PieceMovements$DefaultImpls
 class|erp.stock.application.ReportConsumption
@@ -1733,6 +1743,7 @@ resource|db/erp/V2__erp_baseline_views.sql|23879f08cbd1d5db259e9ccb07bc2a9e82a24
 resource|db/erp/V3__erp_baseline_triggers.sql|d55f96fe8420aea6575568c5def22fd6add50434a56c9d7c655e2e5d9156527c
 resource|db/erp/V4__erp_number_under_plant_lock.sql|e6d80db042657734de017a98d1371c3c40bc5f09a45d4277bd3688752ae842ee
 resource|db/erp/V5__erp_add_revision.sql|0ae6dfb6955ee013d46cebfb56539a9efd445b631df2f7d3246d359c32fcf514
+resource|db/erp/V6__stock_create_part_offer.sql|d8c5e84e3b8d9016a1ee95fd82686f1f8bc0b29a32d49a158a1535dc9cb87d1e
 resource|db/platform/V1__platform_baseline_tables.sql|5efcec1df969c2a5d8b4d7cce0ea0042f88add7cfe93cc14970caa34477fb3a7
 resource|db/platform/V2__platform_baseline_views.sql|eadf74e31da2230749e25dd3d0f4844022f86cb42ba32e1dbabe5381ef5a5f6a
 resource|db/platform/V3__platform_baseline_triggers.sql|1fc2fbeb293ed6d186a6019adf03fa28bee30b974cb2e39db4c35ca98683c396

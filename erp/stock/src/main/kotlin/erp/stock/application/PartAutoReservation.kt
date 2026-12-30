@@ -1,10 +1,16 @@
 package erp.stock.application
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.stock.api.PartDemand
 import erp.stock.api.PartMoved
 import erp.stock.api.PartStockEntries
 import erp.stock.api.StockPartsAllocated
+import erp.stock.domain.PartEvent
+import org.slf4j.LoggerFactory
+import org.springframework.boot.ApplicationArguments
+import org.springframework.boot.ApplicationRunner
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Isolation
@@ -12,33 +18,70 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
+import java.util.UUID
 
 /** O ator de sistema que grava a reserva automática de uma entrada. */
 val AUTO_RESERVATION_ACTOR = Actor("reserva-automatica", "sistema")
 
+/** Uma transação da fábrica deixou ofertas a fazer: um aviso por transação, com qualquer número de peças. */
+data class PartsToOffer(val plant: PlantId)
+
+/** Fecha a gravação dos movimentos de peças: deixa a oferta de cada um e publica [PartMoved] e, uma vez, [PartsToOffer]. */
+@Component
+class MovedParts(private val offers: PartOffers, private val events: ApplicationEventPublisher) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun announce(group: GroupId, plant: PlantId, moved: List<PartEvent>) {
+        if (moved.isEmpty()) return
+        offers.add(group, plant, moved)
+        moved.map { PartMoved(plant, group, it.partId, it.stage) }.distinct().forEach(events::publishEvent)
+        events.publishEvent(PartsToOffer(plant))
+    }
+}
+
 /**
  * A reserva automática da peça que entrou no estoque (Decisão 7 do plano do estoque de peças): depois do commit de quem a
- * pôs no estoque, numa transação própria, trava as OS liberadas que precisam dela ([PartDemand.lockNeeds]), reserva o
- * oferecível da peça·etapa a elas, da liberada há mais tempo à mais nova ([PartStockEntries.offer]), e entrega as peças a
- * cada OS ([PartDemand.receive]), que corta e reserva menos: OS → peças → materiais. Sem livre ou sem necessidade, não faz
- * nada, e nunca recusa a entrada, que já foi gravada.
- *
- * ponytail: a oferta que falha depois do commit da entrada, por uma queda do sistema ou por um impasse que o banco desfaz (só o
- * log o mostra), deixa a peça livre até a próxima entrada da mesma peça·etapa ou a próxima liberação; uma fila persistente de
- * ofertas resolve, se isso pesar.
+ * pôs no estoque, faz todas as ofertas que faltam na fábrica ([PartOffers]), as da entrada e as que uma falha ou uma queda
+ * deixou; ao subir, o sistema faz as de todas as fábricas. Cada peça·etapa tem a própria transação ([PartOfferService]): a que
+ * falha vai ao log, continua pendente e não segura as outras. Cada passada tenta cada uma uma vez só.
  */
 @Component
-class PartAutoReservation(
+class PartAutoReservation(private val offers: PartOffers, private val service: PartOfferService) : ApplicationRunner {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun offer(event: PartsToOffer) = make { offers.pending(event.plant) }
+
+    /** Nunca impede o arranque: a falha só vai ao log, e a próxima entrada tenta de novo. */
+    override fun run(args: ApplicationArguments) = make { offers.pending() }
+
+    private fun make(pending: () -> Map<PartOffer, List<UUID>>) = logged("Ofertas de peças pendentes não lidas") {
+        pending().forEach { (offer, movements) -> logged("Oferta que continua pendente: $offer") { service.offer(offer, movements) } }
+    }
+
+    private inline fun logged(failure: String, action: () -> Unit) {
+        runCatching(action).onFailure { log.error(failure, it) }
+    }
+}
+
+/**
+ * Uma oferta, em transação própria: trava as OS liberadas que precisam da peça ([PartDemand.lockNeeds]), reserva o oferecível
+ * da peça·etapa a elas, da liberada há mais tempo à mais nova ([PartStockEntries.offer]), entrega as peças a cada OS
+ * ([PartDemand.receive]), que corta e reserva menos, e apaga a pendência: OS → peças → materiais → pendência. O que reserva sai
+ * do saldo lido depois da trava: de duas ofertas da mesma peça, a segunda não acha o que reservar. Sem livre ou sem
+ * necessidade, só apaga a pendência.
+ */
+@Component
+class PartOfferService(
     private val demand: PartDemand,
     private val entries: PartStockEntries,
+    private val offers: PartOffers,
     private val events: ApplicationEventPublisher,
 ) {
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
-    fun offer(event: PartMoved) {
-        val needs = demand.lockNeeds(event.plant, event.partId, event.stage)
-        val received = entries.offer(event.group, event.plant, needs, AUTO_RESERVATION_ACTOR)
-        demand.receive(event.group, event.plant, received, AUTO_RESERVATION_ACTOR)
-        received.keys.forEach { events.publishEvent(StockPartsAllocated(event.plant, it, event.partId)) }
+    fun offer(offer: PartOffer, movements: List<UUID>) = with(offer) {
+        val received = entries.offer(group, plant, demand.lockNeeds(plant, partId, stage), AUTO_RESERVATION_ACTOR)
+        demand.receive(group, plant, received, AUTO_RESERVATION_ACTOR)
+        offers.remove(plant, movements)
+        received.keys.forEach { events.publishEvent(StockPartsAllocated(plant, it, partId)) }
     }
 }
