@@ -170,10 +170,10 @@ interface ProductionOrders {
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
 
     /**
-     * As OS que a separação do Planejamento lê ([SeparableOrder]); a que falta no mapa não guarda peça nem tem kit no roteiro do
-     * produto.
+     * As OS liberadas [ids] como a separação do Planejamento as lê ([SeparableOrder]), sem ler as outras; a que falta no mapa não
+     * guarda peça nem tem kit no roteiro do produto.
      */
-    fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder>
+    fun separable(group: GroupId, plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder>
 
     /**
      * As peças do lote que esperam na etapa [stepIndex] da peça [pieceIndex] da OS [id], já sem as que estão com terceiros nela:

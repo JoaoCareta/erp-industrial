@@ -13,7 +13,14 @@ import erp.harness.QueryLog
 import erp.harness.Races
 import erp.harness.race
 import erp.outsourcing.application.ExternalLotRepository
+import erp.outsourcing.application.LotQuery
+import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.LotState
+import erp.production.api.OrderStatus
+import erp.production.api.ProductionOrders
+import erp.production.application.OrderRepository
 import erp.production.application.StageReports
+import erp.production.domain.OrderFilter
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.application.PurchaseService
@@ -68,6 +75,8 @@ class HistoryReadsTest @Autowired constructor(
     val transaction: TransactionTemplate,
     val stageReports: StageReports,
     val externalLots: ExternalLotRepository,
+    val orders: OrderRepository,
+    val production: ProductionOrders,
 ) {
     private val account = UUID.randomUUID()
     private val group = GroupId("history-group-$account")
@@ -158,6 +167,32 @@ class HistoryReadsTest @Autowired constructor(
             "$account",
             issuer,
         )
+    }
+
+    /** A liberação sem o total, como a versão anterior da API a grava: quantos lotes ela alcançou. */
+    private fun release(lot: UUID, event: UUID) = db.update(
+        "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
+        BACK,
+        event,
+        plant.value,
+        lot,
+    )
+
+    /** Um lote que voltou inteiro e foi liberado sem passar pelo total. */
+    private fun releasedOutside(quantity: Int): UUID = dispatch(quantity).also { lot ->
+        val event = UUID.randomUUID()
+        db.update(
+            """insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer)
+            values(?,?,?,?,?,0,'Volta',?,?)""",
+            plant.value,
+            lot,
+            event,
+            BACK,
+            quantity,
+            "$account",
+            issuer,
+        )
+        assertEquals(1, release(lot, event))
     }
 
     /**
@@ -297,30 +332,12 @@ class HistoryReadsTest @Autowired constructor(
      */
     @Test fun aLotReleasedOutsideTheTotalIsStillCounted() {
         val known = listOf(4, 5).map { quantity -> dispatch(quantity).also { receive(it, quantity) } }
-        val (lot, event) = dispatch(6) to UUID.randomUUID()
-        db.update(
-            """insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer)
-            values(?,?,?,?,6,0,'Volta',?,?)""",
-            plant.value,
-            lot,
-            event,
-            BACK,
-            "$account",
-            issuer,
-        )
-        fun released(id: UUID) = db.update(
-            "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
-            BACK,
-            event,
-            plant.value,
-            id,
-        )
-        assertEquals(1, released(lot))
+        val lot = releasedOutside(6)
         assertEquals(known.toSet(), settled())
         assertEveryLotCounts()
         ask(HttpMethod.PUT, "$lots/$lot/returns/${UUID.randomUUID()}", returned(1), status = 409)
         ask(HttpMethod.PUT, "$lots/$lot/supplements/${UUID.randomUUID()}", supplement, status = 409)
-        assertEquals(0, released(known.first()))
+        assertEquals(0, release(known.first(), UUID.randomUUID()))
         assertEquals(known.toSet(), settled())
         assertEveryLotCounts()
     }
@@ -401,6 +418,86 @@ class HistoryReadsTest @Autowired constructor(
             assertEquals(ended, settled())
             assertEveryLotCounts()
         }
+    }
+
+    /** A situação e o pendente do lote são contados no domínio e no SQL: as duas contas dão o mesmo em todo caminho do lote. */
+    @Test fun theDatabaseGivesEachLotTheStateOfTheDomain() {
+        dispatch(7)
+        receive(dispatch(6), 2, lost = 1)
+        receive(dispatch(6), 0, lost = 6)
+        receive(dispatch(10), 10)
+        dispatch(10).also { lot ->
+            receive(lot, 8, lost = 2)
+            ask(HttpMethod.PUT, "$lots/$lot/supplements/${UUID.randomUUID()}", supplement)
+        }
+        dispatch(5, kit = true).also { lot ->
+            receive(lot, 4, lost = 1)
+            ask(HttpMethod.PUT, "$lots/$lot/closure/${UUID.randomUUID()}")
+        }
+        legacy(10)
+        receive(legacy(10), 3)
+        receive(legacy(10), 0, lost = 4)
+        receive(legacy(10), 8, lost = 2)
+        val outside = releasedOutside(6)
+        val every = externalLots.lots(plant)
+        assertEquals(LotState.CLOSED, every.single { it.id == outside }.state)
+        val ever = LotPeriod.of("dispatch", null, null)
+        fun listed(vararg states: LotState) =
+            externalLots.page(plant, LotQuery(null, null, ever, states.toList()), null, null).items.map { it.id }
+        for (state in LotState.entries) {
+            val expected = every.filter { it.state == state }.map { it.id }
+            assertTrue(expected.isNotEmpty(), "Nenhum lote em $state")
+            assertEquals(expected, listed(state), "$state")
+        }
+        assertEquals(every.filter { it.state != LotState.CLOSED }.map { it.id }, listed(LotState.OPEN, LotState.PARTIAL))
+        val pending = every.filter { it.pending > 0 }.associate { it.id to it.pending }
+        assertEquals(pending, externalLots.pending(plant).associate { it.shipmentId to it.pending.toLong() })
+    }
+
+    /** A situação da OS também: a lista filtrada traz as que o domínio diz estarem nela, e só elas. */
+    @Test fun theDatabaseGivesEachOrderTheStatusOfTheDomain() {
+        ask(HttpMethod.PUT, "$units/production-orders/${UUID.randomUUID()}", mapOf("productId" to villa, "version" to 1, "quantity" to 1))
+        val closed = UUID.randomUUID().also { open(it) }
+        ask(HttpMethod.PUT, "$units/production-orders/$closed/closure", mapOf("reason" to "Lote encerrado"))
+        fun listed(status: OrderStatus?) = orders.page(plant, OrderFilter(status, null), null, MANY)
+        val every = listed(null)
+        assertEquals(OrderStatus.entries.toSet(), every.map { it.status }.toSet())
+        for (status in OrderStatus.entries) {
+            assertEquals(every.filter { it.status == status }.map { it.id }, listed(status).map { it.id }, "$status")
+        }
+        assertEquals(listOf(order), orders.released(plant).map { it.id })
+        assertEquals(every.filter { it.status != OrderStatus.CLOSED }.map { it.id }, orders.open(plant, villa).map { it.id })
+    }
+
+    /** A próxima data da preventiva olha só a última manutenção dela, e não todas as já feitas. */
+    @Test fun theNextPreventiveReadsOnlyItsLastMaintenance() {
+        val (machine, preventive) = UUID.randomUUID() to UUID.randomUUID()
+        val machines = "$units/productivity/machines"
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte')", plant.value)
+        ask(HttpMethod.PUT, "$machines/$machine", mapOf("name" to "Laser", "sectorId" to "corte"), status = 204)
+        val plan = mapOf("service" to "Limpeza", "everyDays" to 7, "lastDone" to "2020-01-01")
+        ask(HttpMethod.PUT, "$machines/$machine/preventives/$preventive", plan, status = 204)
+        fun done(times: Int) = schemaOwner().update(
+            """insert into machine_maintenance(plant_id,id,machine_id,plan_id,sector_id,event_date,stopped_minutes,note,actor_subject,
+            actor_issuer) select ?,uuid(),?,?,'corte',date_sub(?,interval seq-1 day),1,'Feito',?,? from seq_1_to_$times""",
+            plant.value,
+            machine,
+            preventive,
+            SENT,
+            "$account",
+            issuer,
+        )
+        fun measured(): Long {
+            schemaOwner().execute("analyze table machine_maintenance,machine_maintenance_reversal,machine_plan")
+            return rowsRead { get(machines) }
+        }
+        done(FEW)
+        val few = measured()
+        done(REPORTS)
+        val many = measured()
+        val shown = get(machines)["machines"].values().single()["preventives"].values().single()
+        assertEquals(SENT, shown["lastDone"].stringValue())
+        assertTrue(many - few < REPORTS / 2, "Linhas lidas: $few e, com mais $REPORTS manutenções, $many")
     }
 
     private fun buy(material: UUID, date: String, quantity: String, amount: String): UUID {
@@ -487,6 +584,26 @@ class HistoryReadsTest @Autowired constructor(
             plant.value,
             order,
         )
+    }
+
+    /** Quem separa uma OS lê só ela, também com muitas outras liberadas. */
+    @Test fun separatingAnOrderReadsNoOtherOrder() {
+        fun measured(): Long {
+            schemaOwner().execute("analyze table production_stage_report,production_order,external_shipment")
+            return rowsRead { assertEquals(setOf(order), production.separable(group, plant, listOf(order)).keys) }
+        }
+        val report = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, TOOK)
+        ask(HttpMethod.PUT, "$units/production-orders/$order/reports/${UUID.randomUUID()}", report)
+        val alone = measured()
+        shortOrders(MANY_ORDERS)
+        db.update(
+            """update production_order set released_at=utc_timestamp(6),released_by=created_by,released_issuer=created_issuer
+                where plant_id=? and released_at is null""",
+            plant.value,
+        )
+        assertEquals(MANY_ORDERS + 1, orders.released(plant).size)
+        val among = measured()
+        assertTrue(among - alone < MANY_ORDERS / 2, "Linhas lidas: $alone sozinha e, com outras $MANY_ORDERS liberadas, $among")
     }
 
     /** O nome da etapa de um lote cheio de apontamentos lê os pedidos, e não os antigos da mesma OS nem os estornos dela. */

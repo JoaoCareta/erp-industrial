@@ -54,13 +54,15 @@ class ReleasePreview(
 
     /**
      * As OS abertas do produto intermediário [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer
-     * outra. A em rascunho entrega o lote; a liberada, o que resta a conferir; a que não tem mais nada a conferir fica de fora. Uma leitura
-     * do saldo por OS liberada: são poucas abertas por produto intermediário.
+     * outra. A em rascunho entrega o lote; a liberada, o que resta a conferir; a que não tem mais nada a conferir fica de fora. A OS de
+     * produto acabado, de kit ou não, não abastece material e não entra.
      */
-    fun open(plant: PlantId, product: UUID): List<OpenOrder> = orders.open(plant, product).map {
-        val remaining = if (it.status == OrderStatus.DRAFT) it.quantity else receipts.current(plant, it.id).balance.remaining
-        OpenOrder(it.id, it.number, it.quantity, it.status, remaining)
-    }.filter { it.remaining > 0 }
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun open(plant: PlantId, product: UUID): List<OpenOrder> {
+        val open = orders.open(plant, product).filter { it.producesIntermediate }
+        val remaining = receipts.remaining(plant, open.filter { it.status == OrderStatus.RELEASED })
+        return open.map { OpenOrder(it.id, it.number, it.quantity, it.status, remaining[it.id] ?: it.quantity) }.filter { it.remaining > 0 }
+    }
 
     private fun availability(group: GroupId, plant: PlantId, order: ProductionOrder): List<MaterialAvailability> {
         val parts = if (order.status == OrderStatus.DRAFT) stockParts.preview(group, plant, order) else emptyList()

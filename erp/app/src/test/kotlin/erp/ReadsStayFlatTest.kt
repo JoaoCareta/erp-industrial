@@ -87,6 +87,8 @@ class ReadsStayFlatTest @Autowired constructor(
             "Painel: alertas de estoque" to "dashboard/current/stock-alerts",
             "Kanban" to "production-orders/kanban",
             "Resumo de Terceiros" to "outsourcing/summary",
+            "Lotes em aberto" to "outsourcing?state=open,partial",
+            "OS liberadas" to "production-orders?status=released",
         )
     }
 

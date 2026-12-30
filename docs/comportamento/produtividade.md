@@ -82,7 +82,7 @@ Repetir a mesma ação não publica outro fato.
 
 - `machine` e `machine_plan`: as máquinas e as preventivas; a excluída fica com `removed_at`.
 - `machine_maintenance` e `machine_maintenance_reversal`: as manutenções, com o setor da máquina e quem registrou, e os estornos; só aceitam inclusão (`AuditTrailTest#historyAndLedgersOnlyAcceptNewRows()`).
-- Os apontamentos são da Produção, os minutos da Engenharia e os horários do Acesso. O período os acha pelo índice por data: a leitura não cresce com os apontamentos de fora dele (`HistoryReadsTest#aDayOfProductivityReadsOnlyItsReports()`).
+- Os apontamentos são da Produção, os minutos da Engenharia e os horários do Acesso. O período os acha pelo índice por data: a leitura não cresce com os apontamentos de fora dele (`HistoryReadsTest#aDayOfProductivityReadsOnlyItsReports()`). A próxima preventiva lê só a última manutenção de cada uma (`HistoryReadsTest#theNextPreventiveReadsOnlyItsLastMaintenance()`).
 
 ## Integrações e configuração
 

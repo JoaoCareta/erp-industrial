@@ -47,7 +47,8 @@ class OrderClosing(
      * momento, grava as perdas e devolve a reserva restante ([ClosureStock.giveBack]), e cancela separações abertas. Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost]). Os inícios abertos da OS
      * somem, sem fato: ninguém mais aponta nela. A repetição só vale com os mesmos dados ([ClosureCosts.recorded]) e não grava de novo. As
-     * peças da OS travam antes dos materiais e, com ela já encerrada, entram no total gravado das encerradas ([SettledParts], ADR 0045).
+     * peças da OS travam antes dos materiais, e o custo é lido com os dois travados ([ClosureStock.lock]). Com ela já encerrada, as
+     * peças entram no total gravado das encerradas ([SettledParts], ADR 0045).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(
@@ -62,10 +63,11 @@ class OrderClosing(
         val inWork = progress.order(plant, id, lock = true)
         val order = inWork.order
         val typed = order.finalCost(reading, totalCost)
-        val lost = costs.priced(reading.group, plant, ClosureMaterials.of(order, losses))
-        val closure = Closure(reason.text, lost.associate { it.materialId to it.actual }, typed)
+        val counted = ClosureMaterials.of(order, losses)
+        val closure = Closure(reason.text, counted.associate { it.materialId to it.actual }, typed)
         if (!inWork.close(closure, costs.recorded(plant, order), work.outstandingKits(plant, id))) return order.view()
-        stock.lockParts(plant, order)
+        stock.lock(plant, order)
+        val lost = costs.priced(reading.group, plant, counted)
         costs.settle(plant, inWork, typed, lost)
         work.requireClosable(plant, inWork)
         stock.giveBack(reading.group, plant, inWork, lost, actor)
@@ -88,7 +90,14 @@ class ClosureStock(
     private val settled: SettledParts,
     private val clock: Clock,
 ) {
-    fun lockParts(plant: PlantId, order: ProductionOrder) = settled.lock(plant, order)
+    /**
+     * As peças da OS e, depois delas, as contas de todos os materiais dela, numa leitura só: a perda sai de alguns, a devolução é de
+     * todos, e o custo médio da perda conta a compra que segurava uma delas.
+     */
+    fun lock(plant: PlantId, order: ProductionOrder) {
+        settled.lock(plant, order)
+        reservations.lock(plant, order.materials.map { it.materialId })
+    }
 
     /** Depois de tudo o que o encerramento muda na OS: a conta dela é a da OS encerrada. */
     fun settle(plant: PlantId, id: UUID) = settled.settle(plant, id)
@@ -106,12 +115,11 @@ class ClosureStock(
 
     /**
      * A perda já com o custo ([ClosureCosts.priced]) sai do estoque com o id da OS como chave do apontamento; sem perda, nada
-     * muda. A perda é de alguns materiais e a devolução, de todos: as contas de todos travam antes das duas.
+     * muda.
      */
     private fun writeOff(group: GroupId, plant: PlantId, order: ProductionOrder, lines: List<ReportMaterial>, actor: Actor) {
         if (lines.isEmpty()) return
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        reservations.lock(plant, order.materials.map { it.materialId })
         reservations.consume(group, plant, listOf(OrderDebit(order.id, order.id, ReportMaterials.debit(order, lines))), actor, occurredAt)
         orders.insertClosure(plant, order.id, lines)
     }

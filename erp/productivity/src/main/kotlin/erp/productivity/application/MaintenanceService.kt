@@ -7,8 +7,6 @@ import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.access.api.auditSegment
-import erp.productivity.api.MaintenanceRecorded
-import erp.productivity.api.MaintenanceReversed
 import erp.productivity.domain.Maintenance
 import erp.productivity.domain.MaintenanceEntry
 import erp.productivity.domain.RecordedMaintenance

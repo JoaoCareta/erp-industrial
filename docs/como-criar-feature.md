@@ -89,7 +89,7 @@ Ainda não há exemplo de cadastro por fábrica que se desativa por `PUT` (os ca
 | `layersPointInward` | Spring, JDBC, Jackson ou imagem no `domain` ([ADR 0048](adr/0048-dominio-sem-biblioteca-de-fora.md)) | Leve a conversão para o adaptador. O campo do JSON que some quando vazio é um mix-in, como em `SheetJson` |
 | `refusalsAreBornInTheDomain` | `ensure` ou `throw DomainError` fora do `domain` | Mova a recusa para um método do domínio e chame-o do serviço |
 | `balancesAreCountedInTheDomain` | Conta de saldo no serviço | Dê nome à conta no domínio ou no tipo da `api` |
-| `screenTextStaysOutOfTheBack` | `R$`, `%`, rótulo de tela ou lista juntada com `", "` em `domain` ou `application` | Mande o valor tipado e monte o texto no front. Se o back precisa mandar o rótulo, use `Shown` |
+| `screenTextStaysOutOfTheBack` | `R$`, `%`, rótulo ou caminho de tela (` › `) ou lista juntada com `", "` em `domain` ou `application` | Mande o valor tipado e monte o texto no front. Se o back precisa mandar o rótulo, use `Shown` |
 | `moneyIsRoundedInTheKernel`, `moneyTextLivesInTheKernel` | Arredondar a centavos ou ler dinheiro digitado à mão | Use `Money.of`, `roundedToCents`, `dividedToCents`, `dividedToNearest` ou `moneyText` |
 | `moneyTravelsTypedInContracts` | Valor em reais com outro tipo, no domínio, na resposta ou no contrato | Troque por `Money`. Só o corpo do pedido leva texto |
 | `kernelHelpersAreReused` | `throw DomainError.NotFound` ou `stripTrailingZeros().toPlainString()` escritos à mão | Use `notFound`, `conflict`, `forbidden` e `plain()` |

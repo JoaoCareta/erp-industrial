@@ -25,7 +25,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 3 | As transações travam as tabelas na mesma ordem; numa tabela, as linhas travam num comando só, com `order by`, ou uma por vez em ordem crescente (ADR 0010). O que fica de fora está nas listas do `LockOrder`, com o motivo | `LockOrder` (`commandsNeverLockInOppositeOrders`, `keysOfATableAreLockedInOrder`, `manyRowsAreLockedInOrder`), em toda a integração; os casos errados estão no `LockOrderTest` |
 | 6 | Dinheiro nos contratos (campo, parâmetro e retorno), nas respostas de `application` e nos tipos do `domain` é `Money` (fica de fora o corpo de requisição, texto digitado que o `moneyText` valida); fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
 | 6 | Nos contratos (`-api`), decimal viaja tipado: nenhum `BigDecimal` (campo, parâmetro, retorno e dentro de genérico, como `Map<UUID, BigDecimal>`) e nenhuma quantidade (`quantity`, `physical`, `available`, `perKit`, `stock`...) em `String`; quantidade, minutos inclusive, é `Quantity`, e custo unitário é `UnitCost` | `BoundariesTest.decimalsTravelTypedInContracts` |
-| 6 | `R$`, `%`, rótulo de tela e lista juntada com `", "` fora de `domain` e `application` (o rótulo de campo é `Shown.Label`; o resumo de acesso, `Shown.Reach` e `Shown.Granted`) | `BoundariesTest.screenTextStaysOutOfTheBack` |
+| 6 | `R$`, `%`, rótulo e caminho de tela (` › `) e lista juntada com `", "` fora de `domain` e `application` (o rótulo de campo é `Shown.Label`; o resumo de acesso, `Shown.Reach` e `Shown.Granted`) | `BoundariesTest.screenTextStaysOutOfTheBack` |
 | 6 | Arredondar a centavos, ou dividir ao inteiro com zero casas e meio para cima (centavos de uma parte em pontos-base), só no kernel (`Money.of`, `roundedToCents`, `dividedToCents`, `dividedToNearest`) | `BoundariesTest.moneyIsRoundedInTheKernel` |
 | 7 | Nenhuma requisição repete a mesma leitura mais de duas vezes (consulta por linha) | `QueryChecks` (`noQueryPerRow`), em toda a integração |
 | 7 | Quantos comandos SQL cada rota executa | `HttpPortraitTest` (`q=` no retrato) |
@@ -61,7 +61,7 @@ Não há lista de exceções. Uma regra que atrapalha uma feature é revista por
 - O `readsUseAKey` não vê:
   - quanto cresce o que o índice atende: a leitura de todos os movimentos de um material, pela chave dele, passa;
   - a tabela que cresce lida pela chave a partir de um cadastro inteiro: cada busca é curta, e são tantas quanto o cadastro;
-  - o que o banco lê antes de um `limit`, na leitura por chave: o filtro ou a ordem sem índice percorre a fábrica até juntar as linhas pedidas;
+  - o que o banco lê antes de um `limit`, na leitura por chave: o filtro ou a ordem sem índice percorre a fábrica até juntar as linhas pedidas. É assim de propósito na busca digitada, no período e no terceiro das listas; as que uma tela abre com a situação já escolhida (as OS liberadas e os lotes em aberto) o `ReadsStayFlatTest` mede;
   - a subconsulta que a produção copia inteira: a regra roda com `materialization=off`, e a produção não;
   - a lista `in (...)` com 1000 valores ou mais, que o banco troca por uma subconsulta: o plano muda com o tamanho da lista, e a regra vê a do teste. Quem a evita é o `IN_CHUNK`, conferido pelo `batchesUseInChunk`;
   - o plano que muda com a estatística: com muitos pares num `in`, o banco pode ler o começo da chave (a OS inteira) no lugar dela toda. O `stageNames` parte da lista pedida (`json_table` com `straight_join`) e não depende disso;
