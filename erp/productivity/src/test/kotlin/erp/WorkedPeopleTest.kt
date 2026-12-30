@@ -10,6 +10,7 @@ import erp.productivity.domain.SectorOutput
 import erp.productivity.domain.WorkedPeople
 import erp.productivity.domain.WorkedPeriod
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.StepTarget
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -23,8 +24,8 @@ class WorkedPeopleTest {
     private val monday = LocalDate.of(2026, 12, 7)
     private val tuesday = monday.plusDays(1)
     private val names = mapOf("laser" to "Corte a Laser", "pintura" to "Pintura", "acabamento" to "Área de acabamento")
-    private val cut = StageKey(OrderSheet(UUID(0, 1), 1), 0, 0)
-    private val paint = cut.copy(stepIndex = 1)
+    private val cut = StageKey(OrderSheet(UUID(0, 1), 1), StepTarget.Piece(0, 0))
+    private val paint = cut.copy(target = StepTarget.Piece(0, 1))
     private val times = mapOf(cut to minutes("1.50"), paint to minutes("0.50"))
     private val first = Reporter("conta-1", "Pessoa Um")
     private val second = Reporter("conta-2", "Pessoa Dois")
@@ -70,7 +71,8 @@ class WorkedPeopleTest {
 
     /** A etapa com tempo zero na ficha e a versão que a fábrica não tem contam nas boas, e não no tempo. */
     @Test fun piecesWithoutTimeAreCountedApart() {
-        val work = arrayOf(done(first, 100), done(first, 50, stage = paint), done(first, 7, stage = cut.copy(stepIndex = 2)))
+        val dry = cut.copy(target = StepTarget.Piece(0, 2))
+        val work = arrayOf(done(first, 100), done(first, 50, stage = paint), done(first, 7, stage = dry))
         val row = rows(*work, times = mapOf(cut to minutes("1.50"), paint to Quantity.ZERO)).single()
         assertEquals(PersonOutput(157, 0, 1, 157, 150, 57), row.output)
         assertEquals(57L, row.output.untimed)

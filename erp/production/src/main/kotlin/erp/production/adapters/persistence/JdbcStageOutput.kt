@@ -1,7 +1,7 @@
 package erp.production.adapters.persistence
 
-import erp.production.api.StageRef
 import erp.production.application.OrderStage
+import erp.production.application.RecordedStage
 import erp.production.application.StageOutputRepository
 import erp.production.application.StageOutputRow
 import erp.productivity.api.OrderSheet
@@ -10,6 +10,7 @@ import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.pageCursor
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -53,14 +54,24 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         end,
     )
 
-    /** O nome e o setor saem de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa. */
-    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String?): Map<OrderStage, StageRef> = db.query(
-        """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id
+    /** Tudo sai de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa, e só a do produto não tem peça. */
+    override fun stages(
+        plant: PlantId,
+        start: LocalDateTime,
+        end: LocalDateTime,
+        person: String?,
+    ): Map<OrderStage, RecordedStage> = db.query(
+        """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id,
+            n.piece_name is null as product
             from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id
                 from production_stage_report r where $live and r.actor_subject=coalesce(?,r.actor_subject)
                 group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
             join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
-        { row, _ -> row.orderStage() to StageRef(row.getString("stage"), row.getString("sector_id")) },
+        { row, _ ->
+            val stage = row.orderStage()
+            val target = if (row.getBoolean("product")) StepTarget.Product(stage.stepIndex) else stage.ofPiece()
+            stage to RecordedStage(row.getString("stage"), row.getString("sector_id"), target)
+        },
         plant.value,
         start,
         end,
@@ -139,6 +150,8 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
             *args,
         )
     }
+
+    private fun OrderStage.ofPiece() = StepTarget.Piece(pieceIndex, stepIndex)
 
     private fun ResultSet.orderStage() = OrderStage(getObject("order_id", UUID::class.java), getInt("piece_index"), getInt("step_index"))
 }

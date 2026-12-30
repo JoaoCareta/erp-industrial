@@ -4,6 +4,7 @@ import erp.production.api.StageCard
 import erp.production.api.StageTotal
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -91,8 +92,7 @@ object RoutingProgress {
     internal fun boxed(work: OrderInWork, reports: List<StageReport>): Long {
         val route = work.order.productSteps
         val made = if (route.isEmpty()) kits(work, balances(work, reports), boxes = true) else finished(work, reports)
-        return made - work.partner.steps.filter { PartnerWork.inProduct(work.order, it) && it.stepIndex == route.lastIndex }
-            .sumOf { it.returned }
+        return made - work.partner.steps.filter { it.target == StepTarget.Product(route.lastIndex) }.sumOf { it.returned }
     }
 
     /**

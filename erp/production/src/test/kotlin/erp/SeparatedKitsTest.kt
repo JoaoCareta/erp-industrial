@@ -10,6 +10,7 @@ import erp.production.domain.StageReport
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
@@ -46,7 +47,8 @@ class SeparatedKitsTest {
     private fun packed(done: Int, lost: Int) = report(1, 1, done, lost)
 
     /** A remessa por unidade, em que o terceiro faz tudo. */
-    private fun sent(kits: Long, returned: Long, lost: Long = 0) = listOf(PartnerStep(-1, 0, kits, returned, lost, Money.ZERO))
+    private fun sent(kits: Long, returned: Long, lost: Long = 0) =
+        listOf(PartnerStep(StepTarget.WholeKit, kits, returned, lost, Money.ZERO))
 
     /** As unidades disponíveis na Montagem e, delas, as que vieram da separação. */
     private fun waiting(work: OrderInWork, reports: List<StageReport>) =

@@ -141,7 +141,7 @@ class CompletedOrderParts(
         val known = steps.mapTo(HashSet(received.keys)) { it.order }
         val asked = kits.filter { every || it.status == OrderStatus.RELEASED || it.id in known }
         val partner = external.partnerSteps(plant, asked.map { it.id })
-        val advance = (steps + PartnerWork.progress(partner)).groupBy { it.order }
+        val advance = (steps + asked.flatMap { PartnerWork.progress(it, partner[it.id].orEmpty()) }).groupBy { it.order }
         val holding = kits.filter(ProductionOrder::holdsStockParts).map { it.id }
         val working = known + partner.keys + holding
         val inWork = progress.orders(plant, kits.filter { it.id in working }, partner)

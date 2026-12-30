@@ -1186,7 +1186,6 @@ class|erp.production.api.OrderView
 class|erp.production.api.PartAssemblies
 class|erp.production.api.PartnerStep
 class|erp.production.api.PieceInput
-class|erp.production.api.ProductionApiKt
 class|erp.production.api.ProductionOrders
 class|erp.production.api.ProtectedField
 class|erp.production.api.SeparableOrder
@@ -1250,6 +1249,7 @@ class|erp.production.application.ReceiptRecounted
 class|erp.production.application.ReceiptService
 class|erp.production.application.ReceiptTotals
 class|erp.production.application.ReceivedAt
+class|erp.production.application.RecordedStage
 class|erp.production.application.RecountQuery
 class|erp.production.application.RecountRepository
 class|erp.production.application.RecountRequest
@@ -1341,6 +1341,7 @@ class|erp.production.domain.PlantHours
 class|erp.production.domain.PreviewField
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
+class|erp.production.domain.ProductionOrderKt
 class|erp.production.domain.ProductionView
 class|erp.production.domain.ProductionView$Companion
 class|erp.production.domain.ProductionViewKt
@@ -1587,6 +1588,10 @@ class|erp.shared.kernel.Shown$Plain
 class|erp.shared.kernel.Shown$Reach
 class|erp.shared.kernel.Shown$Reais
 class|erp.shared.kernel.StepParameter
+class|erp.shared.kernel.StepTarget
+class|erp.shared.kernel.StepTarget$Piece
+class|erp.shared.kernel.StepTarget$Product
+class|erp.shared.kernel.StepTarget$WholeKit
 class|erp.shared.kernel.Text
 class|erp.shared.kernel.UnitCost
 class|erp.shared.kernel.UnitCost$Companion

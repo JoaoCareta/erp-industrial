@@ -25,6 +25,7 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.StepTarget
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -79,6 +80,10 @@ class RoutingRulesTest {
         assertEquals(packing, order.copy(productSteps = packing).route(order.pieces.size))
         assertNull(order.copy(productSteps = packing).route(order.pieces.size + 1))
         assertNull(order.route(-1))
+        // O alvo do contrato nos índices dos apontamentos: o produto vem depois das peças, e o kit inteiro não é etapa.
+        assertEquals(1 to 0, order.indexed(StepTarget.Piece(1, 0)))
+        assertEquals(order.pieces.size to 1, order.indexed(StepTarget.Product(1)))
+        assertNull(order.indexed(StepTarget.WholeKit))
     }
 
     @Test fun eachStepReceivesWhatThePreviousOneCompleted() {

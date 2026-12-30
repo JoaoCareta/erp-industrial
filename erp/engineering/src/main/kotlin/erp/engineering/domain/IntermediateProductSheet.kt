@@ -10,6 +10,7 @@ import erp.engineering.api.PublishedRequirement
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.minutes
@@ -120,9 +121,9 @@ data class IntermediateProductSnapshot(
     }
 
     /** Os minutos por unidade de cada etapa, na única peça da OS do produto intermediário (ADR 0021). */
-    fun stepMinutes(): List<List<BigDecimal>> {
+    fun stepMinutes(): Map<StepTarget, BigDecimal> {
         val perUnit = sheet.minutesPerUnit()
-        return listOf(sheet.steps.map { perUnit.getValue(it.name) })
+        return sheet.steps.withIndex().associate { (index, step) -> StepTarget.Piece(0, index) to perUnit.getValue(step.name) }
     }
 
     private fun inputs() = sheet.materials.map {
