@@ -15,7 +15,9 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
+import erp.access.api.Correction
 import erp.access.api.PersonScopes
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -84,6 +86,11 @@ class BoundariesTest {
 
     @Test fun enumsCarryAStableKey() {
         assertEquals(emptyList<String>(), enumsCarryAStableKey(classes))
+    }
+
+    @Test fun auditedKeysBelongToOneContext() {
+        assertTrue(auditedKeys(classes).size > 20)
+        assertEquals(emptyList<String>(), auditedKeysBelongToOneContext(classes))
     }
 
     @Test fun routesReceiveEnumKeysAsText() {
@@ -245,6 +252,24 @@ class BoundariesTest {
         /** Enums trafegam pela chave: o nome Kotlin em maiúsculas nunca chega ao JSON, às rotas ou ao banco (glossário). */
         fun enumsCarryAStableKey(classes: JavaClasses): List<String> =
             classes().that().areEnums().should().implement(Keyed::class.java).violations(classes)
+
+        /** Cada operação auditada, com o contexto do enum que a declara e a chave gravada na auditoria. */
+        fun auditedKeys(classes: JavaClasses): List<Pair<String?, String>> = classes.keysOf(AuditedOperation::class.java)
+
+        /**
+         * A chave da operação auditada começa pelo contexto que a declara, e nenhuma se repete, nem com as das correções
+         * ([Correction]), que vão para a mesma coluna: dois contextos nunca gravam a mesma chave.
+         */
+        fun auditedKeysBelongToOneContext(classes: JavaClasses): List<String> {
+            val operations = auditedKeys(classes)
+            val misplaced = operations.filter { (context, key) -> key.substringBefore('.') != context }
+                .map { (context, key) -> "$key declarada em $context" }
+            val recorded = (operations + classes.keysOf(Correction::class.java)).groupBy { it.second }
+            return misplaced + recorded.filterValues { it.size > 1 }.keys.map { "$it repetida" }
+        }
+
+        private fun JavaClasses.keysOf(type: Class<out Keyed>) = filter { it.isEnum && it.isAssignableTo(type) }
+            .flatMap { found -> found.reflect().enumConstants.map { found.context() to (it as Keyed).key } }
 
         /** A conversão do Spring aceita também o nome da constante (`PART`): a rota recebe o texto e chama o `parse` do enum. */
         fun routesReceiveEnumKeysAsText(classes: JavaClasses): List<String> =

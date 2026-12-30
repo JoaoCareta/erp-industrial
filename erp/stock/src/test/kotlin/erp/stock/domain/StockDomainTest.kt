@@ -333,6 +333,14 @@ class StockDomainTest {
         val refused = assertThrows<DomainError.Conflict> { reservable(lines, accounts) }
         val named = "Placa branca pintada (-1 PL) e Lixa (-0,1 PL)"
         assertEquals("Estoque negativo de $named: dê entrada do material antes de reservar", refused.message)
+        val glue = id()
+        val three = assertThrows<DomainError.Conflict> {
+            reservable(lines + line(glue, "1", name = "Cola"), accounts + (glue to ReservableAccount(unit, BigDecimal("-3"))))
+        }
+        assertEquals(
+            "Estoque negativo de Placa branca pintada (-1 PL), Lixa (-0,1 PL) e Cola (-3 PL): dê entrada do material antes de reservar",
+            three.message,
+        )
         // "Liberar mesmo assim" não recusa: o material negativo só fica de fora da reserva.
         val negative = mapOf(material to ReservableAccount(unit, BigDecimal("-1")))
         assertEquals(emptyList<ReservationLine>(), reservable(listOf(line(material, "1")), negative, partial = true))
