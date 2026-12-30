@@ -11,6 +11,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -279,13 +280,22 @@ class SettledPartsFlowTest @Autowired constructor(
         plant,
     )
 
+    /** Outro lote da [order], ainda aberto, igual ao que ela mandou: o já liberado tem a trava dele (ADR 0051). */
+    private fun openLot(order: UUID): UUID = UUID.randomUUID().also {
+        val copied = "order_id,piece_index,step_index,partner,shipped,quantity,unit_price,contract_unit,actor_subject,actor_issuer"
+        db.update(
+            "insert into external_shipment(plant_id,id,$copied) select plant_id,?,$copied from external_shipment where order_id=? limit 1",
+            it,
+            order,
+        )
+    }
+
     /**
      * Quem muda a história de uma OS já somada sem reabrir a soma, como a versão anterior da API numa volta, é recusado pelo banco:
      * o total nunca fica diferente em silêncio. O resto da linha continua livre, e a OS que ninguém somou também.
      */
     @Test fun theDatabaseRefusesAChangeThatSkipsTheTotal() {
         val (order, receipt) = wholeStory()
-        val shipment = db.one("select id from external_shipment where order_id=?", UUID::class.java, order)
         val recounted = "update finished_kit_receipt set effective_quantity=2,revision=revision+1 where plant_id=? and request_id=?"
         val returned = "insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer) " +
             "values(?,?,?,?,1,0,'Volta','teste','teste')"
@@ -293,8 +303,8 @@ class SettledPartsFlowTest @Autowired constructor(
             "values(?,?,?,?,1,'Reposição','teste','teste')"
         fun skipping() {
             db.update(recounted, plant, receipt)
-            db.update(returned, plant, shipment, UUID.randomUUID(), DAY)
-            db.update(supplied, plant, shipment, UUID.randomUUID(), DAY)
+            db.update(returned, plant, openLot(order), UUID.randomUUID(), DAY)
+            db.update(supplied, plant, openLot(order), UUID.randomUUID(), DAY)
         }
         fun undone(change: () -> Unit) = transaction.executeWithoutResult {
             it.setRollbackOnly()
@@ -302,9 +312,14 @@ class SettledPartsFlowTest @Autowired constructor(
         }
         undone(::skipping)
         send("$orders/$order/closure", closing)
-        assertThrows<DataAccessException> { undone { db.update(recounted, plant, receipt) } }
-        assertThrows<DataAccessException> { undone { db.update(returned, plant, shipment, UUID.randomUUID(), DAY) } }
-        assertThrows<DataAccessException> { undone { db.update(supplied, plant, shipment, UUID.randomUUID(), DAY) } }
+        for (change in listOf(
+            { db.update(recounted, plant, receipt) },
+            { db.update(returned, plant, openLot(order), UUID.randomUUID(), DAY) },
+            { db.update(supplied, plant, openLot(order), UUID.randomUUID(), DAY) },
+        )) {
+            val refused = assertThrows<DataAccessException> { undone { change() } }
+            assertTrue("As peças desta OS já estão no total" in refused.message.orEmpty(), refused.message)
+        }
         unsettle()
         undone(::skipping)
         assertStock(24, 6, 0, 6, 12, 1)

@@ -1,4 +1,4 @@
--- As leituras de Terceiros e da Produtividade deixam de percorrer a história.
+-- As leituras de Terceiros, da Produtividade e da quinzena do Planejamento deixam de percorrer a história.
 
 -- O lote de terceiros que já foi liberado e somado em external_settled_total: daí em diante ele não muda mais. O já liberado por
 -- uma versão anterior da API fica sem a data, e a leitura segue contando as linhas dele, com o mesmo resultado (ADR 0051).
@@ -20,6 +20,9 @@ create table external_settled_total (
 
 -- A Produtividade lê os apontamentos de um período.
 alter table production_stage_report add key ix_production_stage_report_occurred_at (plant_id, occurred_at);
+
+-- A quinzena lê as conferências da janela.
+alter table finished_kit_receipt add key ix_finished_kit_receipt_received_at (plant_id, received_at);
 
 DELIMITER $$
 

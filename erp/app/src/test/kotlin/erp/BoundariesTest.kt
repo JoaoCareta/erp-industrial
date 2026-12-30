@@ -183,6 +183,7 @@ class BoundariesTest {
     @Test fun debitsHaveACeiling() = assertEquals(emptyList<String>(), debitsHaveACeiling(RepoFiles.kotlinMain()))
 
     @Test fun onlyTheLedgerMovesTheBalance() = assertEquals(emptyList<String>(), onlyTheLedgerMovesTheBalance(RepoFiles.kotlinMain()))
+
     @Test fun partTotalsHaveOneWriter() = assertEquals(emptyList<String>(), partTotalsHaveOneWriter(RepoFiles.kotlinMain()))
 
     @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))

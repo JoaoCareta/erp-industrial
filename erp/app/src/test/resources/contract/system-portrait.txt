@@ -526,7 +526,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__erp
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__stock_create_part_offer.sql|1501199695
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__production_settle_closed_order_parts.sql|357494168
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__stock_store_material_balance.sql|-1075107932
-flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__erp_bound_history_reads.sql|-184944544
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__erp_bound_history_reads.sql|-217023350
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|792962034
 property|server.forward-headers-strategy=native
@@ -1799,7 +1799,7 @@ resource|db/erp/V5__erp_add_revision.sql|0ae6dfb6955ee013d46cebfb56539a9efd445b6
 resource|db/erp/V6__stock_create_part_offer.sql|d8c5e84e3b8d9016a1ee95fd82686f1f8bc0b29a32d49a158a1535dc9cb87d1e
 resource|db/erp/V7__production_settle_closed_order_parts.sql|040bd849238ff09e620e1c2dee3c3eb55214a80325523070dbc1560faff9262d
 resource|db/erp/V8__stock_store_material_balance.sql|28103df56a83bc56af068d864d5e001c099abe7c3a12cd6839725cfbb2981410
-resource|db/erp/V9__erp_bound_history_reads.sql|def726c8fc678420f9451b75777c60b79002e931c85044c0eb4677ab46bac21e
+resource|db/erp/V9__erp_bound_history_reads.sql|830d3cf1a3708ec69df82df04c63b9d0951f2a0ae9268412e58db16594598169
 resource|db/platform/V1__platform_baseline_tables.sql|5efcec1df969c2a5d8b4d7cce0ea0042f88add7cfe93cc14970caa34477fb3a7
 resource|db/platform/V2__platform_baseline_views.sql|eadf74e31da2230749e25dd3d0f4844022f86cb42ba32e1dbabe5381ef5a5f6a
 resource|db/platform/V3__platform_baseline_triggers.sql|1fc2fbeb293ed6d186a6019adf03fa28bee30b974cb2e39db4c35ca98683c396
