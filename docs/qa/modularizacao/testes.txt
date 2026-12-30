@@ -62,6 +62,7 @@ architecture|erp.harness.HarnessSelfTest#controllersOnlyConvert
 architecture|erp.harness.HarnessSelfTest#debitsHaveACeiling
 architecture|erp.harness.HarnessSelfTest#decimalsTravelTypedInContracts
 architecture|erp.harness.HarnessSelfTest#declaredDependenciesAreTheImportedOnes
+architecture|erp.harness.HarnessSelfTest#docsDescribeTheirDeclaration
 architecture|erp.harness.HarnessSelfTest#docsSitOnTheirDeclaration
 architecture|erp.harness.HarnessSelfTest#eachModuleCreatesOnlyItsOwnTables
 architecture|erp.harness.HarnessSelfTest#enumsCarryAStableKey
@@ -1579,6 +1580,7 @@ ui|tests/lint-rules.test.ts#lint do front > reprova número solto e aceita 0, 1,
 ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em testes, e2e e operações
 ui|tests/lint-rules.test.ts#lint do front > reprova o AbortSignal.any e aceita o AbortSignal.timeout
 ui|tests/lint-rules.test.ts#lint do front > reprova soma, desconto e texto de dinheiro montados fora de @erp/shared
+ui|tests/lint-rules.test.ts#tipo da resposta da API > reprova o escrito à mão e aceita o que deriva do contrato
 ui|tests/login-return.test.tsx#a renovação que cai com a rede mantém a tela; a que o servidor recusa pede login e guarda a tela
 ui|tests/login-return.test.tsx#o destino guardado que não é da aplicação é ignorado: //outro.exemplo/?page=order
 ui|tests/login-return.test.tsx#o destino guardado que não é da aplicação é ignorado: https://outro.exemplo/?page=order&orderId=1
@@ -1969,11 +1971,16 @@ ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, p
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
+ui|tests/stock.test.tsx#a OS que deixou de guardar a peça pede outra escolha
+ui|tests/stock.test.tsx#a OS que passa a guardar a peça durante o envio sem resposta não muda o envio
 ui|tests/stock.test.tsx#a entrada de material diz quem a lançou
 ui|tests/stock.test.tsx#a entrada que veio de compra diz a compra e abre Compras no lugar do Estornar; a manual continua estornável
 ui|tests/stock.test.tsx#a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras
 ui|tests/stock.test.tsx#a falha da lista com um item no endereço oferece Tentar novamente e depois abre o item
 ui|tests/stock.test.tsx#a matéria-prima da ficha de um kit diz Kit em Usado em
+ui|tests/stock.test.tsx#a perda da peça que uma OS guarda diz de onde ela saiu
+ui|tests/stock.test.tsx#a perda sem resposta de antes do campo é reenviada das livres com a mesma chave
+ui|tests/stock.test.tsx#a perda sem resposta de uma OS que já não guarda a peça é reenviada como foi
 ui|tests/stock.test.tsx#a peça com saldo negativo traz o aviso na lista e no detalhe
 ui|tests/stock.test.tsx#a tabela de matéria-prima mostra o saldo de todos com a unidade, o negativo antes, e busca por código ou nome
 ui|tests/stock.test.tsx#aba Peças filtra pelo produto e mostra em estoque, reservadas e livres
@@ -2015,6 +2022,7 @@ ui|tests/stock.test.tsx#quem só consulta o estoque não lança nem corrige o in
 ui|tests/stock.test.tsx#quem só consulta o estoque não vê o formulário de peças
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
 ui|tests/stock.test.tsx#responsável do estoque sem administração lança e estorna peças
+ui|tests/stock.test.tsx#sem OS guardando a peça, a perda sai das livres sem perguntar
 ui|tests/stock.test.tsx#sem acesso a Compras, a entrada da compra diz a compra, sem Estornar e sem abrir Compras
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno

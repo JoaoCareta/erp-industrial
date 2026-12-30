@@ -23,6 +23,14 @@ RACED = re.compile(r'@Tag\("concurrency"\)\s+@Races\(([^)]*)\)')
 ROUTE = re.compile(r'"([A-Z]+ /[^"]+)"')
 TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
 GRADLE_SUITES = {"unit", "architecture", "portrait"}
+# Os que só rodam com a variável de ambiente ligada e ficam pulados na CI: a troca de banco e a medição de um ano de ordens.
+ON_DEMAND = {
+    "integration|erp.CutoverTest#appliesTheBaselinesUpToTheViews",  # ERP_CUTOVER=schema
+    "integration|erp.CutoverTest#completesTheBaselines",  # ERP_CUTOVER=triggers
+    "integration|erp.CutoverTest#levelsTheSourceWithTheLastVersionBeforeTheReset",  # ERP_CUTOVER=recent
+    "integration|erp.ReadsStayFlatTest#aYearOfOrdersIsMeasured",  # ERP_YEAR_VOLUME=measure
+    "integration|erp.RecentUpgradeTest#recordsTheRecentInstallation",  # ERP_RECENT_UPGRADE=install
+}
 FRONTEND = re.compile(r"\.(?:spec|test)\.tsx?$")
 
 
@@ -84,16 +92,16 @@ def unrevised(root):
 
 
 def check(root):
-    """(problemas, testes novos) da execução atual contra o inventário."""
+    """Os problemas da execução atual contra o inventário: todo teste está nele e passou, e só o [ON_DEMAND] fica pulado."""
     path = root / INVENTORY
     if not path.is_file():
         raise SystemExit(f"Inventário de testes ausente: {INVENTORY}. Gere-o com --write depois dos quatro estágios.")
     expected = set(path.read_text(encoding="utf-8").splitlines()) - {""}
     found = results(root)
-    problems = [f"{'pulado' if found.get(line) == 'pulada' else found.get(line, 'ausente')}: {line}"
+    problems = [f"{found.get(line, 'ausente')}: {line}"
                 for line in sorted(expected) if found.get(line) != "aprovada"]
-    new = sorted(line for line, outcome in found.items() if outcome == "aprovada" and line not in expected)
-    return problems, new
+    outside = sorted(set(found) - expected - ON_DEMAND)
+    return problems + [f"{'fora do inventário' if found[line] == 'aprovada' else found[line]}: {line}" for line in outside]
 
 
 def updated(root):
@@ -126,13 +134,12 @@ def main():
     if args.update:
         save(updated(ROOT))
         return
-    problems, new = check(ROOT)
-    for line in new:
-        print(f"Teste novo: {line}")
+    problems = check(ROOT)
     for problem in problems:
         print(problem)
     if problems:
-        sys.exit(f"{len(problems)} testes do inventário não foram aprovados nesta execução")
+        sys.exit(f"{len(problems)} testes fora do inventário ou não aprovados nesta execução. O teste novo entra em {INVENTORY}, "
+                 "em ordem alfabética, à mão ou com `python scripts/inventory.py --update` depois de rodá-lo; o pulado volta a rodar.")
     print("Inventário de testes completo")
 
 

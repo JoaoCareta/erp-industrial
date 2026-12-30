@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from inventory import ROOT, check, unraced, unrevised, updated
+from inventory import ON_DEMAND, ROOT, check, unraced, unrevised, updated
 
 GRADLE = """\
 <testsuite name="erp.stock.StockTest">
@@ -51,15 +51,15 @@ class TestInventoryTest(unittest.TestCase):
         return check(self.root)
 
     def test_same_tests_pass(self):
-        self.assertEqual(self.check(), ([], []))
+        self.assertEqual(self.check(), [])
 
     def test_missing_test_fails(self):
         self.files["reports/operations.xml"] = "<testsuites/>"
-        self.assertEqual(self.check()[0], ["ausente: operations|stock.spec.ts#inventário"])
+        self.assertEqual(self.check(), ["ausente: operations|stock.spec.ts#inventário"])
 
     def test_skipped_test_fails(self):
         self.files["reports/journeys.xml"] = PLAYWRIGHT.replace('classname="stock.spec.ts"/>', 'classname="stock.spec.ts"><skipped/></testcase>')
-        self.assertEqual(self.check()[0], ["pulado: e2e|stock.spec.ts#inventário"])
+        self.assertEqual(self.check(), ["pulada: e2e|stock.spec.ts#inventário"])
 
     def test_without_reports_fails(self):
         del self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"]
@@ -73,16 +73,25 @@ class TestInventoryTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Inventário de testes ausente"):
             self.check()
 
-    def test_new_test_passes_and_is_listed(self):
+    def test_new_test_outside_the_inventory_fails(self):
         self.files["reports/ui.xml"] = PLAYWRIGHT.replace("stock.spec.ts", "src/stock.test.tsx")
-        self.assertEqual(self.check(), ([], ["ui|src/stock.test.tsx#inventário"]))
+        self.assertEqual(self.check(), ["fora do inventário: ui|src/stock.test.tsx#inventário"])
+
+    def test_new_skipped_test_fails_unless_it_runs_on_demand(self):
+        # Novo e pulado, o teste não estava no inventário nem entre os aprovados, e ninguém o via.
+        skipped = '<testcase name="{}()" classname="{}"><skipped/></testcase>'
+        on_demand = [line.split("|")[1].split("#") for line in sorted(ON_DEMAND)]
+        self.files["build/test-results/test/TEST-erp.NewTest.xml"] = (
+            '<testsuite name="erp.NewTest">' + skipped.format("waits", "erp.NewTest")
+            + "".join(skipped.format(name, owner) for owner, name in on_demand) + "</testsuite>")
+        self.assertEqual(self.check(), ["pulada: integration|erp.NewTest#waits"])
 
     def test_skipped_in_one_run_and_passed_in_another_passes(self):
         # O ensaio de upgrade copia para reports/ o XML do teste que a suíte inteira pula depois.
         self.files["reports/upgrade-recent.xml"] = GRADLE
         self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"] = GRADLE.replace(
             'classname="erp.stock.StoreTest"/>', 'classname="erp.stock.StoreTest"><skipped/></testcase>')
-        self.assertEqual(self.check(), ([], []))
+        self.assertEqual(self.check(), [])
 
     def test_update_takes_this_run_and_keeps_classes_that_did_not_run(self):
         # Só a StockTest rodou: perdeu o rejects e ganhou o counts. A StoreTest e as specs, que não rodaram, ficam como estavam.
