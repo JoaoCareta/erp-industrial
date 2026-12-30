@@ -55,7 +55,8 @@ class QueryChecks :
         fun fullScans(): List<String> = QueryLog.selects.entries.filter { explained.add(it.key) }
             .flatMap { (sql, parameters) -> scans(sql, parameters) }.distinct().sorted()
 
-        private fun scans(sql: String, parameters: List<Any?>): List<String> = try {
+        /** As tabelas `GROWS` que o plano de [sql] varre, cada uma com o começo do comando. */
+        fun scans(sql: String, parameters: List<Any?>): List<String> = try {
             val setter = { statement: PreparedStatement ->
                 parameters.forEachIndexed { index, value -> statement.setObject(index + 1, value) }
             }

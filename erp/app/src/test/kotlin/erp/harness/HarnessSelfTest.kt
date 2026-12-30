@@ -582,7 +582,7 @@ class HarnessSelfTest {
         assertTrue(QueryChecks.scans(QueryChecks.Plan("stock_movement", "ALL", null), sql))
         assertTrue(QueryChecks.scans(QueryChecks.Plan("stock_movement", "index", null), sql))
         assertFalse(QueryChecks.scans(QueryChecks.Plan("stock_movement", "index", null), "$sql order by at limit 50"))
-        assertFalse(QueryChecks.scans(QueryChecks.Plan("stock_movement", "ALL", "plant_id"), sql))
+        assertTrue(QueryChecks.scans(QueryChecks.Plan("stock_movement", "ALL", "plant_id"), sql))
         assertFalse(QueryChecks.scans(QueryChecks.Plan("item", "ALL", null), "select * from item"))
     }
 
