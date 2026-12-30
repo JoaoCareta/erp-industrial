@@ -1,4 +1,4 @@
-// O contrato de Custos que os outros contextos usam: canais de venda, condições de venda e os fatos publicados. Sem Spring.
+// O contrato de Custos que os outros contextos usam: canais de venda e condições de venda. Sem Spring.
 plugins { id("erp.kotlin") }
 
 dependencies {

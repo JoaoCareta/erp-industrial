@@ -1,8 +1,8 @@
 package erp
 
-import erp.costs.api.BasePriceChanged
-import erp.costs.api.ChannelChanged
-import erp.costs.api.ListingChanged
+import erp.costs.application.BasePriceChanged
+import erp.costs.application.ChannelChanged
+import erp.costs.application.ListingChanged
 import erp.costs.application.SalesChannelService
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelRates

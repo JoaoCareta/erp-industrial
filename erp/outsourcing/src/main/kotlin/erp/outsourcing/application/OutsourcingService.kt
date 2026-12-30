@@ -2,10 +2,6 @@ package erp.outsourcing.application
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
-import erp.outsourcing.api.LotClosed
-import erp.outsourcing.api.LotDispatched
-import erp.outsourcing.api.LotReturned
-import erp.outsourcing.api.LotSupplemented
 import erp.outsourcing.api.PendingLot
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup

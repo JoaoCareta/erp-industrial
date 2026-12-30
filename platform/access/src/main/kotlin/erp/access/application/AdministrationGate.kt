@@ -1,6 +1,5 @@
 package erp.access.application
 
-import erp.access.api.AdministrationChanged
 import erp.access.domain.AUDIT_ALLOWED
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction

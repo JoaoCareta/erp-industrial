@@ -11,14 +11,14 @@ A `stock-api` tinha 293 linhas, e quase um terço servia só à Produção. Vend
 ## Decisão
 
 - A declaração de topo de um `-api` é importada por outro contexto, ou é citada por outra que é. A que ninguém de fora alcança mora no módulo dono. O `erp:app`, que só monta os módulos, e os testes não contam como uso.
-- O fato (`PlantEvent`) segue o ADR 0025 e fica fora desta regra.
+- O fato (`PlantEvent`) segue a mesma regra: o que nenhum outro contexto importa mora na `application` do dono (ADR 0025).
 - A execução da OS (`Execution`, `PieceProgress`, `StageProgress`, `StageStartView`, `MaterialProgress`, `PlannedMaterial`, `PreviewField`) e o apontamento (`StageReport`, `Consumption`, `ExcessDestination`) passam ao `domain` da Produção, que faz as contas com eles. `RouteSector` passa à `application` da Engenharia, e o teto de linhas da ficha fica só em `SheetLimits.LINES`.
 - O campo da execução que não vai escrito quando não se aplica é declarado por mix-in no `ProductionJson`, como o [ADR 0048](0048-dominio-sem-biblioteca-de-fora.md) pede.
 - O `-api` com mais de 200 linhas que serve a mais de um contexto se divide; quem só ouve um fato dele também conta como consumidor, e o fato fica no contrato comum. O que um só consumidor usa vai para `erp/<contexto>-<consumidor>-api`, no pacote `erp.<contexto>.api.<consumidor>`. Ele continua sendo contrato do mesmo contexto: valem as regras D1 a D6 do ADR 0012, e quem decide e quem guarda ([ADR 0050](0050-mapa-de-contextos.md)) não mudam.
 - O Estoque passa a ter três contratos:
   - `stock-production-api`, entre ele e a Produção: as reservas (`StockReservations`, `ReservationLine`, `OrderDebit`), as entradas de peças (`PartStockEntries` e os tipos delas) e o que a Produção implementa (`PartDemand`, `CompletedParts`, `HeldParts`, `OrderNumbers`, `WaitingOrders`);
   - `stock-planning-api`, só do Planejamento: `PartStock`, `MaterialBalances` e os saldos deles;
-  - `stock-api`, o que serve a mais de um contexto ou é pequeno demais para um módulo próprio (`PurchaseOrigins`, `PricesInUse` e `MaterialUnits`, de Compras; `NegativeStock`, do Painel), e os fatos.
+  - `stock-api`, o que serve a mais de um contexto ou é pequeno demais para um módulo próprio (`PurchaseOrigins`, `PricesInUse` e `MaterialUnits`, de Compras; `NegativeStock`, do Painel).
 - O tipo que passa a ter um segundo consumidor volta ao contrato comum. Um contrato pequeno não se divide só por ter um tipo de consumidor único.
 
 ## Consequências

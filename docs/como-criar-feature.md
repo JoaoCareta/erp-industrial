@@ -126,7 +126,7 @@ O comando leva `@Transactional(isolation = Isolation.READ_COMMITTED)`. A leitura
 
 Mais de uma trava segue sempre a ordem **OS, peças, materiais, acabados**.
 
-**Onde fica o fato.** É uma classe que implementa `PlantEvent`. Se outro contexto o usa, fica no `-api`. Senão, na `application` do contexto ([ADR 0025](adr/0025-fato-sem-consumidor-fica-na-aplicacao.md)). O Painel ouve todo `PlantEvent` e não conta como consumidor. Copie `ProductionFacts.kt`, da Produção. Não copie o lugar de `MachineChanged`: ele está no `-api` e é anterior a esse ADR.
+**Onde fica o fato.** É uma classe que implementa `PlantEvent`. Se outro contexto o usa, fica no `-api`. Senão, na `application` do contexto ([ADR 0025](adr/0025-fato-sem-consumidor-fica-na-aplicacao.md)). O Painel ouve todo `PlantEvent` e não conta como consumidor. Hoje nenhum tem consumidor de fora: copie `ProductivityFacts.kt`. O fato no `-api` que ninguém de fora importa reprova em `contractsHoldOnlyWhatOthersUse`.
 
 **Auditoria.** A operação que vai para a auditoria do Acesso é um valor de um enum `AuditedOperation` do contexto, como `ProductivityOperation`.
 

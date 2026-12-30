@@ -9,12 +9,12 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AvailableMaterials
-import erp.stock.api.MaterialPosted
 import erp.stock.api.NegativeStock
-import erp.stock.api.StockWentNegative
 import erp.stock.api.production.OrderDebit
 import erp.stock.api.production.ReservationLine
 import erp.stock.api.production.StockReservations
+import erp.stock.application.MaterialPosted
+import erp.stock.application.StockWentNegative
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag

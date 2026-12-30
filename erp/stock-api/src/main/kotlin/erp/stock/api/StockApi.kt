@@ -6,7 +6,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
-import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import java.time.Instant
@@ -306,12 +305,6 @@ interface InternalProductionStock {
     /** O que cada OS de [orders] já resolveu na conferência (aprovadas e perdidas); a OS sem conferência fica fora. */
     fun settled(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
-
-/** Uma abertura, entrada ou estorno foi lançado no razão de um material. */
-data class MaterialPosted(override val plant: PlantId, val materialId: UUID) : PlantEvent
-
-/** A baixa de um apontamento da OS [orderId] passou do saldo livre do material em [quantity]: o estoque ficou negativo. */
-data class StockWentNegative(override val plant: PlantId, val materialId: UUID, val orderId: UUID, val quantity: Quantity) : PlantEvent
 
 /** Um material com o saldo livre negativo; [orderId] é a OS da baixa mais recente dele. */
 data class StockAlert(val materialId: UUID, val name: String, val unitCode: String, val free: Quantity, val orderId: UUID?)

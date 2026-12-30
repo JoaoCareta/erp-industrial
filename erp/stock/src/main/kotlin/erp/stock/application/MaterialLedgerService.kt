@@ -12,7 +12,6 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
 import erp.stock.api.Balance
-import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
 import erp.stock.api.MaterialUnits
 import erp.stock.api.MovementKind
