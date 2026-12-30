@@ -26,13 +26,15 @@ A segunda coluna traz o contexto que aponta a chave ou o nome do gatilho.
 | `plant` | `costs`, `outsourcing`, `production`, `productivity`, `purchasing`, `stock`, `production_order_plant_number`, `stock_account_group` | Todo dado é de uma fábrica cadastrada. Os dois gatilhos leem o grupo dela, para a linha nunca ficar com o grupo de outra. |
 | `plant_lock` | `production_order_plant_number`, `external_shipment_plant_lot_number` | O número da OS e o do lote são o seguinte da fábrica, contado com a trava dela ([ADR 0042](0042-trava-da-fabrica-em-linha-propria.md)). |
 | `business_group` | `engineering` | O catálogo e a trava dele são do grupo. |
-| `item` | `costs`, `outsourcing`, `production`, `purchasing`, `stock` | O item citado por uma OS, uma compra, um preço ou um saldo não sai do cadastro. |
+| `item` | `costs`, `outsourcing`, `production`, `stock` | O item citado por um preço de venda, um lote, uma OS ou uma conta de estoque não sai do cadastro. |
+| `item` | `purchasing` | O preço digitado é do material e sai com ele: a chave apaga em cascata. O material comprado fica pela conta de estoque. |
 | `publication` | `production` | A OS guarda a versão da ficha com que foi criada, e a versão usada fica. |
 | `production_order` | `costs`, `outsourcing`, `stock`, `external_return_settled_parts`, `external_supplement_settled_parts` | O custo, o lote e a separação são de uma OS que existe. Os dois gatilhos recusam o lançamento do terceiro numa OS cujas peças já estão no total gravado ([ADR 0045](0045-pecas-das-os-encerradas-num-total-gravado.md)). |
-| `finished_kit_receipt` | `outsourcing`, `stock` | A devolução do terceiro e a baixa da separação citam a conferência que as causou. |
+| `finished_kit_receipt` | `outsourcing` | A devolução do terceiro guarda a conferência que ela gerou. |
+| `finished_kit_receipt` | `stock` | A baixa da separação cita a conferência que a causou. |
 | `piece_account` | `production` | O total das OS encerradas é de uma peça que já tem conta no Estoque. |
 | `stock_movement` | `outsourcing`, `purchasing` | A compra e a devolução do terceiro citam a entrada que fizeram no estoque. |
-| `finished_stock` | `sales` | Só se vende o produto que já tem saldo de acabados. |
+| `finished_stock` | `sales` | A venda sai da conta de acabados do produto, que existe antes dela. |
 | `internal_order_cost` | `stock` | O intermediário só entra no estoque com o custo da OS dele. |
 
 ## Consequências
