@@ -37,7 +37,7 @@ A proposta de **abas por categoria**, aprovada pelo solicitante após a compara�
 
 Na aba **Matéria-prima**, o detalhe mostra quais produtos intermediários usam o insumo. Na aba **Produtos**, o detalhe identifica os produtos intermediários da ficha vigente e consulta os saldos de produtos acabados da fábrica selecionada. O campo opcional **Foto do item** aceita arquivos JPEG e PNG de até 512 KiB e 4 megapixels. A mesma foto acompanha o item na consulta de estoque.
 
-Se a confirmação se perder durante o envio, **Reenviar lançamento** usa a mesma operação. O inventário de 100 placas deixa um único movimento. Uma entrada posterior de 12 leva o saldo a 112. Estornar essa entrada acrescenta um movimento de −12 ligado à origem e devolve o saldo a 100. As permissões `stock.read` e `stock.write` seguem o escopo de unidade da conta. A migração de demonstração concede consulta e escrita ao administrador e consulta ao regional. A definição dos responsáveis da fábrica continua com a direção.
+Se a confirmação se perder durante o envio, **Reenviar lançamento** usa a mesma operação. O inventário de 100 placas deixa um único movimento. Uma entrada posterior de 12 leva o saldo a 112. Estornar essa entrada acrescenta um movimento de −12 ligado à origem e devolve o saldo a 100. As permissões `stock.open` e `stock.write` seguem o escopo de unidade da conta. A migração de demonstração concede consulta e escrita ao administrador e consulta ao regional. A definição dos responsáveis da fábrica continua com a direção.
 
 ### Criar e liberar a OS da Vila Natalina
 
@@ -58,7 +58,7 @@ O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o 
 
 ### Conferir os produtos acabados da OS
 
-Em **Ordens de produção**, abra a OS liberada e use **Conferência de produtos acabados → Conferir produtos**. Informe as unidades acabadas que foram conferidas e confirme a entrada. Em uma ordem de 150, a primeira entrada de 30 deixa 120 por conferir. O painel exibe a quantidade recebida nesta ordem e o estoque do produto na fábrica. Atribua a permissão `production.receive` ao conferente definido pela fábrica.
+Em **Ordens de produção**, abra a OS liberada e use **Conferência de produtos acabados → Conferir produtos**. Informe as unidades acabadas que foram conferidas e confirme a entrada. Em uma ordem de 150, a primeira entrada de 30 deixa 120 por conferir. O painel exibe a quantidade recebida nesta ordem e o estoque do produto na fábrica. Atribua a permissão `orders.receive` ao conferente definido pela fábrica.
 
 ### Acompanhar a OS no Kanban
 
