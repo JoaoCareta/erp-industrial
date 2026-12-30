@@ -1210,6 +1210,35 @@ test("a perda sem resposta de uma OS que já não guarda a peça é reenviada co
   ]);
 });
 
+test("a OS que passa a guardar a peça durante o envio sem resposta não muda o envio", async () => {
+  let holders: typeof holding = [];
+  const sent: unknown[] = [];
+  const api = partsApi();
+  const read = api.getMockImplementation();
+  api.mockImplementation(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") {
+      sent.push(body);
+      if (sent.length > 1) return {};
+      holders = holding;
+      throw new Error("rede");
+    }
+    return path === "stock/parts/chale" ? { ...chaleDetail, holders } : ((await read?.(path, method, body)) ?? {});
+  });
+  await openChale(api, ["stock.read", "stock.write"]);
+  enter("Operação", "loss");
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou");
+  await act(async () => click("Lançar movimento"));
+  expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
+  // A ficha é relida sem recarregar a página, e a OS já guarda a peça.
+  const lost = screen.getAllByRole("row").find((row) => within(row).queryByRole("button", { name: "Estornar" }));
+  await reverse(checkNotNull(lost, "linha do histórico"), "Lançada errada");
+  expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("free");
+  expect(screen.getByText("De: Livre (100) → Para: Baixa por perda")).toBeTruthy();
+  await act(async () => click("Reenviar lançar movimento"));
+  expect(sent[2]).toEqual(sent[0]);
+});
+
 test("a OS que deixou de guardar a peça pede outra escolha", async () => {
   let holders = holding;
   const api = partsApi();
@@ -1219,7 +1248,7 @@ test("a OS que deixou de guardar a peça pede outra escolha", async () => {
       holders = [];
       throw new ApiError(409, "A OS escolhida não guarda peças destas: confira o saldo e escolha de novo");
     }
-    return path === "stock/parts/chale" ? { ...chaleDetail, holders } : read?.(path, method, body);
+    return path === "stock/parts/chale" ? { ...chaleDetail, holders } : ((await read?.(path, method, body)) ?? {});
   });
   await openChale(api, ["stock.read", "stock.write"]);
   enter("Operação", "loss");

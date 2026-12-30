@@ -10,18 +10,14 @@ const isRaw = (value: unknown): value is Raw =>
 /** Os campos conforme os valores, como uma operação que pede um campo a mais; na tela, os do envio pendente. */
 export type Fields = EntryField[] | ((values: Raw) => EntryField[]);
 export const fieldsAt = (fields: Fields, values: Raw) => (typeof fields === "function" ? fields(values) : fields);
-export const fieldsShown = (fields: Fields, pending: Intent | null | undefined, values: Raw) =>
-  fieldsAt(fields, pending?.values ?? values);
 
 /** Os valores guardados com o campo que a tela passou a pedir depois do envio ([EntryField.whenMissing]). */
 const completed = (fields: Fields, values: Raw): Raw => ({
   ...Object.fromEntries(fieldsAt(fields, values).flatMap((f) => (f.whenMissing ? [[f.name, f.whenMissing]] : []))),
   ...values,
 });
-export const withValues = (fields: Fields, intent: Intent): Intent => ({
-  ...intent,
-  values: completed(fields, intent.values),
-});
+export const withValues = (fields: Fields, intent: Intent | null): Intent | null =>
+  intent && { ...intent, values: completed(fields, intent.values) };
 
 export function parser(fields: Fields) {
   return (raw: unknown): Intent | null =>

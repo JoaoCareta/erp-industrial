@@ -4,7 +4,7 @@ import { ENTRY_PREFIX, useIdempotentCommand } from "../commands/useIdempotentCom
 import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
-import { fieldsAt, fieldsShown, parser, withValues, type Fields, type Intent } from "./entryIntent";
+import { fieldsAt, parser, withValues, type Fields, type Intent } from "./entryIntent";
 import { entryRefusals, focusRefused } from "./entryRefusals";
 import {
   convertEntry,
@@ -102,7 +102,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { busy } = command;
-  const pending = command.pending && withValues(fields, command.pending);
+  const pending = withValues(fields, command.pending);
   const button = useKeptFocus(busy);
   const [message, setMessage] = useState<{ text: string; tone?: "refused" | "confirmed" }>({ text: "" });
   /** As recusas de antes do envio, cada uma sob o seu campo, até o valor servir. */
@@ -117,8 +117,10 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     action.claim(text);
   };
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
-  const hint = preview?.(values, pending?.payload ?? pending?.values);
-  const shownFields = fieldsShown(fields, pending, values);
+  /** Os valores na tela: os do envio pendente ou os que estão sendo digitados. */
+  const current = pending?.values ?? values;
+  const hint = preview?.(current, pending?.payload ?? pending?.values);
+  const shownFields = fieldsAt(fields, current);
   function confirmed(form: HTMLFormElement, intent: Intent) {
     resetForm(form, shownFields);
     setRefusals([]);
@@ -203,7 +205,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
               {shown?.after === f.name && (
                 <label>
                   {shown.label}
-                  <input readOnly tabIndex={-1} value={shown.value(pending?.values ?? values) || "—"} />
+                  <input readOnly tabIndex={-1} value={shown.value(current) || "—"} />
                 </label>
               )}
             </React.Fragment>

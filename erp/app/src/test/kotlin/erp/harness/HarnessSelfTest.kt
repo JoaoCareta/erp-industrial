@@ -275,7 +275,8 @@ class HarnessSelfTest {
         assertCites("ChunkFixture.kt: val x = ids.chunked(250)", violations)
         fun pairs(size: String, marks: String): List<String> {
             val source = """val x = keys.chunked($size).flatMap { chunk -> chunk.joinToString(",") { "$marks" } }"""
-            return BoundariesTest.batchesUseInChunk(listOf(file("PairsFixture.kt", source)))
+            val text = "package erp.stock.adapters.persistence\n\n$source\n"
+            return BoundariesTest.batchesUseInChunk(listOf(file("PairsFixture.kt", text)))
         }
         assertEquals(listOf("PairsFixture.kt: lote de IN_CHUNK com (?,?)"), pairs("IN_CHUNK", "(?,?)"))
         assertEquals(emptyList<String>(), pairs("IN_CHUNK / 2", "(?,?)"))
@@ -733,6 +734,8 @@ class HarnessSelfTest {
         assertEquals(emptyList<String>(), growing(sql, mapOf("m" to scan, "x" to function), equals = joined))
         // O apelido de dentro de uma visão juntada está no texto dela, fora do `select` que a lê.
         assertEquals(listOf("stock_movement"), growing("select 1 from part_view v", mapOf("m" to scan), view = sql))
+        // O mesmo apelido em outro `select` não troca a tabela deste: `item` é cadastro e não cresce.
+        assertEquals(emptyList<String>(), growing("select 1 from item m", mapOf("m" to scan), view = sql))
     }
 
     @Test fun joinedReadsNeedAKeyOfTheirOwn() {
