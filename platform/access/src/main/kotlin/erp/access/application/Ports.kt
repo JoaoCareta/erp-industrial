@@ -1,6 +1,5 @@
 package erp.access.application
 
-import erp.access.api.PlantSector
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditEntry
@@ -19,6 +18,7 @@ import erp.access.domain.SectorUsage
 import erp.access.domain.TeamMember
 import erp.access.domain.TenantAddress
 import erp.access.domain.TenantRealm
+import erp.plant.api.PlantSector
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page

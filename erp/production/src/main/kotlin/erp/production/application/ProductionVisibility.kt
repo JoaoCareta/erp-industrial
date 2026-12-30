@@ -5,8 +5,8 @@ import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PersonScopes
 import erp.access.api.PlantAccess
-import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
+import erp.plant.api.PlantSectors
 import erp.production.api.BoardFinances
 import erp.production.api.Execution
 import erp.production.api.OrderView

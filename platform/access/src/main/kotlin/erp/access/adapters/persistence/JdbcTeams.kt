@@ -1,10 +1,10 @@
 package erp.access.adapters.persistence
 
-import erp.access.api.PlantSector
 import erp.access.application.TeamRepository
 import erp.access.domain.AdminTeam
 import erp.access.domain.Sector
 import erp.access.domain.SectorUsage
+import erp.plant.api.PlantSector
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate

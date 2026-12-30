@@ -1,8 +1,8 @@
 package erp
 
-import erp.access.api.SectorHours
-import erp.access.api.SectorShifts
-import erp.access.api.WorkWindow
+import erp.plant.api.SectorHours
+import erp.plant.api.SectorShifts
+import erp.plant.api.WorkWindow
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue

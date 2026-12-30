@@ -1,6 +1,5 @@
 package erp
 
-import erp.access.api.PlantSector
 import erp.access.api.auditSegment
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
@@ -48,6 +47,7 @@ import erp.access.domain.teamChanges
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRuleRequirements
 import erp.access.domain.validateRules
+import erp.plant.api.PlantSector
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind

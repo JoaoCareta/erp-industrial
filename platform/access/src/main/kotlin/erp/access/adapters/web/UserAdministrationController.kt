@@ -1,6 +1,5 @@
 package erp.access.adapters.web
 
-import erp.access.api.PlantSector
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.access.application.AccessHistoryQuery
@@ -19,6 +18,7 @@ import erp.access.domain.ProfileInput
 import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.plant.api.PlantSector
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.web.currentActor

@@ -1,6 +1,6 @@
 package erp.access.domain
 
-import erp.access.api.WorkWindow
+import erp.plant.api.WorkWindow
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull

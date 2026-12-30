@@ -1,6 +1,6 @@
 package erp.access.domain
 
-import erp.access.api.PlantSector
+import erp.plant.api.PlantSector
 import erp.shared.kernel.Limits
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter

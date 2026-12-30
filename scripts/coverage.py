@@ -28,6 +28,7 @@ CONTEXTS = {
     "frontend/painel": ["dashboard"],
     "backend/fundacao": ("erp/", ["platform/kernel", "platform/persistence", "platform/web", "erp/app"]),
     "backend/acesso": ("erp/access/", ["platform/access", "platform/access-api"]),
+    "backend/fabrica": ("erp/plant/", ["platform/plant", "platform/plant-api"]),
     "backend/engenharia": ("erp/engineering/", ["erp/engineering", "erp/engineering-api"]),
     "backend/estoque": ("erp/stock/", ["erp/stock", "erp/stock-api"]),
     "backend/producao": ("erp/production/", ["erp/production", "erp/production-api"]),

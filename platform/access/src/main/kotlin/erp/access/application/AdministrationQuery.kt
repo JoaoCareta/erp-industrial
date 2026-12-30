@@ -1,7 +1,6 @@
 package erp.access.application
 
 import erp.access.api.PlantDirectory
-import erp.access.api.PlantSectors
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminSector
 import erp.access.domain.AuditFilter
@@ -11,6 +10,7 @@ import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonEntry
 import erp.access.domain.citedIds
 import erp.access.domain.citedSectors
+import erp.plant.api.PlantSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId

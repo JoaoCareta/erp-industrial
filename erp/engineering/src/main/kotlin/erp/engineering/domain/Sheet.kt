@@ -1,7 +1,7 @@
 package erp.engineering.domain
 
-import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
+import erp.plant.api.PlantSector
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict

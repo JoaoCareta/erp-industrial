@@ -1,9 +1,9 @@
 package erp.productivity.application
 
 import erp.access.api.PlantDirectory
-import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
-import erp.access.api.SectorHours
+import erp.plant.api.PlantSectors
+import erp.plant.api.SectorHours
 import erp.productivity.api.PersonReport
 import erp.productivity.api.StageOutput
 import erp.productivity.api.StageTimes

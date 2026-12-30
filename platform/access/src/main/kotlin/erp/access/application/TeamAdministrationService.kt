@@ -1,7 +1,5 @@
 package erp.access.application
 
-import erp.access.api.PlantSector
-import erp.access.api.PlantSectors
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditAction
 import erp.access.domain.Decision
@@ -17,6 +15,8 @@ import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
 import erp.access.domain.requireSectorUnused
 import erp.access.domain.teamChanges
+import erp.plant.api.PlantSector
+import erp.plant.api.PlantSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound

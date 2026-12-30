@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":platform:kernel"))
     implementation(project(":platform:persistence"))
     implementation(project(":platform:web"))
+    implementation(project(":platform:plant-api"))
     implementation(project(":platform:access-api"))
     implementation("tools.jackson.module:jackson-module-kotlin")
 }

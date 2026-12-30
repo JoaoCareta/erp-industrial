@@ -1,11 +1,6 @@
 package erp
 
 import erp.access.api.AccountNames
-import erp.access.api.PlantSector
-import erp.access.api.PlantSectors
-import erp.access.api.SectorHours
-import erp.access.api.SectorShifts
-import erp.access.api.WorkWindow
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.PricedMaterials
@@ -16,6 +11,11 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.outsourcing.api.PendingServices
 import erp.planning.api.SalesHistory
+import erp.plant.api.PlantSector
+import erp.plant.api.PlantSectors
+import erp.plant.api.SectorHours
+import erp.plant.api.SectorShifts
+import erp.plant.api.WorkWindow
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate

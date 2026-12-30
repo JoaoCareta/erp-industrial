@@ -1,7 +1,6 @@
 package erp
 
 import erp.access.api.AccountName
-import erp.access.api.PlantSector
 import erp.engineering.adapters.ImageIoPhotoCodec
 import erp.engineering.adapters.SheetJson
 import erp.engineering.api.ProductionSheet
@@ -25,6 +24,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.plant.api.PlantSector
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Limits

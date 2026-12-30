@@ -1,11 +1,9 @@
-package erp.access.api
+package erp.plant.api
 
-import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter
 import java.time.LocalDate
 import java.time.LocalTime
-import java.util.UUID
 
 /**
  * Setor cadastrado na fábrica; [productionStep] falso marca setor que não é etapa do roteiro (administrativo, comercial);
@@ -42,13 +40,4 @@ data class WorkWindow(val start: LocalTime, val end: LocalTime)
  */
 fun interface SectorShifts {
     fun windows(plant: PlantId, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>>
-}
-
-/** Prévia feita pelo administrador com a concessão real de outra pessoa; a identidade de quem consulta nunca é trocada. */
-interface PersonScopes {
-    /** Exige que a conta administre a fábrica; a negativa é auditada e vira 403. */
-    fun requireAdministrator(actor: Actor, plant: PlantId)
-
-    /** Escopo da ação para a pessoa [person]. Pessoa fora da fábrica vira 404. */
-    fun scopeOf(plant: PlantId, person: UUID, action: Permission): RecordScope
 }

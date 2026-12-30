@@ -1,7 +1,7 @@
 package erp.access.adapters.persistence
 
-import erp.access.api.PlantSector
-import erp.access.api.PlantSectors
+import erp.plant.api.PlantSector
+import erp.plant.api.PlantSectors
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter
 import org.springframework.jdbc.core.JdbcTemplate

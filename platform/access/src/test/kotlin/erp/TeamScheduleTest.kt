@@ -1,6 +1,5 @@
 package erp
 
-import erp.access.api.WorkWindow
 import erp.access.domain.AdminTeam
 import erp.access.domain.SectorSchedule
 import erp.access.domain.Shift
@@ -11,6 +10,7 @@ import erp.access.domain.sectorMinutes
 import erp.access.domain.sectorWindows
 import erp.access.domain.teamChanges
 import erp.access.domain.validateSchedule
+import erp.plant.api.WorkWindow
 import erp.shared.kernel.DomainError
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

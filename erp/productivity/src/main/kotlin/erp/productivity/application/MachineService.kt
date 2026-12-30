@@ -4,7 +4,7 @@ import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
-import erp.access.api.PlantSectors
+import erp.plant.api.PlantSectors
 import erp.productivity.api.MachineChanged
 import erp.productivity.domain.Machine
 import erp.productivity.domain.MachineView

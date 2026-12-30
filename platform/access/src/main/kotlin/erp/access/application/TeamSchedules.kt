@@ -1,10 +1,6 @@
 package erp.access.application
 
 import erp.access.api.PlantDirectory
-import erp.access.api.PlantSectors
-import erp.access.api.SectorHours
-import erp.access.api.SectorShifts
-import erp.access.api.WorkWindow
 import erp.access.domain.AdminTeam
 import erp.access.domain.SectorSchedule
 import erp.access.domain.TeamInput
@@ -12,6 +8,10 @@ import erp.access.domain.scheduleToSave
 import erp.access.domain.sectorMinutes
 import erp.access.domain.sectorWindows
 import erp.access.domain.validateSchedule
+import erp.plant.api.PlantSectors
+import erp.plant.api.SectorHours
+import erp.plant.api.SectorShifts
+import erp.plant.api.WorkWindow
 import erp.shared.kernel.PlantId
 import org.springframework.stereotype.Component
 import java.time.LocalDate
