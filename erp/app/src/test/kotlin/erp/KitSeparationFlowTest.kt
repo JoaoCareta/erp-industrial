@@ -181,6 +181,29 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * Decisão de 30/12/2026: a peça cortada fica com a OS que a cortou enquanto ela está aberta. As 8 Paredes da 1ª OS aparecem
+     * reservadas, fora da capacidade, e a separação da 2ª é recusada; a 1ª as vê como dela, e o Corte ainda se estorna. Encerrada
+     * a 1ª, a sobra vai para a 2ª, que as separa.
+     */
+    @Test fun aSeparationNeverTakesPartsCutForAnOpenOrder() {
+        publish()
+        val first = released(2)
+        val cut = report(first, 0, 0, 8)["reports"].values().single()["requestId"].stringValue()
+        val second = released(2)
+        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
+        refused(separation(second), "Saldo livre insuficiente para Parede", mapOf("quantity" to 1))
+        assertEquals(8L, choice(first)["held"][wall.toString()].longValue())
+        assertFalse(choice(second)["held"].has(wall.toString()))
+        send("$orders/$first/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut))
+        assertEquals(listOf(0L, 0L, 0L, 0L, 0L), stock())
+        report(first, 0, 0, 8)
+        send("$orders/$first/closure", mapOf("reason" to "Lote encerrado"))
+        send(separation(second), mapOf("quantity" to 2))
+        assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
+        assertEquals(listOf("2", "2"), assembly(second))
+    }
+
+    /**
      * R2-07, passo 4: a Montagem tomou 1 dos 2 kits que as 8 Paredes da OS fecham, e a separação de 1 kit tira as outras 4 que
      * a OS guarda; a Montagem mostra "1 disponível · 1 do estoque". Depois que ela aponta o kit separado, cancelar é recusado,
      * e as Paredes dele passam de Reservadas para "Usadas na montagem" (decisão de 11/12/2026).
