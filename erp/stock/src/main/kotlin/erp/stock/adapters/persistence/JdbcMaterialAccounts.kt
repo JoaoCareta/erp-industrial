@@ -152,9 +152,12 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         material,
     )
 
+    /** O estorno é do material do movimento que ele desfaz: é com o material que a chave única dele começa. */
     override fun reversedSources(plant: PlantId, among: Collection<UUID>): Set<UUID> = among.chunked(IN_CHUNK).flatMap { ids ->
         db.queryForList(
-            "select source_id from stock_movement where plant_id=? and source_id in (${ids.joinToString(",") { "?" }})",
+            """select r.source_id from stock_movement m
+            join stock_movement r on r.plant_id=m.plant_id and r.material_id=m.material_id and r.source_id=m.request_id
+            where m.plant_id=? and m.request_id in (${ids.joinToString(",") { "?" }})""",
             UUID::class.java,
             plant.value,
             *ids.toTypedArray(),

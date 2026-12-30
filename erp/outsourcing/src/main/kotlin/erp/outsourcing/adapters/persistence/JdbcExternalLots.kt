@@ -53,7 +53,7 @@ internal const val PENDING = "if(s.release_on_completion and s.release_date is n
  * Os lotes ainda não somados no total da fábrica, pelo índice deles. Sem a indicação, logo depois de somar vários lotes o banco
  * superestima o que o índice traz e lê todos os da fábrica pela chave primária (ADR 0051).
  */
-private const val UNSETTLED =
+internal const val UNSETTLED =
     "external_shipment s force index (ix_external_shipment_settled_at) where s.plant_id=? and s.settled_at is null"
 
 /** A situação do lote em SQL, a mesma de `ExternalLot.state`. */

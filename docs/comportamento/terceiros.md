@@ -80,7 +80,7 @@ A interface libera os formulários com `outsourcing.write.unit` (conta gerenciad
 
 ## Lotes já somados
 
-A última devolução ou o encerramento com a perda libera o lote. Na mesma transação ele recebe `external_shipment.settled_at` e entra em `external_settled_total` ([ADR 0051](../adr/0051-total-dos-lotes-de-terceiros-ja-liberados.md)). O resumo e o Painel leem um a um só os lotes sem essa data. O lote do contrato antigo, que nunca é liberado, e o liberado sem passar pelo total, antes da `V9` ou pela versão anterior da API, ficam sem ela e continuam contados um a um, com o mesmo resultado (`HistoryReadsTest#aLotReleasedOutsideTheTotalIsStillCounted()`).
+A última devolução ou o encerramento com a perda libera o lote. Na mesma transação ele recebe `external_shipment.settled_at` e entra em `external_settled_total` ([ADR 0051](../adr/0051-total-dos-lotes-de-terceiros-ja-liberados.md)). O resumo e o Painel leem um a um só os lotes sem essa data; o resumo por terceiro lê esses e, dos já somados, só os do período (`HistoryReadsTest#settledLotsNeverMakeTheReadsOfPartnersHeavier()`). O lote do contrato antigo, que nunca é liberado, e o liberado sem passar pelo total, antes da `V9` ou pela versão anterior da API, ficam sem ela e continuam contados um a um, com o mesmo resultado (`HistoryReadsTest#aLotReleasedOutsideTheTotalIsStillCounted()`).
 
 O banco garante três coisas (`HistoryReadsTest#nothingReopensASettledLot()`):
 

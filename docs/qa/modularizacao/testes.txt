@@ -69,6 +69,7 @@ architecture|erp.harness.HarnessSelfTest#everyRouteDeclaresItsAuthorization
 architecture|erp.harness.HarnessSelfTest#everyTableDeclaresItsGrowth
 architecture|erp.harness.HarnessSelfTest#everyTableHasExactlyOneOwner
 architecture|erp.harness.HarnessSelfTest#httpStaysInWebAdapters
+architecture|erp.harness.HarnessSelfTest#joinedReadsNeedAKeyOfTheirOwn
 architecture|erp.harness.HarnessSelfTest#kernelHelpersAreReused
 architecture|erp.harness.HarnessSelfTest#layersPointInward
 architecture|erp.harness.HarnessSelfTest#lintIsNeverSilenced

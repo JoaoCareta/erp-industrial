@@ -212,7 +212,7 @@ class TableOwnershipTest {
 
         /**
          * Tabelas (e visões) que crescem com o uso: movimentos, eventos, OS, vendas, compras e auditoria. O `EXPLAIN` de
-         * cada `select` da integração (QueryChecks) reprova a leitura sem chave nelas. As demais são cadastros, `BOUNDED`.
+         * cada `select` da integração (QueryChecks) reprova a leitura de uma delas inteira. As demais são cadastros, `BOUNDED`.
          */
         val grows = setOf(
             "access_audit", "operational_decision", "removed_record", "internal_order_cost", "management_posting", "shift_event",

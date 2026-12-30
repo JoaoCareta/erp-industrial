@@ -212,8 +212,8 @@ bean|flyway|org.flywaydb.core.Flyway
 bean|fortnightBalances|erp.planning.application.FortnightBalances
 bean|fortnightCatalog|erp.planning.application.FortnightCatalog
 bean|fortnightQuery|erp.planning.application.FortnightQuery
-bean|imageIoPhotoCodec|erp.engineering.adapters.ImageIoPhotoCodec
 bean|heldOrderParts|erp.production.application.HeldOrderParts
+bean|imageIoPhotoCodec|erp.engineering.adapters.ImageIoPhotoCodec
 bean|intermediateProductSheetController|erp.engineering.adapters.web.IntermediateProductSheetController
 bean|intermediateProductSheetService|erp.engineering.application.IntermediateProductSheetService
 bean|intermediateReceipts|erp.production.application.IntermediateReceipts
@@ -310,8 +310,8 @@ bean|outsourcingService|erp.outsourcing.application.OutsourcingService
 bean|ownInstallation|erp.access.adapters.OwnInstallation
 bean|partAutoReservation|erp.stock.application.PartAutoReservation
 bean|partEntryService|erp.stock.application.PartEntryService
-bean|partOfferService|erp.stock.application.PartOfferService
 bean|partMoves|erp.stock.application.PartMoves
+bean|partOfferService|erp.stock.application.PartOfferService
 bean|partPlanning|erp.planning.application.PartPlanning
 bean|partSheetController|erp.engineering.adapters.web.PartSheetController
 bean|partSheetService|erp.engineering.application.PartSheetService
@@ -517,6 +517,7 @@ flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_pla
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|4|V4__access_add_finance_url.sql|-1564568255
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|5|V5__access_create_plant_lock.sql|-825883089
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|6|V6__access_add_sector_revision.sql|-2111398922
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|7|V7__access_index_audit_target.sql|173827002
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyway Baseline >>|null
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|1840637665
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-1067362904
@@ -526,7 +527,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__erp
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__stock_create_part_offer.sql|1501199695
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__production_settle_closed_order_parts.sql|357494168
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__stock_store_material_balance.sql|-1075107932
-flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__erp_bound_history_reads.sql|-217023350
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__erp_bound_history_reads.sql|-737369781
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|792962034
 property|server.forward-headers-strategy=native
@@ -966,6 +967,7 @@ class|erp.outsourcing.adapters.persistence.JdbcExternalLots
 class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt
 class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt$WhenMappings
 class|erp.outsourcing.adapters.persistence.JdbcPartners
+class|erp.outsourcing.adapters.persistence.JdbcPartnersKt
 class|erp.outsourcing.adapters.web.LotDates
 class|erp.outsourcing.adapters.web.OutsourcingController
 class|erp.outsourcing.adapters.web.ReturnInput
@@ -1709,10 +1711,10 @@ class|erp.stock.application.PartAutoReservationKt
 class|erp.stock.application.PartEntryService
 class|erp.stock.application.PartEntryService$offer$1$1
 class|erp.stock.application.PartEntryServiceKt
+class|erp.stock.application.PartMoves
 class|erp.stock.application.PartOffer
 class|erp.stock.application.PartOfferService
 class|erp.stock.application.PartOffers
-class|erp.stock.application.PartMoves
 class|erp.stock.application.PartStockService
 class|erp.stock.application.PartsToOffer
 class|erp.stock.application.PieceMovements
@@ -1754,6 +1756,7 @@ class|erp.stock.domain.PartEntry
 class|erp.stock.domain.PartEntryKt
 class|erp.stock.domain.PartEvent
 class|erp.stock.domain.PartLedger
+class|erp.stock.domain.PartLedgerKt
 class|erp.stock.domain.PartMove
 class|erp.stock.domain.PartMoveKind
 class|erp.stock.domain.PartMoveKind$Companion
@@ -1799,11 +1802,12 @@ resource|db/erp/V5__erp_add_revision.sql|0ae6dfb6955ee013d46cebfb56539a9efd445b6
 resource|db/erp/V6__stock_create_part_offer.sql|d8c5e84e3b8d9016a1ee95fd82686f1f8bc0b29a32d49a158a1535dc9cb87d1e
 resource|db/erp/V7__production_settle_closed_order_parts.sql|040bd849238ff09e620e1c2dee3c3eb55214a80325523070dbc1560faff9262d
 resource|db/erp/V8__stock_store_material_balance.sql|28103df56a83bc56af068d864d5e001c099abe7c3a12cd6839725cfbb2981410
-resource|db/erp/V9__erp_bound_history_reads.sql|830d3cf1a3708ec69df82df04c63b9d0951f2a0ae9268412e58db16594598169
+resource|db/erp/V9__erp_bound_history_reads.sql|769d4e22a3198a0e1d137d2b3f85d772615a01f4333879536b6d7d3e1f0b4c8f
 resource|db/platform/V1__platform_baseline_tables.sql|5efcec1df969c2a5d8b4d7cce0ea0042f88add7cfe93cc14970caa34477fb3a7
 resource|db/platform/V2__platform_baseline_views.sql|eadf74e31da2230749e25dd3d0f4844022f86cb42ba32e1dbabe5381ef5a5f6a
 resource|db/platform/V3__platform_baseline_triggers.sql|1fc2fbeb293ed6d186a6019adf03fa28bee30b974cb2e39db4c35ca98683c396
 resource|db/platform/V4__access_add_finance_url.sql|d4b54fc29f0c633c87a9cdf0927772b1700e279f1472aa71663dd2da553145dd
 resource|db/platform/V5__access_create_plant_lock.sql|5d07dbdd7c4e374321fcece355601cf49ca92118b3546d6d162c81c5865885ec
 resource|db/platform/V6__access_add_sector_revision.sql|4ea4dfa11b62e290704097b4a6c8ab443876f09545ec5cf56b44a84d6c3814ca
+resource|db/platform/V7__access_index_audit_target.sql|305840e98dd66b1cecc575d725e0c6659c9abfd9a4f3fb66a907cf3e0fc2ce60
 resource|seed/demo/V1__demo.sql|c4d2da6e4ba1245c3989a1e7f7e436d930fa450fb8881845e7027d72d3420c09
