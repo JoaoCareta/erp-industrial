@@ -297,7 +297,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 | ESLint, dinheiro | Formatar ou calcular reais e percentual fora de `@erp/shared` | Use as funções de `@erp/shared` |
 | ESLint, acesso direto | `fetch`, `sessionStorage` ou `localStorage` | Use `useApi` e `EntryForm` |
 | ESLint, não nulo | `!` depois de um valor | Trate o nulo |
-| ESLint, tipo da resposta (`contract/types`) | Tipo escrito à mão no que `useRead`, `usePagedRead` ou `useApi` devolvem | Use `components["schemas"]`; o tipo mais estreito deriva dele |
+| ESLint, tipo da resposta (`contract/types`) | Tipo escrito à mão no que `useRead`, `usePagedRead` ou `useApi` devolvem, leitura sem o tipo, ou `as` sobre a chamada | Use `components["schemas"]`; o tipo mais estreito deriva dele |
 | `package-graph.test.ts` | Import de outro pacote fora do `index.ts`; dependência diferente no `package.json` ou no `tsconfig.json`; arquivo do `shared` usado por um pacote só | Importe de `@erp/<contexto>`, declare nos dois arquivos, ou traga o arquivo para o seu pacote |
 | Prettier (`npm run lint`) | Formatação | `npm run format` |
 

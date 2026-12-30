@@ -15,7 +15,11 @@ export default {
   meta: {
     type: "problem",
     schema: [],
-    messages: { handmade: 'Tipo de resposta escrito à mão ({{names}}): use components["schemas"], do contrato.' },
+    messages: {
+      handmade: 'Tipo de resposta escrito à mão ({{names}}): use components["schemas"], do contrato.',
+      untyped: "{{name}} sem o tipo da resposta: escreva-o entre <>, do contrato.",
+      cast: "Conversão da resposta da API: dê à chamada o tipo do contrato, entre <>.",
+    },
   },
   create(context) {
     const { program, esTreeNodeToTSNodeMap } = context.sourceCode.parserServices;
@@ -40,17 +44,27 @@ export default {
       return wrapper !== undefined;
     }
 
+    const calls = (call) => isClient(checker.getTypeAtLocation(call.expression));
+
     function response(node, call) {
       if (READS.has(node.callee.name)) return call.typeArguments && checker.getTypeFromTypeNode(call.typeArguments[0]);
-      const reads = isClient(checker.getTypeAtLocation(call.expression)) && !relays(call);
+      const reads = calls(call) && !relays(call);
       return reads ? checker.getTypeArguments(checker.getTypeAtLocation(call))[0] : undefined;
     }
 
     return {
       CallExpression(node) {
+        const { name } = node.callee;
+        if (READS.has(name) && !node.typeArguments) context.report({ node, messageId: "untyped", data: { name } });
         const type = response(node, esTreeNodeToTSNodeMap.get(node));
         const names = type ? [...new Set(handmade(type))] : [];
         if (names.length) context.report({ node, messageId: "handmade", data: { names: names.join(", ") } });
+      },
+      TSAsExpression(node) {
+        const inner = node.expression.type === "AwaitExpression" ? node.expression.argument : node.expression;
+        if (inner.type !== "CallExpression") return;
+        if (READS.has(inner.callee.name) || calls(esTreeNodeToTSNodeMap.get(inner)))
+          context.report({ node, messageId: "cast" });
       },
     };
   },
