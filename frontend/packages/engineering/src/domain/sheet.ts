@@ -7,6 +7,7 @@ import {
   SHEET_QUANTITY_DIGITS,
   typedDecimal,
 } from "@erp/shared/domain/decimal";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayInteger } from "@erp/shared/format/quantity";
 import { stageName } from "@erp/shared/navigation/routes";
@@ -46,9 +47,6 @@ type SheetRequest = {
   bundleLines?: BundledProduct[];
 };
 
-/** Teto do servidor para a quantidade da peça por unidade e para o ciclo do tempo e do rendimento (`SheetLimits`). */
-export const PIECES_PER_KIT_MAX = 100_000;
-export const PER_CYCLE_MAX = 100_000;
 /** Texto limpo como o servidor exige: sem espaços repetidos nem nas pontas. */
 export const cleanText = (text: string) => text.normalize("NFKC").replaceAll(/\s+/g, " ").trim();
 
@@ -156,16 +154,18 @@ export function toSheet(editor: EditableSheet): SheetRequest {
   requireTypedRoute(editor.productSteps);
   for (const { item } of editor.lines) {
     if (isBundled(item)) {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > numberLimits.piecesPerKit)
         throw new Error(
-          "Informe de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + " unidades do produto por unidade do kit.",
+          "Informe de 1 a " + displayInteger(numberLimits.piecesPerKit) + " unidades do produto por unidade do kit.",
         );
       bundleLines.push(item);
       continue;
     }
     if (isPiece(item)) {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
-        throw new Error("Informe a quantidade da peça por unidade, de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + ".");
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > numberLimits.piecesPerKit)
+        throw new Error(
+          "Informe a quantidade da peça por unidade, de 1 a " + displayInteger(numberLimits.piecesPerKit) + ".",
+        );
       requireTypedRoute(item.steps);
       sheet.pieces.push(item);
       continue;

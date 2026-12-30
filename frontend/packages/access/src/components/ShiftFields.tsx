@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
-import { BREAK_MAX, toggledDay, weekDays, type ShiftProblem, type ShiftRow } from "../domain/schedule";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
+import { toggledDay, weekDays, type ShiftProblem, type ShiftRow } from "../domain/schedule";
 
 type RowProps = {
   row: ShiftRow;
@@ -50,7 +51,7 @@ export function ShiftFields({ row, title, problem, change, remove }: Readonly<Ro
           <IntegerInput
             label="Intervalo (min)"
             min={0}
-            max={BREAK_MAX}
+            max={numberLimits.breakMinutes}
             value={row.breakMinutes}
             onInteger={(breakMinutes) => change({ ...row, breakMinutes })}
             aria-invalid={invalid("breakMinutes")}

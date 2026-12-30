@@ -12,32 +12,41 @@ import contractTypes from "./contract-types.mjs";
 const MONEY_NAME = "/cents|price|amount|cost|bps|fee|rate|reference|total|commission|payment|tax|margin/i";
 const MONEY_MESSAGE = "Conta de dinheiro só nos helpers de @erp/shared.";
 const MONEY_TEXT = "Dinheiro se formata com @erp/shared.";
-// Falha de leitura trocada por lista vazia: a tela diria "não há nada" sem ter lido.
-const SILENT_READ = "A falha de leitura não vira lista vazia: use useRows, de @erp/shared.";
+// Falha de leitura trocada por lista vazia ou por zero: a tela diria "não há nada" sem ter lido.
+const SILENT_READ = "A falha de leitura não vira lista vazia nem zero: use useRows, de @erp/shared.";
 const NO_ROWS = "[alternate.type='ArrayExpression'][alternate.elements.length=0]";
 const IS_ARRAY = "[callee.object.name='Array'][callee.property.name='isArray']";
+const FAILED = "[operator='==='][right.value='error']";
+const READ = "[operator='!=='][right.value='error']";
+// A lista vazia, o zero ou a constante que faz as vezes deles.
+const nothing = (side) =>
+  `:matches([${side}.elements.length=0], [${side}.value=0], [${side}.name=/^[A-Z][A-Z0-9_]*$/])`;
 const SILENT_READS = [
   `ConditionalExpression${NO_ROWS} > CallExpression.test${IS_ARRAY}`,
   `ConditionalExpression${NO_ROWS} > LogicalExpression.test > CallExpression${IS_ARRAY}`,
-  "ConditionalExpression[test.operator='==='][test.right.value='error'][consequent.elements.length=0]",
-  `ConditionalExpression[test.operator='!=='][test.right.value='error']${NO_ROWS}`,
-  "LogicalExpression[right.type='ArrayExpression'][right.elements.length=0] BinaryExpression[operator='!=='][right.value='error']",
+  `LogicalExpression[right.type='ArrayExpression'][right.elements.length=0] BinaryExpression${READ}`,
+  `ConditionalExpression${nothing("consequent")} > BinaryExpression.test${FAILED}`,
+  `ConditionalExpression${nothing("consequent")} > LogicalExpression.test BinaryExpression${FAILED}`,
+  `ConditionalExpression${nothing("alternate")} > BinaryExpression.test${READ}`,
+  `ConditionalExpression${nothing("alternate")} > LogicalExpression.test BinaryExpression${READ}`,
 ].map((selector) => ({ selector, message: SILENT_READ }));
-// Limite de texto escrito na tela, em número ou numa constante dela: ele repetiria o do servidor, e ninguém o compararia
-// com o contrato. Quem só repassa o limite recebido (`maxLength={maxLength}`) está certo.
+// Limite de texto ou de número escrito na tela, em número ou numa constante dela: ele repetiria o do servidor, e ninguém o
+// compararia com o contrato. Quem só repassa o limite recebido (`maxLength={maxLength}`) está certo.
 const TYPED_LIMIT = "=/^[A-Z][A-Z0-9_]*$/]";
-const TEXT_LIMITS = [
+// Os tetos de @erp/shared que uma tela usa pelo nome.
+const TYPED_CEILING = "=/^(?!KITS_MAX$|INT_MAX$)[A-Z][A-Z0-9_]*$/]";
+const LIMITS = [
   "Property[key.name='maxLength'] > Literal.value",
   `Property[key.name='maxLength'][value.name${TYPED_LIMIT}`,
   "JSXAttribute[name.name='maxLength'] Literal",
   `JSXAttribute[name.name='maxLength'] Identifier[name${TYPED_LIMIT}`,
   "JSXOpeningElement[name.name='TextInput'] > JSXAttribute[name.name='max'] Literal",
-  `JSXOpeningElement[name.name='TextInput'] > JSXAttribute[name.name='max'] Identifier[name${TYPED_LIMIT}`,
+  `JSXAttribute[name.name='max'] Identifier[name${TYPED_CEILING}`,
   `JSXAttribute[name.name='pattern'] TemplateLiteral > Identifier[name${TYPED_LIMIT}`,
   `CallExpression[callee.name='isText'][arguments.1.name${TYPED_LIMIT}`,
   `BinaryExpression[left.property.name='length'][left.object.callee.property.name='trim'][right.name${TYPED_LIMIT}`,
-  "VariableDeclarator[id.name=/(NAME|NOTE|REASON|SEARCH|TEXT|INFO|CODE)_MAX$/]",
-].map((selector) => ({ selector, message: "O limite do texto vem de textLimits, de @erp/shared." }));
+  "VariableDeclarator[id.name=/_MAX$/]",
+].map((selector) => ({ selector, message: "O limite vem de textLimits ou de numberLimits, de @erp/shared." }));
 // Conta entre dois valores; um texto de um lado faz da expressão uma concatenação.
 const ARITHMETIC = "BinaryExpression[operator=/^[-+*/%]$/][left.type!='Literal'][right.type!='Literal']";
 
@@ -162,7 +171,7 @@ export default defineConfig(
           message: "Percentual se formata com @erp/shared.",
         },
         ...SILENT_READS,
-        ...TEXT_LIMITS,
+        ...LIMITS,
       ],
     },
   },

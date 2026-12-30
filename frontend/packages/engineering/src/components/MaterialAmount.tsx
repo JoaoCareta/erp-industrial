@@ -1,8 +1,8 @@
 import React from "react";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { eachText, type Words } from "../domain/cycle";
-import { PER_CYCLE_MAX } from "../domain/sheet";
 import type { IntermediateProductLine } from "../domain/intermediateProduct";
 import { AmountChoice, QuantityField } from "./InputAmount";
 import { Refusable } from "./Refusable";
@@ -31,7 +31,7 @@ export function MaterialAmount({ line, unit, words, replace }: Readonly<Props>) 
               label={`1 ${unit ?? "unidade"} rende`}
               required
               min={1}
-              max={PER_CYCLE_MAX}
+              max={numberLimits.perCycle}
               value={unitsYielded}
               onInteger={(units) => replace({ ...line, unitsYielded: units })}
             />

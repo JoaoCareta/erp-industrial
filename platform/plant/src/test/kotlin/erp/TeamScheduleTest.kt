@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.JsonNode
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
@@ -171,6 +173,24 @@ class TeamScheduleTest {
         schedule(shift(breakAt = "07:00")).validate(today)
         schedule(shift(breakAt = "15:30")).validate(today)
         schedule(shift(rest = 0, breakAt = "23:00")).validate(today)
+    }
+
+    /** A mesma tabela que a tela confere (`domain-schedule.test.ts`): o que um lado aceita, o outro aceita. */
+    @Test fun theServerAcceptsWhatTheScreenAccepts() {
+        val table = jacksonObjectMapper().readTree(checkNotNull(javaClass.getResource("/schedule-cases.json")).readText())
+        val today = LocalDate.parse(table["today"].stringValue())
+        fun of(row: JsonNode): Shift {
+            val rest = row["breakMinutes"]?.intValue() ?: 90
+            val breakAt = row["breakStart"]?.stringValue() ?: "11:30"
+            val days = row["days"]?.values()?.map { it.intValue() }?.toSet() ?: setOf(1, 2)
+            val (start, end) = listOf("start" to "07:00", "end" to "17:00").map { (key, usual) -> row[key]?.stringValue() ?: usual }
+            return shift(days, start, end, rest, breakAt.ifEmpty { null })
+        }
+        for (case in table["cases"]) {
+            val since = case["since"]?.stringValue()?.let(LocalDate::parse) ?: today
+            val refused = runCatching { TeamSchedule(since, 1, case["shifts"].values().map(::of)).validate(today) }.exceptionOrNull()
+            assertEquals(case["accepted"].booleanValue(), refused == null, "${case["name"].stringValue()}: $refused")
+        }
     }
 
     @Test fun sectorWindowsUseTheScheduleOfEachDayInThatSector() {

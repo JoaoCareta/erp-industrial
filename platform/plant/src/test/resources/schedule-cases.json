@@ -1,0 +1,23 @@
+{
+  "today": "2026-12-15",
+  "cases": [
+    { "name": "das 7h às 17h", "accepted": true, "shifts": [{}] },
+    { "name": "sem horário", "accepted": true, "shifts": [] },
+    { "name": "sem dia", "accepted": false, "shifts": [{ "days": [] }] },
+    { "name": "saída na entrada", "accepted": false, "shifts": [{ "end": "07:00" }] },
+    { "name": "virando a noite", "accepted": false, "shifts": [{ "start": "22:00", "end": "06:00" }] },
+    { "name": "intervalo do turno todo", "accepted": false, "shifts": [{ "breakMinutes": 600, "breakStart": "07:00" }] },
+    { "name": "intervalo de quase o turno todo", "accepted": true, "shifts": [{ "breakMinutes": 599, "breakStart": "07:00" }] },
+    { "name": "sem o início do intervalo", "accepted": false, "shifts": [{ "breakStart": "" }] },
+    { "name": "sem intervalo nem início", "accepted": true, "shifts": [{ "breakMinutes": 0, "breakStart": "" }] },
+    { "name": "intervalo antes da entrada", "accepted": false, "shifts": [{ "breakStart": "06:59" }] },
+    { "name": "intervalo logo na entrada", "accepted": true, "shifts": [{ "breakStart": "07:00" }] },
+    { "name": "intervalo até a saída", "accepted": true, "shifts": [{ "breakStart": "15:30" }] },
+    { "name": "intervalo passando da saída", "accepted": false, "shifts": [{ "breakStart": "15:31" }] },
+    { "name": "o dia em dois horários", "accepted": false, "shifts": [{}, { "days": [2, 3] }] },
+    { "name": "cada dia em um horário", "accepted": true, "shifts": [{}, { "days": [3] }] },
+    { "name": "desde a primeira data", "accepted": true, "since": "2000-01-01", "shifts": [{}] },
+    { "name": "desde antes da primeira data", "accepted": false, "since": "1999-12-31", "shifts": [{}] },
+    { "name": "desde amanhã", "accepted": false, "since": "2026-12-16", "shifts": [{}] }
+  ]
+}

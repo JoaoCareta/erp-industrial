@@ -1,4 +1,5 @@
 import type { components } from "@erp/shared/api/schema";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { counted } from "@erp/shared/domain/plural";
 import { formatDate } from "@erp/shared/format/dates";
 import { displayHours } from "@erp/shared/format/hours";
@@ -18,11 +19,8 @@ const WORK_WEEK = weekDays.slice(0, WORK_DAYS).map(({ day }) => day);
 const RUN_DAYS = 3;
 const HOUR_MINUTES = 60;
 const CLOCK_LENGTH = "07:00".length;
-export const STATIONS_MAX = 999;
 /** A primeira data de negócio que o servidor aceita. */
 export const FIRST_DAY = "2000-01-01";
-/** O intervalo cabe no dia. */
-export const BREAK_MAX = 1439;
 
 /** Uma linha de horário como está na tela; [key] é só da tela. */
 export type ShiftRow = {
@@ -79,7 +77,7 @@ export function scheduleProblems(draft: ScheduleDraft, today: string): ScheduleP
     if (problem) rows.set(row.key, problem);
     for (const day of row.days) taken.add(day);
   }
-  const stations = draft.stations === undefined ? `Informe de 1 a ${STATIONS_MAX} postos.` : "";
+  const stations = draft.stations === undefined ? `Informe de 1 a ${numberLimits.stations} postos.` : "";
   const since = draft.since < FIRST_DAY || draft.since > today ? "Informe uma data entre 01/01/2000 e hoje." : "";
   return { rows, stations, since };
 }
