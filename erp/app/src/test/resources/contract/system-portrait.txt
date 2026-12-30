@@ -1761,6 +1761,7 @@ class|erp.stock.domain.PartEntry
 class|erp.stock.domain.PartEntryKt
 class|erp.stock.domain.PartEvent
 class|erp.stock.domain.PartLedger
+class|erp.stock.domain.PartLedgerKt
 class|erp.stock.domain.PartMove
 class|erp.stock.domain.PartMoveKind
 class|erp.stock.domain.PartMoveKind$Companion
