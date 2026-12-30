@@ -244,7 +244,7 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
             "get /production-orders?after", "get /productivity/maintenance?after", "get /productivity/people/{person}/reports?after",
             "get /productivity/people/{person}/reports?sector", "get /purchases?after", "get /sales?after",
             "get /stock/materials/{materialId}?after", "get /stock/materials/{materialId}?releasesAfter",
-            "get /stock/parts/{partId}?after", "get /user-administration/people?after",
+            "get /stock/parts/{partId}?after", "get /stock/products/{productId}?after", "get /user-administration/people?after",
         ),
         "decimal conferido pelo formato" to setOf(
             "Estimate.commission", "Estimate.fixedFee", "Estimate.margin", "Estimate.tax", "PurchaseInput.amount",
