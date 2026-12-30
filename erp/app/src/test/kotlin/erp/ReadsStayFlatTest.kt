@@ -250,7 +250,7 @@ class ReadsStayFlatTest @Autowired constructor(
         on t.table_schema=c.table_schema and t.table_name=c.table_name
         where c.table_schema=database() and c.column_name='order_id' and t.table_type='BASE TABLE'""",
         String::class.java,
-    ).associateWith { "order_id=?" } + ("production_order" to "id=?") +
+    ).filterNotNull().associateWith { "order_id=?" } + ("production_order" to "id=?") +
         listOf("external_return", "external_supplement", "external_closure")
             .associateWith { "shipment_id in (select id from external_shipment where order_id=?)" }
 
