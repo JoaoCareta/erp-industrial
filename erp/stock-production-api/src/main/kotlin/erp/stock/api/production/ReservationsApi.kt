@@ -94,4 +94,7 @@ interface StockReservations {
      * livre (as peças do estoque, o encerramento). A OS sem reserva fica de fora.
      */
     fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
+
+    /** O que as baixas da OS [order] tiraram de cada material, menos o devolvido, sem a perda do encerramento. */
+    fun debited(plant: PlantId, order: UUID): Map<UUID, Quantity>
 }

@@ -86,12 +86,13 @@ class OrderProgress(
         }
     }
 
-    /** O andamento da OS [work] com os apontamentos [recorded]. */
+    /** O andamento da OS [work] com os apontamentos [recorded]; na encerrada, com o que saiu na chegada das peças. */
     fun of(plant: PlantId, work: OrderInWork, recorded: List<StageReport>): Execution {
         val id = work.order.id
         val own = listOf(work.order)
         val left = reservations.left(plant, listOf(id))[id].orEmpty()
-        return RoutingProgress.of(work, recorded, left, covered(plant, own)[id], initialReserve(plant, own)[id])
+        val shown = RoutingProgress.of(work, recorded, left, covered(plant, own)[id], initialReserve(plant, own)[id])
+        return if (work.order.closedAt == null) shown else shown.withArrivals(reservations.debited(plant, id))
     }
 
     /** O andamento das OS liberadas e abertas, com uma leitura de cada coisa para todas elas. */

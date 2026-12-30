@@ -10147,6 +10147,14 @@
                 "$ref": "#/components/schemas/StockQuantity"
               }
             ]
+          },
+          "arrival": {
+            "description": "O que saiu do estoque na chegada das peças (devolvidas pelo terceiro ou prontas do estoque), que não é de apontamento nenhum e não entra em consumed; só na OS encerrada, ausente quando nada saiu assim",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockQuantity"
+              }
+            ]
           }
         }
       },

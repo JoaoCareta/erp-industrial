@@ -53,10 +53,19 @@ export const productModel = (bundle: boolean): SheetModel<EditableSheet, Publish
  */
 type Draft<E> = DraftRef & { saved: E; baseVersion?: number; rounded?: boolean; savedAt?: string | null };
 
+/** O aviso da ficha que não abriu inteira; ao lado dele, a nova tentativa. */
+export const SHEET_READ_ERROR = "Não foi possível abrir a ficha.";
+
 /** O que o servidor tem da ficha, já no formato da tela: a versão publicada e o rascunho em aberto. */
 function sheetReader<E, S, V>(api: ApiClient, model: SheetModel<E, S, V>, sectors: RouteSector[]) {
   return {
     version: (id: string, version: number) => model.version(api, id, version),
+    /** As versões publicadas, o número da mais recente e a ficha dela. */
+    latest: async (id: string) => {
+      const list = await itemSheetApi(api, model.owner).versions(id);
+      const last = list.length ? Math.max(...list) : undefined;
+      return { list, last, view: last === undefined ? null : await model.version(api, id, last) };
+    },
     /** [base]: a versão publicada sobre a qual o rascunho pode ser retomado. */
     draft: async (id: string, base?: number): Promise<Draft<E> | null> => {
       const read = await model.openDraft(api, id);
@@ -93,6 +102,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
   const [draft, setDraft] = useState<Draft<E> | null>(null);
   const [versions, setVersions] = useState<number[] | null>(() => (initial ? [] : null));
   const [view, setView] = useState<V | null>(null);
+  const [failed, setFailed] = useState(false);
   // A confirmação do último envio; some quando a ficha muda, para falar sempre do que está na tela.
   const [saved, setSaved] = useState<Outcome>(NO_OUTCOME);
   const [removed, setRemoved] = useState<Outcome>(NO_OUTCOME);
@@ -104,28 +114,32 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
   const resumable = draft && draft.baseVersion === view?.version ? draft : null;
   const latest = versions?.length ? Math.max(...versions) : undefined;
 
-  const showLatest = async (id: string) => {
-    const list = await sheets.versions(id);
-    setVersions(list);
-    if (list.length) setView(await reader.version(id, Math.max(...list)));
-    return list;
-  };
   /** Quem não edita fichas não consulta o rascunho. */
   const loadDraft = async (id: string, base?: number) => {
     const loaded = canEdit ? await reader.draft(id, base) : null;
     setDraft(loaded);
     return loaded;
   };
-  /** A ficha do zero: a última versão e o rascunho sobre ela, ou a primeira ficha em branco. */
+  /**
+   * A ficha do zero: a última versão e o rascunho sobre ela, ou a primeira ficha em branco. Só aparece inteira: sem uma das
+   * leituras, a tela diz que não abriu, e ninguém edita sem saber do rascunho que existe.
+   */
   const open = async (id: string) => {
     change(null);
     setDraft(null);
     setView(null);
     setVersions(null);
+    setFailed(false);
     if (!id) return;
-    const list = await showLatest(id);
-    const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
-    if (!list.length) setSheet(loaded?.saved ?? model.first());
+    try {
+      const found = await reader.latest(id);
+      const loaded = await loadDraft(id, found.last);
+      setVersions(found.list);
+      setView(found.view);
+      if (!found.view) setSheet(loaded?.saved ?? model.first());
+    } catch {
+      setFailed(true);
+    }
   };
   const choose = (id: string) => {
     setItem(id);
@@ -159,7 +173,9 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
         setDraft(null);
         setSheet(null);
         setSaved({ text: sheetPublished(version) });
-        await showLatest(item);
+        const found = await reader.latest(item);
+        setVersions(found.list);
+        setView(found.view);
       }),
     );
   const consult = (version: number) =>
@@ -183,6 +199,7 @@ export function useItemSheet<E, S, V extends { version: number; sheet: S }>(
     latest,
     saved,
     removed,
+    failed,
     setSheet: change,
     choose,
     submit,

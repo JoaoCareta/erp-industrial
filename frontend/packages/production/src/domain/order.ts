@@ -169,12 +169,14 @@ export function quantityDifference(actual: string, planned: string): string {
 
 /**
  * O fim de cada material na OS encerrada: a perda do encerramento (a linha sem etapa do Consumo) e o que voltou ao estoque,
- * o reservado menos o consumo apontado e a perda, nunca abaixo de zero (o consumo além da reserva saiu do livre).
+ * o reservado menos o consumo apontado, o que saiu na chegada das peças e a perda, nunca abaixo de zero (o consumo além da
+ * reserva saiu do livre).
  */
 export function closedMaterial(material: MaterialUse, summary: ConsumptionSummary | null) {
   const usage = summary?.materials.find((m) => m.materialId === material.materialId);
   const loss = usage?.steps.find((step) => step.pieceIndex === null)?.actual ?? "0";
-  const returned = quantityDifference(quantityDifference(material.initial, material.consumed), loss);
+  const used = [material.consumed, material.arrival ?? "0", loss];
+  const returned = used.reduce((left, quantity) => quantityDifference(left, quantity), material.initial);
   return { loss, returned: returned.startsWith("-") ? "0" : returned };
 }
 

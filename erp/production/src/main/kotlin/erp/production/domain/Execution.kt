@@ -69,6 +69,8 @@ data class MaterialProgress(
     val adjusted: Quantity = consumed,
     /** A falta que resta do material na OS liberada com falta, enquanto ela espera; ausente nas outras. */
     val shortage: Quantity? = null,
+    /** O que saiu na chegada das peças ([StockParts.directDebit]), na OS encerrada; ausente quando nada saiu assim. */
+    val arrival: Quantity? = null,
 )
 
 data class Execution(
@@ -84,4 +86,12 @@ data class Execution(
     val productId: UUID,
     /** OS de produto intermediário: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
     val intermediateProduct: Boolean = false,
-)
+) {
+    /** O que o Estoque baixou de cada material ([debited]) além do consumo dos apontamentos saiu na chegada das peças. */
+    fun withArrivals(debited: Map<UUID, Quantity>): Execution = copy(
+        materials = materials.map { material ->
+            val arrival = debited[material.materialId]?.minus(material.consumed)
+            material.copy(arrival = arrival?.takeIf { it > Quantity.ZERO })
+        },
+    )
+}

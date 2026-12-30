@@ -20,10 +20,15 @@ const saved = {
 const SAVED_AT = "2026-12-16T00:40:00Z";
 const button = (name: string) => screen.getByRole("button", { name });
 
-/** Abre a ficha do Kit com a V1 publicada e o rascunho [draft] guardado no servidor. */
-async function openProduct(draft: unknown, actions: Action[] = ["engineering.edit", "engineering.publish"]) {
+/** Abre a ficha do Kit com a V1 publicada e o rascunho [draft] guardado no servidor; a leitura [failing] falha até `recover`. */
+async function openProduct(
+  draft: unknown,
+  actions: Action[] = ["engineering.edit", "engineering.publish"],
+  failing = "",
+) {
   const write = vi.fn();
   let open = draft;
+  let broken = failing;
   const reads: Record<string, unknown> = {
     "catalog/product": [product],
     "catalog/material": [material],
@@ -39,11 +44,12 @@ async function openProduct(draft: unknown, actions: Action[] = ["engineering.edi
       write(path, method, data === undefined ? undefined : JSON.parse(toJson(data)));
       return { id: "d1", revision: 3 };
     }
+    if (path === broken) throw Error("Operação indisponível.");
     return path === "products/kit/draft" ? { draft: open, savedAt: open && SAVED_AT } : (reads[path] ?? []);
   });
   renderWithPlant(<EngineeringPage />, { actions, api });
   await pickSheet("Produto", "KIT · Kit");
-  return { write, api };
+  return { write, api, recover: () => (broken = "") };
 }
 
 test("o rascunho salvo volta depois de recarregar e continua na mesma revisão", async () => {
@@ -159,3 +165,19 @@ test("a quantidade digitada na ficha corta a 5ª casa enquanto se digita e mostr
   expect(quantity.value).toBe("1,5555");
   await settled();
 });
+
+test.each(["versions", "versions/1", "draft"])(
+  "a ficha que não abriu inteira (%s) diz e oferece nova tentativa, sem deixar editar por cima do rascunho",
+  async (read) => {
+    const { recover } = await openProduct(saved, undefined, "products/kit/" + read);
+    expect(screen.getByText("Não foi possível abrir a ficha.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar composição" })).toBeNull();
+    recover();
+    await act(async () => {
+      fireEvent.click(button("Tentar novamente"));
+    });
+    expect(screen.queryByText("Não foi possível abrir a ficha.")).toBeNull();
+    fireEvent.click(button("Retomar rascunho"));
+    expect(screen.getByDisplayValue("5")).toBeTruthy();
+  },
+);

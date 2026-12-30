@@ -144,9 +144,14 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const shownFields = fieldsAt(fields, current);
   const calculated = { shown, pending, values: current };
   function confirmed(form: HTMLFormElement, intent: Intent) {
-    resetForm(form, shownFields);
+    const kept = shownFields.filter((f) => f.kept).map((f) => [f.name, intent.values[f.name]]);
+    const values: Raw = Object.fromEntries(kept);
+    resetForm(
+      form,
+      shownFields.map((f) => ({ name: f.name, defaultValue: values[f.name] ?? f.defaultValue })),
+    );
     setRefusals([]);
-    setValues({});
+    setValues(values);
     if (props.draftKey !== undefined && intent.draftKey === props.draftKey) props.onDraftConfirmed?.();
     done();
     announce(props.confirmation ?? "Registro confirmado.", "confirmed");

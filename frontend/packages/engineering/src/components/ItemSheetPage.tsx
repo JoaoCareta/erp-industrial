@@ -1,6 +1,7 @@
 import React from "react";
 import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import type { Item } from "../domain/catalog";
 import type { Filled } from "../domain/filled";
 import { DiscardDraft } from "./DiscardDraft";
@@ -10,7 +11,7 @@ import { SheetChoice } from "./SheetChoice";
 import { SheetForm } from "./SheetForm";
 import { SheetHeading } from "./SheetHeading";
 import { SheetOutcome } from "./SheetOutcome";
-import type { ItemSheet } from "./useItemSheet";
+import { SHEET_READ_ERROR, type ItemSheet } from "./useItemSheet";
 import { useRequestedSheet } from "./useRequestedSheet";
 
 type Props<E, S, V extends { version: number; sheet: S }> = {
@@ -100,6 +101,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
           </button>
         ))}
       </div>
+      {state.failed && <ReadError retry={() => state.choose(state.item)} message={SHEET_READ_ERROR} />}
       <SheetOutcome outcome={state.removed} />
       <ItemPublished {...props} />
       {canEdit && sheet && draft && <DraftNotice savedAt={draft.savedAt} filled={filled(draft.saved)} />}

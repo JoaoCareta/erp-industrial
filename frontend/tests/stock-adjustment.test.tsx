@@ -286,3 +286,42 @@ test.each([
   expect(screen.queryByRole("region", { name: "Ajuste do estoque" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Ajustar estoque" })).toBeNull();
 });
+
+test("depois de ajustar uma etapa, ela continua escolhida, com o estoque atual dela", async () => {
+  const sent: Sent = [];
+  const counted = { ...sideDetail, stages: [{ ...side.stages[0], physical: 4, free: 4 }] };
+  await open(
+    "Peças",
+    "Lateral",
+    server(sent, {}, () => ({ "stock/parts/lateral": counted })),
+  );
+  type("Etapa", "corte");
+  type("Ajustar para (peças)", "4");
+  await send();
+  await waitFor(() => expect(field("Estoque atual (peças)").value).toBe("4"));
+  expect(field("Etapa").value).toBe("corte");
+  type("Ajustar para (peças)", "3");
+  await send();
+  expect(sent.map(({ body }) => body)).toEqual([
+    { current: 6, target: 4, stage: "corte" },
+    { current: 4, target: 3, stage: "corte" },
+  ]);
+});
+
+test("a etapa que some da peça depois do ajuste espera outra escolha, sem cair numa que ninguém escolheu", async () => {
+  const sent: Sent = [];
+  const gone = { ...sideDetail, stageNames: ["pintura"], stages: [] };
+  await open(
+    "Peças",
+    "Lateral",
+    server(sent, {}, () => ({ "stock/parts/lateral": gone })),
+  );
+  type("Etapa", "corte");
+  type("Ajustar para (peças)", "0");
+  await send();
+  await waitFor(() => expect(field("Etapa").value).toBe(""));
+  expect(field("Estoque atual (peças)").value).toBe("0");
+  type("Ajustar para (peças)", "7");
+  await send();
+  expect(sent).toHaveLength(1);
+});

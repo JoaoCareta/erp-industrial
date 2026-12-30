@@ -519,6 +519,7 @@ integration|erp.MaterialUseFlowTest#theBoardReadsTheExactPlannedOfTheTypedPieces
 integration|erp.MaterialUseFlowTest#theBoxLeavesWhenStockPartsCompleteWhatThePartnerReturned
 integration|erp.MaterialUseFlowTest#theBoxLeavesWhenThePartnerReturnCompletesTheKit
 integration|erp.MaterialUseFlowTest#theBoxLeavesWithTheReportWhenThePartnerReturnsFirst
+integration|erp.MaterialUseFlowTest#theClosedOrderTellsTheBoxesThatLeftOnArrival
 integration|erp.MaterialUseFlowTest#theInputWithAYieldIsReservedAndConsumedByTheWholeCycle
 integration|erp.MaterialUseFlowTest#theLossAddsToTheShortageAndTheArrivalCoversIt
 integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
@@ -661,6 +662,7 @@ integration|erp.PortContractTest#aSectorWithoutScheduleHasNoWindows
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#anItemWithoutAPublishedSheetUsesNoMaterial
 integration|erp.PortContractTest#anOrderOfAnotherPlantHasNoNumber
+integration|erp.PortContractTest#anOrderWithoutConsumptionHasNothingDebited
 integration|erp.PortContractTest#anOrderWithoutReservationHasNothingLeft
 integration|erp.PortContractTest#anOrderWithoutReservationIsLeftOutOfTheReserved
 integration|erp.PortContractTest#anUnknownSectorIsNotFound
@@ -1403,6 +1405,9 @@ ui|tests/engineering-conversion.test.tsx#a peça com ficha publicada usa essa fi
 ui|tests/engineering-conversion.test.tsx#a quantidade inválida não sai da tela e a recusa diz de qual peça é; cancelar volta à ficha
 ui|tests/engineering-conversion.test.tsx#quem não edita fichas não vê a conversão
 ui|tests/engineering-conversion.test.tsx#só converte a última versão do formato antigo, e só quem edita fichas
+ui|tests/engineering-draft.test.tsx#a ficha que não abriu inteira (draft) diz e oferece nova tentativa, sem deixar editar por cima do rascunho
+ui|tests/engineering-draft.test.tsx#a ficha que não abriu inteira (versions) diz e oferece nova tentativa, sem deixar editar por cima do rascunho
+ui|tests/engineering-draft.test.tsx#a ficha que não abriu inteira (versions/1) diz e oferece nova tentativa, sem deixar editar por cima do rascunho
 ui|tests/engineering-draft.test.tsx#a quantidade digitada na ficha corta a 5ª casa enquanto se digita e mostra a vírgula
 ui|tests/engineering-draft.test.tsx#o rascunho com a quantidade de material em quatro casas retomado e publicado não grava de novo
 ui|tests/engineering-draft.test.tsx#o rascunho com mais de duas casas retomado e publicado grava antes o valor arredondado
@@ -1655,6 +1660,7 @@ ui|tests/material-preview.test.tsx#o arquivo que não dá para ler avisa dentro 
 ui|tests/material-preview.test.tsx#prévia de materiais por linha
 ui|tests/material-totals.test.tsx#a OS antiga mostra só o consumo apontado
 ui|tests/material-totals.test.tsx#a OS de intermediário liberada mostra o por unidade do intermediário
+ui|tests/material-totals.test.tsx#a OS encerrada desconta do devolvido o que saiu na chegada das peças
 ui|tests/material-totals.test.tsx#a conta do material mostra a baixa automática e o ajuste em separado
 ui|tests/material-totals.test.tsx#na OS encerrada a linha diz a perda e o devolvido
 ui|tests/material-totals.test.tsx#o material com falta mostra o reservado e a falta que resta
@@ -2037,7 +2043,9 @@ ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, p
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS pelo número e a pessoa no extrato do intermediário
 ui|tests/stock-adjustment.test.tsx#a etapa que saiu do roteiro continua entre as opções enquanto tem saldo
+ui|tests/stock-adjustment.test.tsx#a etapa que some da peça depois do ajuste espera outra escolha, sem cair numa que ninguém escolheu
 ui|tests/stock-adjustment.test.tsx#a peça se ajusta na etapa escolhida, com o saldo dela
+ui|tests/stock-adjustment.test.tsx#depois de ajustar uma etapa, ela continua escolhida, com o estoque atual dela
 ui|tests/stock-adjustment.test.tsx#o administrador ajusta a matéria-prima negativa para o que contou
 ui|tests/stock-adjustment.test.tsx#o ajuste sem resposta é reenviado igual, com o estoque que a pessoa viu
 ui|tests/stock-adjustment.test.tsx#o estoque que mudou enquanto a tela estava aberta é relido com a recusa

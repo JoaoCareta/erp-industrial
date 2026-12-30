@@ -13426,6 +13426,8 @@ export interface components {
             adjusted?: string;
             /** @description A falta que resta do material na OS liberada com falta, enquanto ela espera (o necessário menos o que a reserva já cobre); ausente nas outras OS. Nessa OS, initial é o que a reserva cobriu, no máximo o necessário */
             shortage?: components["schemas"]["StockQuantity"];
+            /** @description O que saiu do estoque na chegada das peças (devolvidas pelo terceiro ou prontas do estoque), que não é de apontamento nenhum e não entra em consumed; só na OS encerrada, ausente quando nada saiu assim */
+            arrival?: components["schemas"]["StockQuantity"];
         };
         StageReportEntry: {
             /** Format: uuid */

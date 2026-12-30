@@ -80,8 +80,8 @@ class ExecutionJsonTest {
         assertEquals(setOf("includesLastStep", "product"), optional(piece, piece.copy(includesLastStep = false, product = true)))
         assertEquals(setOf("materialId", "name", "unitCode", "initial", "consumed", "remaining", "adjusted"), fields(material))
         assertEquals(
-            setOf("automatic", "shortage"),
-            optional(material, material.copy(automatic = Quantity.ZERO, shortage = Quantity.ZERO)),
+            setOf("automatic", "shortage", "arrival"),
+            optional(material, material.copy(automatic = Quantity.ZERO, shortage = Quantity.ZERO, arrival = Quantity.ZERO)),
         )
         assertEquals(
             setOf("orderId", "number", "productName", "quantity", "version", "pieces", "materials", "reports"),
