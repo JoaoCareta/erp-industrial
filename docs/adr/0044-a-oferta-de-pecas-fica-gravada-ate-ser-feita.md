@@ -26,6 +26,7 @@ A versão anterior, no ar durante a troca ou de volta depois dela, não conhece 
 
 - A OS que espera uma peça a recebe na próxima entrada de qualquer peça da fábrica, ou na próxima subida.
 - Cada transação que move peças faz a mais uma gravação em lote e uma leitura; cada peça·etapa oferecida, uma exclusão. Sem lançamento de peça, nada muda.
+- O custo do comando cresce com o número de peças·etapas soltas: cada uma tem a própria transação, que relê as OS liberadas e as em andamento da fábrica. Vale para o encerramento e o cancelamento da separação como para a entrada, e quem comanda espera.
 - A oferta que falha sempre é tentada de novo a cada entrada da fábrica, e quem lançou espera por essa tentativa. O log diz qual peça é. Não há limite de tentativas: a tabela só guarda o que falhou.
 - Testes que protegem a decisão: `PartStageStockTest` (`anOfferThatFailedIsMadeAgain`, `theStartMakesTheOfferThatFailedOnlyOnce`, `anEntryReversedBeforeItsOfferLeavesNothingPending`, `aCancelledSeparationOffersItsPartsToTheOrdersThatWait`, `aClosedOrderOffersTheSeparatedPartsToTheOrdersThatWait`, `aClosedOrderWithLeftoversAndASeparationWarnsOnce`), `CommandRacesTest` (`aCancelledSeparationAndAReleaseNeverLeaveThePartIdle`, `aClosedOrderAndAReleaseNeverLeaveThePartIdle`) e `PartAutoReservationTest` (`anOfferThatAlwaysFailsStaysAndNeverHoldsTheOthers`, `anEntryOffersItsPlantAndTheStartOffersEveryPlant`, `whatJustEnteredIsOfferedFirst`, `aQueueThatCannotBeReadNeverStopsTheStart`).
 
