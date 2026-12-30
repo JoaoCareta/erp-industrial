@@ -20,10 +20,13 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /** A etapa [stepIndex] da peça [pieceIndex] de uma OS. */
-data class OrderStage(val order: UUID, val pieceIndex: Int, val stepIndex: Int)
+data class OrderStage(val order: UUID, val pieceIndex: Int, val stepIndex: Int) {
+    /** O que a etapa trabalha: o produto, quando ela é do roteiro dele ([product]), ou a peça. */
+    fun target(product: Boolean): StepTarget = if (product) StepTarget.Product(stepIndex) else StepTarget.Piece(pieceIndex, stepIndex)
+}
 
-/** O nome e o setor gravados numa etapa que teve apontamento, e se ela é de uma peça ou do produto ([target]). */
-data class RecordedStage(val name: String, val sectorId: String?, val target: StepTarget)
+/** O nome e o setor gravados numa etapa que teve apontamento, e se ela é do roteiro do produto. */
+data class RecordedStage(val name: String, val sectorId: String?, val product: Boolean)
 
 /** Um apontamento com a ficha que a OS seguiu; [person] é o assunto do login de quem o fez e [worked], os minutos efetivos. */
 data class StageOutputRow(
@@ -74,7 +77,7 @@ class PeriodOutput(private val reports: StageOutputRepository, private val locat
         val sectorOf = stages.mapValues { (_, stage) -> sectors.resolve(stage.name, stage.sectorId) }
         return reports.output(plant, start, end).map {
             StageDone(
-                StageKey(it.sheet, stages.getValue(it.stage).target),
+                StageKey(it.sheet, it.stage.target(stages.getValue(it.stage).product)),
                 sectorOf[it.stage],
                 it.good,
                 it.lost,

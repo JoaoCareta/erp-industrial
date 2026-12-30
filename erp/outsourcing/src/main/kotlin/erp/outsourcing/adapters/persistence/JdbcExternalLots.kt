@@ -181,8 +181,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
                 """select order_id,contract_unit,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,
-                sum(service) service
-                from (select s.order_id,s.contract_unit,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,
+                sum(service) service from (select s.order_id,s.contract_unit,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,
                     $DELIVERED returned,$LOST lost,s.unit_price*$DELIVERED service
                     from external_shipment s where s.plant_id=? and (s.step_index is not null or s.contract_unit='kit')
                     and s.order_id in (${chunk.joinToString(",") { "?" }})) b

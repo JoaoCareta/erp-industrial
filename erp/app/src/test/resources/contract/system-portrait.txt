@@ -1006,6 +1006,7 @@ class|erp.outsourcing.domain.Dispatch$Companion
 class|erp.outsourcing.domain.ExternalLot
 class|erp.outsourcing.domain.ExternalLot$room$add$1
 class|erp.outsourcing.domain.ExternalLotKt
+class|erp.outsourcing.domain.ExternalLotKt$WhenMappings
 class|erp.outsourcing.domain.LotPeriod
 class|erp.outsourcing.domain.LotPeriod$Companion
 class|erp.outsourcing.domain.LotState
