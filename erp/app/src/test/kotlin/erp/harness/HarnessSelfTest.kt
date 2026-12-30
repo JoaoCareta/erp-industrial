@@ -479,12 +479,17 @@ class HarnessSelfTest {
             val group = "select id from business_group where id=(select group_id from plant where id=?) for update"
             val name = "select name from plant where id=?"
             val own = "select plant_id from plant_lock where plant_id=? for update"
+            val rename = "update plant set name=? where id=?"
+            val alias = "update plant p join business_group g on g.id=p.group_id set p.name=g.name"
+            val ownWrite = "update plant_lock set plant_id=? where plant_id=?"
         """.trimIndent()
         val trigger = "begin\n    select id into locked from plant\n        where id = new.plant_id for update;\nend$$\n"
         assertEquals(
             listOf(
                 "Lock.kt: from plant where id=? for update",
                 "Lock.kt: join plant p on p.id=a.plant_id where p.id in (?,?) lock in share mode",
+                "Lock.kt: update plant set",
+                "Lock.kt: update plant p join business_group g on g.id=p.group_id set",
                 "V9__erp_lock.sql: from plant where id = new.plant_id for update",
             ),
             TableOwnershipTest.nobodyLocksThePlantRow(listOf(file("Lock.kt", adapter), file("V9__erp_lock.sql", trigger))),

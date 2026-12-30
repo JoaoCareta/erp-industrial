@@ -145,11 +145,14 @@ class TableOwnershipTest {
 
         /**
          * ADR 0042: a trava da fábrica é a linha de `plant_lock`. A de `plant` é a linha-mãe de quase tudo, e quem a trava
-         * disputa com toda gravação da fábrica. A consulta entre parênteses não trava, então fica de fora.
+         * disputa com toda gravação da fábrica; mudar a linha (`update`) também a trava. A consulta entre
+         * parênteses não trava, então fica de fora.
          */
         fun nobodyLocksThePlantRow(files: List<File>): List<String> {
             val rest = """[^;()"]*(?:\([^()]*\)[^;()"]*)*"""
-            val lock = Regex("""(?i)\b(?:from|join)\s+`?plant`?\s$rest\b(?:for\s+update|lock\s+in\s+share\s+mode)\b""")
+            val read = """(?:from|join)\s+`?plant`?\s$rest\b(?:for\s+update|lock\s+in\s+share\s+mode)"""
+            val write = """update\s+`?plant`?\s$rest\bset"""
+            val lock = Regex("""(?i)\b(?:$read|$write)\b""")
             return files.flatMap { file ->
                 lock.findAll(file.readText()).map { "${file.name}: ${it.value.replace(Regex("\\s+"), " ")}" }
             }
