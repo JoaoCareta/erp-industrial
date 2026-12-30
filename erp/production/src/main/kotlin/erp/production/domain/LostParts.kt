@@ -4,7 +4,6 @@ import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.HeldLoss
 import java.time.Instant
 import java.util.UUID
-import kotlin.math.abs
 
 /**
  * Peças da linha [pieceIndex] da OS que quebraram no estoque enquanto ela as guardava: [quantity], negativa no estorno da perda;
@@ -44,5 +43,5 @@ object LostParts {
 
     /** Quantas peças mudaram de lugar em cada OS de [changed]. */
     fun quantities(changed: Map<UUID, List<LostPart>>): Map<UUID, Int> =
-        changed.mapValues { (_, parts) -> parts.sumOf { abs(it.quantity) } }
+        changed.mapValues { (_, parts) -> parts.sumOf { maxOf(it.quantity, -it.quantity) } }
 }
