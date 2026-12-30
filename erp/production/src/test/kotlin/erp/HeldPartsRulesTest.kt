@@ -62,7 +62,7 @@ class HeldPartsRulesTest {
 
     /** Quantas a OS guarda, com [done] pintadas e nenhum kit fora. */
     private fun held(work: OrderInWork, done: Long) = ProductionOrder
-        .heldParts(listOf(work), mapOf(work.order.id to listOf(StepTotal(work.order.id, 0, 1, done))), emptyMap()) { listOf(part) }
+        .heldParts(listOf(work), mapOf(work.order.id to listOf(StepTotal(work.order.id, 0, 1, done))), emptyMap())
         .getValue(work.order.id)[part]
 
     private fun recovered(work: OrderInWork, reports: List<StageReport>, checked: Long = 0): List<Int?> =
