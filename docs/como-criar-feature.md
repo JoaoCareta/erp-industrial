@@ -403,7 +403,7 @@ Antes, veja se uma permissão que já existe serve. Se não:
 
 | Regra | O que reprova | Se reprovar, faça isto |
 |---|---|---|
-| `everyPermissionLiteralIsInTheCatalog` (`PermissionKeysTest`) | Chave escrita no back ou no front que o catálogo não tem | Corrija a digitação ou acrescente ao catálogo |
+| `everyPermissionLiteralIsInTheCatalog` (`PermissionKeysTest`) | Chave escrita no back ou no front que o catálogo não tem | Corrija a digitação ou acrescente ao catálogo. O nome de comando da tela tem a mesma forma: termine-o com `:` e o id (`"sales.cancel:" + id`) |
 | `theFrontTypesListEveryKeyTheBackSends` (`PermissionKeysTest`) | Enum do contrato diferente do catálogo | Acerte o `openapi.json` e gere os tipos |
 
 ## Dado de outro contexto
