@@ -18,7 +18,7 @@ import { counted, pluralOf } from "@erp/shared/domain/plural";
  */
 const scopeHints: Record<ProfileScope, string> = {
   sectors:
-    "Num perfil por setor aparecem só Ordens de produção, Kanban, Pessoas do setor, Painel do turno e Produtividade, e só o que " +
+    "Num perfil por setor aparecem só Ordens de produção, Kanban, Pessoas, Painel do turno e Produtividade, e só o que " +
     "vale no setor das equipes da pessoa. Criar, liberar, conferir, corrigir e encerrar OS pedem um perfil da unidade inteira.",
   unit:
     "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos de produção e materiais " +

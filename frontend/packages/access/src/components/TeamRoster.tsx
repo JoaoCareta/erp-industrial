@@ -116,7 +116,7 @@ function Members({ teams, search }: Readonly<{ teams: SectorTeam[]; search: stri
       {found.length > 0 ? (
         <div className="team-roster-table">
           <DataTable
-            label="Pessoas do setor"
+            label="Pessoas"
             columns={["Pessoa", { label: "Função", text: true }, { label: "Setor", text: true }]}
             rows={found.map(({ sector, member }) => ({
               id: sector.id + "|" + member.id,

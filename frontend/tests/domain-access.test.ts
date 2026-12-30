@@ -151,7 +151,7 @@ describe("cadastro", () => {
   test("a consulta da Equipe e o campo dos nomes são um par: marcar um marca o outro, e desmarcar um tira o outro", () => {
     const team: AccessModule = {
       id: "team",
-      name: "Pessoas do setor",
+      name: "Pessoas",
       bySector: true,
       actions: [{ key: "team.open", label: "Consultar integrantes", bySector: true, requires: ["team.data.people"] }],
       fields: [{ key: "team.data.people", label: "Nomes dos responsáveis", bySector: true, requires: ["team.open"] }],
