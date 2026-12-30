@@ -153,6 +153,9 @@ class OutsourcingRulesTest {
         assertEquals("Etapa ausente no roteiro da peça", outside.message)
         assertEquals("Roda", lotName(order, ContractUnit.PIECE, 0, null))
         assertEquals("Kit Casinha", lotName(order, ContractUnit.KIT, -1, null))
+        // A etapa que o roteiro congelado da OS não tem fica fora do nome.
+        assertEquals("Roda", lotName(order, ContractUnit.PIECE, 0, 9))
+        assertEquals("Kit Casinha", lotName(order, ContractUnit.KIT, 1, 9))
     }
 
     @Test fun thePieceDispatchNamesTheStepThePartnerDoes() {
@@ -196,6 +199,7 @@ class OutsourcingRulesTest {
         assertEquals(StepTarget.Product(0), stepTarget(ContractUnit.KIT, 3, 0))
         assertEquals(StepTarget.WholeKit, stepTarget(ContractUnit.KIT, -1, null))
         assertEquals(listOf(StepTarget.Piece(0, 1), StepTarget.WholeKit), listOf(pieces, kits).map { it.target() })
+        assertThrows<IllegalStateException> { pieces.copy(stepIndex = null).target() }
         // O complemento pergunta à Produção pela etapa do lote; o kit inteiro não sai de fila nenhuma.
         val asked = mutableListOf<StepTarget>()
         val lost = lot(delivery(1, 3, 1))
