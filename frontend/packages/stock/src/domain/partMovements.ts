@@ -95,34 +95,49 @@ const outside: Record<string, string> = {
   loss: "Baixa por perda",
 };
 
-function place(kind: string, s: Side | null, part: { free: number } | undefined): string {
+/** O saldo de onde a peça sai: o livre dela e, na perda de peça guardada, a OS escolhida e quantas ela guarda. */
+export type Place = { free: number; holder?: PartHolder };
+export type PartHolder = { orderId: string; number: number; quantity: number };
+
+/** Valor da opção "Livres" no campo "De onde a peça saiu"; as outras são o id da OS. */
+export const FREE_PARTS = "free";
+
+/** De onde a peça perdida pode ter saído: das livres ou de uma das OS que a guardam. */
+export const lossOrigins = (free: number, holders: readonly PartHolder[]) => [
+  { value: FREE_PARTS, label: "Livres (" + free + ")" },
+  ...holders.map((h) => ({ value: h.orderId, label: orderNumber(h.number) + " (guarda " + h.quantity + ")" })),
+];
+
+function place(kind: string, s: Side | null, part: Place | undefined): string {
   if (s === null) return outside[kind] ?? kind;
+  if (s === "free" && part?.holder) return orderNumber(part.holder.number) + " (" + part.holder.quantity + ")";
   return sides[s] + (s === "free" && part ? " (" + part.free + ")" : "");
 }
 
 /** Onde as peças estão antes da operação, mostrado ao lado do campo Operação; vazio sem operação escolhida. */
-export function currentPlace(kind: string, part: { free: number } | undefined): string {
+export function currentPlace(kind: string, part: Place | undefined): string {
   const flow = moveFlow[kind];
   return flow ? place(kind, flow[0], part) : "";
 }
 
+/** O que falta para a [quantity] sair das livres ou da OS escolhida; vazio quando cabe. */
+function shortage({ free, holder }: Place, quantity: number): string {
+  const asked = counted(quantity, "pedida", "pedidas");
+  if (holder) {
+    if (quantity <= holder.quantity) return "";
+    const kept = counted(holder.quantity, "peça destas", "peças destas");
+    return ". A " + orderNumber(holder.number) + " guarda " + kept + ", " + asked + ".";
+  }
+  return quantity <= free ? "" : ". Saldo livre insuficiente: " + counted(free, "livre", "livres") + ", " + asked + ".";
+}
+
 /**
- * Explica a operação antes do envio. Só o livre é conferido aqui: o servidor confere a reserva manual, que exclui as
- * peças separadas para OS e por isso não aparece no saldo da ficha, e a perda, que além das livres leva as que as OS abertas
- * guardam (decisão de 30/12/2026).
+ * Explica a operação antes do envio. Só o livre e o que a OS escolhida guarda são conferidos aqui: o servidor confere a reserva
+ * manual, que exclui as peças separadas para OS e por isso não aparece no saldo da ficha.
  */
-export function describeMove(kind: string, part: { free: number } | undefined, quantity: number): string {
+export function describeMove(kind: string, part: Place | undefined, quantity: number): string {
   const flow = moveFlow[kind];
   if (!flow) return "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.";
   const text = "De: " + place(kind, flow[0], part) + " → Para: " + place(kind, flow[1], part);
-  if (kind !== "loss" && flow[0] === "free" && part && quantity > part.free)
-    return (
-      text +
-      ". Saldo livre insuficiente: " +
-      counted(part.free, "livre", "livres") +
-      ", " +
-      counted(quantity, "pedida", "pedidas") +
-      "."
-    );
-  return text;
+  return flow[0] === "free" && part ? text + shortage(part, quantity) : text;
 }

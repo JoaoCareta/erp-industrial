@@ -15,7 +15,7 @@ import java.util.UUID
 data class PartBalance(val physical: Long = 0, val reserved: Long = 0, val unbacked: Long = 0, val holders: Map<Long, Long> = emptyMap()) {
     val free: Long get() = physical - reserved
 
-    /** As que as OS abertas guardam e seguem no estoque: a perda confirmada as leva quando o livre não basta. */
+    /** As que as OS abertas guardam e seguem no estoque. */
     val held: Long get() = backed(holders.values.sum())
 
     /** O saldo depois que as OS abertas soltam [quantity] das que guardam. */

@@ -2786,7 +2786,7 @@ export interface paths {
         get?: never;
         /**
          * Lançar movimento de peça (stock.write ou administrador)
-         * @description Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
+         * @description Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
          */
         put: {
             parameters: {
@@ -2814,7 +2814,7 @@ export interface paths {
                         "application/json": components["schemas"]["PartDetail"];
                     };
                 };
-                /** @description Identificador ou lançamento inválido */
+                /** @description Identificador ou lançamento inválido, ou OS fora da perda de peças prontas */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2842,7 +2842,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Saldo insuficiente, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas */
+                /** @description Saldo insuficiente, OS que não guarda a quantidade pedida, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -11849,12 +11849,12 @@ export interface components {
             unitCost?: string;
             /**
              * Format: uuid
-             * @description OS do movimento de sistema; ausente nos manuais
+             * @description OS do movimento de sistema ou da perda de uma peça que ela guardava; ausente nos demais
              */
             orderId?: string;
             /**
              * Format: int64
-             * @description Número da OS do movimento de sistema; ausente nos manuais
+             * @description Número da OS de orderId; ausente sem ela
              */
             orderNumber?: number;
             /** @description O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS */
@@ -13744,6 +13744,11 @@ export interface components {
             stage?: string | null;
             /** @description Reais com até duas casas decimais; só no inventário inicial, com stock.data.costs */
             unitCost?: string | null;
+            /**
+             * Format: uuid
+             * @description OS que guardava a peça pronta perdida; nula tira das livres. Só na perda de peças prontas
+             */
+            orderId?: string | null;
         };
         PartUse: {
             /** Format: uuid */
@@ -13779,6 +13784,20 @@ export interface components {
             free: number;
             /** @description Custo médio da peça nesta etapa em reais; nulo sem custo ou sem stock.data.costs */
             averageCost: string | null;
+        };
+        PartHolder: {
+            /** Format: uuid */
+            orderId: string;
+            /**
+             * Format: int64
+             * @description Número da OS
+             */
+            number: number;
+            /**
+             * Format: int64
+             * @description Peças que a OS guarda e seguem no estoque
+             */
+            quantity: number;
         };
         PartDetail: {
             /** Format: uuid */
@@ -13825,6 +13844,8 @@ export interface components {
             stageNames: string[];
             /** @description A conta vê os custos do estoque (stock.data.costs): o custo médio e o custo unitário do inventário inicial */
             showsCosts: boolean;
+            /** @description OS abertas que guardam a peça no estoque, pelo número: a perda diz de qual delas a peça saiu */
+            holders: components["schemas"]["PartHolder"][];
         };
         PartCapacity: {
             /** Format: uuid */

@@ -1,6 +1,7 @@
 package erp.stock.domain
 
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.OrderLabel
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -8,6 +9,7 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import erp.stock.api.planning.PartBalance
+import erp.stock.api.production.PartHolder
 import java.util.UUID
 
 enum class PartMoveKind(override val key: String, val physical: Int, val reserved: Int) : Keyed {
@@ -95,6 +97,10 @@ data class PartMove(
 ) {
     /** Pode mudar o que as OS abertas guardam: a perda de prontas e o estorno de um movimento delas. */
     fun reachesHeld() = stage == null && (kind == PartMoveKind.LOSS || kind == PartMoveKind.REVERSAL)
+
+    /** No lançamento manual, a OS ([orderId]) só diz de onde saiu a peça pronta que se perdeu. */
+    fun requireOrderOnlyInLoss() =
+        ensure(orderId == null || (kind == PartMoveKind.LOSS && stage == null)) { "Informe a OS só na perda de peças prontas" }
 }
 
 private const val MOVE_CONFLICT = "Confira o saldo, a origem e os dados do movimento"
@@ -145,21 +151,26 @@ class PartLedger(private val events: List<PartEvent>) {
     }
 
     /**
-     * Das peças prontas da perda [move], as que passam do livre e saem das que as OS abertas guardam ([PartBalance.held]); zero
-     * quando o livre basta, quando nem as guardadas bastam ou o livre já está negativo (o [move] recusa) e na repetição.
+     * Quantas a perda [move] tira do que a OS dela guarda no estoque, entre as [holders] ([inStock]): todas, ou zero na que sai
+     * das livres e na repetição.
      */
-    fun beyondFree(move: PartMove, current: PartBalance): Int {
-        if (move.kind != PartMoveKind.LOSS || move.stage != null || events.any { it.id == move.id }) return 0
-        return (move.quantity - current.free).takeIf { it in 1..minOf(current.held, move.quantity.toLong()) }?.toInt() ?: 0
+    fun fromOrder(move: PartMove, holders: List<PartHolder>): Int {
+        if (move.kind != PartMoveKind.LOSS || move.orderId == null || events.any { it.id == move.id }) return 0
+        val holder = holders.find { it.orderId == move.orderId }
+            ?: conflict("A OS escolhida não guarda peças destas: confira o saldo e escolha de novo")
+        ensureNoConflict(move.quantity <= holder.quantity) {
+            val kept = counted(holder.quantity, "peça destas", "peças destas")
+            "A ${OrderLabel.of(holder.number)} guarda $kept, ${counted(move.quantity.toLong(), "pedida", "pedidas")}"
+        }
+        return move.quantity
     }
 
-    /** A recusa por falta de livre diz com qual OS as outras peças estão e o que fazer; na perda, as guardadas também valem. */
+    /** A recusa por falta de livre diz com qual OS as outras peças estão e o que fazer; na perda, a peça pode ter saído da OS. */
     private fun shortage(kind: PartMoveKind, current: PartBalance, taken: Int): String {
-        val free = counted(current.free, "livre", "livres")
-        val asked = counted(taken.toLong(), "pedida", "pedidas")
-        if (kind != PartMoveKind.LOSS || current.held == 0L) return "Saldo livre insuficiente: $free, $asked${current.guidance()}"
+        val free = "Saldo livre insuficiente: ${counted(current.free, "livre", "livres")}, ${counted(taken.toLong(), "pedida", "pedidas")}"
+        if (kind != PartMoveKind.LOSS || current.held == 0L) return "$free${current.guidance()}"
         val held = "${counted(current.held, "guardada", "guardadas")} (${current.keepers().joinToString()})"
-        return "Saldo insuficiente: $free e $held, $asked. Para perder as reservadas ou separadas, desfaça antes a reserva ou a separação"
+        return "$free. $held: se a peça era de uma OS, escolha a OS de onde ela saiu"
     }
 
     /** O estorno ([source]) que tira [physical] da pronta não leva peças já dadas às OS ([takesGivenParts]). */

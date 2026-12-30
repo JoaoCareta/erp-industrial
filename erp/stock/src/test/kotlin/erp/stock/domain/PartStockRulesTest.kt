@@ -17,6 +17,7 @@ import erp.stock.adapters.web.StockJson
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.production.OrderParts
+import erp.stock.api.production.PartHolder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -97,7 +98,8 @@ class PartStockRulesTest {
         assertEquals(
             """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":34,"adjusted":20,"assembled":15,"physical":39,""" +
                 """"reserved":11,"free":28,"usedIn":[{"productId":"${uses[0].productId}","productName":"Vila Natalina 1",""" +
-                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],"showsCosts":true,"offered":0}""",
+                """"perKit":2}],"history":{"items":[],"next":null},"averageCost":null,"stages":[],"stageNames":["Corte"],""" +
+                """"showsCosts":true,"offered":0,"holders":[]}""",
             json.writeValueAsString(detail),
         )
         val empty = PartDetail.of(
@@ -146,7 +148,7 @@ class PartStockRulesTest {
      * OS, e nunca menos de zero.
      */
     @Test fun heldPartsAreReservedAndTheDetailSaysWhatIsOffered() {
-        val held = OrderParts(completed = 30, holders = mapOf(12L to 5L))
+        val held = OrderParts(completed = 30, holders = listOf(PartHolder(UUID(0, 12), 12, 5)))
         val manual = listOf(PartMoveTotal(PartMoveKind.OPENING, null, 10, 0), PartMoveTotal(PartMoveKind.RESERVE, null, 0, 2))
         val balances = PartBalances.all(mapOf(part to held), mapOf(part to PartBalance(10, 2)), emptyMap(), null)
         assertEquals(mapOf(part to PartBalance(40, 7, holders = mapOf(12L to 5L))), balances)
@@ -381,26 +383,48 @@ class PartStockRulesTest {
         assertEquals(listOf("", "", ""), listOf(PartBalance(3, 3).guidance(), one.guidance(own = 12), one.copy(unbacked = 8).guidance()))
     }
 
-    /**
-     * Decisão de 30/12/2026: a peça que quebra é perda até as livres mais as que as OS abertas guardam; as livres saem primeiro,
-     * e a etapa, a reserva manual e a repetição não chegam às da OS.
-     */
-    @Test fun aLossReachesThePartsOfOpenOrdersAfterTheFreeOnes() {
+    /** A perda com OS sai inteira do que aquela OS guarda; sem OS, só das livres, e a recusa manda escolher a OS. */
+    @Test fun aLossLeavesTheChosenOrderOrTheFreeOnes() {
         val balance = PartBalance(12, 10, holders = mapOf(12L to 8L))
+        val (order, other) = UUID(0, 12) to UUID(0, 13)
+        val holders = listOf(PartHolder(order, 12, 8), PartHolder(other, 13, 1))
         val ledger = PartLedger(emptyList())
-        fun beyond(kind: PartMoveKind, quantity: Int) = ledger.beyondFree(move(kind, quantity), balance)
-        assertEquals(listOf(0, 1, 8, 0), listOf(2, 3, 10, 11).map { beyond(PartMoveKind.LOSS, it) })
-        assertEquals(0, beyond(PartMoveKind.ASSEMBLY, 3))
-        assertEquals(0, ledger.beyondFree(move(PartMoveKind.LOSS, 3).copy(stage = "Corte"), balance))
-        assertEquals(0, ledger.beyondFree(move(PartMoveKind.LOSS, 3), balance.copy(reserved = 13)))
-        val loss = move(PartMoveKind.LOSS, 10)
-        assertEquals(-10, ledger.move(loss, balance.released(8)).first.physical)
-        assertEquals(0, PartLedger(listOf(event(loss, -10, 0))).beyondFree(loss, balance))
-        val short = conflict { ledger.move(move(PartMoveKind.LOSS, 11), balance) }
-        val held = "Saldo insuficiente: 2 livres e 8 guardadas (OS-0012), 11 pedidas"
-        assertEquals("$held. Para perder as reservadas ou separadas, desfaça antes a reserva ou a separação", short.message)
+        fun from(id: UUID?, quantity: Int) = move(PartMoveKind.LOSS, quantity).copy(orderId = id)
+        fun refusal(move: PartMove) = conflict { ledger.fromOrder(move, holders) }.message
+        val fitting = listOf(from(null, 3), from(order, 1), from(order, 8), from(other, 1))
+        assertEquals(listOf(0, 1, 8, 1), fitting.map { ledger.fromOrder(it, holders) })
+        assertEquals("A OS-0012 guarda 8 peças destas, 9 pedidas", refusal(from(order, 9)))
+        assertEquals("A OS-0013 guarda 1 peça destas, 2 pedidas", refusal(from(other, 2)))
+        assertEquals("A OS escolhida não guarda peças destas: confira o saldo e escolha de novo", refusal(from(UUID(0, 14), 1)))
+        assertEquals(0, ledger.fromOrder(from(order, 9).copy(kind = PartMoveKind.LEFTOVER), holders))
+        val loss = from(order, 8)
+        assertEquals(-8, ledger.move(loss, balance.released(8)).first.physical)
+        assertEquals(0, PartLedger(listOf(event(loss, -8, 0))).fromOrder(loss, emptyList()))
+        val short = conflict { ledger.move(from(null, 3), balance) }
+        val free = "Saldo livre insuficiente: 2 livres, 3 pedidas"
+        assertEquals("$free. 8 guardadas (OS-0012): se a peça era de uma OS, escolha a OS de onde ela saiu", short.message)
+        assertEquals(free, conflict { ledger.move(from(null, 3), PartBalance(2)) }.message)
+    }
+
+    /** A OS que guarda mais do que resta no estoque só aparece com o que resta, e as OS vêm pelo número. */
+    @Test fun theHoldersAreTheOnesStillInStock() {
+        val holders = listOf(PartHolder(UUID(0, 13), 13, 2), PartHolder(UUID(0, 12), 12, 6))
+        assertEquals(holders.reversed(), holders.inStock(PartBalance(8, 8)))
+        assertEquals(listOf(12L to 5L, 13L to 2L), holders.inStock(PartBalance(5, 5, unbacked = 3)).map { it.number to it.quantity })
+        assertEquals(emptyList<PartHolder>(), holders.inStock(PartBalance(0, 0, unbacked = 8)))
+    }
+
+    /** Só a perda de prontas chega ao que as OS guardam, e só ela diz a OS no lançamento manual. */
+    @Test fun onlyTheLossOfReadyPartsNamesAnOrder() {
         val kinds = listOf(PartMoveKind.LOSS, PartMoveKind.REVERSAL, PartMoveKind.GAIN)
         assertEquals(listOf(true, true, false), kinds.map { move(it, 1).reachesHeld() })
+        val loss = move(PartMoveKind.LOSS, 1).copy(orderId = UUID(0, 12))
         assertFalse(loss.copy(stage = "Corte").reachesHeld())
+        loss.requireOrderOnlyInLoss()
+        move(PartMoveKind.GAIN, 1).requireOrderOnlyInLoss()
+        for (wrong in listOf(loss.copy(kind = PartMoveKind.GAIN), loss.copy(stage = "Corte"))) {
+            val refusal = assertThrows<DomainError.Invalid> { wrong.requireOrderOnlyInLoss() }
+            assertEquals("Informe a OS só na perda de peças prontas", refusal.message)
+        }
     }
 }

@@ -1677,6 +1677,7 @@ class|erp.stock.api.production.OrderDebit
 class|erp.stock.api.production.OrderNumbers
 class|erp.stock.api.production.OrderParts
 class|erp.stock.api.production.PartDemand
+class|erp.stock.api.production.PartHolder
 class|erp.stock.api.production.PartStockEntries
 class|erp.stock.api.production.PartStockEntries$DefaultImpls
 class|erp.stock.api.production.ReservationLine
@@ -1779,6 +1780,7 @@ class|erp.stock.domain.PartStages
 class|erp.stock.domain.PartStockRow
 class|erp.stock.domain.PartUse
 class|erp.stock.domain.PartsKt
+class|erp.stock.domain.PartsKt$inStock$$inlined$sortedBy$1
 class|erp.stock.domain.PartsKt$partRows$$inlined$compareBy$1
 class|erp.stock.domain.PartsKt$partRows$$inlined$thenBy$1
 class|erp.stock.domain.PartsKt$partSheets$$inlined$compareBy$1

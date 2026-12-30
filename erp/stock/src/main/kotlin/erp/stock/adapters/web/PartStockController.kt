@@ -29,7 +29,8 @@ import java.util.UUID
 
 /**
  * Lançamento manual de peça: [kind] é a chave de um [PartMoveKind] manual; a quantidade, um inteiro JSON; [origin], só no
- * estorno; [stage], a etapa (nula é a pronta); [unitCost], texto em reais, só no inventário inicial.
+ * estorno; [stage], a etapa (nula é a pronta); [unitCost], texto em reais, só no inventário inicial; [orderId], a OS que
+ * guardava a peça pronta perdida (nula é das livres).
  */
 data class PartMoveInput(
     val kind: String,
@@ -38,6 +39,7 @@ data class PartMoveInput(
     val origin: UUID? = null,
     val stage: String? = null,
     val unitCost: JsonNode? = null,
+    val orderId: UUID? = null,
 )
 
 @RestController
@@ -68,7 +70,8 @@ class PartStockController(
         val kind = PartMoveKind.parse(input.kind)
         val costs = costs(access)
         val unitCost = PartCost.typed(kind, input.unitCost.optionalDecimalText(PartCost.INVALID_COST), costs)
-        val move = PartMove(key, partId, kind, quantity, Reason.of(input.reason).text, input.origin, input.stage, unitCost)
+        val reason = Reason.of(input.reason).text
+        val move = PartMove(key, partId, kind, quantity, reason, input.origin, input.stage, unitCost, input.orderId)
         return numbered.move(access.group, access.plant, partId, move, access.actor, costs).people(people(access))
     }
 

@@ -222,8 +222,15 @@ describe("movimentos de peças", () => {
     );
     expect(describeMove("assembleReserved", { free: 0 }, 2)).toBe("De: Reservado → Para: Consumo na montagem");
     expect(describeMove("loss", { free: 5 }, 2)).toBe("De: Livre (5) → Para: Baixa por perda");
-    // A perda também leva as que uma OS aberta guarda: quem recusa o que passa delas é o servidor.
-    expect(describeMove("loss", { free: 0 }, 1)).toBe("De: Livre (0) → Para: Baixa por perda");
+    expect(describeMove("loss", { free: 0 }, 1)).toBe(
+      "De: Livre (0) → Para: Baixa por perda. Saldo livre insuficiente: 0 livres, 1 pedida.",
+    );
+    // A perda de peça guardada confere o que a OS escolhida guarda, não as livres.
+    const holder = { orderId: "os-12", number: 12, quantity: 1 };
+    expect(describeMove("loss", { free: 0, holder }, 1)).toBe("De: OS-0012 (1) → Para: Baixa por perda");
+    expect(describeMove("loss", { free: 9, holder }, 2)).toBe(
+      "De: OS-0012 (1) → Para: Baixa por perda. A OS-0012 guarda 1 peça destas, 2 pedidas.",
+    );
     expect(describeMove("gain", { free: 5 }, 2)).toBe("De: Ajuste para mais → Para: Livre (5)");
     expect(describeMove("", { free: 5 }, 2)).toBe(
       "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.",

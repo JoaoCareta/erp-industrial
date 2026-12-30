@@ -83,17 +83,14 @@ class HeldPartsRulesTest {
         assertEquals(30L, held(broken.copy(lostParts = broken.lostParts + undone.getValue(broken.id)).inWork(), 30))
     }
 
-    /** A perda sai da primeira OS dada, linha a linha, e só o resto da seguinte; sem o bastante, é recusada. */
-    @Test fun aLossIsSharedInTheOrderGiven() {
-        val (recent, old) = UUID.randomUUID() to UUID.randomUUID()
-        val kept = listOf(recent to listOf(HeldLine(0, part, 2), HeldLine(2, part, 1)), old to listOf(HeldLine(0, part, 5)))
-        fun share(quantity: Int) = LostParts.share(HeldLoss(part, UUID(0, 1), quantity), kept)
+    /** A perda sai das linhas da OS na ordem dada, e a que não perde nada fica de fora; sem o bastante, é recusada. */
+    @Test fun aLossIsSharedByTheLinesOfItsOrder() {
+        val kept = listOf(HeldLine(0, part, 2), HeldLine(2, part, 3))
+        fun share(quantity: Int) = LostParts.share(HeldLoss(part, UUID(0, 1), quantity, order.id), kept)
         fun lost(index: Int, quantity: Int) = LostPart(UUID(0, 1), index, quantity)
-        assertEquals(mapOf(recent to listOf(lost(0, 2))), share(2))
-        val both = share(7)
-        assertEquals(mapOf(recent to listOf(lost(0, 2), lost(2, 1)), old to listOf(lost(0, 4))), both)
-        assertEquals(mapOf(recent to 3, old to 4), LostParts.quantities(both))
-        val refusal = assertThrows<DomainError.Conflict> { share(9) }
+        assertEquals(listOf(lost(0, 2)), share(2))
+        assertEquals(listOf(lost(0, 2), lost(2, 3)), share(5))
+        val refusal = assertThrows<DomainError.Conflict> { share(6) }
         assertEquals("O saldo da peça mudou durante o lançamento: tente de novo", refusal.message)
     }
 

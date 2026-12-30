@@ -228,14 +228,14 @@ class PortContractTest @Autowired constructor(
     /** O Estoque oferece a peça que entrou às OS liberadas (Decisão 7): a fábrica sem OS não tem necessidade. */
     @Test fun noOrderNeedsAPartInANewPlant() = assertTrue(demand.lockNeeds(plant, UUID.randomUUID(), "Corte").isEmpty())
 
-    /** O Estoque tira das OS a peça que quebrou (decisão de 30/12/2026): na fábrica sem OS ninguém a guarda, e nada volta. */
+    /** O Estoque tira da OS a peça que quebrou: na fábrica sem OS ninguém a guarda, e nada volta. */
     @Test fun noOrderKeepsAPartInANewPlant() {
         val (group, part) = GroupId("mundo-eduk") to UUID.randomUUID()
-        assertTrue(heldParts.lock(group, plant, part, null).isEmpty())
-        assertTrue(heldParts.lock(group, plant, part, UUID.randomUUID()).isEmpty())
+        assertTrue(heldParts.lock(plant, null, null).isEmpty())
+        assertTrue(heldParts.lock(plant, order, UUID.randomUUID()).isEmpty())
         assertTrue(heldParts.restore(plant, UUID.randomUUID(), UUID.randomUUID(), emptyList()).isEmpty())
-        val loss = HeldLoss(part, UUID.randomUUID(), 1)
-        assertThrows<DomainError.Conflict> { heldParts.lose(group, plant, loss, emptyList()) }
+        val loss = HeldLoss(part, UUID.randomUUID(), 1, order)
+        assertThrows<DomainError.Conflict> { heldParts.lose(group, plant, loss) }
     }
 
     /** A perda trava as OS antes das peças (ADR 0010): fora de uma transação, a Produção recusa antes de ler. */
@@ -243,9 +243,9 @@ class PortContractTest @Autowired constructor(
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun losingHeldPartsOutsideATransactionIsRefused() {
         val (group, part) = GroupId("mundo-eduk") to UUID.randomUUID()
-        assertThrows<IllegalTransactionStateException> { heldParts.lock(group, plant, part, null) }
-        val loss = HeldLoss(part, UUID.randomUUID(), 1)
-        assertThrows<IllegalTransactionStateException> { heldParts.lose(group, plant, loss, listOf(order)) }
+        assertThrows<IllegalTransactionStateException> { heldParts.lock(plant, order, null) }
+        val loss = HeldLoss(part, UUID.randomUUID(), 1, order)
+        assertThrows<IllegalTransactionStateException> { heldParts.lose(group, plant, loss) }
         assertThrows<IllegalTransactionStateException> { heldParts.restore(plant, loss.movement, UUID.randomUUID(), listOf(order)) }
     }
 

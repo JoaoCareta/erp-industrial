@@ -11,6 +11,7 @@ import erp.shared.kernel.Text
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.production.OrderParts
+import erp.stock.api.production.PartHolder
 import java.util.UUID
 
 /** O saldo de cada peça na fábrica, das leituras do roteiro, dos lançamentos manuais e das separações. */
@@ -44,8 +45,14 @@ object PartBalances {
             val taken = completed[it]?.separated ?: 0
             val used = (separations[it]?.used ?: 0) + (completed[it]?.assembled ?: 0) + taken
             of(completed[it]?.completed, manual[it], used, (separations[it]?.reserved ?: 0) - taken, completed[it]?.held ?: 0)
-                .copy(holders = completed[it]?.holders.orEmpty())
+                .copy(holders = completed[it]?.holders.orEmpty().associate { holder -> holder.number to holder.quantity })
         }
+}
+
+/** Das que cada OS guarda, as que seguem no estoque de saldo [balance], pelo número da OS; a que não tem nenhuma ali fica de fora. */
+fun List<PartHolder>.inStock(balance: PartBalance): List<PartHolder> {
+    val backed = balance.backed(sumOf { it.quantity })
+    return map { it.copy(quantity = minOf(it.quantity, backed)) }.filter { it.quantity > 0 }.sortedBy { it.number }
 }
 
 /** Produto cuja ficha vigente usa a peça, com quantas entram num kit. */
@@ -128,6 +135,8 @@ data class PartDetail(
      * (ADR 0017), e a tela diz por quê.
      */
     val offered: Long = 0,
+    /** As OS abertas que guardam a peça no estoque ([inStock]): a perda diz de qual delas a peça saiu. */
+    val holders: List<PartHolder> = emptyList(),
 ) {
     /** As OS dos movimentos de sistema desta página do histórico. */
     fun orderIds(): Set<UUID> = history.items.mapNotNullTo(mutableSetOf()) { it.orderId }
@@ -178,6 +187,7 @@ data class PartDetail(
                 part.id, part.code, part.name, produced, adjusted, assembled, balance.physical, balance.reserved,
                 balance.free, sheets.uses[part.id].orEmpty(), shown, staged.average(part.id, null), staged.rows(part.id),
                 sheets.stages[part.id].orEmpty(), staged.costs, maxOf(0, offered),
+                orders?.holders.orEmpty().inStock(balance),
             )
         }
     }

@@ -1549,7 +1549,7 @@
             }
           }
         ],
-        "description": "Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
+        "description": "Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1572,7 +1572,7 @@
             }
           },
           "400": {
-            "description": "Identificador ou lançamento inválido"
+            "description": "Identificador ou lançamento inválido, ou OS fora da perda de peças prontas"
           },
           "401": {
             "description": "Credencial inválida"
@@ -1584,7 +1584,7 @@
             "description": "Peça ausente"
           },
           "409": {
-            "description": "Saldo insuficiente, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas"
+            "description": "Saldo insuficiente, OS que não guarda a quantidade pedida, estorno repetido, origem inexistente, chave usada em outro lançamento, etapa ausente no roteiro da peça ou operação que vale só para peças prontas"
           }
         }
       }
@@ -8951,8 +8951,8 @@
           },
           "stage": {"type": "string", "description": "Etapa do movimento; ausente na peça pronta"},
           "unitCost": {"type": "string", "description": "Custo unitário da entrada em reais; ausente sem custo ou sem stock.data.costs"},
-          "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema; ausente nos manuais"},
-          "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS do movimento de sistema; ausente nos manuais"},
+          "orderId": {"type": "string", "format": "uuid", "description": "OS do movimento de sistema ou da perda de uma peça que ela guardava; ausente nos demais"},
+          "orderNumber": {"type": "integer", "format": "int64", "description": "Número da OS de orderId; ausente sem ela"},
           "reversible": {"type": "boolean", "description": "O estorno ainda cabe: manual, não estorno nem estornado e, na peça pronta, sem levar peças já reservadas para uma OS"},
           "createdAt": {"type": "string", "format": "date-time", "description": "Quando o movimento foi lançado, em UTC"},
           "actorName": {"type": "string", "description": "Quem lançou; ausente sem stock.data.people e no movimento de sistema sem conta"},
@@ -13003,7 +13003,8 @@
             "description": "Movimento estornado; só no estorno"
           },
           "stage": {"type": "string", "nullable": true, "maxLength": 80, "description": "Etapa do roteiro vigente da peça; nula é a peça pronta"},
-          "unitCost": {"type": "string", "nullable": true, "pattern": "^\\d{1,13}(\\.\\d{1,2})?$", "description": "Reais com até duas casas decimais; só no inventário inicial, com stock.data.costs"}
+          "unitCost": {"type": "string", "nullable": true, "pattern": "^\\d{1,13}(\\.\\d{1,2})?$", "description": "Reais com até duas casas decimais; só no inventário inicial, com stock.data.costs"},
+          "orderId": {"type": "string", "format": "uuid", "nullable": true, "description": "OS que guardava a peça pronta perdida; nula tira das livres. Só na perda de peças prontas"}
         },
         "required": [
           "kind",
@@ -13089,6 +13090,15 @@
         },
         "required": ["stage", "physical", "reserved", "free", "averageCost"]
       },
+      "PartHolder": {
+        "type": "object",
+        "properties": {
+          "orderId": {"type": "string", "format": "uuid"},
+          "number": {"type": "integer", "format": "int64", "description": "Número da OS"},
+          "quantity": {"type": "integer", "format": "int64", "description": "Peças que a OS guarda e seguem no estoque"}
+        },
+        "required": ["orderId", "number", "quantity"]
+      },
       "PartDetail": {
         "type": "object",
         "properties": {
@@ -13148,7 +13158,8 @@
           "averageCost": {"type": "string", "nullable": true, "description": "Custo médio da peça pronta em reais; nulo sem custo ou sem stock.data.costs"},
           "stages": {"type": "array", "items": {"$ref": "#/components/schemas/PartStageRow"}, "description": "Etapas em que a peça parou, pela ordem alfabética"},
           "stageNames": {"type": "array", "items": {"type": "string"}, "description": "Etapas da peça nos roteiros vigentes, sem a última de cada roteiro (a pronta)"},
-          "showsCosts": {"type": "boolean", "description": "A conta vê os custos do estoque (stock.data.costs): o custo médio e o custo unitário do inventário inicial"}
+          "showsCosts": {"type": "boolean", "description": "A conta vê os custos do estoque (stock.data.costs): o custo médio e o custo unitário do inventário inicial"},
+          "holders": {"type": "array", "items": {"$ref": "#/components/schemas/PartHolder"}, "description": "OS abertas que guardam a peça no estoque, pelo número: a perda diz de qual delas a peça saiu"}
         },
         "required": [
           "partId",
@@ -13166,7 +13177,8 @@
           "stages",
           "stageNames",
           "showsCosts",
-          "offered"
+          "offered",
+          "holders"
         ]
       },
       "PartCapacity": {

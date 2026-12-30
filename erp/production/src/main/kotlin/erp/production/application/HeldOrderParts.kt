@@ -18,18 +18,16 @@ class HeldOrderParts(
     private val completed: CompletedOrderParts,
 ) : HeldParts {
     @Transactional(propagation = MANDATORY)
-    override fun lock(group: GroupId, plant: PlantId, part: UUID, origin: UUID?): List<UUID> {
-        val lines = if (origin == null) completed.lines(group, plant, part) else LostParts.undone(orders.released(plant), origin, origin)
-        return stockParts.lockReleased(plant, lines.keys).map { it.id }
+    override fun lock(plant: PlantId, order: UUID?, origin: UUID?): List<UUID> {
+        val undone = origin?.let { LostParts.undone(orders.released(plant), it, it).keys }.orEmpty()
+        return stockParts.lockReleased(plant, undone + listOfNotNull(order)).map { it.id }
     }
 
-    /** As linhas são lidas de novo, já com as OS e a peça travadas. */
+    /** As linhas são lidas com a OS e a peça já travadas. */
     @Transactional(propagation = MANDATORY)
-    override fun lose(group: GroupId, plant: PlantId, loss: HeldLoss, orders: List<UUID>): Map<UUID, Int> {
-        val lines = completed.lines(group, plant, loss.partId)
-        val lost = LostParts.share(loss, orders.asReversed().map { it to lines[it].orEmpty() })
-        stockParts.lose(plant, lost)
-        return LostParts.quantities(lost)
+    override fun lose(group: GroupId, plant: PlantId, loss: HeldLoss) {
+        val lines = completed.lines(group, plant, loss.partId)[loss.orderId].orEmpty()
+        stockParts.lose(plant, mapOf(loss.orderId to LostParts.share(loss, lines)))
     }
 
     @Transactional(propagation = MANDATORY)

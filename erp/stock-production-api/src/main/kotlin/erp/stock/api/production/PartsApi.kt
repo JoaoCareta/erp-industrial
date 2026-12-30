@@ -13,38 +13,38 @@ fun interface CompletedParts {
     fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts>
 }
 
+/** As [quantity] peças que a OS [orderId], de número [number], guarda. */
+data class PartHolder(val orderId: UUID, val number: Long, val quantity: Long)
+
 /**
  * As peças de uma peça cadastrada nas OS: as [completed] na última etapa do roteiro e as [assembled] nos kits do roteiro da
  * própria OS, conferidos ou, com roteiro do produto, embalados, que saem do estoque de peças; as que cada OS aberta guarda
- * ([holders], pelo número dela), concluídas nela ou recebidas prontas do estoque e que os kits dela ainda não levaram,
+ * ([holders]), concluídas nela ou recebidas prontas do estoque e que os kits dela ainda não levaram,
  * reservadas para ela; e as [separated], dos kits separados que a 1ª etapa do roteiro do produto tomou sem conferência nem
  * perda: saem da reserva da separação para as usadas na montagem, como as do kit mandado ao terceiro.
  */
 data class OrderParts(
     val completed: Long = 0,
     val assembled: Long = 0,
-    val holders: Map<Long, Long> = emptyMap(),
+    val holders: List<PartHolder> = emptyList(),
     val separated: Long = 0,
 ) {
-    val held: Long get() = holders.values.sum()
+    val held: Long get() = holders.sumOf { it.quantity }
 }
 
-/** As [quantity] peças [partId] que a perda [movement] leva das que as OS abertas guardam. */
-data class HeldLoss(val partId: UUID, val movement: UUID, val quantity: Int)
+/** As [quantity] peças [partId] que a perda [movement] leva das que a OS [orderId] guarda. */
+data class HeldLoss(val partId: UUID, val movement: UUID, val quantity: Int, val orderId: UUID)
 
 /**
  * Implementado pela Produção (ADR 0002): a peça que quebra enquanto uma OS aberta a guarda. A OS passa a guardar menos, e as
  * unidades dela que dependiam da peça deixam de fechar. Na transação de quem chama; as OS travam antes das peças.
  */
 interface HeldParts {
-    /**
-     * Trava as OS abertas que guardam a peça [part] ou, no estorno da perda [origin], as que a perderam nela, e as devolve da
-     * liberada há mais tempo à mais nova.
-     */
-    fun lock(group: GroupId, plant: PlantId, part: UUID, origin: UUID?): List<UUID>
+    /** Trava e devolve, das OS abertas, a [order], de onde a peça saiu, e, no estorno da perda [origin], as que a perderam nela. */
+    fun lock(plant: PlantId, order: UUID?, origin: UUID?): List<UUID>
 
-    /** Tira a [loss] das [orders] já travadas, da liberada por último à mais antiga; devolve quantas saíram de cada uma. */
-    fun lose(group: GroupId, plant: PlantId, loss: HeldLoss, orders: List<UUID>): Map<UUID, Int>
+    /** Tira a [loss] do que a OS dela, já travada, guarda. */
+    fun lose(group: GroupId, plant: PlantId, loss: HeldLoss)
 
     /** Devolve às [orders] já travadas o que a perda [loss] tirou delas, com a chave [reversal] do estorno; quantas voltam a cada uma. */
     fun restore(plant: PlantId, loss: UUID, reversal: UUID, orders: List<UUID>): Map<UUID, Int>

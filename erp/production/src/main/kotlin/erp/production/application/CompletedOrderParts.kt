@@ -17,6 +17,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.production.CompletedParts
 import erp.stock.api.production.OrderParts
+import erp.stock.api.production.PartHolder
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -58,12 +59,12 @@ private class Lots(
 
     fun held() = ProductionOrder.heldParts(orders, progress, kits, partsOf)
 
-    /** Quantas de cada peça cada OS guarda, pelo número dela; a que não guarda nenhuma fica de fora. */
-    fun holders(): Map<UUID, Map<Long, Long>> {
+    /** Quantas de cada peça cada OS guarda; a que não guarda nenhuma fica de fora. */
+    fun holders(): Map<UUID, List<PartHolder>> {
         val numbers = orders.associate { it.order.id to it.order.number }
         return held().flatMap { (id, parts) ->
-            parts.filterValues { it > 0 }.map { (part, kept) -> part to (numbers.getValue(id) to kept) }
-        }.groupBy({ it.first }, { it.second }).mapValues { (_, kept) -> kept.toMap() }
+            parts.filterValues { it > 0 }.map { (part, kept) -> part to PartHolder(id, numbers.getValue(id), kept) }
+        }.groupBy({ it.first }, { it.second })
     }
 
     /** As linhas em que cada OS aberta guarda a peça [part] ([ProductionOrder.heldLines]). */
@@ -127,7 +128,7 @@ class CompletedOrderParts(
         }
     }
 
-    /** As linhas em que cada OS aberta guarda a peça [part]: a perda dela no estoque sai dessas OS. */
+    /** As linhas em que cada OS aberta guarda a peça [part]. */
     fun lines(group: GroupId, plant: PlantId, part: UUID): Map<UUID, List<HeldLine>> =
         lots(group, plant, orders.released(plant)).lines(part)
 

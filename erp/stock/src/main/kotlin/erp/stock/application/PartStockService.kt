@@ -11,6 +11,7 @@ import erp.stock.api.AssemblyStock
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.planning.PartStock
 import erp.stock.api.production.CompletedParts
+import erp.stock.api.production.OrderParts
 import erp.stock.api.production.OrderNumbers
 import erp.stock.domain.PartBalances
 import erp.stock.domain.PartDetail
@@ -19,6 +20,7 @@ import erp.stock.domain.PartSheets
 import erp.stock.domain.PartStages
 import erp.stock.domain.PartStockRow
 import erp.stock.domain.StagedStock
+import erp.stock.domain.inStock
 import erp.stock.domain.partRows
 import erp.stock.domain.partSheets
 import org.springframework.stereotype.Service
@@ -43,7 +45,10 @@ class PartStockService(
 ) : PartStock {
     /** O saldo de cada peça ([PartBalances.all]); com [parts], só o delas, com os lançamentos e as separações lidos só delas. */
     override fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> =
-        PartBalances.all(completed.completed(group, plant), movements.totals(plant, parts), assembly.effects(plant, parts), parts)
+        balances(completed.completed(group, plant), plant, parts)
+
+    private fun balances(made: Map<UUID, OrderParts>, plant: PlantId, parts: Set<UUID>?) =
+        PartBalances.all(made, movements.totals(plant, parts), assembly.effects(plant, parts), parts)
 
     /**
      * Peças ativas e as inativas com movimento na fábrica, com o saldo pronto, as etapas e onde são usadas; cada leitura uma
@@ -62,19 +67,22 @@ class PartStockService(
 
     /**
      * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" e das etapas também são lidas antes da trava, e a
-     * etapa fora delas é recusada ali. O [PartMoves] confere o saldo da peça·etapa; a perda que passa do livre leva antes as
-     * que as OS abertas guardam, travadas antes da peça. A repetição com a mesma chave devolve o detalhe sem
+     * etapa fora delas é recusada ali. O [PartMoves] confere o saldo da peça·etapa; a OS de onde a peça perdida saiu é travada
+     * antes da peça. A repetição com a mesma chave devolve o detalhe sem
      * gravar nem publicar.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun move(group: GroupId, plant: PlantId, part: UUID, move: PartMove, actor: Actor, costs: Boolean): PartDetail {
+        move.requireOrderOnlyInLoss()
         val entry = catalog.part(group, part)
         val routes = sheets(group)
         PartStages.requireStage(move, routes.stages[part].orEmpty())
-        val orders = moves.lock(group, plant, move)
+        val orders = moves.lock(plant, move)
         assembly.lockParts(plant, listOf(part))
-        val current = PartStages.current(part, move.stage, balances(group, plant, setOf(part))[part], movements.stages(plant, setOf(part)))
-        moves.record(group, plant, move, orders, current, actor)
+        val made = completed.completed(group, plant)
+        val ready = balances(made, plant, setOf(part))[part]
+        val current = PartStages.current(part, move.stage, ready, movements.stages(plant, setOf(part)))
+        moves.record(group, plant, move, orders, current, made[part]?.holders.orEmpty().inStock(current), actor)
         return detail(group, plant, entry, routes, null, costs)
     }
 
