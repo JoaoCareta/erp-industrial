@@ -1746,6 +1746,7 @@ class|erp.stock.application.PartsToOffer
 class|erp.stock.application.PieceMovements
 class|erp.stock.application.PieceMovements$DefaultImpls
 class|erp.stock.application.ProductStockQuery
+class|erp.stock.application.ProductionStockServicesKt
 class|erp.stock.application.ReportConsumption
 class|erp.stock.application.ReservationService
 class|erp.stock.application.ReservationService$Draw

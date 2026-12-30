@@ -512,6 +512,7 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("90", "0", "90"), balance(carton))
         ok(put("$order/closure", mapOf("reason" to "Lote encerrado")))
         assertEquals(listOf("90", "0", "90"), balance(carton))
+        assertEquals("10", arrivalOfCartons(order))
     }
 
     /** Correção do I1: as prontas que chegam depois de um apontamento vivo levam a caixa dos kits que elas completam. */
@@ -618,9 +619,34 @@ class MaterialUseFlowTest @Autowired constructor(
 
     private fun reversal(order: String, report: UUID) = put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
 
+    private fun cartons(order: String) = read("$order/execution")["materials"].values().first { it["name"].stringValue() == "Caixa" }
+
     /** O ajuste das caixas na OS: as que saem na chegada das peças não viram sobra. */
-    private fun leftoverOfCartons(order: String) =
-        read("$order/execution")["materials"].values().first { it["name"].stringValue() == "Caixa" }["adjusted"].stringValue()
+    private fun leftoverOfCartons(order: String) = cartons(order)["adjusted"].stringValue()
+
+    /** As caixas que saíram na chegada das peças, que a OS encerrada mostra; nulo quando nenhuma saiu assim. */
+    private fun arrivalOfCartons(order: String) = cartons(order)["arrival"]?.stringValue()
+
+    /**
+     * Validação de 30/12: a OS encerrada separa as caixas que saíram na devolução do terceiro (4) das que os apontamentos levaram e
+     * da perda do encerramento (1), para o devolvido ao estoque fechar com o saldo. O apontamento estornado não conta.
+     */
+    @Test fun theClosedOrderTellsTheBoxesThatLeftOnArrival() {
+        val order = releasedVillage()
+        ok(report(order, 0, 0, 10))
+        val lot = sendHouses(order, 20)
+        ok(reversal(order, reported(order, 0, 1, 5)))
+        ok(report(order, 0, 1, 4))
+        returnHouses(lot, 20)
+        assertEquals(null, arrivalOfCartons(order))
+        ok(report(order, 0, 1, 2))
+        assertEquals(listOf("94", "4", "90"), balance(carton))
+        val lost = listOf(mapOf("materialId" to carton.id, "quantity" to "1"))
+        ok(put("$order/closure", mapOf("reason" to "Lote encerrado", "materials" to lost)))
+        assertEquals(listOf("93", "0", "93"), balance(carton))
+        assertEquals("4", arrivalOfCartons(order))
+        assertEquals("2", cartons(order)["consumed"].stringValue())
+    }
 
     private fun refused(response: MockHttpServletResponse, message: String) {
         assertEquals(409, response.status, response.contentAsString)

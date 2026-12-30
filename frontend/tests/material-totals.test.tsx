@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { UsedMaterials, type UsedMaterial } from "../packages/production/src/components/MaterialTable";
+import { closedMaterial } from "../packages/production/src/domain/order";
 import { materialAccount, materialRow } from "./support/production";
 
 afterEach(cleanup);
@@ -25,6 +26,28 @@ test("a OS antiga mostra só o consumo apontado", async () => {
   show({ material: { ...glue, automatic: "0", adjusted: "9.5" } });
   expect((await materialRow("Cola"))["Consumo apontado"]).toBe("9,5 g");
   expect((await materialAccount("Cola")).values).toEqual({ "Reserva inicial": "50,0 g" });
+});
+
+/** Validação de 30/12: o que saiu na chegada das peças entra na conta da OS encerrada, e o devolvido fecha com o saldo. */
+test("a OS encerrada desconta do devolvido o que saiu na chegada das peças", async () => {
+  const box = {
+    ...glue,
+    materialId: "caixa",
+    name: "Caixa",
+    unitCode: "CX",
+    initial: "4",
+    consumed: "0",
+    remaining: "0",
+  };
+  const used = { ...box, arrival: "3" };
+  show({ material: used, closed: closedMaterial(used, null) });
+  expect(await materialRow("Caixa")).toEqual({
+    "Reserva inicial": "4 CX",
+    "Consumo apontado": "0 CX",
+    "Perda no encerramento": "0 CX",
+    "Devolvido ao estoque": "1 CX",
+  });
+  expect((await materialAccount("Caixa")).values).toEqual({ "Saída na chegada das peças": "3 CX" });
 });
 
 /** Varredura V16: na OS de intermediário o "por" é a unidade do intermediário, e não o kit. */

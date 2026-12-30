@@ -34,6 +34,23 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
+/**
+ * O material ativo sem conta na fábrica abre a conta como na primeira entrada (o cadastro fica travado até o commit) e a leitura
+ * travada se repete com ele; o que não está no cadastro ativo ([catalog]) continua sem conta.
+ */
+private fun MaterialAccounts.lockOpening(
+    catalog: StockCatalog,
+    group: GroupId,
+    plant: PlantId,
+    materials: Set<UUID>,
+): Map<UUID, ReservableAccount> {
+    val locked = lockForReservation(plant, materials)
+    val missing = (materials - locked.keys).sorted().mapNotNull { catalog.lockForReceipt(group, it) }
+    if (missing.isEmpty()) return locked
+    missing.forEach { open(plant, it) }
+    return lockForReservation(plant, materials)
+}
+
 /** Reservas por OS. As contas são bloqueadas na mesma ordem estável dos lançamentos físicos. */
 @Service
 class ReservationService(
@@ -84,7 +101,7 @@ class ReservationService(
     @Transactional(propagation = MANDATORY)
     override fun consume(group: GroupId, plant: PlantId, debits: List<OrderDebit>, actor: Actor, occurredAt: LocalDateTime) {
         val materials = debits.flatMap { debit -> debit.lines.map { it.materialId } }.toSet()
-        val locked = lockOpening(group, plant, materials)
+        val locked = accounts.lockOpening(catalog, group, plant, materials)
         val left = reservations.left(plant, debits.map { it.orderId }, materials)
         val drawn = consumableInTurn(debits, locked, left).flatMap { (debit, lines) -> lines.map { debit to it } }
         val remaining = lots.remaining(plant, materials).toMutableMap()
@@ -92,18 +109,6 @@ class ReservationService(
         for ((debit, line) in drawn.filter { it.second.draw.beyondFree.signum() > 0 }) {
             events.publishEvent(StockWentNegative(plant, line.materialId, debit.orderId, Quantity.of(line.draw.beyondFree)))
         }
-    }
-
-    /**
-     * O material ativo sem conta na fábrica abre a conta como na primeira entrada (o cadastro fica travado até o commit) e a
-     * leitura travada se repete com ele; o que não está no cadastro ativo continua sem conta.
-     */
-    private fun lockOpening(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, ReservableAccount> {
-        val locked = accounts.lockForReservation(plant, materials)
-        val missing = (materials - locked.keys).sorted().mapNotNull { catalog.lockForReceipt(group, it) }
-        if (missing.isEmpty()) return locked
-        missing.forEach { accounts.open(plant, it) }
-        return accounts.lockForReservation(plant, materials)
     }
 
     /** Uma linha da baixa de uma OS, com o momento e quem baixa. */
@@ -204,6 +209,9 @@ class ReservationService(
 
     override fun left(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
         reservations.left(plant, orders).mapValues { (_, materials) -> materials.mapValues { (_, left) -> Quantity.of(left) } }
+
+    override fun debited(plant: PlantId, order: UUID): Map<UUID, Quantity> =
+        reservations.debited(plant, order).mapValues { (_, debited) -> Quantity.of(debited) }
 }
 
 @Service

@@ -110,6 +110,9 @@ private interface MaterialProgressShape {
 
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val shortage: Quantity?
+
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val arrival: Quantity?
 }
 
 private interface ExecutionShape {

@@ -18,6 +18,8 @@ export type EntryField = {
   /** Textos já usados que o navegador sugere enquanto se digita; outro texto continua valendo. */
   suggestions?: string[];
   defaultValue?: string;
+  /** Continua com o valor enviado depois da confirmação, como a etapa que se está contando; os outros voltam ao inicial. */
+  kept?: boolean;
   /** Decimal que pode ficar vazio: vazio segue como texto vazio. */
   optional?: boolean;
   /** O valor de um envio guardado sem este campo, que a tela passou a pedir depois dele. */

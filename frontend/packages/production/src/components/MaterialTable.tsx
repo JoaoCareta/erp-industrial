@@ -107,7 +107,10 @@ export type UsedMaterial = {
 
 type Text = (quantity: string) => string;
 
-/** De onde saem os números da linha: por unidade, a reserva inicial (a encerrada a tem na linha) e a baixa automática. */
+/**
+ * De onde saem os números da linha: por unidade, a reserva inicial (a encerrada a tem na linha), a baixa automática e o que saiu
+ * na chegada das peças.
+ */
 function accountOf({ material: m, perKit, unit = "unidade", closed }: UsedMaterial, text: Text): [string, string][] {
   const automatic: [string, string][] = some(m.automatic)
     ? [
@@ -115,10 +118,12 @@ function accountOf({ material: m, perKit, unit = "unidade", closed }: UsedMateri
         ["Ajustes (sobra ou perda)", text(m.adjusted ?? m.consumed)],
       ]
     : [];
+  const { arrival = "0" } = m;
   return [
     ...(perKit ? [["Por " + unit, displayQuantity(perKit, m.unitCode)] satisfies [string, string]] : []),
     ...(closed ? [] : [["Reserva inicial", text(m.initial)] satisfies [string, string]]),
     ...automatic,
+    ...(some(arrival) ? [["Saída na chegada das peças", text(arrival)] satisfies [string, string]] : []),
   ];
 }
 
@@ -126,7 +131,7 @@ function usedLine(used: UsedMaterial, withShortage: boolean): MaterialLine {
   const { material: m, closed, rounding } = used;
   const { shortage = "0" } = m;
   const text = aligned(
-    [m.initial, m.consumed, m.remaining, m.automatic, m.adjusted, shortage, closed?.loss, closed?.returned],
+    [m.initial, m.consumed, m.remaining, m.automatic, m.adjusted, shortage, m.arrival, closed?.loss, closed?.returned],
     m.unitCode,
   );
   const cells = closed

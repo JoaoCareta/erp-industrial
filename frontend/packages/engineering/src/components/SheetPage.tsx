@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { formLabels, itemsOf, type Catalog, type FormKind } from "../domain/catalog";
 import { filledProduct } from "../domain/filled";
@@ -16,7 +17,7 @@ import { SheetChoice } from "./SheetChoice";
 import { SheetEditor } from "./SheetEditor";
 import { SheetHeading } from "./SheetHeading";
 import { SheetOutcome } from "./SheetOutcome";
-import { productModel, useItemSheet, type ItemSheet } from "./useItemSheet";
+import { productModel, SHEET_READ_ERROR, useItemSheet, type ItemSheet } from "./useItemSheet";
 import { useRequestedSheet } from "./useRequestedSheet";
 import type { Run } from "./useRun";
 
@@ -147,6 +148,7 @@ function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Reado
           </button>
         ))}
       </div>
+      {state.failed && <ReadError retry={() => state.choose(state.item)} message={SHEET_READ_ERROR} />}
       <SheetOutcome outcome={state.removed} />
       {!sheet && <SheetOutcome outcome={state.saved} />}
       <StatusLine>

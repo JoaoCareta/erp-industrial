@@ -29,7 +29,9 @@ export function StockAdjustment({ path, unit, physical, unitId, stages, done }: 
   if (!usePermission("admin.open")) return null;
   const seen = (values: Raw) => values.current ?? String(physical(stageOf(values.stage)));
   const fields: EntryField[] = [
-    ...(stages ? [{ name: "stage", label: "Etapa", options: stageOptions(stages), defaultValue: READY }] : []),
+    ...(stages
+      ? [{ name: "stage", label: "Etapa", options: stageOptions(stages), defaultValue: READY, kept: true }]
+      : []),
     { name: "target", label: "Ajustar para (" + unit + ")", kind: unitId ? "decimal" : "integer", min: "0" },
   ];
   const unchanged = (values: Raw) => {
