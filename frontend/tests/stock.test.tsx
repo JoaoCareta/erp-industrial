@@ -917,6 +917,7 @@ const chaleDetail = {
   stageNames: [],
   showsCosts: false,
   offered: 100,
+  holders: [],
 };
 
 type Sent = { path: string; method?: string; body?: unknown }[];
@@ -1131,6 +1132,57 @@ test("inventário inicial por etapa envia etapa e custo", async () => {
   await act(async () => click("Lançar movimento"));
   expect(sent.map((s) => s.body)).toEqual([
     { kind: "opening", quantity: 10, reason: "Contagem do corte", stage: "corte", unitCost: "2.50" },
+  ]);
+});
+
+test("a perda da peça que uma OS guarda diz de onde ela saiu", async () => {
+  const sent: Sent = [];
+  const holders = [
+    { orderId: "os-12", number: 12, quantity: 8 },
+    { orderId: "os-13", number: 13, quantity: 3 },
+  ];
+  await openChale(partsApi(sent, partRows, { ...chaleDetail, holders }), ["stock.read", "stock.write"]);
+  expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
+  enter("Operação", "loss");
+  expect(optionsOf("De onde a peça saiu")).toEqual([
+    "Selecione",
+    "Livres (100)",
+    "OS-0012 (guarda 8)",
+    "OS-0013 (guarda 3)",
+  ]);
+  enter("Quantidade de peças", "9");
+  expect(screen.getByText("Escolha de onde a peça saiu: das livres ou da OS que a guarda.")).toBeTruthy();
+  enter("De onde a peça saiu", "os-12");
+  expect(
+    screen.getByText(
+      "De: OS-0012 (8) → Para: Baixa por perda. A OS-0012 guarda 8 peças destas, 9 pedidas.",
+    ),
+  ).toBeTruthy();
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou na bancada");
+  await act(async () => click("Lançar movimento"));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "loss", quantity: 2, reason: "Quebrou na bancada", stage: null, unitCost: null, orderId: "os-12" },
+  ]);
+  // Outra operação tira o campo, e a escolha não volta com ele.
+  enter("Operação", "loss");
+  enter("De onde a peça saiu", "os-13");
+  enter("Operação", "gain");
+  expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
+  enter("Operação", "loss");
+  expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("");
+});
+
+test("sem OS guardando a peça, a perda já vem das livres", async () => {
+  const sent: Sent = [];
+  await openChale(partsApi(sent), ["stock.read", "stock.write"]);
+  enter("Operação", "loss");
+  expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("free");
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou");
+  await act(async () => click("Lançar movimento"));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "loss", quantity: 2, reason: "Quebrou", stage: null, unitCost: null, orderId: null },
   ]);
 });
 

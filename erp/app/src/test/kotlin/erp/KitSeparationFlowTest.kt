@@ -209,9 +209,13 @@ class KitSeparationFlowTest @Autowired constructor(
 
     private fun movement(key: UUID = UUID.randomUUID()) = "$units/stock/parts/$wall/movements/$key"
 
+    /** O pedido da perda de [quantity] Paredes que saíram da OS [order]; nula é das livres. */
+    private fun loss(quantity: Int, order: UUID?) =
+        mapOf("kind" to "loss", "quantity" to quantity, "reason" to "Quebrou", "orderId" to order)
+
     /**
-     * Decisão de 30/12/2026: a Parede que quebra enquanto a OS a guarda é perda. Das 8, 4 se perdem: a OS guarda as outras 4, e
-     * só 1 kit chega à Montagem. Repetir a perda não tira mais nada, passar do que há é recusado, e o estorno devolve as 4 à OS.
+     * A Parede que quebra enquanto a OS a guarda sai da OS que quem lança escolhe. Das 8, 4 se perdem: a OS guarda as outras 4, e
+     * só 1 kit chega à Montagem. Repetir a perda não tira mais nada, passar do que a OS guarda é recusado, e o estorno devolve as 4.
      */
     @Test fun aPartKeptByAnOpenOrderCanBeLostAndComesBack() {
         publish()
@@ -219,22 +223,46 @@ class KitSeparationFlowTest @Autowired constructor(
         report(order, 0, 0, 8)
         val reserve = mapOf("kind" to "reserve", "quantity" to 1, "reason" to "Separar")
         refused(movement(), "Saldo livre insuficiente: 0 livres, 1 pedida. $KEPT", reserve)
+        val choose = "se a peça era de uma OS, escolha a OS de onde ela saiu"
+        refused(movement(), "Saldo livre insuficiente: 0 livres, 4 pedidas. 8 guardadas (OS-0001): $choose", loss(4, null))
         assertEquals(listOf("2", "0"), assembly(order))
-        val loss = UUID.randomUUID()
-        repeat(2) { move("loss", 4, loss) }
+        val lost = UUID.randomUUID()
+        repeat(2) { send(movement(lost), loss(4, order)) }
+        refused(movement(lost), "Confira o saldo, a origem e os dados do movimento", loss(4, null))
         assertEquals(listOf(4L, 4L, 0L, 0L, 0L), stock())
         assertEquals(listOf("1", "0"), assembly(order))
         assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
-        val undo = "Para perder as reservadas ou separadas, desfaça antes a reserva ou a separação"
-        val beyond = mapOf("kind" to "loss", "quantity" to 5, "reason" to "Quebrou")
-        refused(movement(), "Saldo insuficiente: 0 livres e 4 guardadas (OS-0001), 5 pedidas. $undo", beyond)
-        move("reversal", 4, origin = loss)
+        assertEquals(listOf("$order OS 1 guarda 4"), holders())
+        refused(movement(), "A OS-0001 guarda 4 peças destas, 5 pedidas", loss(5, order))
+        refused(movement(), "A OS escolhida não guarda peças destas: confira o saldo e escolha de novo", loss(1, UUID.randomUUID()))
+        for (other in listOf(mapOf("kind" to "gain"), mapOf("stage" to "Corte"))) send(movement(), loss(1, order) + other, 400)
+        move("reversal", 4, origin = lost)
         assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
         assertEquals(listOf("2", "0"), assembly(order))
-        move("loss", 4)
+        send(movement(), loss(4, order))
         send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
         assertEquals(listOf(4L, 0L, 4L, 0L, 1L), stock())
+        assertEquals(emptyList<String>(), holders())
     }
+
+    /** Duas OS guardam 4 Paredes cada uma, e há 4 livres: a perda sai só da OS escolhida, e nem as livres a repõem. */
+    @Test fun aLostPartLeavesOnlyTheChosenOrder() {
+        publish()
+        val (first, second) = List(2) { released(1).also { order -> report(order, 0, 0, 4) } }
+        move("gain", 4)
+        assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
+        assertEquals(listOf("$first OS 1 guarda 4", "$second OS 2 guarda 4"), holders())
+        send(movement(), loss(4, first))
+        assertEquals(listOf(8L, 4L, 4L, 0L, 1L), stock())
+        assertEquals(listOf("0", "1"), listOf(first, second).map { assembly(it).first() })
+        assertEquals(listOf("$second OS 2 guarda 4"), holders())
+        send(movement(), loss(1, null))
+        assertEquals(listOf(7L, 4L, 3L, 0L, 0L), stock())
+    }
+
+    /** As OS que guardam a Parede, como a tela as oferece na perda. */
+    private fun holders(): List<String> = read("$units/stock/parts/$wall")["holders"].values()
+        .map { "${it["orderId"].stringValue()} OS ${it["number"].longValue()} guarda ${it["quantity"].longValue()}" }
 
     /**
      * A separação feita antes de a OS guardar as concluídas não gravou as que tirou dela. A OS guarda só as outras 4, e as que

@@ -990,7 +990,7 @@ class CommandRacesTest @Autowired constructor(
         val order = released(product, 8)
         put("$base/$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 8, TOOK))
         val part = "$unitPath/stock/parts/$wheel"
-        val loss = mapOf("kind" to "loss", "quantity" to 5, "reason" to "Quebrou")
+        val loss = mapOf("kind" to "loss", "quantity" to 5, "reason" to "Quebrou", "orderId" to order)
         assertEquals(listOf(200, 409), race(*List(2) { putting("$part/movements/${UUID.randomUUID()}", loss) }.toTypedArray()))
         assertEquals(listOf(3, 3, 0), get(part).let { detail -> listOf("physical", "reserved", "free").map { detail[it].intValue() } })
     }
