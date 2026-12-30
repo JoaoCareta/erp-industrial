@@ -529,6 +529,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__sto
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__production_settle_closed_order_parts.sql|357494168
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__stock_store_material_balance.sql|-1075107932
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__erp_bound_history_reads.sql|-737369781
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|10|V10__stock_store_lot_remainder.sql|1926984045
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|792962034
 property|server.forward-headers-strategy=native
@@ -1803,6 +1804,7 @@ class|erp.stock.domain.StockAccount
 class|erp.stock.domain.StockValue
 resource|application.properties|5a3761415d8ff1967609c4198eac0f6148057d5d48d93ef21f537031ea35dd3a
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
+resource|db/erp/V10__stock_store_lot_remainder.sql|9407ef81f46a1d5907bb4ae57daf09f831a9b9ff6e9baa49b6e1e9b62e318bbf
 resource|db/erp/V1__erp_baseline_tables.sql|f377a34af6a29b36de600c4194545daf678f6fbdc736f44e602bd2be371549af
 resource|db/erp/V2__erp_baseline_views.sql|23879f08cbd1d5db259e9ccb07bc2a9e82a24c0dcd763858c59d3a03c0e0cb19
 resource|db/erp/V3__erp_baseline_triggers.sql|d55f96fe8420aea6575568c5def22fd6add50434a56c9d7c655e2e5d9156527c

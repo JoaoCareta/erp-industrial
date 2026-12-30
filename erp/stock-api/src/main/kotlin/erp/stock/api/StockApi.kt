@@ -269,7 +269,8 @@ interface AssemblyStock {
      */
     fun createBundle(plant: PlantId, order: UUID, separation: Separation, products: Map<UUID, Int>, actor: Actor): Separation
 
-    fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
+    /** Trava as peças da separação, cancela-a e as oferece às OS que esperam (ADR 0044). */
+    fun cancel(group: GroupId, plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
     /** Cancela as separações em aberto da OS; dali em diante, o que todas usaram conta pelo total dela ([used]), e não no [effects]. */
     fun close(plant: PlantId, order: UUID)

@@ -23,7 +23,7 @@ import java.util.UUID
  * em cada tabela; `check` sobe a versão atual sobre o mesmo banco (ou, no corte do ADR 0011, sobre o banco novo para
  * onde os dados foram copiados) e confere esquema, registros e leituras. Os históricos do Flyway ficam fora da contagem.
  * O `install` também grava um razão de material, só com colunas que as duas versões têm, para o `check` conferir o físico que a
- * migração preencheu (ADR 0046): a demonstração não traz nenhum.
+ * migração preencheu (ADR 0046) e o que as baixas usaram de uma entrada do intermediário (ADR 0052): a demonstração não traz nenhum.
  * Nas tabelas de direitos só contam as chaves do catálogo: a chave que sai dele sai também do banco, numa correção de
  * dados própria (ADR 0011, M6), e as demais linhas não podem mudar.
  */
@@ -77,7 +77,7 @@ class RecentUpgradeTest @Autowired constructor(
                 unit,
             )
         }
-        val (receipt, use, order) = List(3) { UUID.randomUUID() }
+        val (receipt, use, order, made, kept) = List(5) { UUID.randomUUID() }
         fun move(kind: String, quantity: String, key: UUID = UUID.randomUUID(), source: UUID? = null, of: UUID? = null) = db.update(
             """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,actor_issuer,
             actor_subject) values(?,?,?,?,?,?,?,?,'ensaio','upgrade')""",
@@ -93,16 +93,68 @@ class RecentUpgradeTest @Autowired constructor(
         move("opening", "100.000001")
         move("receipt", "7", receipt)
         move("reversal", "-7", source = receipt)
-        move("internal", "0.5")
+        move("internal", "3", made)
         move("consumption", "-30.25", use, of = order)
         move("return", "30.25", source = use, of = order)
-        move("consumption", "-40", of = UUID.randomUUID())
+        move("consumption", "-40", kept, of = UUID.randomUUID())
         db.update(
             "insert into stock_reservation(plant_id,material_id,order_id,quantity,consumed,relinquished) values(?,?,?,9,2,3.5)",
             plant["id"],
             moved,
             order,
         )
+        val product = UUID.randomUUID()
+        db.update(item, product, plant["group_id"], "product", "ENSAIO-3", "Intermediário do ensaio", null)
+        recordALot(plant["id"], product, listOf(moved, unit, made), mapOf(use to "2", kept to "1.5"))
+    }
+
+    /** As três unidades do [product] que uma OS entregou na [entry] (material, unidade e movimento), e o que cada baixa das [uses] usou. */
+    private fun recordALot(plant: Any?, product: UUID, entry: List<UUID>, uses: Map<UUID, String>) {
+        val (order, draft) = List(2) { UUID.randomUUID() }
+        db.update("insert into draft(id,product_id,revision,body) values(?,?,1,'{}')", draft, product)
+        db.update("insert into publication(product_id,version,draft_id,actor,body) values(?,1,?,'ensaio','{}')", product, draft)
+        db.update(
+            """insert into production_order(plant_id,id,product_id,version,quantity,product_code,product_name,materials,pieces,created_by,
+            created_issuer) values(?,?,?,1,3,'ENSAIO-3','Intermediário do ensaio','[]','[]','ensaio','upgrade')""",
+            plant,
+            order,
+            product,
+        )
+        db.update(
+            """insert into internal_order_cost(plant_id,order_id,estimated_unit_cost,estimate_source,estimated_by,estimated_issuer)
+            values(?,?,1,'Ensaio','ensaio','upgrade')""",
+            plant,
+            order,
+        )
+        db.update(
+            """insert into internal_receipt(plant_id,order_id,request_id,material_id,unit_id,movement_id,accepted,lost,actor_name,
+            actor_subject,actor_issuer,received_at) values(?,?,uuid(),?,?,?,3,0,'Ensaio','ensaio','upgrade',utc_timestamp(6))""",
+            plant,
+            order,
+            *entry.toTypedArray(),
+        )
+        for ((consumption, quantity) in uses) {
+            db.update(
+                "insert into internal_consumption(plant_id,receipt_movement,consumption_movement,quantity) values(?,?,?,?)",
+                plant,
+                entry.last(),
+                consumption,
+                quantity.toBigDecimal(),
+            )
+        }
+    }
+
+    /** Das duas baixas da entrada do ensaio, só a que não foi estornada conta (ADR 0052). */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "check")
+    fun theLotKeepsWhatItsConsumptionsUsedAfterTheUpgrade() {
+        val wrong = db.queryForList(
+            """select r.plant_id,r.movement_id,r.consumed from internal_receipt r where r.consumed<>(select coalesce(sum(c.quantity),0)
+            from internal_consumption c where c.plant_id=r.plant_id and c.receipt_movement=r.movement_id and not exists(
+                select 1 from stock_movement x
+                where x.plant_id=r.plant_id and x.material_id=r.material_id and x.source_id=c.consumption_movement))""",
+        )
+        assertEquals(emptyList<Map<String, Any?>>(), wrong)
     }
 
     @Test

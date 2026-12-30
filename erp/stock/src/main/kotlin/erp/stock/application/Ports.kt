@@ -264,6 +264,9 @@ interface Separations {
     /** Os produtos das separações de kit da OS; vazio na OS que não é de kit. */
     fun bundleComponents(plant: PlantId, order: UUID): List<BundleComponent>
 
+    /** As peças da separação [key]; nenhuma na de kit de produtos. */
+    fun parts(plant: PlantId, order: UUID, key: UUID): List<UUID>
+
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
     /** Cancela as separações em aberto da OS que se encerra e tira todas do [effects]: o que usaram entra no total dela (ADR 0045). */
@@ -307,13 +310,14 @@ interface PieceMovements {
 data class PartOffer(val plant: PlantId, val group: GroupId, val partId: UUID, val stage: String?)
 
 /**
- * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça deixa a dele, na transação dele, e quem faz
- * a oferta apaga as que tinha lido. A tabela só guarda o que ainda não foi oferecido.
+ * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça e cada separação cancelada deixa a
+ * sua, na própria transação, e quem faz a oferta apaga as que tinha lido. A tabela só guarda o que ainda não foi oferecido.
  */
 interface PartOffers {
-    fun add(group: GroupId, plant: PlantId, entered: List<PartEvent>)
+    /** As peças que entraram ([entered]), pela chave de cada oferta: a do movimento ou, sem movimento, uma própria. */
+    fun add(group: GroupId, plant: PlantId, entered: Map<UUID, PartStage>)
 
-    /** As que faltam na fábrica, cada peça·etapa uma vez, com os movimentos que a deixaram. */
+    /** As que faltam na fábrica, cada peça·etapa uma vez, com as chaves das ofertas dela. */
     fun pending(plant: PlantId): Map<PartOffer, List<UUID>>
 
     /** As que faltam em todas as fábricas. */
