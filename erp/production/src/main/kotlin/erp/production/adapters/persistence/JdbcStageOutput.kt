@@ -18,8 +18,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /**
- * ponytail: percorre os apontamentos da fábrica. Com 50 mil deles num ano, o ano inteiro leva 1,3 s e uma semana, 0,3 s
- * (16/12/2026); com centenas de milhares, criar o índice `(plant_id, occurred_at)`.
+ * O período acha os apontamentos pelo índice `(plant_id, occurred_at)`: a leitura cresce com o que ele cobre, não com a história.
+ * Sem o índice, com 50 mil apontamentos num ano, uma semana levava 0,3 s (16/12/2026).
  * [output] lê a tabela, e não a visão `stage_report_author`: a junção das contas da visão levava o ano de 0,15 s para 16 s com
  * 2 mil contas (medido em 17/12/2026). A correção do tempo entra por subconsulta, a mesma da visão.
  */

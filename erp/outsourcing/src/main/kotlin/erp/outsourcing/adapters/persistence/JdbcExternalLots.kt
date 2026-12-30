@@ -86,11 +86,12 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         return Page.of(shipments(plant, sql, *args)) { listOf(it.date, it.lotNumber) }
     }
 
+    /** Os lotes já somados ([release]) vêm do total deles; os outros, um a um. */
     override fun summary(plant: PlantId): List<LotSummary> = db.query(
-        """select contract_unit,count(*) lots,sum(quantity) planned,sum(delivered) delivered,sum(lost) lost,
-        sum(pending) pending
-        from (select s.contract_unit,s.quantity,$DELIVERED delivered,$LOST lost,$PENDING pending
-            from external_shipment s where s.plant_id=?) b
+        """select contract_unit,sum(lots) lots,sum(planned) planned,sum(delivered) delivered,sum(lost) lost,sum(pending) pending
+        from (select contract_unit,lots,planned,delivered,lost,0 pending from external_settled_total where plant_id=?
+            union all select s.contract_unit,1,s.quantity,$DELIVERED,$LOST,$PENDING
+            from external_shipment s where s.plant_id=? and s.settled_at is null) b
         group by contract_unit order by contract_unit""",
         { row, _ ->
             LotSummary(
@@ -102,6 +103,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 row.getLong("lost"),
             )
         },
+        plant.value,
         plant.value,
     )
 
@@ -190,7 +192,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     override fun pending(plant: PlantId): List<PendingBalance> = db.query(
         """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending
-        from external_shipment s where s.plant_id=? having pending>0""",
+        from external_shipment s where s.plant_id=? and s.settled_at is null having pending>0""",
         { row, _ ->
             PendingBalance(
                 row.getObject("id", UUID::class.java),
@@ -235,11 +237,26 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         )
     }
 
+    /**
+     * O lote liberado não tem pendente nem recebe mais lançamento (os gatilhos da V9 o recusam): sai das leituras dos em aberto e
+     * entra uma vez no total, que é a última trava do comando, por ser de todos os lotes da fábrica. O lote que não passar por aqui,
+     * como o do contrato antigo, que nunca é liberado, segue contado um a um, com o mesmo resultado.
+     */
     override fun release(plant: PlantId, shipment: UUID, on: LocalDate, event: UUID) {
-        db.update(
-            "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
+        val released = db.update(
+            """update external_shipment set release_date=?,release_event=?,settled_at=utc_timestamp(6)
+            where plant_id=? and id=? and release_event is null""",
             on,
             event,
+            plant.value,
+            shipment,
+        )
+        if (released == 0) return
+        db.update(
+            """insert into external_settled_total(plant_id,contract_unit,lots,planned,delivered,lost)
+            select s.plant_id,s.contract_unit,1,s.quantity,$DELIVERED,$LOST from external_shipment s where s.plant_id=? and s.id=?
+            on duplicate key update lots=lots+values(lots),planned=planned+values(planned),delivered=delivered+values(delivered),
+            lost=lost+values(lost)""",
             plant.value,
             shipment,
         )

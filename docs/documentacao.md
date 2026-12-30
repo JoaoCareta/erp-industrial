@@ -269,6 +269,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: sessões abertas (information_schema.processlist) - <https://mariadb.com/docs/server/reference/system-tables/information-schema/information-schema-tables/information-schema-processlist-table> · `texto:processlist`
 - MariaDB: CTE recursiva - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/common-table-expressions/recursive-common-table-expressions-overview> · `texto:with recursive`
 - MariaDB: função de janela ROW_NUMBER - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/window-functions/row_number> · `texto:row_number()`
+- MariaDB: SUM como função de janela - <https://mariadb.com/docs/server/reference/sql-functions/aggregate-functions/sum> · `texto:sum(quantity) over`
 - MariaDB: JSON_TABLE e NESTED PATH - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/json-functions/json_table> · `texto:json_table`
 - MariaDB: funções JSON - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/json-functions> · `texto:json_value` `texto:json_extract` `texto:json_contains` `texto:json_object` `texto:json_valid`
 - MariaDB: JSON_ARRAYAGG e limite do resultado - <https://mariadb.com/docs/server/reference/sql-functions/aggregate-functions/json_arrayagg> · `texto:json_arrayagg`

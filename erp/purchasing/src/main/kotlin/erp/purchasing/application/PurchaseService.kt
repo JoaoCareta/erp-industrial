@@ -19,6 +19,7 @@ import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseState
 import erp.purchasing.domain.PurchaseSummary
+import erp.purchasing.domain.Purchased
 import erp.shared.kernel.Actor
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.GroupId
@@ -49,13 +50,10 @@ data class PurchaseQuery(
 )
 
 interface PurchaseRepository {
-    /** Compras dos [materials] na fábrica, da mais recente para a mais antiga, ainda sem a marca de estorno. */
-    fun ofMaterials(plant: PlantId, materials: Set<UUID>): List<Purchase>
+    /** As compras não estornadas de cada um dos [materials], somadas no banco; o material sem nenhuma fica fora. */
+    fun standing(plant: PlantId, materials: Set<UUID>): List<Purchased>
 
-    /** A compra mais recente de cada um dos [materials], estornada ou não. */
-    fun latest(plant: PlantId, materials: Set<UUID>): List<Purchase>
-
-    /** Uma página do histórico, na ordem de [ofMaterials], só com as compras que atendem a [query]. */
+    /** Uma página do histórico, da compra mais recente para a mais antiga, só com as que atendem a [query]. */
     fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase>
 
     /** O nome de quem registrou cada compra dos [ids]; a sem conta conhecida fica fora. */
@@ -63,7 +61,7 @@ interface PurchaseRepository {
 
     fun find(plant: PlantId, id: UUID): Purchase?
 
-    /** Compras de um material no período, na mesma ordem de [ofMaterials]; com [supplier], só as do fornecedor que o contém. */
+    /** Compras de um material no período, na mesma ordem de [page]; com [supplier], só as do fornecedor que o contém. */
     fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate, supplier: String?): List<Purchase>
 
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
@@ -117,7 +115,7 @@ class PurchasePriceQuery(
     override fun unitCosts(group: GroupId, plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitPrice> {
         val typed = prices.stored(plant, materials)
         return PurchaseMath.unitCosts(
-            if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials),
+            purchases.standing(plant, materials),
             method,
             typed,
             if (typed.isEmpty()) emptyMap() else units.units(group, plant, typed.keys),
@@ -127,7 +125,7 @@ class PurchasePriceQuery(
 
     /** O preço em uso contra a última compra não estornada (o método LAST), com a origem. */
     fun inUse(plant: PlantId, material: UUID): PriceInUse? = PurchaseMath.inUse(
-        lastPurchases(plant, setOf(material)).firstOrNull(),
+        last(plant, material),
         prices.stored(plant, setOf(material))[material],
         calendar.timeZone(plant),
     )
@@ -135,21 +133,13 @@ class PurchasePriceQuery(
     /** A última compra não estornada de [material], que precisa estar na lista de materiais da fábrica. */
     fun lastPurchase(group: GroupId, plant: PlantId, material: UUID): Purchase? {
         stock.listed(group, plant, material) ?: notFound("Material ausente")
-        return lastPurchases(plant, setOf(material)).firstOrNull()
+        return last(plant, material)
     }
 
     /** A unidade em que o preço digitado de [material] vale na fábrica. */
     fun unit(group: GroupId, plant: PlantId, material: UUID): UUID = units.units(group, plant, setOf(material)).getValue(material)
 
-    /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */
-    private fun standing(plant: PlantId, materials: Set<UUID>) =
-        stock.markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }
-
-    /** A última compra de cada material vem do banco; só o material cuja última foi estornada relê o histórico. */
-    private fun lastPurchases(plant: PlantId, materials: Set<UUID>): List<Purchase> {
-        val (reversed, kept) = stock.markReversed(plant, purchases.latest(plant, materials)).partition { it.reversed }
-        return kept + standing(plant, reversed.map { it.materialId }.toSet())
-    }
+    private fun last(plant: PlantId, material: UUID): Purchase? = purchases.standing(plant, setOf(material)).singleOrNull()?.last
 }
 
 /** Compras de matéria-prima: cada compra gera uma entrada no estoque e pode ser estornada uma única vez. */
