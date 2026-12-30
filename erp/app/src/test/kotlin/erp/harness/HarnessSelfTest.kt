@@ -320,13 +320,9 @@ class HarnessSelfTest {
      * descreve a declaração logo abaixo dele, não.
      */
     @Test fun docsDescribeTheirDeclaration() {
-        val strayed = file(
-            "StrayFixture.kt",
-            """
-            /** Tamanho em texto de [MAX_BYTES]. */
-            const val INVALID = 1
-            const val TEXT_LIMIT = MAX_BYTES * 2
-
+        // Escrito numa linha: inteiro, o exemplo errado seria acusado aqui mesmo, que a regra também lê os testes.
+        val constants = "/** Tamanho em texto de [MAX_BYTES]. */\nconst val INVALID = 1\nconst val TEXT_LIMIT = MAX_BYTES * 2\n\n"
+        val interfaces = """
             /** As correções do tempo pelo administrador. */
             interface Starts {
                 /** Os inícios abertos. */
@@ -343,8 +339,8 @@ class HarnessSelfTest {
 
             @RestController
             class IntermediateCosts
-            """.trimIndent(),
-        )
+        """.trimIndent()
+        val strayed = file("StrayFixture.kt", constants + interfaces)
         val right = file(
             "RightFixture.kt",
             """
