@@ -134,7 +134,7 @@ object PermissionCatalog {
             Permission.COSTS_SIMULATE to "Simular custos e preços",
             Permission.COSTS_WRITE to "Editar canais, taxas e preços",
         ),
-        module("Equipe", listOf(Permission.TEAM_PEOPLE), Permission.TEAM_OPEN to "Consultar integrantes"),
+        module("Pessoas do setor", listOf(Permission.TEAM_PEOPLE), Permission.TEAM_OPEN to "Consultar integrantes"),
         module(
             "Painel do turno",
             listOf(Permission.DASHBOARD_MANAGEMENT, Permission.DASHBOARD_COSTS, Permission.DASHBOARD_PRICES, Permission.DASHBOARD_PEOPLE),

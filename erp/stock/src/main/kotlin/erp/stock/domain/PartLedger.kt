@@ -95,6 +95,9 @@ data class PartMove(
     val unitCost: UnitCost? = null,
     val orderId: UUID? = null,
 ) {
+    /** Os movimentos que o [PartLedger] confere: o de mesma chave e, no estorno, a origem. */
+    fun keys(): Set<UUID> = setOfNotNull(id, origin)
+
     /** Pode mudar o que as OS abertas guardam: a perda de prontas e o estorno de um movimento delas. */
     fun reachesHeld() = stage == null && (kind == PartMoveKind.LOSS || kind == PartMoveKind.REVERSAL)
 
@@ -116,11 +119,44 @@ private fun counted(count: Long, one: String, many: String) = "$count ${if (coun
  * pronta só os tipos [PartMoveKind.anyStage]; estorno exige a origem na mesma etapa, devolve exatamente o seu efeito, não
  * pode ser estornado e, se a origem é de sistema, só pela OS ([PartMove.orderId]). O reservado nunca fica negativo e o
  * livre ([PartLedger.move] recebe o saldo da peça·etapa) nunca fica abaixo de zero. Cada evento leva o custo médio depois dele.
+ *
+ * A história não vem inteira, porque cresce com o uso: [keyed] traz só os movimentos cujo id ou cuja origem é uma das
+ * [PartMove.keys] (a repetição, a origem do estorno e o estorno já feito); [totals], a soma de cada peça·etapa, e [averages], o
+ * último custo médio dela.
  */
-class PartLedger(private val events: List<PartEvent>) {
+class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageTotal>, private val averages: Map<PartStage, UnitCost>) {
+    /** O livro depois do [event]: o que o próximo lançamento da mesma transação confere. */
+    operator fun plus(event: PartEvent): PartLedger {
+        val before = total(event.partId, event.stage)
+        val after = before.copy(
+            physical = before.physical + event.physical,
+            reserved = before.reserved + event.reserved,
+            allocated = before.allocated + event.kind.given(event.quantity),
+            opened = before.opened || event.kind == PartMoveKind.OPENING,
+        )
+        val at = PartStage(event.partId, event.stage)
+        return PartLedger(keyed + event, totals - before + after, event.average?.let { averages + (at to it) } ?: (averages - at))
+    }
+
+    private fun total(part: UUID, stage: String?) =
+        totals.find { it.partId == part && it.stage == stage } ?: PartStageTotal(part, stage, 0, 0, 0)
+
+    /** O último custo médio da peça [part] na [stage]; nulo sem custo. */
+    fun average(part: UUID, stage: String?): UnitCost? = averages[PartStage(part, stage)]
+
+    private fun repeats(move: PartMove) = keyed.any { it.id == move.id }
+
+    /**
+     * A etapa do lançamento está entre as dos roteiros vigentes ([PartStages.requireStage]). A repetição não confere: o roteiro
+     * pode ter mudado depois do lançamento que ela repete.
+     */
+    fun requireStage(move: PartMove, names: List<String>) {
+        if (!repeats(move)) PartStages.requireStage(move, names)
+    }
+
     /** Devolve o evento existente numa repetição idêntica, ou o novo evento a gravar. */
     fun move(move: PartMove, current: PartBalance): Pair<PartEvent, Boolean> {
-        events.find { it.id == move.id }?.let {
+        keyed.find { it.id == move.id }?.let {
             ensureNoConflict(
                 it.kind == move.kind && it.quantity == move.quantity && it.reason == move.reason && it.origin == move.origin &&
                     it.partId == move.partId && it.stage == move.stage && it.unitCost == move.unitCost && it.orderId == move.orderId,
@@ -128,22 +164,22 @@ class PartLedger(private val events: List<PartEvent>) {
             return it to false
         }
         ensureNoConflict(move.stage == null || move.kind.anyStage) { "Esta operação vale só para peças prontas" }
-        val part = events.filter { it.partId == move.partId && it.stage == move.stage }
+        val total = total(move.partId, move.stage)
         ensure((move.kind == PartMoveKind.REVERSAL) == (move.origin != null)) { "Informe a origem somente no estorno" }
-        val source = move.origin?.let { origin -> part.find { it.id == origin } ?: conflict(MOVE_CONFLICT) }
-        val (physical, reserved) = effect(move, part, source)
-        val manual = part.sumOf { it.reserved.toLong() }
+        val source = move.origin?.let { origin -> source(origin, move) ?: conflict(MOVE_CONFLICT) }
+        val (physical, reserved) = effect(move, total, source)
+        val manual = total.reserved
         ensureNoConflict(manual + reserved >= 0) {
             val asked = counted(-reserved.toLong(), "pedida", "pedidas")
             "Reserva manual insuficiente: ${counted(manual, "reservada", "reservadas")}, $asked"
         }
         // Antes do livre: a pronta dada a uma OS aberta já saiu dele, e a recusa diz o motivo de verdade.
-        requireNotGiven(move, source, part, physical)
+        requireNotGiven(source, total, physical)
         val taken = reserved - physical
         ensureNoConflict(current.free - taken >= 0) { shortage(move.kind, current, taken) }
         // Na pronta, perdas e montagens podem levar peças do lote, que não estão nos movimentos: o peso nunca fica negativo.
-        val moved = maxOf(0L, part.sumOf { it.physical.toLong() })
-        val average = PartCost.after(moved, part.lastOrNull()?.average, physical, move.unitCost, source)
+        val moved = maxOf(0L, total.physical)
+        val average = PartCost.after(moved, average(move.partId, move.stage), physical, move.unitCost, source)
         return PartEvent(
             move.id, move.partId, move.kind, move.quantity, physical, reserved, move.reason, move.origin,
             move.stage, move.unitCost, move.orderId, average,
@@ -155,7 +191,7 @@ class PartLedger(private val events: List<PartEvent>) {
      * das livres e na repetição.
      */
     fun fromOrder(move: PartMove, holders: List<PartHolder>): Int {
-        if (move.kind != PartMoveKind.LOSS || move.orderId == null || events.any { it.id == move.id }) return 0
+        if (move.kind != PartMoveKind.LOSS || move.orderId == null || repeats(move)) return 0
         val holder = holders.find { it.orderId == move.orderId }
             ?: conflict("A OS escolhida não guarda peças destas: confira o saldo e escolha de novo")
         ensureNoConflict(move.quantity <= holder.quantity) {
@@ -174,18 +210,20 @@ class PartLedger(private val events: List<PartEvent>) {
     }
 
     /** O estorno ([source]) que tira [physical] da pronta não leva peças já dadas às OS ([takesGivenParts]). */
-    private fun requireNotGiven(move: PartMove, source: PartEvent?, part: List<PartEvent>, physical: Int) {
+    private fun requireNotGiven(source: PartEvent?, total: PartStageTotal, physical: Int) {
         if (source == null) return
-        val given = part.sumOf { it.kind.given(it.quantity) }
         // Sem reserva automática vale só o livre: perdas e montagens do lote podem deixar a soma dos movimentos negativa.
-        ensureNoConflict(!takesGivenParts(move.stage, physical, given, part.sumOf { it.physical.toLong() })) { GIVEN_PARTS }
+        ensureNoConflict(!takesGivenParts(total.stage, physical, total.allocated, total.physical)) { GIVEN_PARTS }
     }
 
-    private fun effect(move: PartMove, part: List<PartEvent>, source: PartEvent?): Pair<Int, Int> = when {
+    /** O movimento [origin], se for da mesma peça·etapa do [move]. */
+    private fun source(origin: UUID, move: PartMove) = keyed.find { it.id == origin && it.partId == move.partId && it.stage == move.stage }
+
+    private fun effect(move: PartMove, total: PartStageTotal, source: PartEvent?): Pair<Int, Int> = when {
         source != null -> {
             ensureNoConflict(
                 source.quantity == move.quantity && source.kind != PartMoveKind.REVERSAL &&
-                    part.none { it.origin == source.id },
+                    keyed.none { it.origin == source.id },
             ) { MOVE_CONFLICT }
             ensureNoConflict(source.kind.manual || move.orderId != null && move.orderId == source.orderId) {
                 "Este movimento se desfaz pela OS"
@@ -193,7 +231,7 @@ class PartLedger(private val events: List<PartEvent>) {
             -source.physical to -source.reserved
         }
         move.kind == PartMoveKind.OPENING -> {
-            ensureNoConflict(part.none { it.kind == PartMoveKind.OPENING }) {
+            ensureNoConflict(!total.opened) {
                 "O inventário inicial desta peça já foi registrado"
             }
             move.quantity to 0

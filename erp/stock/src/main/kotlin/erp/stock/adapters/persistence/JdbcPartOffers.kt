@@ -5,7 +5,7 @@ import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.stock.application.PartOffer
 import erp.stock.application.PartOffers
-import erp.stock.domain.PartEvent
+import erp.stock.domain.PartStage
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -23,10 +23,10 @@ class JdbcPartOffers(private val db: JdbcTemplate) : PartOffers {
         offer to row.getObject("movement_id", UUID::class.java)
     }
 
-    override fun add(group: GroupId, plant: PlantId, entered: List<PartEvent>) {
+    override fun add(group: GroupId, plant: PlantId, entered: Map<UUID, PartStage>) {
         db.batchUpdate(
             "insert into part_offer(plant_id,movement_id,group_id,part_id,stage) values(?,?,?,?,?)",
-            entered.map { arrayOf<Any?>(plant.value, it.id, group.value, it.partId, it.stage) },
+            entered.map { (key, at) -> arrayOf<Any?>(plant.value, key, group.value, at.partId, at.stage) },
         )
     }
 

@@ -5,6 +5,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.harness.QueryLog
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -69,6 +70,42 @@ class PagedReadsTest @Autowired constructor(
         assertEquals("range" to "product_sale_page", type to index)
         // A última página parte da data dela, sem reler as mais novas.
         assertTrue(rows < SALES / 2, "leu $rows linhas de $SALES")
+    }
+
+    /** As reservas liberadas têm páginas próprias, do mesmo tamanho das do extrato. */
+    @Test fun releasedReservationsAreReadPageByPage() {
+        fun item(kind: Kind, unit: UUID? = null, category: UUID? = null): UUID {
+            val input = ItemInput("${UUID.randomUUID()}", "Placa", "contagem", categoryId = category, unitId = unit)
+            return catalog.save(GroupId("mundo-eduk"), kind, input, null).id
+        }
+        val unit = item(Kind.UNIT)
+        val material = item(Kind.MATERIAL, unit, item(Kind.CATEGORY))
+        db.update(
+            """insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code)
+            values('eduk',?,'P','Placa',?,'PL')""",
+            material,
+            unit,
+        )
+        // A reserva que ainda prende o material não foi liberada.
+        for ((rows, relinquished) in listOf(SALES to 1, 1 to 0)) {
+            db.update(
+                """insert into stock_reservation(plant_id,material_id,order_id,quantity,relinquished)
+                select 'eduk',?,uuid(),1,? from seq_1_to_$rows""",
+                material,
+                relinquished,
+            )
+        }
+        val ordered = db.queryForList(
+            "select order_id from stock_reservation where plant_id='eduk' and material_id=? and relinquished>0 order by order_id",
+            String::class.java,
+            material,
+        )
+        val path = "stock/materials/$material"
+        val pages = generateSequence(get(path)) { page ->
+            page["releasesNext"]?.takeUnless { it.isNull }?.let { get("$path?releasesAfter=${it.stringValue()}") }
+        }.map { page -> page["releases"].toList().map { it["orderId"].stringValue() } }.toList()
+        assertEquals(listOf(Page.SIZE, Page.SIZE, SALES - 2 * Page.SIZE), pages.map { it.size })
+        assertEquals(ordered, pages.flatten())
     }
 
     private companion object {

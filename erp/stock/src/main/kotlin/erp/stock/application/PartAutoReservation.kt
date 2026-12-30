@@ -8,6 +8,7 @@ import erp.stock.api.StockPartsAllocated
 import erp.stock.api.production.PartDemand
 import erp.stock.api.production.PartStockEntries
 import erp.stock.domain.PartEvent
+import erp.stock.domain.PartStage
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -26,14 +27,22 @@ val AUTO_RESERVATION_ACTOR = Actor("reserva-automatica", "sistema")
 /** Uma transação da fábrica deixou as ofertas [entered] a fazer: um aviso por transação, com qualquer número de peças. */
 data class PartsToOffer(val plant: PlantId, val entered: Set<PartOffer>)
 
-/** Fecha a gravação dos movimentos de peças: deixa a oferta de cada um e publica [PartMoved] e, uma vez, [PartsToOffer]. */
+/** Fecha a transação que aumentou o livre de peças: deixa a oferta de cada uma e publica [PartMoved] e, uma vez, [PartsToOffer]. */
 @Component
 class MovedParts(private val offers: PartOffers, private val events: ApplicationEventPublisher) {
     @Transactional(propagation = Propagation.MANDATORY)
-    fun announce(group: GroupId, plant: PlantId, moved: List<PartEvent>) {
+    fun announce(group: GroupId, plant: PlantId, moved: List<PartEvent>) =
+        leave(group, plant, moved.associate { it.id to PartStage(it.partId, it.stage) })
+
+    /** As prontas das [parts] que voltaram ao livre sem movimento, quando a separação solta o que tinha: cada oferta tem chave própria. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun freed(group: GroupId, plant: PlantId, parts: Collection<UUID>) =
+        leave(group, plant, parts.associate { UUID.randomUUID() to PartStage(it, null) })
+
+    private fun leave(group: GroupId, plant: PlantId, moved: Map<UUID, PartStage>) {
         if (moved.isEmpty()) return
         offers.add(group, plant, moved)
-        val entered = moved.map { PartOffer(plant, group, it.partId, it.stage) }.toSet()
+        val entered = moved.values.map { PartOffer(plant, group, it.partId, it.stage) }.toSet()
         entered.forEach { events.publishEvent(PartMoved(plant, group, it.partId, it.stage)) }
         events.publishEvent(PartsToOffer(plant, entered))
     }

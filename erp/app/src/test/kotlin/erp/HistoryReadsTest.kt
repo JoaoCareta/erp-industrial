@@ -29,8 +29,15 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StageTarget
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockedParts
+import erp.stock.application.InternalLots
+import erp.stock.domain.InternalLot
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -75,6 +82,8 @@ class HistoryReadsTest @Autowired constructor(
     val transaction: TransactionTemplate,
     val stageReports: StageReports,
     val externalLots: ExternalLotRepository,
+    val partEntries: PartStockEntries,
+    val internalLots: InternalLots,
     val orders: OrderRepository,
     val production: ProductionOrders,
 ) {
@@ -640,6 +649,139 @@ class HistoryReadsTest @Autowired constructor(
         )
         val many = measured()
         assertTrue(many - few < OLD_REPORTS / 2, "Linhas lidas: $few e, com mais $OLD_REPORTS apontamentos, $many")
+    }
+
+    /** Outros [times] cadastros do tipo de [item], iguais a ele: a média de linhas por peça ou material fica baixa. */
+    private fun others(item: UUID, times: Int) = schemaOwner().update(
+        """insert into item(id,group_id,kind,code,name,dimension,active,category_id,unit_id)
+        select uuid(),group_id,kind,concat('O',seq),concat('Outro ',seq),dimension,active,category_id,unit_id
+        from item join seq_1_to_$times where id=?""",
+        item,
+    )
+
+    /** Põe [times] movimentos em cada peça do grupo entre as [parts]. */
+    private fun moves(times: Int, parts: String, vararg arguments: Any) {
+        val chosen = "select id from item where group_id=? and kind='part' and $parts"
+        val account = "insert ignore into piece_account(plant_id,part_id) select ?,id from ($chosen) i"
+        schemaOwner().update(account, plant.value, group.value, *arguments)
+        schemaOwner().update(
+            """insert into piece_movement(plant_id,part_id,id,kind,quantity,physical_delta,reserved_delta,reason,actor_subject,
+            actor_issuer) select ?,id,uuid(),'gain',1,1,0,'Achada','a','b' from ($chosen) i join seq_1_to_$times""",
+            plant.value,
+            group.value,
+            *arguments,
+        )
+    }
+
+    /** O lançamento manual, a devolução do encerramento e a reserva automática leem as somas da peça, e não a história dela. */
+    @Test fun aPartEntryReadsOnlyWhatItsRulesUse() {
+        val part = item(Kind.PART, "Roda")
+        val path = "$units/stock/parts/$part/movements"
+        val need = StockNeed(UUID.randomUUID(), 0, part, 1, listOf(StageTarget(null, 0)))
+        fun back() = StockedParts(UUID.randomUUID(), order, part, null, 1, null)
+        val entries = mapOf<String, () -> Unit>(
+            "Lançamento" to {
+                ask(HttpMethod.PUT, "$path/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada"))
+            },
+            "Devolução" to { partEntries.giveBack(group, plant, List(2) { back() }, author) },
+            "Reserva automática" to { assertEquals(1, partEntries.offer(group, plant, listOf(need), author).size) },
+        )
+        fun measured(): Map<String, Long> {
+            schemaOwner().execute("analyze table piece_movement,piece_movement_total,piece_account")
+            return entries.mapValues { (_, entry) -> rowsRead(entry) }
+        }
+        others(part, MANY_ORDERS)
+        moves(1, "id<>?", part)
+        // Mais que uma página do histórico, que o lançamento devolve.
+        moves(2 * Page.SIZE, "id=?", part)
+        val few = measured()
+        moves(OLD_REPORTS, "id=?", part)
+        val many = measured()
+        val grown = many.filter { (entry, rows) -> rows - few.getValue(entry) > Page.SIZE }.keys
+        assertEquals(emptySet<String>(), grown, "Linhas lidas: $few e, com mais $OLD_REPORTS movimentos, $many")
+    }
+
+    /** [times] entradas do intermediário, de uma unidade cada, em cada material do grupo entre os [materials]; uma baixa usou todas. */
+    private fun spentLots(times: Int, materials: String, vararg arguments: Any) {
+        val chosen = "select id from item where group_id=? and kind='material' and $materials"
+        val received = "from stock_movement m where m.plant_id=? and m.kind='internal' and not exists(select 1 from"
+        for (sql in listOf(
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,actor_issuer,actor_subject)
+            select '$plant',id,uuid(),'internal',1,'a','b' from ($chosen) i join seq_1_to_$times""",
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,order_id,report_id,actor_issuer,actor_subject)
+            select '$plant',id,uuid(),'consumption',-$times,'$order',uuid(),'a','b' from ($chosen) i""",
+        )) {
+            schemaOwner().update(sql, group.value, *arguments)
+        }
+        schemaOwner().update(
+            """insert into internal_receipt(plant_id,order_id,request_id,material_id,unit_id,accepted,lost,movement_id,actor_name,
+            actor_subject,actor_issuer,received_at) select m.plant_id,?,uuid(),m.material_id,?,1,0,m.request_id,'a','a','b',m.occurred_at
+            $received internal_receipt r where r.plant_id=m.plant_id and r.movement_id=m.request_id)""",
+            order,
+            unit,
+            plant.value,
+        )
+        schemaOwner().update(
+            """insert into internal_consumption(plant_id,receipt_movement,consumption_movement,quantity)
+            select m.plant_id,m.request_id,(select max(u.request_id) from stock_movement u where u.plant_id=m.plant_id
+                and u.material_id=m.material_id and u.kind='consumption'),1
+            $received internal_consumption c where c.plant_id=m.plant_id and c.receipt_movement=m.request_id)""",
+            plant.value,
+        )
+    }
+
+    /** A baixa do intermediário lê as entradas que ainda têm sobra; as já usadas só voltam quando a baixa delas é desfeita. */
+    @Test fun spentLotsNeverMakeTheConsumptionHeavier() {
+        db.update(
+            """insert into internal_order_cost(plant_id,order_id,estimated_unit_cost,estimate_source,estimated_by,estimated_issuer)
+            values(?,?,1,'Ensaio','a','b')""",
+            plant.value,
+            order,
+        )
+        others(board, MANY_ORDERS)
+        schemaOwner().update(
+            """insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code)
+            select ?,id,code,name,unit_id,'PL' from item where group_id=? and kind='material'""",
+            plant.value,
+            group.value,
+        )
+        spentLots(1, "id<>?", board)
+        spentLots(FEW, "id=?", board)
+        fun measured(): Long {
+            schemaOwner().execute("analyze table internal_receipt,internal_consumption,stock_movement")
+            return rowsRead { assertEquals(emptyList<InternalLot>(), internalLots.remaining(plant, board)) }
+        }
+        val few = measured()
+        spentLots(REPORTS, "id=?", board)
+        val many = measured()
+        assertTrue(many - few < REPORTS / 2, "Linhas lidas: $few e, com mais $REPORTS entradas já usadas, $many")
+        val (first, quantity) = db.query(
+            """select request_id,-quantity from stock_movement where plant_id=? and material_id=? and kind='consumption'
+            order by sequence_id limit 1""",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getBigDecimal(2) },
+            plant.value,
+            board,
+        ).single()
+        db.update(
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,actor_issuer,
+            actor_subject) values(?,?,?,'return',?,?,?,?,'a','b')""",
+            plant.value,
+            board,
+            UUID.randomUUID(),
+            quantity,
+            first,
+            order,
+            UUID.randomUUID(),
+        )
+        val reopened = db.queryForList(
+            "select receipt_movement from internal_consumption where plant_id=? and consumption_movement=?",
+            UUID::class.java,
+            plant.value,
+            first,
+        ).toSet()
+        val back = internalLots.remaining(plant, board)
+        assertEquals(reopened, back.map { it.movement }.toSet())
+        assertEquals(List(reopened.size) { "1" }, back.map { it.remainder.toString() })
     }
 
     /** A regra das leituras (`QueryChecks`) no caso que a fez mudar: a quinzena sem o índice da data lê a fábrica inteira. */

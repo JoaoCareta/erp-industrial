@@ -228,13 +228,13 @@ class AdministrationRulesTest {
         val profile = assertThrows<DomainError.Invalid> {
             ProfileInput("Supervisor", scope = "unit", rights = setOf("team.open")).validate()
         }
-        assertEquals("Marque Nomes dos responsáveis em Equipe para Consultar integrantes", profile.message)
+        assertEquals("Marque Nomes dos responsáveis em Pessoas do setor para Consultar integrantes", profile.message)
         val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("team.open")).validate(sectors) }
-        assertEquals("Marque Nomes dos responsáveis em Equipe para Consultar integrantes", team.message)
+        assertEquals("Marque Nomes dos responsáveis em Pessoas do setor para Consultar integrantes", team.message)
         ProfileInput("Supervisor", scope = "unit", rights = setOf("team.open", "team.data.people")).validate()
         TeamInput("Montagem", "corte", setOf("team.open", "team.data.people")).validate(sectors)
         val field = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("team.data.people")).validate(sectors) }
-        assertEquals("Marque Consultar integrantes em Equipe para Nomes dos responsáveis", field.message)
+        assertEquals("Marque Consultar integrantes em Pessoas do setor para Nomes dos responsáveis", field.message)
     }
 
     /**

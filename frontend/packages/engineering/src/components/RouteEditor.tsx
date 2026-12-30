@@ -155,8 +155,8 @@ export function RouteEditor({
         </div>
         <NewStep add={add} />
         <p>
-          Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste o nome ou use as setas ↑ e
-          ↓ para alterar a ordem.
+          Escolha o setor de cada etapa: as pessoas dele veem e apontam a etapa no painel. Arraste o nome ou use as
+          setas ↑ e ↓ para alterar a ordem.
         </p>
         <ol className="route-preview" aria-label="Prévia do roteiro">
           {steps.map((step, i) => (

@@ -77,15 +77,15 @@ test("com um cadastro alterado e não salvo, pergunta antes de trocar de aba e s
   await openEngineering();
   await click("Novo produto");
   fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
-  await click("Equipe");
+  await click("Pessoas do setor");
   expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
   await click("Continuar editando");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("button", { name: "Engenharia" }).getAttribute("aria-current")).toBe("page");
   expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("MP-1");
-  await click("Equipe");
+  await click("Pessoas do setor");
   await click("Sair e descartar");
-  expect(screen.getByRole("button", { name: "Equipe" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("button", { name: "Pessoas do setor" }).getAttribute("aria-current")).toBe("page");
   expect(screen.queryByLabelText("Código")).toBeNull();
   await click("Engenharia");
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -131,13 +131,13 @@ test("o cadastro recusado pelo servidor volta a contar como alteração pendente
     });
   await send();
   expect(screen.getByRole("alert").textContent).toContain("Código já cadastrado");
-  await click("Equipe");
+  await click("Pessoas do setor");
   expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
   await click("Continuar editando");
   expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("MP-1");
   status = 200;
   await send();
-  await click("Equipe");
+  await click("Pessoas do setor");
   expect(screen.queryByRole("dialog")).toBeNull();
   await settled();
 });
@@ -261,7 +261,7 @@ test("trocar de unidade com algo digitado pergunta antes, e a releitura do conte
 test("o Voltar do navegador com algo digitado pergunta antes, e o endereço continua o da tela mostrada", async () => {
   serve([plant, other]);
   await typeInEngineering();
-  await click("Equipe");
+  await click("Pessoas do setor");
   await click("Sair e descartar");
   await click("Engenharia");
   await click("Novo produto");
@@ -286,10 +286,10 @@ test("o Voltar do navegador com algo digitado pergunta antes, e o endereço cont
 test("Avançar ou Voltar de novo com a pergunta aberta não desalinham o histórico", async () => {
   serve();
   await typeInEngineering();
-  await click("Equipe");
+  await click("Pessoas do setor");
   await click("Sair e descartar");
   await click("Engenharia");
-  await click("Equipe");
+  await click("Pessoas do setor");
   await back();
   await click("Novo produto");
   fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-3" } });
@@ -333,7 +333,7 @@ test("a âncora da própria tela não pergunta, e o digitado fica", async () => 
   serve();
   await typeInEngineering();
   // A âncora nasce depois da primeira posição do histórico: na primeira, a entrada sem posição passaria por igual.
-  await click("Equipe");
+  await click("Pessoas do setor");
   await click("Sair e descartar");
   await click("Engenharia");
   await click("Novo produto");
@@ -347,7 +347,7 @@ test("a âncora da própria tela não pergunta, e o digitado fica", async () => 
 test("depois de uma âncora, o Voltar continua alinhado com a tela mostrada", async () => {
   serve();
   await typeInEngineering();
-  await click("Equipe");
+  await click("Pessoas do setor");
   await click("Sair e descartar");
   await click("Engenharia");
   await anchor("movement-1");
@@ -376,7 +376,7 @@ test("a pergunta aberta é descartada quando a unidade sai da tela", async () =>
   const units = [plant];
   serve(units);
   await typeInEngineering();
-  await click("Equipe");
+  await click("Pessoas do setor");
   const reread = () => act(async () => void fireEvent.focus(window));
   units.pop();
   await reread();
@@ -414,7 +414,7 @@ test("o aviso do navegador ao fechar a aba só existe enquanto há algo digitado
   // Descartado.
   await click("Novo produto");
   type();
-  await click("Equipe");
+  await click("Pessoas do setor");
   await click("Sair e descartar");
   expect(closingAsks()).toBe(false);
   await settled();

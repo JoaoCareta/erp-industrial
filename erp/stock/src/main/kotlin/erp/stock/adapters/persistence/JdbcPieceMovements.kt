@@ -55,25 +55,17 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         )
     }
 
-    override fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent> = db.query(
-        "select * from piece_movement where plant_id=? and (id=? or part_id=?) order by created_at,id",
-        event,
-        plant.value,
-        id,
-        part,
-    )
-
-    /** Os movimentos de cada peça saem inteiros e em ordem no lote dela: o [erp.stock.domain.PartLedger] só os compara na peça. */
-    override fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent> {
-        fun read(column: String, keys: Collection<UUID>) = keys.distinct().chunked(IN_CHUNK).flatMap { chunk ->
-            db.query(
-                "select * from piece_movement where plant_id=? and $column in (${chunk.marks()}) order by created_at,id",
-                event,
-                plant.value,
-                *chunk.toTypedArray(),
-            )
-        }
-        return (read("part_id", parts) + read("id", ids)).distinctBy { it.id }
+    /** Cada `select` usa uma chave única. O estorno pedido pela própria chave e pela da origem vem duas vezes, o que não muda a conta. */
+    override fun keyed(plant: PlantId, keys: Collection<UUID>): List<PartEvent> = keys.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select * from piece_movement where plant_id=? and id in (${chunk.marks()})
+            union all select * from piece_movement where plant_id=? and origin in (${chunk.marks()})""",
+            event,
+            plant.value,
+            *chunk.toTypedArray(),
+            plant.value,
+            *chunk.toTypedArray(),
+        )
     }
 
     override fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry> {
@@ -119,9 +111,11 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
 
     override fun stages(plant: PlantId, parts: Set<UUID>?): List<PartStageTotal> = named.query(
         """select t.part_id,nullif(t.stage,'') stage,sum(t.physical) physical,sum(t.reserved) reserved,
-            sum(case t.kind when :allocate then t.quantity when :leftover then -t.quantity else 0 end) allocated
+            sum(case t.kind when :allocate then t.quantity when :leftover then -t.quantity else 0 end) allocated,
+            max(t.kind=:opening) opened
             from piece_movement_total t where t.plant_id=:plant and (:allParts or t.part_id in (:parts)) group by t.part_id,t.stage""",
-        partArgs(plant, parts) + ("allocate" to PartMoveKind.ALLOCATE.key) + ("leftover" to PartMoveKind.LEFTOVER.key),
+        partArgs(plant, parts) + ("allocate" to PartMoveKind.ALLOCATE.key) + ("leftover" to PartMoveKind.LEFTOVER.key) +
+            ("opening" to PartMoveKind.OPENING.key),
     ) { row, _ ->
         PartStageTotal(
             row.getObject("part_id", UUID::class.java),
@@ -129,6 +123,7 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
             row.getLong("physical"),
             row.getLong("reserved"),
             row.getLong("allocated"),
+            row.getBoolean("opened"),
         )
     }
 

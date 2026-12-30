@@ -15,7 +15,6 @@ import erp.stock.domain.PartEvent
 import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove
 import erp.stock.domain.PartMoveKind
-import erp.stock.domain.PartStage
 import erp.stock.domain.PartStageTotal
 import erp.stock.domain.PartStages
 import org.springframework.stereotype.Service
@@ -59,7 +58,7 @@ class PartEntryService(
         val move = with(parts) {
             PartMove(request, partId, PartMoveKind.EXCESS, quantity, EXCESS_ENTRY_REASON, null, stage, unitCost, orderId)
         }
-        record(group, plant, move, PartBalance(), actor)
+        record(group, plant, move, movements.ledger(plant, move.keys(), setOf(parts.partId)), PartBalance(), actor)
     }
 
     /**
@@ -80,10 +79,10 @@ class PartEntryService(
         if (parts.isEmpty()) return
         assembly.lockParts(plant, parts)
         val ready = stock.balances(group, plant, parts)
-        val staged = movements.stages(plant, parts)
-        PartStages.requireReversible(completed, excess, ready, staged, held)
-        val current = PartStages.current((excess ?: return).partId, excess.stage, ready[excess.partId], staged)
-        record(group, plant, undoing(excess, reversal), current, actor)
+        val ledger = movements.ledger(plant, setOfNotNull(reversal, excess?.request), parts)
+        PartStages.requireReversible(completed, excess, ready, ledger.totals, held)
+        val move = undoing(excess ?: return, reversal)
+        record(group, plant, move, ledger, PartStages.current(move.partId, move.stage, ready[move.partId], ledger.totals), actor)
     }
 
     /**
@@ -94,22 +93,21 @@ class PartEntryService(
     override fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor, leftovers: List<StockedParts>) {
         val entries = parts.map { it to PartMoveKind.GIVE_BACK } + leftovers.map { it to PartMoveKind.LEFTOVER }
         if (entries.isEmpty()) return
-        val ids = entries.map { it.first.partId }.distinct()
+        val ids = entries.mapTo(HashSet()) { it.first.partId }
         assembly.lockParts(plant, ids)
-        val known = movements.forMoves(plant, entries.map { it.first.request }, ids).toMutableList()
-        movedParts.announce(group, plant, entries.mapNotNull { enter(plant, it, known, actor) })
+        var ledger = movements.ledger(plant, entries.map { it.first.request }, ids)
+        val entered = entries.mapNotNull { (returned, kind) ->
+            val (event, isNew) = ledger.move(closing(returned, kind), PartBalance())
+            event.takeIf { isNew }?.also {
+                movements.insert(plant, it, actor)
+                ledger += it
+            }
+        }
+        movedParts.announce(group, plant, entered)
     }
 
-    /** O movimento da [entry] (as peças e o tipo) sobre os movimentos [known], que ganham o novo; nulo na repetição. */
-    private fun enter(plant: PlantId, entry: Pair<StockedParts, PartMoveKind>, known: MutableList<PartEvent>, actor: Actor): PartEvent? {
-        val (returned, kind) = entry
-        val reason = CLOSURE_REASONS.getValue(kind)
-        val move = with(returned) { PartMove(request, partId, kind, quantity, reason, null, stage, unitCost, orderId) }
-        val (event, isNew) = PartLedger(known.toList()).move(move, PartBalance())
-        if (!isNew) return null
-        movements.insert(plant, event, actor)
-        known += event
-        return event
+    private fun closing(returned: StockedParts, kind: PartMoveKind) = with(returned) {
+        PartMove(request, partId, kind, quantity, CLOSURE_REASONS.getValue(kind), null, stage, unitCost, orderId)
     }
 
     /**
@@ -123,17 +121,11 @@ class PartEntryService(
         val parts = needs.mapTo(sortedSetOf()) { it.partId }
         assembly.lockParts(plant, parts)
         val ready = stock.balances(group, plant, parts)
-        val totals = movements.stages(plant, parts)
-        val known = movements.forMoves(plant, emptyList(), parts).toMutableList()
-        val allocations = allocations(needs, ready, totals)
-        val moved = mutableMapOf<PartStage, Long>()
-        return allocations.map { allocation ->
-            val at = PartStage(allocation.need.partId, allocation.target.stage)
-            val current = PartStages.current(at.partId, at.stage, ready[at.partId], totals)
-            val event = allocate(allocation, known.toList(), current.copy(physical = current.physical + (moved[at] ?: 0)))
+        var ledger = movements.ledger(plant, emptyList(), parts)
+        return allocations(needs, ready, ledger.totals).map { allocation ->
+            val event = allocate(allocation, ledger, ready[allocation.need.partId])
             movements.insert(plant, event, actor)
-            known += event
-            moved.merge(at, event.physical.toLong(), Long::plus)
+            ledger += event
             allocation.need.orderId to
                 StockPart(event.id, allocation.need.pieceIndex, allocation.target.stepIndex, allocation.quantity, event.unitCost)
         }.groupBy({ it.first }, { it.second })
@@ -151,14 +143,13 @@ class PartEntryService(
         it.partId
     }.flatMap { (part, wanted) -> PartStages.allocate(PartStages.offerables(part, ready[part], totals), wanted) }
 
-    /** O `ALLOCATE` da [allocation] sobre os movimentos [known] e o saldo [current], pelo custo médio atual da peça·etapa. */
-    private fun allocate(allocation: Allocation, known: List<PartEvent>, current: PartBalance): PartEvent = with(allocation) {
-        val average = known.lastOrNull { it.partId == need.partId && it.stage == target.stage }?.average
+    /** O `ALLOCATE` da [allocation] sobre o [ledger] e o saldo pronto da peça ([ready]), pelo custo médio atual da peça·etapa. */
+    private fun allocate(allocation: Allocation, ledger: PartLedger, ready: PartBalance?): PartEvent = with(allocation) {
         val move = PartMove(
-            UUID.randomUUID(), need.partId, PartMoveKind.ALLOCATE, quantity, AUTO_RESERVATION_REASON, null, target.stage, average,
-            need.orderId,
+            UUID.randomUUID(), need.partId, PartMoveKind.ALLOCATE, quantity, AUTO_RESERVATION_REASON, null, target.stage,
+            ledger.average(need.partId, target.stage), need.orderId,
         )
-        PartLedger(known).move(move, current).first
+        ledger.move(move, PartStages.current(need.partId, target.stage, ready, ledger.totals)).first
     }
 
     /** O `REVERSAL` de id [reversal] que desfaz o `EXCESS` do [source], com a OS dele. */
@@ -166,8 +157,8 @@ class PartEntryService(
         PartMove(reversal, partId, PartMoveKind.REVERSAL, quantity, EXCESS_REVERSAL_REASON, request, stage, orderId = orderId)
     }
 
-    private fun record(group: GroupId, plant: PlantId, move: PartMove, current: PartBalance, actor: Actor) {
-        val (event, isNew) = PartLedger(movements.forMove(plant, move.id, move.partId)).move(move, current)
+    private fun record(group: GroupId, plant: PlantId, move: PartMove, ledger: PartLedger, current: PartBalance, actor: Actor) {
+        val (event, isNew) = ledger.move(move, current)
         if (isNew) {
             movements.insert(plant, event, actor)
             movedParts.announce(group, plant, listOf(event))

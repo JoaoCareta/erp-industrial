@@ -1168,7 +1168,8 @@
               "format": "uuid"
             }
           },
-          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"},
+          {"name": "releasesAfter", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de releasesNext da página anterior das reservas liberadas"}
         ],
         "responses": {
           "200": {
@@ -8694,7 +8695,7 @@
           },
           "bySector": {
             "type": "boolean",
-            "description": "O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
+            "description": "O módulo abre por setor (Ordens de produção, Kanban, Pessoas do setor, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade."
           }
         },
         "required": ["id", "name", "actions", "fields", "bySector"]
@@ -11182,7 +11183,7 @@
           "available",
           "unitCode",
           "movements",
-          "movementCount",
+          "opened",
           "next"
         ],
         "properties": {
@@ -11198,8 +11199,9 @@
           "unitCode": {
             "type": "string"
           },
-          "movementCount": {"type": "integer", "format": "int64", "description": "Total de movimentos do material"},
+          "opened": {"type": "boolean", "description": "Já houve lançamento do material na fábrica, em qualquer página do extrato"},
           "next": {"type": "string", "nullable": true, "description": "Pede a página anterior do extrato; nulo na última"},
+          "releasesNext": {"type": "string", "nullable": true, "description": "Pede a página seguinte das reservas liberadas; nulo na última"},
           "priceInUse": {
             "allOf": [{"$ref": "#/components/schemas/PriceInUse"}],
             "nullable": true,
@@ -11216,6 +11218,7 @@
           },
           "releases": {
             "type": "array",
+            "description": "Uma página das reservas que as OS devolveram ao livre",
             "items": {
               "$ref": "#/components/schemas/ReservationRelease"
             }

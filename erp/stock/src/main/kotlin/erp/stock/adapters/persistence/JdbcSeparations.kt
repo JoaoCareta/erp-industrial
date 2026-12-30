@@ -132,6 +132,14 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         order,
     )
 
+    override fun parts(plant: PlantId, order: UUID, key: UUID): List<UUID> = db.queryForList(
+        "select part_id from assembly_component where plant_id=? and order_id=? and separation_id=?",
+        UUID::class.java,
+        plant.value,
+        order,
+        key,
+    ).filterNotNull()
+
     override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) {
         db.update(
             """update assembly_separation set cancelled=true,cancelled_at=utc_timestamp(6),cancelled_issuer=?,cancelled_by=?

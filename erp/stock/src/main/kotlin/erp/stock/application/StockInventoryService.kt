@@ -82,8 +82,8 @@ class StockInventoryService(
      * Compras e o preço total do físico ([StockValue]) para quem vê `stock.data.costs`. A entrada que veio de compra diz a
      * compra, e o estorno dela também.
      */
-    fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null): Balance {
-        val balance = stock.balance(scope.group, plant, material, cursor)
+    fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null, releasesAfter: String? = null): Balance {
+        val balance = stock.balance(scope.group, plant, material, cursor, releasesAfter)
         val costs = scope.shows(Permission.STOCK_COSTS)
         val price = if (costs) prices.inUse(scope.group, plant, material) else null
         val people = scope.shows(Permission.STOCK_PEOPLE)

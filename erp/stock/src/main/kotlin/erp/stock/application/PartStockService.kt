@@ -66,23 +66,25 @@ class PartStockService(
         detail(group, plant, catalog.part(group, part), sheets(group), cursor, costs)
 
     /**
-     * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" e das etapas também são lidas antes da trava, e a
-     * etapa fora delas é recusada ali. O [PartMoves] confere o saldo da peça·etapa; a OS de onde a peça perdida saiu é travada
-     * antes da peça. A repetição com a mesma chave devolve o detalhe sem
-     * gravar nem publicar.
+     * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" e das etapas também são lidas antes da trava. A OS de
+     * onde a peça perdida saiu é travada antes da peça. O livro, lido sob a trava, reconhece a repetição antes de conferir a etapa
+     * e o saldo: ela devolve o detalhe sem gravar nem publicar.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun move(group: GroupId, plant: PlantId, part: UUID, move: PartMove, actor: Actor, costs: Boolean): PartDetail {
         move.requireOrderOnlyInLoss()
         val entry = catalog.part(group, part)
         val routes = sheets(group)
-        PartStages.requireStage(move, routes.stages[part].orEmpty())
         val orders = moves.lock(plant, move)
         assembly.lockParts(plant, listOf(part))
+        val ledger = movements.ledger(plant, move.keys(), setOf(part))
+        ledger.requireStage(move, routes.stages[part].orEmpty())
         val made = completed.completed(group, plant)
         val ready = balances(made, plant, setOf(part))[part]
-        val current = PartStages.current(part, move.stage, ready, movements.stages(plant, setOf(part)))
-        moves.record(group, plant, move, orders, current, made[part]?.holders.orEmpty().inStock(current), actor)
+        val current = PartStages.current(part, move.stage, ready, ledger.totals)
+        val taken = ledger.fromOrder(move, made[part]?.holders.orEmpty().inStock(current))
+        val (event, isNew) = ledger.move(move, current.released(taken))
+        if (isNew) moves.record(group, plant, event, taken, ledger, orders, actor)
         return detail(group, plant, entry, routes, null, costs)
     }
 

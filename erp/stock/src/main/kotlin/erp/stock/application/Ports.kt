@@ -25,6 +25,8 @@ import erp.stock.domain.LedgerEntry
 import erp.stock.domain.MaterialTotals
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
+import erp.stock.domain.PartLedger
+import erp.stock.domain.PartMove
 import erp.stock.domain.PartMoveTotal
 import erp.stock.domain.PartStage
 import erp.stock.domain.PartStageTotal
@@ -70,10 +72,14 @@ interface MaterialAccounts {
     /** Até [limit] movimentos anteriores à sequência [before], do mais recente para o mais antigo, com a sequência de cada um. */
     fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>>
 
-    fun movementCount(plant: PlantId, material: UUID): Long
+    /** O material já tem algum lançamento na fábrica. */
+    fun moved(plant: PlantId, material: UUID): Boolean
 
-    /** O que cada OS devolveu ao livre de fato: o devolvido menos o poupado pelas peças ([Reservations.spare]), que nunca esteve nele. */
-    fun releases(plant: PlantId, material: UUID): List<ReservationRelease>
+    /**
+     * O que cada OS depois da [after] devolveu ao livre de fato, até [limit] delas: o devolvido menos o poupado pelas peças
+     * ([Reservations.spare]), que nunca esteve nele.
+     */
+    fun releases(plant: PlantId, material: UUID, after: UUID?, limit: Int): List<ReservationRelease>
 
     /** O que cada OS ainda prende do material (o reservado menos o baixado e o devolvido); a soma é o reservado da conta. */
     fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal>
@@ -105,6 +111,9 @@ interface MaterialWindows {
 
     /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm conta na fábrica. */
     fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
+
+    /** A unidade gravada na conta de cada um dos [materials] que têm conta na fábrica. */
+    fun units(plant: PlantId, materials: Collection<UUID>): Map<UUID, UUID>
 
     /** Os materiais da fábrica com o saldo livre negativo, numa consulta só, com a OS da baixa mais recente de cada um. */
     fun negative(plant: PlantId): List<StockAlert>
@@ -255,6 +264,9 @@ interface Separations {
     /** Os produtos das separações de kit da OS; vazio na OS que não é de kit. */
     fun bundleComponents(plant: PlantId, order: UUID): List<BundleComponent>
 
+    /** As peças da separação [key]; nenhuma na de kit de produtos. */
+    fun parts(plant: PlantId, order: UUID, key: UUID): List<UUID>
+
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
     /** Cancela as separações em aberto da OS que se encerra e tira todas do [effects]: o que usaram entra no total dela (ADR 0045). */
@@ -269,11 +281,12 @@ interface Separations {
 
 /** Lançamentos manuais de peças; quem grava já travou a conta da peça. */
 interface PieceMovements {
-    /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.stock.domain.PartLedger] confere. */
-    fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
+    /** Os movimentos cujo id ou cuja origem está entre [keys], sem ler o resto da história. */
+    fun keyed(plant: PlantId, keys: Collection<UUID>): List<PartEvent>
 
-    /** Os movimentos com id entre [ids] (repetição) e todos os das [parts], numa leitura só: o que cada [erp.stock.domain.PartLedger] confere. */
-    fun forMoves(plant: PlantId, ids: Collection<UUID>, parts: Collection<UUID>): List<PartEvent>
+    /** O livro das [parts] para lançar os movimentos das [keys] ([PartMove.keys]). */
+    fun ledger(plant: PlantId, keys: Collection<UUID>, parts: Set<UUID>) =
+        PartLedger(keyed(plant, keys), stages(plant, parts), averages(plant, parts))
 
     /** Histórico da peça [part], do mais novo para o mais antigo. */
     fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>
@@ -297,13 +310,14 @@ interface PieceMovements {
 data class PartOffer(val plant: PlantId, val group: GroupId, val partId: UUID, val stage: String?)
 
 /**
- * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça deixa a dele, na transação dele, e quem faz
- * a oferta apaga as que tinha lido. A tabela só guarda o que ainda não foi oferecido.
+ * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça e cada separação cancelada deixa a
+ * sua, na própria transação, e quem faz a oferta apaga as que tinha lido. A tabela só guarda o que ainda não foi oferecido.
  */
 interface PartOffers {
-    fun add(group: GroupId, plant: PlantId, entered: List<PartEvent>)
+    /** As peças que entraram ([entered]), pela chave de cada oferta: a do movimento ou, sem movimento, uma própria. */
+    fun add(group: GroupId, plant: PlantId, entered: Map<UUID, PartStage>)
 
-    /** As que faltam na fábrica, cada peça·etapa uma vez, com os movimentos que a deixaram. */
+    /** As que faltam na fábrica, cada peça·etapa uma vez, com as chaves das ofertas dela. */
     fun pending(plant: PlantId): Map<PartOffer, List<UUID>>
 
     /** As que faltam em todas as fábricas. */

@@ -30,7 +30,7 @@ const management: Omit<Entry, "group">[] = [
   { page: "engineering", label: "Engenharia", action: "engineering.read", managed: "engineering.unit" },
   // A conta antiga não tem concessão de Produtividade: nela, só o administrador a alcança.
   { page: "productivity", label: "Produtividade", action: "access.operations", managed: "productivity.open" },
-  { page: "team", label: "Equipe", managed: "team.open", sectors: true },
+  { page: "team", label: "Pessoas do setor", managed: "team.open", sectors: true },
   { page: "access", label: "Permissões", action: "access.operations", managed: "access.operations" },
 ];
 

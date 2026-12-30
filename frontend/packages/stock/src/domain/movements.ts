@@ -61,9 +61,12 @@ export type Balance = {
   unitCode: string;
   /** Uma página do extrato, do mais recente para o mais antigo; `next` pede a anterior. */
   movements: Movement[];
-  movementCount: number;
+  /** Já houve lançamento do material na fábrica, mesmo fora desta página. */
+  opened: boolean;
   next: string | null;
+  /** Uma página das reservas liberadas; `releasesNext` pede a seguinte. */
   releases?: { orderId: string; quantity: string; number?: number | null }[];
+  releasesNext?: string | null;
   /** Preço em uso da matéria-prima em Compras, só para leitura e presente só quando `showsCosts`. */
   priceInUse?: PriceInUse | null;
   /** O físico ao preço em uso, só com `showsCosts`; nulo sem preço. */
