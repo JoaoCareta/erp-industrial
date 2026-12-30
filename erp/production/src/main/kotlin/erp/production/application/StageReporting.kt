@@ -110,8 +110,8 @@ class StageTimes(
 class ReportConsumption(private val costs: MaterialCosts, private val excess: ExcessEntries, private val reservations: StockReservations) {
     /**
      * Baixa o consumo real de cada material, que volta com o previsto e o custo médio daquele momento (Economia). Sem
-     * [wholePlant], só o material previsto na etapa. O excedente que vai ao estoque de peças entra antes da baixa (OS → peças →
-     * materiais).
+     * [wholePlant], só o material previsto na etapa. O custo é lido com as contas já travadas: a compra que as segurava conta nele.
+     * O excedente que vai ao estoque de peças trava a peça antes delas (OS → peças → materiais) e entra antes da baixa.
      */
     fun consume(
         access: PlantAccess,
@@ -124,9 +124,12 @@ class ReportConsumption(private val costs: MaterialCosts, private val excess: Ex
     ): List<ReportMaterial> {
         val order = work.order
         val used = ReportMaterials.of(work, before, command, wholePlant)
-        val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, access.plant, used.map { it.materialId }.toSet())
+        val ids = used.map { it.materialId }.toSet()
+        val part = excess.lock(access, order, command)
+        reservations.lock(access.plant, ids)
+        val prices = if (ids.isEmpty()) emptyMap() else costs.average(access.group, access.plant, ids)
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
-        excess.enter(access, order, before, materials, request, command)
+        if (part != null) excess.enter(access, order, before, materials, request, command, part)
         val debit = OrderDebit(order.id, request, ReportMaterials.debit(order, materials))
         reservations.consume(access.group, access.plant, listOf(debit), access.actor, occurredAt)
         return materials

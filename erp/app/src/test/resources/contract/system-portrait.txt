@@ -486,9 +486,9 @@ event|erp.production.application.StageReported
 event|erp.production.application.StageStartCancelled
 event|erp.production.application.StageStarted
 event|erp.production.application.StageWorkedCorrected
-event|erp.productivity.api.MachineChanged
-event|erp.productivity.api.MaintenanceRecorded
-event|erp.productivity.api.MaintenanceReversed
+event|erp.productivity.application.MachineChanged
+event|erp.productivity.application.MaintenanceRecorded
+event|erp.productivity.application.MaintenanceReversed
 event|erp.purchasing.api.MaterialPriceChanged
 event|erp.purchasing.api.PurchaseRecorded
 event|erp.purchasing.api.PurchaseReversed
@@ -1119,6 +1119,7 @@ class|erp.plant.domain.TeamScheduleKt$sectorMinutes$2$2
 class|erp.production.adapters.persistence.JdbcKitReceipts
 class|erp.production.adapters.persistence.JdbcOrders
 class|erp.production.adapters.persistence.JdbcOrdersKt
+class|erp.production.adapters.persistence.JdbcOrdersKt$WhenMappings
 class|erp.production.adapters.persistence.JdbcRecounts
 class|erp.production.adapters.persistence.JdbcSettledParts
 class|erp.production.adapters.persistence.JdbcStageOutput
@@ -1382,9 +1383,6 @@ class|erp.productivity.adapters.web.MachineController
 class|erp.productivity.adapters.web.MachineInput
 class|erp.productivity.adapters.web.MaintenanceController
 class|erp.productivity.adapters.web.ProductivityController
-class|erp.productivity.api.MachineChanged
-class|erp.productivity.api.MaintenanceRecorded
-class|erp.productivity.api.MaintenanceReversed
 class|erp.productivity.api.OrderSheet
 class|erp.productivity.api.PersonReport
 class|erp.productivity.api.Reporter
@@ -1393,10 +1391,13 @@ class|erp.productivity.api.StageKey
 class|erp.productivity.api.StageOutput
 class|erp.productivity.api.StageTimes
 class|erp.productivity.application.MachineBoard
+class|erp.productivity.application.MachineChanged
 class|erp.productivity.application.MachineRepository
 class|erp.productivity.application.MachineService
 class|erp.productivity.application.MachineServiceKt
+class|erp.productivity.application.MaintenanceRecorded
 class|erp.productivity.application.MaintenanceRepository
+class|erp.productivity.application.MaintenanceReversed
 class|erp.productivity.application.MaintenanceService
 class|erp.productivity.application.ProductivityOperation
 class|erp.productivity.application.ProductivityQuery

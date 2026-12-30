@@ -1,6 +1,6 @@
 # Publicação da Mundo Eduk
 
-O site usa SSH na porta 55, Apache para a interface, uma API Java e Keycloak. Os bancos PostgreSQL da instalação anterior se chamam `erp` e `identity`. A transferência para MariaDB se aplica a `erp`. O Keycloak continua usando `identity` e o emissor `https://mundoeduk.lufan.com.br/auth/realms/industrial`. [Mundo Eduk](https://mundoeduk.lufan.com.br/)
+O site usa SSH na porta 55, Apache para a interface, uma API Java e Keycloak, com o emissor `https://mundoeduk.lufan.com.br/auth/realms/industrial`. O ERP e o Keycloak gravam em MariaDB, cada um no seu banco ([tabela dos ambientes](#staging)). Os bancos PostgreSQL da instalação anterior, `erp` e `identity`, não são mais usados. [Mundo Eduk](https://mundoeduk.lufan.com.br/)
 
 ## Primeiro deploy com MariaDB
 
@@ -132,6 +132,16 @@ where r.consumed <> (select coalesce(sum(c.quantity), 0) from internal_consumpti
 ```
 
 Cada linha é uma entrada cuja sobra não bate com as baixas. As baixas é que valem.
+
+### Conferir as OS encerradas antes de publicar
+
+A API recusa montar uma OS encerrada que nunca foi liberada, também ao ler do banco: com uma linha assim, a tela que a incluísse responderia erro 500. Nenhum comando nem migração grava essa linha, porque encerrar sempre exigiu a OS liberada, mas o banco não a impede. Antes de publicar a versão que traz essa recusa, no staging e na produção, e depois de carregar dados de fora, rode a contagem no banco do ERP. Ela só lê, e tem de dar zero:
+
+```sql
+select count(*) from production_order where closed_at is not null and released_at is null;
+```
+
+Se não der, não publique: descubra de onde a linha veio antes de corrigi-la.
 
 ### Versão anterior de volta depois da `V7` do ERP
 
@@ -267,7 +277,7 @@ Sem `--new-password` e sem a variável `KC_CLI_PASSWORD`, a CLI pede a senha no 
 
 ### Atualizar o Keycloak
 
-A versão do projeto está em `compose.yaml`. Antes de atualizar um servidor, leia no [guia de atualização](https://www.keycloak.org/docs/latest/upgrading/index.html) as mudanças entre a versão dele e a nova. A versão nova altera o banco `identity` na primeira partida, e o Keycloak não desfaz essa mudança: a única volta é a instalação anterior com a cópia do banco.
+A versão do projeto está em `compose.yaml`. Antes de atualizar um servidor, leia no [guia de atualização](https://www.keycloak.org/docs/latest/upgrading/index.html) as mudanças entre a versão dele e a nova. O banco do login é o do endereço `KC_DB_URL`, no arquivo de configuração do serviço do Keycloak: `mundoluf_kcprod` na produção e `mundoluf_kcstg` no staging. Confira ali antes de copiar. A versão nova altera esse banco na primeira partida, e o Keycloak não desfaz essa mudança: a única volta é a instalação anterior com a cópia do banco.
 
 **Enquanto a versão for menor que 26.7.2** (ou 26.6.6 e 26.4.15, nas linhas delas), deixe "Esqueceu sua senha?" desligado em todos os realms. Nessas versões, um defeito permite trocar a senha de outra pessoa sem o link do e-mail ([CVE-2026-18963](https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh)). O configurador recusa `--smtp-file` nelas. Quem esquecer a senha pede uma provisória ao administrador; o administrador que perder a própria a recupera com quem opera o login ([como](#senha-provisória-de-um-administrador)), porque outro administrador não a redefine.
 
@@ -280,10 +290,10 @@ $K update realms/REALM -s resetPasswordAllowed=false
 
 **Troca.**
 
-1. Ensaie numa cópia do banco `identity`, com a versão nova: login, troca de senha e cadastro de um usuário pelo ERP.
+1. Ensaie numa cópia do banco do login, com a versão nova: login, troca de senha e cadastro de um usuário pelo ERP.
 2. Baixe a versão nova do site do Keycloak e extraia-a numa pasta ao lado da atual. Copie `conf/` (menos `cache-ispn.xml`), `providers/` e `themes/` da instalação atual.
 3. Troque a pasta `themes/estacao` pela de `infra/themes/estacao` desta revisão. O tema parte do `keycloak.v2`, que já existe na 26.6, e por isso também pode ser instalado antes da troca de versão.
-4. Pare o Keycloak e só então copie o banco `identity`. Guarde a cópia fora da pasta da instalação. Com ele parado, ninguém entra, e quem está dentro sai quando o token vence.
+4. Pare o Keycloak e só então copie o banco do login, com o mesmo `mariadb-dump` do [backup diário](../infra/backup/backup.sh). Confira que o arquivo termina com `Dump completed` e guarde a cópia fora da pasta da instalação. Com ele parado, ninguém entra, e quem está dentro sai quando o token vence.
 5. Aponte o serviço para a instalação nova e inicie. A mudança do banco roda sozinha na partida; acompanhe o log até o fim.
 6. Dê o escopo `kc-admin-api` aos clientes de diretório de cada realm: o `erp-directory` e, onde houver o Financeiro, o `financeiro-directory`. Desde a 26.8.2, a Admin API responde 401 à conta de serviço que não o tem, e o cadastro de pessoas, no ERP e no Financeiro, para até este passo. O login não depende dele. O comando pula o cliente que o realm não tem.
 
@@ -307,7 +317,7 @@ $K update clients/$WEB -r REALM -s 'redirectUris=["https://ENDERECO-DO-CLIENTE/"
 
 Entre por um link direto de uma tela e use o "Sair". Se a interface precisar voltar a uma versão anterior a essa tela, devolva antes `https://ENDERECO-DO-CLIENTE/*`.
 
-**Volta.** Pare o Keycloak, restaure a cópia do banco `identity`, aponte o serviço para a instalação anterior, com o tema dela, e inicie. O que mudou no Keycloak depois da cópia, como senhas trocadas e contas novas, se perde: confira no histórico de acessos do ERP quem foi criado nesse intervalo. Volte a deixar "Esqueceu sua senha?" desligado, se a versão anterior for menor que as citadas acima.
+**Volta.** Pare o Keycloak, restaure no banco do login a cópia feita no passo 4, aponte o serviço para a instalação anterior, com o tema dela, e inicie. O que mudou no Keycloak depois da cópia, como senhas trocadas e contas novas, se perde: confira no histórico de acessos do ERP quem foi criado nesse intervalo. Volte a deixar "Esqueceu sua senha?" desligado, se a versão anterior for menor que as citadas acima.
 
 ### Conferência antes de ativar uma distribuição
 

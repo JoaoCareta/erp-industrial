@@ -51,7 +51,7 @@ class SeparationChoices(private val orders: ProductionOrders, private val assemb
         val ids = open.map { it.id }
         val selections = assembly.forOrders(plant, ids)
         val received = orders.receivedKits(plant, ids)
-        val separable = if (open.isEmpty()) emptyMap() else orders.separable(group, plant).filterKeys { it in ids }
+        val separable = orders.separable(group, plant, ids)
         val held = items.held(group, plant, separable)
         return open.map { order ->
             val rows = selections[order.id].orEmpty()
@@ -116,7 +116,7 @@ class SeparationService(
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, listOf(id)).getValue(id), selections, kits)
         val parts = items.parts(group, order)
         assembly.lockParts(plant, parts.keys)
-        val held = items.held(group, plant, orders.separable(group, plant).filterKeys { it == id })[id].orEmpty()
+        val held = items.held(group, plant, orders.separable(group, plant, listOf(id)))[id].orEmpty()
         val fromHeld = AssemblyRules.fromHeld(kits, parts, held)
         val separation = Separation(key, kits, 0, false, route.requireSeparable(plant, id, kits, fromHeld), fromHeld)
         items.requireParts(group, plant, order, parts, kits, held)

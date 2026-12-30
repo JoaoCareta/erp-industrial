@@ -82,6 +82,10 @@ data class ProductionOrder(
     /** Quando as peças da OS encerrada entraram no total gravado (ADR 0045); nulo na aberta e na encerrada antes dele. */
     val partsSettledAt: Instant? = null,
 ) {
+    init {
+        check(closedAt == null || releasedAt != null) { "OS $id encerrada sem ter sido liberada" }
+    }
+
     /** OS de kit de produtos: sem peças, as unidades entram no roteiro do kit só pelas separações dos produtos. */
     val bundle get() = bundleLines.isNotEmpty()
 

@@ -175,6 +175,13 @@ class EditRevisionTest(unittest.TestCase):
         paths = {"/api/starts/{requestId}": editing({}), "/api/prices/{material}": {"put": {}}}
         self.assertEqual([], self.unrevised(paths))
 
+    def test_deactivated_record_without_delete_is_an_edit(self):
+        def put(*fields):
+            schema = {"properties": dict.fromkeys(fields, {})}
+            return {"put": {"requestBody": {"content": {"application/json": {"schema": schema}}}}}
+        paths = {"/api/tools/{id}": put("name", "active"), "/api/molds/{id}": put("name", "active", "revision")}
+        self.assertEqual(["PUT /api/tools/{id}"], self.unrevised(paths))
+
     def test_every_edit_of_the_repository_carries_the_revision(self):
         self.assertEqual([], unrevised(ROOT))
 

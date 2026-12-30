@@ -2,7 +2,7 @@
 
 **Resultado da primeira demonstração.** Em um checkout limpo, uma segunda pessoa sobe o ERP e executa a verificação do CI. Na interface, um líder consulta sua equipe. Com a sessão ainda aberta, o backend nega a mesma consulta após a suspensão do líder. Em Engenharia, uma pessoa autorizada publica duas versões de um produto e consulta a composição e o roteiro de cada uma.
 
-Este documento detalha as etapas 2, 3, 4 e a frente de Engenharia da etapa 5 do [plano mestre](plano-mestre.md). O estado atual do repositório é de planejamento. Os nomes de comandos, contratos HTTP e estruturas abaixo são propostas para os primeiros PRs. As decisões industriais dependem dos exemplos e aprovações registrados no discovery. [Matriz de aderência](aderencia-requisitos-industriais.md)
+Este documento detalha as etapas 2, 3, 4 e a frente de Engenharia da etapa 5 do [plano mestre](plano-mestre.md). As etapas foram entregues, e o ERP está em produção: este texto fica como registro do recorte, e o que vale hoje está no [mapa de comportamento](comportamento/) e nos [ADRs](adr/README.md). Os nomes de comandos, contratos HTTP e estruturas abaixo são propostas para os primeiros PRs. As decisões industriais dependem dos exemplos e aprovações registrados no discovery. [Matriz de aderência](aderencia-requisitos-industriais.md)
 
 ## Sequência de trabalho
 

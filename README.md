@@ -52,7 +52,7 @@ A demonstração usa a **Vila Natalina 1 – Vermelha (Montagem Interna)**. Na p
 
 1. Com a ficha publicada em Engenharia e os materiais disponíveis no Estoque da unidade, abra **Ordens de produção → Nova OS**. Selecione o produto, a versão da ficha e 150 unidades. Clique em **Criar OS**. O rascunho mostra as quantidades previstas e o roteiro de cada peça. O estoque continua integralmente disponível.
 2. Clique em **Liberar OS → Confirmar liberação**. A ordem passa a **Liberada** quando todos os materiais forem reservados. Abra **Estoque** e escolha a placa branca para conferir 100 físicas, 30 reservadas e 70 disponíveis. A OS preserva a versão da criação se Engenharia publicar outra ficha.
-3. Na demonstração, `admin` pode criar e liberar. Na fábrica, a liberação cabe à direção. As concessões `production.read`, `production.create` e `production.release` são verificadas na unidade a cada operação. Uma reserva acima do saldo disponível mantém a OS em rascunho e permite nova tentativa depois de repor o material.
+3. Na demonstração, `admin` pode criar e liberar. Na fábrica, a liberação cabe à direção. As concessões `production.read`, `production.create` e `production.release` são verificadas na unidade a cada operação. Se faltar material, a confirmação mostra o que falta e oferece **Liberar mesmo assim**.
 
 O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](erp/app/src/test/kotlin/erp/ProductionOrderTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por unidade.
 
@@ -86,7 +86,7 @@ O check `Coverage >= 90%` compara as linhas executáveis alteradas no Kotlin e n
 
 A proteção da `master` exige os dois checks unitários, a cobertura, a verificação final e a análise automática do [projeto no SonarQube Cloud](https://sonarcloud.io/project/overview?id=JoaoCareta_erp-industrial). O relatório numérico de cobertura fica no artefato `coverage` do GitHub Actions.
 
-Após o merge de um PR na `master`, a pipeline verifica o commit integrado e publica os artefatos aprovados na hospedagem da Mundo Eduk. O primeiro corte para MariaDB e a configuração do ambiente `production` têm um [roteiro de publicação](docs/deploy.md).
+Após o merge de um PR na `master`, a pipeline verifica o commit integrado e publica os artefatos no staging; a produção espera a aprovação ([roteiro de publicação](docs/deploy.md)).
 
 ## Grupos, unidades e cargos
 
@@ -101,9 +101,9 @@ Cada conta pertence a um grupo. Após o login, o ERP abre a única fábrica libe
 | `gerente-birigui` | Gerente de Birigui. Consulta equipes dessa unidade e o catálogo do grupo. |
 | `regional` | Gerente regional com duas atribuições explícitas. Pode alternar entre Birigui e Araçatuba para consultar as equipes. |
 
-**Configuração.** A tabela `role_action` define o que cada cargo faz. Em `assignment`, uma atribuição com unidade vale naquela fábrica, e o setor opcional restringe a consulta de equipe. Uma atribuição de grupo vale nas unidades daquele grupo. Para dar acesso regional, atribua o cargo às unidades escolhidas. Uma nova fábrica não é adicionada ao alcance regional automaticamente. A lotação em uma equipe é registrada separadamente em `team_member`. O cadastro de cargos e atribuições nesta entrega é feito no banco.
+**Configuração.** Pessoas, equipes, perfis e acessos se cadastram na tela **Permissões**, e cada mudança fica no **Histórico**. Não grave acesso direto no banco: a mudança ficaria fora do histórico. O [modelo de autorização](docs/adr/0003-modelo-de-autorizacao.md) diz como regra pessoal, perfil e equipe se combinam, e o [mapa do Acesso](docs/comportamento/acesso.md) descreve cada ação da tela.
 
-A autorização é lida do banco a cada chamada. Cadastros e fichas são compartilhados dentro do grupo. Alterações nesse catálogo exigem concessão de grupo. A gestão de acessos fica reservada ao futuro portal interno de staff. A edição e a publicação são permissões distintas. Os nomes de cidades pertencem ao segundo cliente fictício da demonstração.
+A autorização é lida do banco a cada chamada. Cadastros e fichas são compartilhados dentro do grupo. A edição e a publicação são permissões distintas. Os nomes de cidades pertencem ao segundo cliente fictício da demonstração.
 
 As contas locais usam a senha de demonstração `demo-industrial`. A configuração do Compose foi preparada para desenvolvimento em loopback. Para repetir a demonstração de suspensão preservando seus dados locais, use a suíte isolada.
 
@@ -112,10 +112,6 @@ As contas locais usam a senha de demonstração `demo-industrial`. A configuraç
 Com a conta de administração, abra Engenharia e escolha um produto para consultar sua última ficha publicada. Use **Novo** para cadastrar um produto. Na composição, busque peças e matérias-primas por código ou nome. Use **+** para adicionar uma linha e selecione o tipo de item. Marque as etapas de cada peça e arraste os retângulos na prévia para ordenar o roteiro. Com o teclado, use as setas esquerda e direita sobre uma etapa. Publique e consulte V1. Use **Editar composição**, altere quantidades ou etapas, publique e consulte V2. As duas publicações incluem as descrições e unidades vigentes quando cada uma foi gravada. A matéria-prima usa a unidade de referência do cadastro; conversões industriais dependem da homologação.
 
 O [índice de documentação](docs/README.md) reúne contratos, decisões, plano de implementação e catálogo de versões.
-
-## Migrar uma instalação PostgreSQL
-
-O Compose inicia o MariaDB em um volume próprio. Para conservar contas, permissões, cadastros, rascunhos e publicações de um PostgreSQL existente, siga o [procedimento de transferência e conferência](docs/migracao-mariadb.md) antes de abrir o ERP para escrita. O procedimento também cobre a instalação anterior à divisão por grupos e unidades.
 
 ## Conferir um arquivo de materiais
 

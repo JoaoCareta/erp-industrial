@@ -6,7 +6,7 @@ from pathlib import Path
 import acceptance
 import catalog
 import check_test_results
-from modules import build_files, junit_reports, lockfiles, main_roots, modules
+from modules import build_files, git_ref, junit_reports, lockfiles, main_roots, modules
 
 PASSED = '<testsuite><testcase name="ok()" classname="erp.X"/></testsuite>'
 
@@ -21,6 +21,10 @@ class ModulesTest(unittest.TestCase):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+
+    def test_base_accepts_a_commit_counted_from_another(self):
+        for base in ("HEAD~1", "HEAD^", "origin/master", "b9f80029"):
+            self.assertEqual(git_ref(base), base)
 
     def test_settings_without_include_is_the_root(self):
         self.write("settings.gradle.kts", 'rootProject.name = "erp-industrial"\n// include("velho")\n')

@@ -73,13 +73,14 @@ def body_fields(contract, schema):
 
 def unrevised(root):
     """Todo `PUT` de edição leva no corpo a `revision` que a tela mostrava (editsCarryTheRevision, ADR 0043). Edição é o do
-    caminho que também tem `DELETE`; o que termina na chave do próprio comando (`{requestId}`) é um lançamento, que não se edita."""
+    caminho que também tem `DELETE`, ou o que leva `active`, do cadastro que se desativa em vez de excluir; o que termina na
+    chave do próprio comando (`{requestId}`) é um lançamento, que não se edita."""
     contract = json.loads((root / OPENAPI).read_text(encoding="utf-8"))
-    edits = {path: operations["put"] for path, operations in contract["paths"].items()
-             if {"put", "delete"} <= operations.keys() and not path.endswith("/{requestId}")}
-    bodies = {path: put.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
-              for path, put in edits.items()}
-    return sorted(f"PUT {path}" for path, schema in bodies.items() if "revision" not in body_fields(contract, schema))
+    fields = {path: body_fields(contract, operations["put"].get("requestBody", {}).get("content", {})
+                                .get("application/json", {}).get("schema", {}))
+              for path, operations in contract["paths"].items() if "put" in operations and not path.endswith("/{requestId}")}
+    return sorted(f"PUT {path}" for path, names in fields.items()
+                  if "revision" not in names and ("delete" in contract["paths"][path] or "active" in names))
 
 
 def check(root):

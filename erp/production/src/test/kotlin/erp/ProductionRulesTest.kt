@@ -89,6 +89,12 @@ class ProductionRulesTest {
         assertEquals(listOf("VN1", "Lote concluído", output), listOf(closed.productCode, closed.closureReason, closed.output))
     }
 
+    /** Só a OS liberada se encerra: a encerrada sem liberação não existe, nem pela cópia de um rascunho. */
+    @Test fun aClosedOrderWasReleasedBefore() {
+        assertThrows<IllegalStateException> { draft.copy(closedAt = now) }
+        assertThrows<IllegalStateException> { released.copy(closedAt = now, releasedAt = null) }
+    }
+
     @Test fun creationKeyRepeatsOnlyWithTheSameProductVersionAndBatch() {
         released.requireCreatedWith(released.productId, 1, 10)
         conflict { released.requireCreatedWith(UUID.randomUUID(), 1, 10) }

@@ -154,6 +154,7 @@ class HarnessSelfTest {
             val cap = "até R$ 1 bilhão"
             val rate = "${'$'}{points}% do preço"
             val lane = "Concluído"
+            val path = "lance em Estoque › Peças"
             val sectors = names.joinToString(", ")
             val link = "https://example.com/a%20b"
             val field = Shown.Plain("Quantidade")
@@ -164,6 +165,7 @@ class HarnessSelfTest {
                 "ScreenFixture.kt: \"até R$ 1 bilhão\"",
                 "ScreenFixture.kt: \"${'$'}{points}% do preço\"",
                 "ScreenFixture.kt: \"Concluído\"",
+                "ScreenFixture.kt: \"lance em Estoque › Peças\"",
                 "ScreenFixture.kt: val field = Shown.Plain(\"Quantidade\")",
                 "ScreenFixture.kt: val sectors = names.joinToString(\", \")",
             ),
