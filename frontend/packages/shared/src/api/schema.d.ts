@@ -2363,7 +2363,10 @@ export interface paths {
         /** Consultar o saldo de produtos acabados com stock.read */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Cursor da página seguinte dos ajustes, devolvido em adjustments.next */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -2373,7 +2376,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Saldos de acabados na unidade selecionada e produtos intermediários da ficha vigente */
+                /** @description Saldos de acabados na unidade selecionada, produtos intermediários da ficha vigente e os ajustes do estoque */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2417,6 +2420,92 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/stock/products/{productId}/adjustments/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ajustar o estoque do produto pelo que foi contado (só administrador)
+         * @description Leva o físico de current, o valor que a tela mostrava, a target, para mais ou para menos, mesmo que o disponível fique negativo (ADR 0055). A mesma chave com os mesmos dados não grava outra vez. O ajuste vai para o histórico de acessos. O inventário inicial não muda.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    productId: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProductAdjustmentInput"];
+                };
+            };
+            responses: {
+                /** @description Estoque ajustado, ou o mesmo ajuste já gravado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Valor inválido ou igual ao estoque atual */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description O estoque atual mudou desde a leitura ou a chave já tem outros dados */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -2834,6 +2923,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/stock/materials/{materialId}/adjustments/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ajustar o estoque do material pelo que foi contado (só administrador)
+         * @description Leva o físico de current, o valor que a tela mostrava, a target, para mais ou para menos, mesmo que o disponível fique negativo (ADR 0055). A mesma chave com os mesmos dados não grava outra vez. O ajuste vai para o histórico de acessos.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    materialId: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MaterialAdjustmentInput"];
+                };
+            };
+            responses: {
+                /** @description Estoque ajustado, ou o mesmo ajuste já gravado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Valor inválido ou igual ao estoque atual */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Material ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description O estoque atual mudou desde a leitura ou a chave já tem outros dados */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/stock/parts": {
         parameters: {
             query?: never;
@@ -2966,6 +3141,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/stock/parts/{partId}/adjustments/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ajustar o estoque da peça, na pronta ou numa etapa, pelo que foi contado (só administrador)
+         * @description Leva o físico de current, o valor que a tela mostrava, a target, para mais ou para menos, mesmo que o disponível fique negativo (ADR 0055). A mesma chave com os mesmos dados não grava outra vez. O ajuste vai para o histórico de acessos. O custo médio da peça não muda.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    partId: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PartAdjustmentInput"];
+                };
+            };
+            responses: {
+                /** @description Estoque ajustado, ou o mesmo ajuste já gravado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Valor inválido ou igual ao estoque atual */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description O estoque atual mudou desde a leitura ou a chave já tem outros dados */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/stock/parts/{partId}/movements/{key}": {
         parameters: {
             query?: never;
@@ -2976,7 +3237,7 @@ export interface paths {
         get?: never;
         /**
          * Lançar movimento de peça (stock.write ou administrador)
-         * @description Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017); o inventário inicial, o ajuste para mais e o estorno deles, só o administrador (ADR 0054). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
+         * @description Inventário, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017); o inventário inicial, o estorno dele e o do antigo ajuste para mais, só o administrador (ADR 0054). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
          */
         put: {
             parameters: {
@@ -6392,93 +6653,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Sale"];
-                    };
-                };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Identidade inválida */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem concessão na fábrica */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Conflito de saldo, chave ou revisão */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/units/{plant}/sales/products/{product}/opening/correction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Corrigir o inventário inicial (só administrador, com motivo gravado na auditoria) */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    plant: string;
-                    product: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        quantity: number;
-                        reason: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Operação confirmada */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["KitBalance"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -13720,8 +13894,61 @@ export interface components {
             opened: boolean;
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {
+            /** @description Os ajustes do estoque, do mais recente ao mais antigo. */
+            adjustments: components["schemas"]["ProductAdjustmentPage"];
             /** @description Produtos intermediários utilizados na versão publicada mais recente do produto. */
             intermediateProducts: components["schemas"]["StockItemReference"][];
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        ProductAdjustmentPage: {
+            items: components["schemas"]["ProductAdjustment"][];
+            next: string | null;
+        };
+        ProductAdjustment: {
+            /** Format: uuid */
+            requestId: string;
+            /**
+             * Format: int64
+             * @description O físico antes do ajuste
+             */
+            previous: number;
+            /**
+             * Format: int64
+             * @description O físico depois do ajuste
+             */
+            target: number;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @description Quem ajustou; ausente sem stock.data.people */
+            actorName?: string | null;
+        };
+        MaterialAdjustmentInput: {
+            /** @description O físico que a tela mostrava, com sinal e até seis casas, como veio do servidor */
+            current: string;
+            /** @description O que há de verdade, zero ou mais, com até duas casas */
+            target: string;
+            /** Format: uuid */
+            unitId: string;
+        };
+        ProductAdjustmentInput: {
+            /**
+             * Format: int64
+             * @description O físico que a tela mostrava
+             */
+            current: number;
+            /** @description O que há de verdade, em unidades */
+            target: number;
+        };
+        PartAdjustmentInput: {
+            /**
+             * Format: int64
+             * @description O físico que a tela mostrava, na etapa escolhida
+             */
+            current: number;
+            /** @description O que há de verdade, em peças */
+            target: number;
+            /** @description Etapa do roteiro vigente da peça ou com movimento; nula é a peça pronta */
+            stage?: string | null;
         };
         StockMaterial: {
             /** Format: uuid */
@@ -13751,7 +13978,7 @@ export interface components {
             /** Format: uuid */
             requestId: string;
             /** @enum {string} */
-            kind: "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return";
+            kind: "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return" | "adjustment";
             quantity: components["schemas"]["StockQuantity"];
             /** Format: uuid */
             sourceId: string | null;
@@ -13776,7 +14003,7 @@ export interface components {
              * @description Tipo da origem de um estorno
              * @enum {string|null}
              */
-            sourceKind?: "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return" | null;
+            sourceKind?: "opening" | "receipt" | "reversal" | "consumption" | "internal" | "return" | "adjustment" | null;
             /**
              * Format: date-time
              * @description Instante da origem de um estorno
@@ -14184,6 +14411,11 @@ export interface components {
              * @description Kit de produtos (ADR 0028): usados nas conferências de OS de kit; saem do físico
              */
             bundleUsed: number;
+            /**
+             * Format: int64
+             * @description Soma das diferenças que o administrador ajustou (ADR 0055), para mais ou para menos; entra no físico
+             */
+            adjusted: number;
         };
         SalesChannelOption: {
             id: string;
@@ -14531,7 +14763,7 @@ export interface components {
         };
         PartMoveInput: {
             /** @enum {string} */
-            kind: "opening" | "reserve" | "release" | "assembly" | "assembleReserved" | "loss" | "reversal" | "gain";
+            kind: "opening" | "reserve" | "release" | "assembly" | "assembleReserved" | "loss" | "reversal";
             quantity: number;
             reason: string;
             /**

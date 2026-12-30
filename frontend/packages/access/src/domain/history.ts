@@ -42,6 +42,7 @@ const historyLabels: Record<string, string> = {
   "production.finished.loss": "Apontou perda depois do roteiro",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
+  "stock.adjust": "Ajustou o estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",
   "purchasing.reverse": "Estornou compra",
   "purchasing.price.change": "Alterou preço da matéria-prima",

@@ -975,7 +975,7 @@ class CommandRacesTest @Autowired constructor(
         put("$base/$id/release")
         val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
         put("$base/$id/reports/${UUID.randomUUID()}", lost)
-        put("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada"))
+        put(found(), mapOf("current" to 0, "target" to 1), 204)
         assertEquals(1, get(part)["free"].intValue())
         val body = json.writeValueAsString(mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
         val assembly = Command(HttpMethod.PUT, "$part/movements/${UUID.randomUUID()}", body, stockKeeper)
@@ -1009,19 +1009,22 @@ class CommandRacesTest @Autowired constructor(
         putting("$order/closure", mapOf("reason" to "Lote encerrado"))
     }
 
+    /** O ajuste da peça pronta, com chave nova: a peça que a contagem achou. */
+    private fun found() = "$unitPath/stock/parts/$wheel/adjustments/${UUID.randomUUID()}"
+
     /** O comando de [freeing], que solta a única peça separada de uma OS, contra a liberação de outra que precisa dela. */
     private fun freedPartNeverIdle(freeing: (order: String, separation: String) -> Command) {
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
         sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
         val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
-        val found = mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada")
         // O encerramento lê as separações três vezes: da OS que encerra, das em andamento e da que recebe a oferta (ADR 0044). Com
         // uma só em andamento, as três têm o mesmo texto e parâmetros diferentes, acima do `REPEAT_MAX` do QueryLog.
         repeat(2) { put("$base/${released(product, 1)}/reports/${UUID.randomUUID()}", lost) }
         repeat(ROUNDS) { round ->
             val first = released(product, 1)
             put("$base/$first/reports/${UUID.randomUUID()}", lost)
-            put("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", found)
+            val physical = get("$unitPath/stock/parts/$wheel")["physical"].intValue()
+            put(found(), mapOf("current" to physical, "target" to physical + 1), 204)
             val separation = separation(first)
             put(separation, mapOf("quantity" to 1))
             val second = "$base/${UUID.randomUUID()}"
@@ -1303,9 +1306,9 @@ class CommandRacesTest @Autowired constructor(
         repeat(ROUNDS) { round ->
             released(product, 1)
             val closures = List(3) { putting("$base/${released(other, 1)}/closure", mapOf("reason" to "Fim do lote")) }
-            val gain = mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada")
-            val arrival = putting("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", gain)
-            assertEquals(List(4) { 200 }, race(arrival, *closures.toTypedArray()), "rodada $round")
+            val physical = get("$unitPath/stock/parts/$wheel")["physical"].intValue()
+            val arrival = putting(found(), mapOf("current" to physical, "target" to physical + 1))
+            assertEquals(List(3) { 200 } + 204, race(arrival, *closures.toTypedArray()), "rodada $round")
             assertEquals(listOf(List(2) { "${999 - round}" }, List(2) { "1000" }), balances(), "rodada $round")
         }
     }
@@ -1360,16 +1363,13 @@ class CommandRacesTest @Autowired constructor(
     @Tag("concurrency")
     @Races(
         "PUT /api/units/{plant}/sales/products/{product}/opening/{id}",
-        "PUT /api/units/{plant}/sales/products/{product}/opening/correction",
         "PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}",
     )
-    fun kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely() {
+    fun kitOpeningsAndCreditsOfASaleRaceSafely() {
         publish()
         val sales = "$unitPath/sales"
         val opening = "$sales/products/$product/opening"
         assertEquals(listOf(200, 409), race(*List(2) { putting("$opening/${UUID.randomUUID()}", mapOf("quantity" to 30)) }.toTypedArray()))
-        assertEquals(listOf(200, 200), twice(putting("$opening/correction", mapOf("quantity" to 20, "reason" to "Recontagem"))))
-        assertEquals(1, audits("stock.opening.correct"))
         val sale = "$sales/${UUID.randomUUID()}"
         put(sale, sale(10))
         val dispatch = "$sale/dispatches/${UUID.randomUUID()}"

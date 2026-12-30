@@ -33,7 +33,7 @@ No código, `kit` já é a unidade do produto acabado (`KitBalance`, `perKit`, `
 ## Consequências
 
 - Fora deste ADR, para depois: a separação na hora da venda (vender o kit sem kit montado), desmontar kit e kit dentro de kit.
-- Estoque › Produtos e Vendas mostram "Separados para kit" e "Usados em kits" para o físico e o disponível continuarem fechando a conta. A correção do inventário inicial de um produto não desce abaixo do que os kits seguram.
+- Estoque › Produtos e Vendas mostram "Separados para kit" e "Usados em kits" para o físico e o disponível continuarem fechando a conta. A correção do inventário inicial de um produto não desce abaixo do que os kits seguram (substituída pelo ajuste do estoque, [0055](0055-ajuste-do-estoque.md), que pode deixar o disponível negativo).
 - A devolução é do kit inteiro, e o kit bom volta ao estoque do kit, como a de qualquer produto.
 - Migrações: V37 (`item.is_bundle`), V38 (`finished_stock.bundle_separated`/`bundle_used`, `bundle_component` só de inclusão) e V39 (`production_order.bundle_lines`).
 - Testes que protegem a decisão:

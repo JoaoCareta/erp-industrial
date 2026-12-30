@@ -19,7 +19,6 @@ import erp.sales.domain.SaleDispatch
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Page
-import erp.shared.kernel.Reason
 import erp.shared.web.integerAtLeast
 import erp.stock.api.KitBalance
 import org.springframework.web.bind.annotation.GetMapping
@@ -43,8 +42,6 @@ data class SaleInput(
 )
 
 data class OpeningInput(val quantity: JsonNode)
-
-data class OpeningCorrectionInput(val quantity: JsonNode, val reason: String)
 
 data class DispatchInput(val date: LocalDate, val quantity: JsonNode)
 
@@ -104,12 +101,6 @@ class SalesController(private val sales: SalesService, private val authorizer: A
     @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
     fun open(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody input: OpeningInput): KitBalance =
         sales.open(access.group, access.plant, product, id, input.quantity.kits(0), access.actor)
-
-    /** Só administrador corrige o inventário inicial. */
-    @PutMapping("/products/{product}/opening/correction")
-    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
-    fun correctOpening(access: PlantAccess, @PathVariable product: UUID, @RequestBody input: OpeningCorrectionInput): KitBalance =
-        sales.correctOpening(access.group, access.plant, product, input.quantity.kits(0), Reason.of(input.reason), access.actor)
 
     @PutMapping("/{id}")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)

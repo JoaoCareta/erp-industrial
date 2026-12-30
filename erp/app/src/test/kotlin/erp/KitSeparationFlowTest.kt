@@ -160,7 +160,7 @@ class KitSeparationFlowTest @Autowired constructor(
         opening(8)
         val order = released(3)
         report(order, 0, 0, 0, lost = 4)
-        send("$units/stock/parts/$wall/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 4, "reason" to "Achadas"))
+        found(4)
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
         report(order, 1, 0, 2)
         report(order, 1, 1, 2)
@@ -207,6 +207,13 @@ class KitSeparationFlowTest @Autowired constructor(
     private fun move(kind: String, quantity: Int, key: UUID = UUID.randomUUID(), origin: UUID? = null) =
         send(movement(key), mapOf("kind" to kind, "quantity" to quantity, "reason" to "Quebrou", "origin" to origin))
 
+    /** A contagem achou mais [quantity] Paredes prontas: o ajuste do estoque leva o físico até elas. */
+    private fun found(quantity: Int) {
+        val physical = stock().first()
+        val body = mapOf("current" to physical, "target" to physical + quantity)
+        send("$units/stock/parts/$wall/adjustments/${UUID.randomUUID()}", body, 204)
+    }
+
     private fun movement(key: UUID = UUID.randomUUID()) = "$units/stock/parts/$wall/movements/$key"
 
     /** O pedido da perda de [quantity] Paredes que saíram da OS [order]; nula é das livres. */
@@ -235,7 +242,7 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(listOf("$order OS 1 guarda 4"), holders())
         refused(movement(), "A OS-0001 guarda 4 peças destas, 5 pedidas", loss(5, order))
         refused(movement(), "A OS escolhida não guarda peças destas: confira o saldo e escolha de novo", loss(1, UUID.randomUUID()))
-        for (other in listOf(mapOf("kind" to "gain"), mapOf("stage" to "Corte"))) send(movement(), loss(1, order) + other, 400)
+        for (other in listOf(mapOf("kind" to "opening"), mapOf("stage" to "Corte"))) send(movement(), loss(1, order) + other, 400)
         move("reversal", 4, origin = lost)
         assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
         assertEquals(listOf("2", "0"), assembly(order))
@@ -256,7 +263,7 @@ class KitSeparationFlowTest @Autowired constructor(
     @Test fun aLostPartLeavesOnlyTheChosenOrder() {
         publish()
         val (first, second) = List(2) { released(1).also { order -> report(order, 0, 0, 4) } }
-        move("gain", 4)
+        found(4)
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
         assertEquals(listOf("$first OS 1 guarda 4", "$second OS 2 guarda 4"), holders())
         send(movement(), loss(4, first))
@@ -284,7 +291,7 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
         assertEquals(4L, choice(order)["held"][wall.toString()].longValue())
         assertEquals(listOf("2", "1"), assembly(order))
-        move("gain", 4)
+        found(4)
         assertEquals(listOf(12L, 8L, 4L, 0L, 1L), stock())
     }
 
@@ -431,7 +438,7 @@ class KitSeparationFlowTest @Autowired constructor(
         assertEquals(3, choice(order)["remaining"].intValue())
         val more = send(separation(order), mapOf("quantity" to 4), 409)["error"].stringValue()
         assertEquals("A etapa Montagem só recebe mais 3 unidades nesta OS.", more)
-        send("$units/stock/parts/$wall/movements/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 8, "reason" to "Achadas"))
+        found(8)
         report(order, 1, 0, 2)
         assertEquals(1, choice(order)["remaining"].intValue())
         val one = send(separation(order), mapOf("quantity" to 2), 409)["error"].stringValue()

@@ -1,7 +1,5 @@
 package erp.sales.application
 
-import erp.access.api.Correction
-import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
@@ -25,7 +23,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Reason
 import erp.shared.kernel.Search
 import erp.shared.kernel.Text
 import erp.shared.kernel.notFound
@@ -97,7 +94,6 @@ class SalesService(
     private val catalog: CatalogLookup,
     private val stock: FinishedStock,
     private val channels: SalesChannelDirectory,
-    private val audit: CorrectionAudit,
     private val operations: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
@@ -158,20 +154,6 @@ class SalesService(
     fun open(group: GroupId, plant: PlantId, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {
         catalog.product(group, product)
         if (stock.open(plant, product, request, kits, actor)) events.publishEvent(KitStockOpened(plant, product, kits))
-        return stock.balance(plant, product)
-    }
-
-    /** Corrige um inventário inicial digitado errado; a auditoria guarda o valor anterior e o motivo. */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun correctOpening(group: GroupId, plant: PlantId, product: UUID, kits: Int, reason: Reason, actor: Actor): KitBalance {
-        val name = catalog.product(group, product).name
-        val before = stock.correctOpening(plant, product, kits)
-        // Corrigir para o mesmo valor não muda o saldo: sem auditoria e sem fato.
-        if (before != kits.toLong()) {
-            // O histórico de acessos não lê o catálogo: o alvo leva o nome do produto; o id fica para a consulta.
-            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/${auditSegment(name)}/$before->$kits", reason)
-            events.publishEvent(KitStockCorrected(plant, product, before, kits.toLong()))
-        }
         return stock.balance(plant, product)
     }
 

@@ -584,7 +584,8 @@ class MaterialUseFlowTest @Autowired constructor(
     @Test fun readyStockDoesNotTakeTheBoxOfTheSeparatedKits() {
         val order = releasedVillage()
         receiveReady(order, 10, 0)
-        countParts(house, 4, "gain")
+        val adjustment = "$units/stock/parts/${house.id}/adjustments/${UUID.randomUUID()}"
+        assertEquals(204, put(adjustment, mapOf("current" to 0, "target" to 4)).status)
         separate(order, 2)
         assertEquals(listOf("100", "10", "90"), balance(carton))
         receiveReady(order, 0, 20)

@@ -25,7 +25,9 @@ export const moveLabels: Record<string, string> = {
   assembly: "Montagem",
   assembleReserved: "Montar peças reservadas",
   loss: "Perda confirmada",
+  // Só nas linhas antigas: hoje quem ajusta lança o ajuste do estoque (ADR 0055).
   gain: "Ajuste para mais",
+  adjust: "Ajuste do estoque",
   reversal: "Estorno",
   excess: "Excedente da OS",
   allocate: "Reserva automática para OS",
@@ -50,18 +52,21 @@ export function moveTitle({
   return label.endsWith(" OS") ? label.slice(0, -"OS".length) + order : label + " · " + order;
 }
 
-/** Os de sistema e o estorno não se escolhem: os de sistema nascem da OS e se desfazem por ela. */
-const notChosen = new Set(["reversal", "excess", "allocate", "giveBack", "leftover"]);
+/**
+ * O que não se escolhe: o estorno, que nasce de um movimento; os de sistema, que nascem da OS e se desfazem por ela; o ajuste do
+ * estoque, que tem seção própria, e o antigo ajuste para mais, que ele substituiu.
+ */
+const notChosen = new Set(["reversal", "gain", "adjust", "excess", "allocate", "giveBack", "leftover"]);
 
 /** Operações que a pessoa escolhe; o estorno nasce de um movimento existente. */
 export const manualMoves = Object.entries(moveLabels)
   .filter(([kind]) => !notChosen.has(kind))
   .map(([value, label]) => ({ value, label }));
 
-/** Fora da pronta só há inventário inicial, ajuste para mais e perda (e o estorno deles). */
-const staged = new Set(["opening", "gain", "loss"]);
+/** Fora da pronta só há inventário inicial e perda (e o estorno deles). */
+const staged = new Set(["opening", "loss"]);
 
-/** Contar o estoque é do administrador: só ele lança e estorna estas operações (ADR 0054). */
+/** Contar o estoque é do administrador: só ele lança o inventário inicial e estorna estas operações (ADR 0054). */
 const counting = new Set(["opening", "gain"]);
 
 /** Operações da etapa escolhida (`null` é a pronta) que cabem à pessoa. */
@@ -71,7 +76,7 @@ export const movesAt = (stage: string | null, administrator: boolean) =>
 /**
  * A tela oferece "Estornar movimento" só quando o servidor diz que o estorno cabe: ele decide pela mesma regra
  * do lançamento, inclusive a peça pronta já reservada para uma OS, que a tela não vê numa página do histórico. O inventário
- * inicial e o ajuste para mais, só para o administrador.
+ * inicial e o antigo ajuste para mais, só para o administrador.
  */
 export const canReverse = (move: Pick<PieceMove, "reversible" | "kind">, administrator: boolean): boolean =>
   move.reversible && (administrator || !counting.has(move.kind));
@@ -90,11 +95,9 @@ export const moveFlow: Record<string, [Side | null, Side | null]> = {
   assembly: ["free", null],
   assembleReserved: ["reserved", null],
   loss: ["free", null],
-  gain: [null, "free"],
 };
 const outside: Record<string, string> = {
   opening: "Inventário inicial",
-  gain: "Ajuste para mais",
   assembly: "Consumo na montagem",
   assembleReserved: "Consumo na montagem",
   loss: "Baixa por perda",

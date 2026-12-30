@@ -18,6 +18,9 @@ enum class MovementKind(override val key: String) : Keyed {
 
     /** Devolução de uma baixa de apontamento: entra a quantidade baixada, com a origem, a OS e o apontamento da baixa. */
     RETURN("return"),
+
+    /** O ajuste do administrador (ADR 0055): a diferença até o contado, com o sinal dela. Corrige-se com outro ajuste. */
+    ADJUSTMENT("adjustment"),
     ;
 
     override fun toString() = key

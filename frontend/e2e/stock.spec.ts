@@ -124,6 +124,31 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   expect(reversal).toMatchObject({ quantity: "-12", sourceId: receipt?.requestId });
 });
 
+test("o administrador ajusta o material negativo para o que contou", async ({ page }) => {
+  const authorization = await loginToFactory(page);
+  const { materialId } = await negativeMaterial(page.request, authorization);
+  await page.getByRole("button", { name: "Estoque", exact: true }).click();
+  await openBalance(page, materialId);
+  const section = page.getByRole("region", { name: "Ajuste do estoque", exact: true });
+  const current = section.getByLabel("Estoque atual (PL)", { exact: true });
+  const target = section.getByLabel("Ajustar para (PL)", { exact: true });
+  const send = section.getByRole("button", { name: "Ajustar estoque", exact: true });
+  await expect(current).toHaveValue("-2");
+  // Os dois campos e o botão começam na mesma linha, com o texto embaixo de cada campo.
+  const tops = await Promise.all([current, target, send].map(async (item) => (await item.boundingBox())?.y ?? 0));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+  const label = await section.getByText("Ajustar para (PL)", { exact: true }).boundingBox();
+  expect((label?.y ?? 0) + (label?.height ?? 0)).toBeGreaterThan((tops[1] ?? 0) + 40);
+  await section.screenshot({ path: resolve("../reports/ajuste-do-estoque.png") });
+  await target.fill("30");
+  await send.click();
+  await expect(section.getByText("Estoque ajustado.", { exact: true })).toBeVisible();
+  await expect(current).toHaveValue("30");
+  await expect(
+    page.getByRole("table", { name: "Extrato de movimentos" }).getByRole("row", { name: /Ajuste do estoque .* 32 PL/ }),
+  ).toBeVisible();
+});
+
 test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ page }) => {
   const authorization = await loginToFactory(page);
   const suffix = randomUUID().slice(0, 8);
@@ -225,7 +250,9 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     await session.getByRole("tab", { name: "Peças", exact: true }).click();
     await session.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
     await session.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
-    await session.getByLabel("Etapa", { exact: true }).selectOption({ label: stage });
+    // O ajuste do estoque, só do administrador, tem a própria escolha da etapa.
+    const movement = session.getByRole("group", { name: "Lançar movimento", exact: true });
+    await movement.getByLabel("Etapa", { exact: true }).selectOption({ label: stage });
     await session.getByLabel("Operação", { exact: true }).selectOption({ label: operation });
     await session.getByLabel("Quantidade de peças", { exact: true }).fill(quantity);
     if (cost) await session.getByLabel("Custo unitário (R$)", { exact: true }).fill(cost);

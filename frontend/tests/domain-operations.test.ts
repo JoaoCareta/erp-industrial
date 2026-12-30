@@ -30,8 +30,10 @@ import {
   moveTitle,
 } from "../packages/stock/src/domain/partMovements";
 import {
+  countedStages,
   freeAt,
   partStageLabel,
+  physicalAt,
   READY,
   stageOf,
   stageOptions,
@@ -114,6 +116,7 @@ describe("movimentos de peças", () => {
       assembleReserved: "Montar peças reservadas",
       loss: "Perda confirmada",
       gain: "Ajuste para mais",
+      adjust: "Ajuste do estoque",
       reversal: "Estorno",
       excess: "Excedente da OS",
       allocate: "Reserva automática para OS",
@@ -127,7 +130,6 @@ describe("movimentos de peças", () => {
       { value: "assembly", label: "Montagem" },
       { value: "assembleReserved", label: "Montar peças reservadas" },
       { value: "loss", label: "Perda confirmada" },
-      { value: "gain", label: "Ajuste para mais" },
     ]);
     expect(moveFlow).toEqual({
       opening: [null, "free"],
@@ -136,7 +138,6 @@ describe("movimentos de peças", () => {
       assembly: ["free", null],
       assembleReserved: ["reserved", null],
       loss: ["free", null],
-      gain: [null, "free"],
     });
   });
 
@@ -174,20 +175,21 @@ describe("movimentos de peças", () => {
     // Nenhuma etapa tem nome em branco: o servidor apara os nomes.
     expect(READY.trim()).toBe("");
     expect([stageOf(READY), stageOf("Corte"), stageOf(undefined)]).toEqual([null, "Corte", null]);
-    const part = { free: 7, stages: [{ stage: "Corte", free: 3 }] };
+    const part = { free: 7, physical: 9, stages: [{ stage: "Corte", free: 3, physical: -4 }] };
     expect([freeAt(part, null), freeAt(part, "Corte"), freeAt(part, "Pintura")]).toEqual([7, 3, 0]);
+    expect([physicalAt(part, null), physicalAt(part, "Corte"), physicalAt(part, "Pintura")]).toEqual([9, -4, 0]);
+    expect(countedStages({ ...part, stageNames: ["Pintura"] })).toEqual(["Pintura", "Corte"]);
   });
 
-  test("fora de pronta só há inventário, ajuste para mais e perda", () => {
+  test("fora de pronta só há inventário e perda", () => {
     expect(movesAt(null, true)).toEqual(manualMoves);
     expect(movesAt("Corte", true)).toEqual([
       { value: "opening", label: "Inventário inicial" },
       { value: "loss", label: "Perda confirmada" },
-      { value: "gain", label: "Ajuste para mais" },
     ]);
   });
 
-  test("inventário inicial e ajuste para mais, lançar e estornar, só o administrador", () => {
+  test("contar o estoque é só do administrador: lançar o inventário inicial e estornar ele e o antigo ajuste para mais", () => {
     const values = (stage: string | null) => movesAt(stage, false).map((move) => move.value);
     expect(values(null)).toEqual(["reserve", "release", "assembly", "assembleReserved", "loss"]);
     expect(values("Corte")).toEqual(["loss"]);
@@ -240,7 +242,6 @@ describe("movimentos de peças", () => {
     expect(describeMove("loss", { free: 9, holder }, 2)).toBe(
       "De: OS-0012 (1) → Para: Baixa por perda. A OS-0012 guarda 1 peça destas, 2 pedidas.",
     );
-    expect(describeMove("gain", { free: 5 }, 2)).toBe("De: Ajuste para mais → Para: Livre (5)");
     expect(describeMove("", { free: 5 }, 2)).toBe(
       "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.",
     );
@@ -361,6 +362,7 @@ describe("estoque", () => {
       consumption: "Consumo da produção",
       internal: "Produção interna",
       return: "Devolução de apontamento",
+      adjustment: "Ajuste do estoque",
     });
     expect(STOCK_READ_ERROR).toBe("Não foi possível consultar o estoque.");
   });

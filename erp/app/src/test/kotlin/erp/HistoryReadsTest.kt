@@ -676,12 +676,17 @@ class HistoryReadsTest @Autowired constructor(
     /** O lançamento manual, a devolução do encerramento e a reserva automática leem as somas da peça, e não a história dela. */
     @Test fun aPartEntryReadsOnlyWhatItsRulesUse() {
         val part = item(Kind.PART, "Roda")
-        val path = "$units/stock/parts/$part/movements"
+        val path = "$units/stock/parts/$part"
         val need = StockNeed(UUID.randomUUID(), 0, part, 1, listOf(StageTarget(null, 0)))
         fun back() = StockedParts(UUID.randomUUID(), order, part, null, 1, null)
         val entries = mapOf<String, () -> Unit>(
             "Lançamento" to {
-                ask(HttpMethod.PUT, "$path/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada"))
+                ask(HttpMethod.PUT, "$path/movements/${UUID.randomUUID()}", mapOf("kind" to "loss", "quantity" to 1, "reason" to "Quebra"))
+            },
+            "Ajuste" to {
+                val physical = json.readTree(ask(HttpMethod.GET, path).response.contentAsString)["physical"].intValue()
+                val body = mapOf("current" to physical, "target" to physical + 1)
+                ask(HttpMethod.PUT, "$path/adjustments/${UUID.randomUUID()}", body, 204)
             },
             "Devolução" to { partEntries.giveBack(group, plant, order, List(2) { back() }, emptyList(), author) },
             "Reserva automática" to { assertEquals(1, partEntries.offer(group, plant, listOf(need), author).size) },

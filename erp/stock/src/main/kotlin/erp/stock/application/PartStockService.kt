@@ -12,6 +12,7 @@ import erp.stock.api.planning.PartStock
 import erp.stock.api.production.CompletedParts
 import erp.stock.api.production.OrderNumbers
 import erp.stock.api.production.OrderParts
+import erp.stock.domain.PartAdjustment
 import erp.stock.domain.PartBalances
 import erp.stock.domain.PartDetail
 import erp.stock.domain.PartMove
@@ -85,6 +86,22 @@ class PartStockService(
         val (event, isNew) = ledger.move(move, current.released(taken))
         if (isNew) moves.record(group, plant, event, taken, ledger, orders, actor)
         return detail(group, plant, entry, routes, null, costs)
+    }
+
+    /**
+     * O ajuste do administrador (ADR 0055), com as mesmas leituras e travas do lançamento manual. Não mexe no que as OS guardam: abaixo
+     * do reservado, o livre fica negativo.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun adjust(group: GroupId, plant: PlantId, adjustment: PartAdjustment, actor: Actor) {
+        val part = adjustment.partId
+        val entry = catalog.part(group, part)
+        val stages = sheets(group).stages[part].orEmpty()
+        separations.touchParts(plant, listOf(part))
+        val ledger = movements.ledger(plant, setOf(adjustment.id), setOf(part))
+        val current = PartStages.current(part, adjustment.stage, balances(group, plant, setOf(part))[part], ledger.totals)
+        val (event, isNew) = ledger.adjust(adjustment, stages, current.physical)
+        if (isNew) moves.adjust(group, plant, entry.name, adjustment, event, actor)
     }
 
     /**

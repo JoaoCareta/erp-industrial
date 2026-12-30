@@ -1,11 +1,13 @@
 package erp.stock.application
 
+import erp.access.api.OperationAudit
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.production.HeldLoss
 import erp.stock.api.production.HeldParts
+import erp.stock.domain.PartAdjustment
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove
@@ -16,12 +18,17 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * Grava o lançamento manual de uma peça. A pronta que quebra enquanto uma OS aberta a guarda sai da OS que quem lança escolhe
+ * Grava o lançamento manual e o ajuste de uma peça. A pronta que quebra enquanto uma OS aberta a guarda sai da OS que quem lança escolhe
  * ([PartMove.orderId], [HeldParts]); sem OS, das livres. O histórico mostra a saída da OS (`LEFTOVER`) antes da perda, e o estorno
  * da perda devolve a peça à OS (`ALLOCATE`); nenhum dos dois mexe no físico.
  */
 @Component
-class PartMoves(private val held: HeldParts, private val movements: PieceMovements, private val movedParts: MovedParts) {
+class PartMoves(
+    private val held: HeldParts,
+    private val movements: PieceMovements,
+    private val movedParts: MovedParts,
+    private val audit: OperationAudit,
+) {
     /** Trava as OS que o [move] pode mudar, antes da peça: a de onde ela saiu, na perda, e as que a perderam, no estorno. */
     @Transactional(propagation = MANDATORY)
     fun lock(plant: PlantId, move: PartMove): List<UUID> =
@@ -33,6 +40,14 @@ class PartMoves(private val held: HeldParts, private val movements: PieceMovemen
         val leaving = listOfNotNull(leaving(group, plant, event, taken)).map { ledger.move(it, PartBalance()).first }
         val returning = returned(plant, event, orders).map { (ledger + event).move(it, PartBalance()).first }
         (leaving + event + returning).forEach { movements.insert(plant, it, actor) }
+        movedParts.announce(group, plant, listOf(event))
+    }
+
+    /** O ajuste novo (ADR 0055), no histórico da peça [name] e no de acessos. */
+    @Transactional(propagation = MANDATORY)
+    fun adjust(group: GroupId, plant: PlantId, name: String, adjustment: PartAdjustment, event: PartEvent, actor: Actor) {
+        movements.insert(plant, event, actor)
+        audit.record(actor, StockOperation.STOCK_ADJUST, "$plant/${event.partId}/${event.id}", adjustment.detail(name))
         movedParts.announce(group, plant, listOf(event))
     }
 

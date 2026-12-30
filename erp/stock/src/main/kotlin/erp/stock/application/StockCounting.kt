@@ -10,9 +10,9 @@ import org.springframework.stereotype.Service
 import java.util.UUID
 
 /**
- * Contar o estoque é do administrador (ADR 0054): o inventário inicial, o ajuste para mais de peças e o estorno deles. O estorno
+ * Contar o estoque é do administrador (ADR 0054): o inventário inicial, o antigo ajuste para mais de peças e o estorno deles. O estorno
  * se decide pela origem na mesma conta, que o extrato nunca muda; sem ela, quem recusa é o lançamento. O inventário de material
- * e o de produto acabado têm rota própria, que já exige o administrador.
+ * e o de produto acabado têm rota própria, que já exige o administrador, como o ajuste do estoque (ADR 0055).
  */
 @Service
 class StockCounting(private val authorizer: Authorizer, private val accounts: MaterialAccounts, private val movements: PieceMovements) {

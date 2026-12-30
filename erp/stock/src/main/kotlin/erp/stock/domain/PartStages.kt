@@ -97,7 +97,7 @@ object PartStages {
      */
     fun requireStage(move: PartMove, names: List<String>) = ensureNoConflict(
         move.stage == null || move.kind == PartMoveKind.REVERSAL || move.stage in names,
-    ) { "Etapa ausente no roteiro da peça" }
+    ) { ABSENT_STAGE }
 
     /** As peças que o estorno de um apontamento tira do estoque: as concluídas e a do excedente. */
     fun reversed(completed: Map<UUID, Long>, excess: StockedParts?): Set<UUID> = completed.keys + listOfNotNull(excess?.partId)

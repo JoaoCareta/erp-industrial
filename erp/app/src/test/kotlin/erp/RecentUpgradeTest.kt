@@ -7,6 +7,7 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.FinishedStock
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -34,6 +35,7 @@ class RecentUpgradeTest @Autowired constructor(
     val migrations: Migrations,
     val execution: ExecutionService,
     val ledger: MaterialLedgerService,
+    val finished: FinishedStock,
 ) {
     private val file = File(System.getenv("ERP_RECENT_COUNTS"))
 
@@ -105,6 +107,12 @@ class RecentUpgradeTest @Autowired constructor(
         )
         val product = UUID.randomUUID()
         db.update(item, product, plant["group_id"], "product", "ENSAIO-3", "Intermediário do ensaio", null)
+        db.update(
+            """insert into finished_stock(plant_id,product_id,opening,opening_request,produced,sold,sale_reserved,bundle_separated,
+            bundle_used) values(?,?,10,uuid(),5,4,3,2,1)""",
+            plant["id"],
+            product,
+        )
         recordALot(plant["id"], product, listOf(moved, unit, made), mapOf(use to "2", kept to "1.5"))
     }
 
@@ -167,6 +175,18 @@ class RecentUpgradeTest @Autowired constructor(
         assertEquals(emptyList<Map<String, Any?>>(), wrong)
         val off = "select count(*) from stock_reservation where remaining<>quantity-consumed-relinquished"
         assertEquals(0, db.one(off, Int::class.javaObjectType))
+    }
+
+    /** Nenhum ajuste nasce da migração (ADR 0055): o produto do ensaio segue com 10 unidades no físico e 5 no disponível. */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "check")
+    fun theFinishedBalanceIsTheSameAfterTheUpgrade() {
+        assertEquals(0, db.one("select count(*) from finished_stock where adjusted<>0", Int::class.javaObjectType))
+        val row = db.queryForMap(
+            "select f.plant_id,f.product_id from finished_stock f join item i on i.id=f.product_id where i.code='ENSAIO-3'",
+        )
+        val balance = finished.balance(PlantId(row["plant_id"] as String), row["product_id"] as UUID)
+        assertEquals(listOf(10L, 5L), listOf(balance.physical, balance.available))
     }
 
     @Test

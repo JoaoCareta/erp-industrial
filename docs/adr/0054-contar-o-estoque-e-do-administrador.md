@@ -1,6 +1,6 @@
 # 0054: contar o estoque é do administrador
 
-Data: 30/12/2026. Situação: aceita. Revê, quanto ao inventário inicial e ao ajuste para mais, a linha "Quem lança" do [0017](0017-etapa-e-reserva-automatica-no-estoque-de-pecas.md).
+Data: 30/12/2026. Situação: aceita. Revê, quanto ao inventário inicial e ao ajuste para mais, a linha "Quem lança" do [0017](0017-etapa-e-reserva-automatica-no-estoque-de-pecas.md). Completada pela [0055](0055-ajuste-do-estoque.md): o ajuste do estoque substitui o ajuste para mais e a correção do inventário de produto acabado.
 
 ## Contexto
 

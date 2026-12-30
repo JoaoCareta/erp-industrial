@@ -813,7 +813,7 @@ class ExcessStockFlowTest @Autowired constructor(
         move("opening", "Corte", quantity = 5, of = wheel)
         release()
         assertEquals(listOf(0L, 2L), listOf(free(part), free(wheel)))
-        move("gain", "Corte", quantity = 5)
+        send("$parts/${part.id}/adjustments/${UUID.randomUUID()}", mapOf("stage" to "Corte", "current" to 1, "target" to 6), 204)
         assertEquals(3L, free(part))
         release()
         assertEquals(listOf(0L, 0L), listOf(free(part), free(wheel)))

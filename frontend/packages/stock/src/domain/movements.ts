@@ -1,13 +1,14 @@
 import type { components } from "@erp/shared/api/schema";
 import { isDecimal, isKey, isRecord } from "@erp/shared/commands/intent";
 import { formatDate } from "@erp/shared/format/dates";
+import { displayInteger } from "@erp/shared/format/quantity";
 
 export type StockItem = components["schemas"]["StockItemReference"];
 export type StockCategory = "raw" | "intermediateProduct" | "product" | "part";
 /** A ficha vigente que usa o material: a do produto intermediário, a da peça ou a do produto. */
 export type UsedIn = components["schemas"]["UsedIn"];
 export type StockMaterial = components["schemas"]["InventoryMaterial"];
-/** Saldo de produto acabado em kits, com os produtos intermediários da ficha vigente. */
+/** Saldo de produto acabado em unidades, com os produtos intermediários da ficha vigente e os ajustes do estoque. */
 export type ProductBalance = components["schemas"]["InventoryProductBalance"];
 export type MovementKind = Movement["kind"];
 /** A compra de uma entrada: [id] abre a compra em Compras; [date] é a data da compra, não a do lançamento. */
@@ -25,16 +26,21 @@ export const movementTitles: Record<MovementKind, string> = {
   consumption: "Consumo da produção",
   internal: "Produção interna",
   return: "Devolução de apontamento",
+  adjustment: "Ajuste do estoque",
 };
 
 /**
  * Só inventário inicial e entradas manuais podem ser estornados, uma única vez, e o inventário só pelo administrador
- * (ADR 0054); a entrada que veio de compra se estorna em Compras.
+ * (ADR 0054); o ajuste do estoque se corrige com outro ajuste (ADR 0055), e a entrada que veio de compra se estorna em Compras.
  */
 export function canReverse(movement: Movement, administrator: boolean): boolean {
   const reversible = movement.kind === "receipt" || (movement.kind === "opening" && administrator);
   return reversible && !movement.reversed && !movement.purchase;
 }
+
+/** De quanto para quanto o administrador ajustou, como o motivo que a peça guarda no histórico dela. */
+export const adjustmentRange = ({ previous, target }: { previous: number; target: number }) =>
+  "De " + displayInteger(previous) + " para " + displayInteger(target);
 
 /** "Compra · Ferragens Silva · 09/12/2026": a entrada que veio de compra, com a data da compra. */
 export const purchaseLabel = (purchase: PurchaseOrigin) =>

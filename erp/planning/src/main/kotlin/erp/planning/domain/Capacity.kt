@@ -70,11 +70,15 @@ fun finishedBalances(balances: Map<UUID, KitBalance>): Map<UUID, PartBalance> =
 fun ProductionSheet.kitLines(): List<KitPart> =
     bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }.ifEmpty { kitParts(pieces) }
 
-/** Kits montáveis com o saldo livre: o menor quociente entre as peças do roteiro limita a montagem; o roteiro tem peça. */
+/**
+ * Kits montáveis com o saldo livre: o menor quociente entre as peças do roteiro limita a montagem; o roteiro tem peça. Com o livre
+ * negativo não se monta nenhum.
+ */
 fun capacity(parts: List<KitPart>, balances: Map<UUID, PartBalance>): Capacity {
     val rows = parts.map { piece ->
         val balance = balances[piece.partId] ?: PartBalance()
-        PartCapacity(piece.partId, piece.name, piece.perKit, balance.physical, balance.reserved, balance.free, balance.free / piece.perKit)
+        val kits = maxOf(0L, balance.free) / piece.perKit
+        PartCapacity(piece.partId, piece.name, piece.perKit, balance.physical, balance.reserved, balance.free, kits)
     }
     return Capacity(rows.minOf { it.kits }, rows)
 }

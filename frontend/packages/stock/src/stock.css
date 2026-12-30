@@ -44,6 +44,53 @@
 .stock-identity h2 {
   scroll-margin-block-start: 7rem;
 }
+/* O ajuste do estoque: os dois campos lado a lado com o texto embaixo, e o botão na linha deles, não na do texto. */
+.stock-adjustment .entry-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.stock-adjustment .entry-form > fieldset {
+  display: contents;
+}
+.stock-adjustment legend {
+  display: none;
+}
+.stock-adjustment label {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.4rem;
+  width: 12.5rem;
+  margin: 0;
+}
+.stock-adjustment label > :is(input, select) {
+  width: 100%;
+}
+.stock-adjustment .entry-field {
+  max-width: 100%;
+}
+.stock-adjustment .field-error {
+  display: block;
+  max-width: 12.5rem;
+}
+/* A etapa vem antes, numa linha própria e com o texto em cima. */
+.stock-adjustment .entry-field:has(select) {
+  flex-basis: 100%;
+}
+.stock-adjustment label:has(> select) {
+  flex-direction: column;
+  width: 20rem;
+}
+.stock-adjustment .entry-form :is(button, p) {
+  margin: 0;
+}
+.stock-adjustment .entry-form > p {
+  flex-basis: 100%;
+}
+.stock-history td small {
+  display: block;
+}
 /* Estornar e Abrir compra na mesma coluna: a mesma borda esquerda e a mesma largura. */
 .stock-history td > :is(.danger, .plain) {
   width: 8.5rem;

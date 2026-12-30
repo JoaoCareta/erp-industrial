@@ -109,6 +109,7 @@ interface Authorizer {
 
 /** Correção de um valor que não teria como ser desfeito: só administrador, com motivo, gravada na auditoria. */
 enum class Correction(override val key: String) : Keyed {
+    /** Só nas linhas antigas da auditoria: a correção do inventário de acabados virou o ajuste do estoque (ADR 0055). */
     KIT_OPENING("stock.opening.correct"),
     INTERNAL_ESTIMATE("costs.estimate.correct"),
     ;

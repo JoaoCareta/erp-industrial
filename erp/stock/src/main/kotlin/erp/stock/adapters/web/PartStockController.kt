@@ -63,7 +63,7 @@ class PartStockController(
     fun detail(access: PlantAccess, @PathVariable partId: UUID, @RequestParam(required = false) after: String?): PartDetail =
         numbered.detail(access.group, access.plant, partId, after, costs(access)).people(people(access))
 
-    /** Lança quem tem `stock.write` (ADR 0017); inventário inicial, ajuste para mais e o estorno deles, só o administrador (ADR 0054). */
+    /** Lança quem tem `stock.write` (ADR 0017); inventário inicial, o estorno dele e o do antigo ajuste para mais, só o administrador (ADR 0054). */
     @ScopedProjection
     @PutMapping("/{partId}/movements/{key}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)

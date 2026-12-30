@@ -21,8 +21,11 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     ASSEMBLE_RESERVED("assembleReserved", -1, -1),
     REVERSAL("reversal", 0, 0),
 
-    /** Ajuste para mais: entra pelo custo médio atual. */
+    /** Ajuste para mais: entra pelo custo médio atual. Só nas linhas antigas: quem ajusta hoje lança o [ADJUST]. */
     GAIN("gain", 1, 0),
+
+    /** Ajuste do estoque (ADR 0055), com o efeito no próprio movimento: a quantidade é a diferença, e o físico leva o sinal dela. */
+    ADJUST("adjust", 0, 0),
 
     /** Excedente que o apontamento manda para o estoque. */
     EXCESS("excess", 1, 0),
@@ -47,7 +50,10 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
         else -> 0
     }
 
-    /** Os de sistema nascem só dos serviços, nunca da rota manual, e se desfazem pela OS. */
+    /**
+     * Os de sistema nascem só dos serviços, nunca da rota manual, e se desfazem pela OS; o ajuste tem rota própria e se corrige com
+     * outro ajuste.
+     */
     val manual get() = this !in SYSTEM
 
     /** Diz quantas peças há, em vez de o que aconteceu com elas: só o administrador lança e estorna (ADR 0054). */
@@ -59,11 +65,12 @@ enum class PartMoveKind(override val key: String, val physical: Int, val reserve
     override fun toString() = key
 
     companion object {
-        private val SYSTEM = setOf(EXCESS, ALLOCATE, GIVE_BACK, LEFTOVER)
+        private val SYSTEM = setOf(ADJUST, EXCESS, ALLOCATE, GIVE_BACK, LEFTOVER)
         private val STAGED = setOf(OPENING, GAIN, LOSS, REVERSAL)
 
-        /** O tipo de um lançamento manual: os de sistema também são recusados. */
-        fun parse(text: String) = ensureNotNull(keyed<PartMoveKind>(text)?.takeIf { it.manual }) { "Tipo de movimento inválido" }
+        /** O tipo de um lançamento manual: os de sistema também são recusados, e o ajuste para mais, que virou o ajuste do estoque. */
+        fun parse(text: String) =
+            ensureNotNull(keyed<PartMoveKind>(text)?.takeIf { it.manual && it != GAIN }) { "Tipo de movimento inválido" }
     }
 }
 
@@ -109,13 +116,16 @@ data class PartMove(
         ensure(orderId == null || (kind == PartMoveKind.LOSS && stage == null)) { "Informe a OS só na perda de peças prontas" }
 }
 
+/** A recusa da etapa que não está nos roteiros vigentes da peça. */
+internal const val ABSENT_STAGE = "Etapa ausente no roteiro da peça"
+
 private const val MOVE_CONFLICT = "Confira o saldo, a origem e os dados do movimento"
 
 /** A recusa do estorno que levaria peças da pronta já dadas a uma OS pela reserva automática ([takesGivenParts]). */
 internal const val GIVEN_PARTS = "As peças deste lançamento já foram reservadas para uma OS"
 
 /** Número com a palavra no singular ou no plural: "1 pedida", "0 pedidas". */
-private fun counted(count: Long, one: String, many: String) = "$count ${if (count == 1L) one else many}"
+internal fun counted(count: Long, one: String, many: String) = "$count ${if (count == 1L) one else many}"
 
 /**
  * Movimentos de peças, por peça·etapa ([PartMove.stage]; nulo é a pronta). Abertura uma única vez por peça·etapa; fora da
@@ -155,6 +165,27 @@ class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageT
      */
     fun requireStage(move: PartMove, names: List<String>) {
         if (!repeats(move)) PartStages.requireStage(move, names)
+    }
+
+    /**
+     * O ajuste do administrador (ADR 0055), do [physical] da peça·etapa ao contado: não confere o livre, que pode ficar negativo, e
+     * mantém o custo médio. Vale nas etapas dos roteiros vigentes ([stages]) e nas que já têm movimento. Devolve o evento existente
+     * numa repetição idêntica, ou o novo a gravar.
+     */
+    fun adjust(adjustment: PartAdjustment, stages: List<String>, physical: Long): Pair<PartEvent, Boolean> {
+        val (id, part, stage, to) = adjustment
+        val reason = adjustment.reason
+        keyed.find { it.id == id }?.let {
+            val same = it.kind == PartMoveKind.ADJUST && it.partId == part && it.stage == stage && it.reason == reason
+            ensureNoConflict(same) { "Chave reutilizada com dados diferentes" }
+            return it to false
+        }
+        val total = total(part, stage)
+        ensureNoConflict(stage == null || stage in stages || total in totals) { ABSENT_STAGE }
+        to.requireSeen(physical)
+        val change = adjustment.change
+        val average = PartCost.after(maxOf(0L, total.physical), average(part, stage), change, null, null)
+        return PartEvent(id, part, PartMoveKind.ADJUST, maxOf(change, -change), change, 0, reason, null, stage, average = average) to true
     }
 
     /** Devolve o evento existente numa repetição idêntica, ou o novo evento a gravar. */
@@ -228,6 +259,7 @@ class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageT
                 source.quantity == move.quantity && source.kind != PartMoveKind.REVERSAL &&
                     keyed.none { it.origin == source.id },
             ) { MOVE_CONFLICT }
+            ensureNoConflict(source.kind != PartMoveKind.ADJUST) { "O ajuste do estoque se corrige com outro ajuste" }
             ensureNoConflict(source.kind.manual || move.orderId != null && move.orderId == source.orderId) {
                 "Este movimento se desfaz pela OS"
             }

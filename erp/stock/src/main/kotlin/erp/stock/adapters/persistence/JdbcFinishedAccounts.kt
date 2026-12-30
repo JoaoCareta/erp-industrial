@@ -15,7 +15,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
             """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned,
-                opening_request is not null,bundle_separated,bundle_used from finished_stock
+                opening_request is not null,bundle_separated,bundle_used,adjusted from finished_stock
                 where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})""",
             { row, _ ->
                 row.getObject(1, UUID::class.java) to
@@ -29,6 +29,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
                         row.getBoolean(8),
                         row.getLong("bundle_separated"),
                         row.getLong("bundle_used"),
+                        row.getLong("adjusted"),
                     )
             },
             plant.value,
@@ -142,13 +143,6 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         product,
     ) > 0
 
-    override fun correctOpening(plant: PlantId, product: UUID, quantity: Int) = db.update(
-        "update finished_stock set opening=? where plant_id=? and product_id=? and opening_request is not null",
-        quantity,
-        plant.value,
-        product,
-    ) > 0
-
     override fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int) = db.one(
         "select count(*) from finished_stock where plant_id=? and product_id=? and opening_request=? and opening=?",
         Int::class.java,
@@ -160,7 +154,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 }
 
 /**
- * O disponível da conta de acabados em SQL, o mesmo de `KitBalance.available` (ADR 0028). A baixa que sai de uma parcela já
- * descontada dele, como a reserva da venda, soma essa parcela de volta.
+ * O disponível da conta de acabados em SQL, o mesmo de `KitBalance.available` (ADR 0028) enquanto há o que tirar. A
+ * baixa que sai de uma parcela já descontada dele, como a reserva da venda, soma essa parcela de volta.
  */
-internal const val AVAILABLE = "opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed"
+internal const val AVAILABLE = "opening+produced+adjusted-sold-bundle_used-sale_reserved-bundle_separated-disputed"

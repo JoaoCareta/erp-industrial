@@ -169,17 +169,15 @@ class PartStockTest @Autowired constructor(
 
     @Test fun onlyTheAdministratorCountsAndAdjustsParts() {
         val opening = send("opening", 20, actor = admin)
-        val gain = send("gain", 2, actor = admin)
-        send("reversal", 1, send("gain", 1, actor = admin), actor = admin)
         send("reversal", 3, send("loss", 3))
         send("assembly", 1)
-        assertEquals(listOf(21L), balance(get("$parts/$chalet"), "physical"))
+        assertEquals(listOf(19L), balance(get("$parts/$chalet"), "physical"))
         assertAll(
             { send("opening", 5, status = 403, part = item(Kind.PART, "Casinha Branca")) },
-            { send("gain", 1, status = 403) },
-            { send("reversal", 2, gain, 403) },
             { send("reversal", 20, opening, 403) },
+            { put("$parts/$chalet/adjustments/${UUID.randomUUID()}", mapOf("current" to 19, "target" to 5), 403, keeper) },
         )
+        put("$parts/$chalet/adjustments/${UUID.randomUUID()}", mapOf("current" to 19, "target" to 21), 204)
         send("reversal", 20, opening, actor = admin)
     }
 
@@ -341,7 +339,7 @@ class PartStockTest @Autowired constructor(
         val separations = "/api/units/$plant/planning/orders"
         put("$separations/$second/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         put("$orders/$second/closure", mapOf("reason" to "Sem peças"))
-        move(chalet, "gain", 4)
+        put("$parts/$chalet/adjustments/${UUID.randomUUID()}", mapOf("current" to 0, "target" to 4), 204)
         put("$separations/$first/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         val gained = listOf(20L, 4L, 4L, 1L)
         assertEquals(gained, stock())

@@ -259,14 +259,4 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
         FinishedOpening.registered(opened) { accounts.openedWith(plant, product, request, quantity) }
         return opened
     }
-
-    @Transactional(propagation = MANDATORY)
-    override fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long {
-        accounts.lock(plant, product)
-        // O bloqueio cria a linha do produto; sem inventário inicial, a gravação abaixo recusa.
-        val current = balance(plant, product)
-        FinishedOpening.requireCorrectable(current, quantity)
-        FinishedOpening.corrected(accounts.correctOpening(plant, product, quantity))
-        return current.opening
-    }
 }
