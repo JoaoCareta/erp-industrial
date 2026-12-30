@@ -15,6 +15,8 @@ import erp.stock.api.planning.PartBalance
 import erp.stock.api.planning.PartStock
 import erp.stock.api.production.PartDemand
 import erp.stock.api.production.StockNeed
+import erp.stock.application.PartMoved
+import erp.stock.application.PartsToOffer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -32,6 +34,8 @@ import org.springframework.context.annotation.Primary
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
@@ -62,6 +66,7 @@ class RehearsedDemand(private val real: PartDemand) : PartDemand by real {
 /** O saldo de peças por etapa (ADR 0017): a etapa em que a peça parou, o custo médio e quem lança. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class PartStageStockTest @Autowired constructor(
     val mvc: MockMvc,
     val db: JdbcTemplate,
@@ -352,6 +357,23 @@ class PartStageStockTest @Autowired constructor(
     @Test fun aClosedOrderOffersTheSeparatedPartsToTheOrdersThatWait() {
         val (order) = separatedWhileAnotherWaits()
         offersOnce { put("$order/closure", mapOf("reason" to "Lote encerrado")) }
+    }
+
+    /** A OS que tem sobra do lote e separação em aberto solta as duas no encerramento com um aviso só, e cada oferta é feita uma vez. */
+    @Test fun aClosedOrderWithLeftoversAndASeparationWarnsOnce(events: ApplicationEvents) {
+        val first = waitingOrder(2)
+        val order = "/api/units/$plant/production-orders/$first"
+        for (step in 0..2) {
+            put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 2, TOOK))
+        }
+        put("/api/units/$plant/planning/orders/$first/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        waitingOrder(2)
+        events.clear()
+        put("$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(1, events.stream(PartsToOffer::class.java).count())
+        assertEquals(listOf(part), events.stream(PartMoved::class.java).map { it.partId }.toList())
+        assertEquals(2, allocated())
+        assertEquals(0, pending())
     }
 
     /** ADR 0044: a entrada estornada antes da oferta não tem o que reservar, e a pendência sai. */
