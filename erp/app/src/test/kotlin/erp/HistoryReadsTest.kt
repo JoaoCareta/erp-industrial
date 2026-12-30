@@ -171,9 +171,26 @@ class HistoryReadsTest @Autowired constructor(
         'Handler_read_prev','Handler_read_rnd','Handler_read_rnd_next','Handler_icp_attempts')""",
     ) { row, _ -> row.getLong(2) }.sum()
 
-    /** Os comandos que [result] mandou ao banco sobre a [table], com os parâmetros deles. */
-    private fun selects(result: MvcResult, table: String): List<Pair<String, List<Any?>>> =
-        QueryLog.of(result.request).filter { "from $table" in it }.distinct().map { it to QueryLog.selects.getValue(it) }
+    /** Os `select` que [result] mandou ao banco, com os parâmetros deles; com [table], só os que a leem. */
+    private fun selects(result: MvcResult, table: String = ""): List<Pair<String, List<Any?>>> =
+        QueryLog.of(result.request).filter { "from $table" in it }.distinct().mapNotNull { sql -> QueryLog.selects[sql]?.let { sql to it } }
+
+    /** O plano de [sql], uma linha por tabela, para a mensagem de falha. */
+    private fun plan(sql: String, parameters: List<Any?>): List<String> =
+        schemaOwner().query("explain $sql", setting(parameters)) { row, _ ->
+            listOf("table", "type", "key", "ref", "rows", "Extra").joinToString(" ") { "$it=${row.getString(it)}" }
+        }
+
+    /** As linhas que cada `select` de [path] lê sozinho. */
+    private fun rowsBySelect(path: String): Map<String, Long> = selects(ask(HttpMethod.GET, path))
+        .associate { (sql, parameters) -> sql to rowsRead { db.query(sql, setting(parameters)) { _, _ -> 1 } } }
+
+    /** Os `select` de [path] que leem mais linhas que em [before], com o plano. */
+    private fun heavier(path: String, before: Map<String, Long>): List<String> {
+        val now = rowsBySelect(path)
+        return selects(ask(HttpMethod.GET, path)).filter { (sql, _) -> now.getValue(sql) > (before[sql] ?: 0L) }
+            .map { (sql, parameters) -> "$path: ${before[sql]} -> ${now[sql]} $sql\n" + plan(sql, parameters).joinToString("\n") }
+    }
 
     private fun setting(parameters: List<Any?>) = { statement: PreparedStatement ->
         parameters.forEachIndexed { index, value -> statement.setObject(index + 1, value) }
@@ -226,17 +243,20 @@ class HistoryReadsTest @Autowired constructor(
 
     @Test fun settledLotsNeverMakeTheReadsOfPartnersHeavier() {
         dispatch(3)
+        val paths = listOf("$lots/summary", "$units/dashboard/current/outsourcing")
         fun settle(times: Int) = repeat(times) { receive(dispatch(1), 1) }
         fun measured(): List<Long> {
             schemaOwner().execute("analyze table external_shipment,external_return,external_supplement")
-            return listOf("$lots/summary", "$units/dashboard/current/outsourcing").map { path -> rowsRead { get(path) } }
+            return paths.map { path -> rowsRead { get(path) } }
         }
         settle(FEW)
         val few = measured()
+        val before = paths.associateWith(::rowsBySelect)
         settle(MANY - FEW)
         val many = measured()
         val flat = few.zip(many).all { (before, after) -> after - before < (MANY - FEW) / 2 }
-        assertTrue(flat, "Linhas lidas: $few com $FEW, $many com $MANY")
+        val rows = "Linhas lidas: $few com $FEW, $many com $MANY\n"
+        assertTrue(flat) { rows + paths.flatMap { heavier(it, before.getValue(it)) }.joinToString("\n") }
         assertEveryLotCounts()
     }
 
@@ -427,11 +447,7 @@ class HistoryReadsTest @Autowired constructor(
         val few = measured()
         old(REPORTS)
         val many = measured()
-        val plans = selects(ask(HttpMethod.GET, path), "production_stage_report").flatMap { (sql, parameters) ->
-            schemaOwner().query("explain $sql", setting(parameters)) { row, _ ->
-                listOf("table", "type", "key", "rows").joinToString(" ") { "$it=${row.getString(it)}" }
-            }
-        }
+        val plans = selects(ask(HttpMethod.GET, path), "production_stage_report").flatMap { (sql, parameters) -> plan(sql, parameters) }
         val rows = "Linhas lidas: $few e, com mais $REPORTS apontamentos antigos, $many\n"
         assertTrue(many - few < REPORTS / 2, rows + plans.joinToString("\n"))
     }
