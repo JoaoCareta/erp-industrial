@@ -6,7 +6,8 @@
 
 A suspensão vale na hora: a API deixa de aceitar os tokens do realm do cliente e as contas dele na requisição seguinte,
 sem reiniciar. Os dados ficam no banco; a exportação vai para `~/erp-exports/<grupo>-<data>.sql.gz` (modo 600), com as
-linhas das tabelas que têm `group_id` ou `plant_id` do cliente. Apagar os dados é outro passo, decidido com o cliente.
+linhas das tabelas que têm `group_id` ou `plant_id` do cliente. O arquivo termina refazendo o físico das contas de material pela
+soma do razão, para a carga dar o saldo certo com ou sem os gatilhos (ADR 0046). Apagar os dados é outro passo, decidido com o cliente.
 """
 import argparse
 import gzip
@@ -72,18 +73,22 @@ def export(group, run=subprocess.run, folder=EXPORTS, now=time.strftime, popen=s
                     "and t.table_type='BASE TABLE' and c.column_name in ('group_id','plant_id') order by 1;", run)
     by_group = sorted({table for table, column in columns if column == "group_id"})
     by_plant = sorted({table for table, column in columns if column == "plant_id"} - set(by_group))
+    in_plants = "plant_id in (%s)" % ",".join("'%s'" % p for p in plants)
     options, name, env = connection()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = folder / ("%s-%s.sql.gz" % (group, now("%Y%m%d-%H%M%S")))
     descriptor = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(descriptor, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb") as out:
-            for tables, where in ((by_group, "group_id='%s'" % group),
-                                  (by_plant, "plant_id in (%s)" % ",".join("'%s'" % p for p in plants))):
+            for tables, where in ((by_group, "group_id='%s'" % group), (by_plant, in_plants)):
                 if not tables or (tables is by_plant and not plants):
                     continue
                 dump(["mariadb-dump", *options, "--single-transaction", "--no-create-info", "--skip-triggers",
                       "--where=" + where, name, *tables], env, out, popen)
+            if plants:
+                # Na carga, o gatilho soma cada lançamento numa conta que já vem somada.
+                out.write(("\nupdate stock_account a set a.physical=(select coalesce(sum(m.quantity),0) from stock_movement m "
+                           "where m.plant_id=a.plant_id and m.material_id=a.material_id) where a.%s;\n" % in_plants).encode())
     except BaseException:
         target.unlink()  # exportação pela metade passaria por completa
         raise

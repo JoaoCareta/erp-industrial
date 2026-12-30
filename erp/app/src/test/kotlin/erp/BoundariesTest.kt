@@ -728,8 +728,12 @@ class BoundariesTest {
                 .map { "${file.name}: ${it.lines().first().trim()}" }
         }
 
-        private val balanceWritten =
-            Regex("""\b(?:insert\s+(?:ignore\s+)?into|replace\s+into|update)\s+stock_account\b[^;]*\bphysical\b""", RegexOption.IGNORE_CASE)
+        /** A conta pode vir em qualquer posição do `update`, inclusive numa junção. */
+        private val balanceWritten = Regex(
+            """\b(?:insert\s+(?:ignore\s+)?into|replace\s+into)\s+stock_account\b[^;]*\bphysical\b""" +
+                """|\bupdate\b[^;]*\bstock_account\b[^;]*\bset\b[^;]*\bphysical\s*=""",
+            RegexOption.IGNORE_CASE,
+        )
 
         private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")
         private val signedDelta = Regex("""fun (\w+)\([^)]*\b(?:delta|\w+Change)\s*:\s*(?:Int|Long|BigDecimal)\b""")

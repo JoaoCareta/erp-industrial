@@ -151,7 +151,7 @@ class TenantScriptsTest(unittest.TestCase):
             self.export("print('-- grupo')", complaint + "print('y' * 500000)\nsys.exit(2)")
         self.assertEqual([], list((self.root / "exports").iterdir()))
         with gzip.open(str(self.export("print('-- grupo')", complaint + "print('y' * 500000)"))) as exported:
-            self.assertEqual(500000, exported.read().count(b"y"))
+            self.assertIn(b"y" * 500000, exported.read())
 
     def test_the_export_takes_the_rows_of_the_group_and_of_its_plants(self):
         target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", "sys.stdout.buffer.write(b'-- fabrica\\n')")

@@ -22,11 +22,13 @@ Alternativa recusada: somar no repositório, num segundo comando ao lado do lan�
 - A `V8` do ERP cria a coluna com zero, cria o gatilho e depois grava em cada conta a soma do razão. A conta sem lançamento fica em zero. Lançamento sem conta não existe: a chave estrangeira recusa. A soma que não coubesse na coluna pararia a migração.
 - A API migra ao subir, antes de atender. Com o gatilho antes do preenchimento, que grava a soma inteira em vez de acrescentar, um lançamento da versão anterior no meio da troca não fica de fora.
 - A versão anterior roda sobre o esquema novo: não conhece as colunas, segue somando o razão, e o gatilho mantém a conta em dia.
-- Carga de dados com o razão e a conta juntos vai antes dos gatilhos, como a numeração já exige (ADR 0011); depois deles, somaria duas vezes. A cópia do `mariadb-dump` já cria os gatilhos de cada tabela depois das linhas dela.
+- Carga com o razão e a conta juntos, num banco que já tem o gatilho, soma duas vezes: a conta vem somada, e cada lançamento soma de novo. A cópia inteira do `mariadb-dump` não passa por isso, porque cria os gatilhos de cada tabela depois das linhas dela. O arquivo de saída de um cliente (`offboard_tenant.py`) leva só linhas, para um banco que pode ter os gatilhos ou não; por isso termina refazendo o físico pela soma do razão nas fábricas do grupo, o que dá certo nos dois casos. Qualquer outra carga parcial faz o mesmo no fim.
+- A consulta que compara a conta com o razão está em [deploy.md](../deploy.md#conferir-o-físico-dos-materiais), para depois da entrega da `V8`, de uma restauração e de uma carga.
 
 ## Consequências
 
 - O peso dessas leituras acompanha as contas da fábrica, as reservas em aberto e as baixas do intervalo, não o histórico.
+- Um custo ainda cresce com o histórico: `movementCount` conta os lançamentos do material a cada entrada, estorno e abertura do extrato. É a contagem de um material só, pelo índice, e não a da fábrica.
 - Cada lançamento grava uma linha a mais, que a transação já tinha travado.
 - Uma correção feita à mão no razão, com os gatilhos retirados, tem de corrigir a conta junto.
 - `StockLedgerRegressionTest.theAccountBalanceMatchesTheLedger` confere a conta contra o razão depois de cada comando, e a classe inteira confere de novo ao fim de cada teste. `MaterialBalanceTest` compara as leituras com o cálculo anterior e conta as linhas que o banco lê com pouco e com muito histórico. `RecentUpgradeTest.theStoredBalanceMatchesTheLedgerAfterTheUpgrade` confere o preenchimento sobre um razão gravado pela versão anterior.
