@@ -3,7 +3,6 @@ package erp
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
-import erp.production.api.Consumption
 import erp.production.api.FinishedBalance
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderBundleLine
@@ -12,10 +11,10 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
+import erp.production.domain.Consumption
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitCheck
 import erp.production.domain.KitRecount
@@ -31,6 +30,7 @@ import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -42,8 +42,8 @@ import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
 import erp.stock.api.KitBalance
 import erp.stock.api.Separation
-import erp.stock.api.StockPart
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.StockPart
+import erp.stock.api.production.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull

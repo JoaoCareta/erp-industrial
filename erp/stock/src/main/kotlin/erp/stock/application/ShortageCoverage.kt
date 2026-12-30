@@ -1,7 +1,7 @@
 package erp.stock.application
 
 import erp.shared.kernel.PlantId
-import erp.stock.api.WaitingOrders
+import erp.stock.api.production.WaitingOrders
 import erp.stock.domain.coverShortages
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY

@@ -15,8 +15,8 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.shared.kernel.Quantity
-import erp.stock.api.ItemUse
 import erp.stock.api.StockMaterial
+import erp.stock.api.planning.ItemUse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag

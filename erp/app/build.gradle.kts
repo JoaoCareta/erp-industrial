@@ -11,6 +11,8 @@ dependencies {
     implementation(project(":erp:engineering-api"))
     implementation(project(":erp:engineering"))
     implementation(project(":erp:stock-api"))
+    implementation(project(":erp:stock-production-api"))
+    implementation(project(":erp:stock-planning-api"))
     implementation(project(":erp:stock"))
     implementation(project(":erp:production-api"))
     implementation(project(":erp:production"))

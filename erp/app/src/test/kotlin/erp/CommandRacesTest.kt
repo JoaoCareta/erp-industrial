@@ -27,8 +27,8 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
-import erp.stock.api.PartDemand
-import erp.stock.api.StockPart
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach

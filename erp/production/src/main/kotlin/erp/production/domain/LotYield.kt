@@ -1,7 +1,5 @@
 package erp.production.domain
 
-import erp.production.api.StageReport
-
 /** O que o lote de uma OS ainda entrega, para a conferência (dia na fábrica, A2-20). */
 object LotYield {
     /**

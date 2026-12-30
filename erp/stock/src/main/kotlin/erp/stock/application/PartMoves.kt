@@ -3,9 +3,9 @@ package erp.stock.application
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.HeldLoss
-import erp.stock.api.HeldParts
-import erp.stock.api.PartBalance
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.production.HeldLoss
+import erp.stock.api.production.HeldParts
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove

@@ -21,11 +21,11 @@ import erp.shared.kernel.Quantity
 import erp.stock.api.AvailableMaterials
 import erp.stock.api.FinishedStock
 import erp.stock.api.InternalProductionStock
-import erp.stock.api.ItemUse
-import erp.stock.api.MaterialBalances
 import erp.stock.api.MaterialStock
-import erp.stock.api.PartStock
 import erp.stock.api.StockMaterial
+import erp.stock.api.planning.ItemUse
+import erp.stock.api.planning.MaterialBalances
+import erp.stock.api.planning.PartStock
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation

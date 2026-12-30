@@ -1,7 +1,7 @@
 package erp.production.domain
 
 import erp.shared.kernel.ensureNoConflict
-import erp.stock.api.HeldLoss
+import erp.stock.api.production.HeldLoss
 import java.time.Instant
 import java.util.UUID
 

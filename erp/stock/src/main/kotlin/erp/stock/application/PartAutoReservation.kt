@@ -3,10 +3,10 @@ package erp.stock.application
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.PartDemand
 import erp.stock.api.PartMoved
-import erp.stock.api.PartStockEntries
 import erp.stock.api.StockPartsAllocated
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.PartStockEntries
 import erp.stock.domain.PartEvent
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments

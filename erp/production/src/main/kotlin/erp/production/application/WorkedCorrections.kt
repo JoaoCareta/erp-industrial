@@ -2,8 +2,8 @@ package erp.production.application
 
 import erp.access.api.OperationAudit
 import erp.access.api.PlantAccess
-import erp.production.api.StageReport
 import erp.production.domain.ProductionOrder
+import erp.production.domain.StageReport
 import erp.production.domain.WorkedTime
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service

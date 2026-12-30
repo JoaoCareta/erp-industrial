@@ -5,7 +5,7 @@ import erp.production.domain.LostPart
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper

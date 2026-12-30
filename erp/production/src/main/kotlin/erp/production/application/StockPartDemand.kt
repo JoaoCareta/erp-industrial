@@ -1,19 +1,19 @@
 package erp.production.application
 
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
+import erp.production.domain.StageReport
 import erp.production.domain.StockParts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.OrderDebit
-import erp.stock.api.PartDemand
-import erp.stock.api.StockNeed
-import erp.stock.api.StockPart
-import erp.stock.api.StockReservations
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockPart
+import erp.stock.api.production.StockReservations
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY

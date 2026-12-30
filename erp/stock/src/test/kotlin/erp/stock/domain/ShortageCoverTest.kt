@@ -1,7 +1,7 @@
 package erp.stock.domain
 
 import erp.shared.kernel.Quantity
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test

@@ -2,15 +2,14 @@ package erp.production.application
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.access.api.PlantAccess
-import erp.production.api.Consumption
-import erp.production.api.ExcessDestination
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.StageRef
-import erp.production.api.StageReport
+import erp.production.domain.Consumption
+import erp.production.domain.ExcessDestination
 import erp.production.domain.KitRecount
 import erp.production.domain.LostPart
 import erp.production.domain.OrderFilter
@@ -19,6 +18,7 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StageStart
 import erp.production.domain.StepTotal
 import erp.production.domain.Worked
@@ -28,7 +28,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.notFound
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID

@@ -9,8 +9,8 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.stock.api.ReservationLine
-import erp.stock.api.StockReservations
+import erp.stock.api.production.ReservationLine
+import erp.stock.api.production.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation

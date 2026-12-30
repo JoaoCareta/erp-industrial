@@ -1,7 +1,6 @@
 package erp.production.domain
 
 import erp.production.api.OrderStatus
-import erp.production.api.StageReport
 import erp.stock.api.Separation
 import java.time.Instant
 import java.util.UUID

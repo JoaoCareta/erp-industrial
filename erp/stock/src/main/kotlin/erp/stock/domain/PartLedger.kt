@@ -7,7 +7,7 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
-import erp.stock.api.PartBalance
+import erp.stock.api.planning.PartBalance
 import java.util.UUID
 
 enum class PartMoveKind(override val key: String, val physical: Int, val reserved: Int) : Keyed {

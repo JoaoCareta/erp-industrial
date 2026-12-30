@@ -616,7 +616,7 @@ class BoundariesTest {
             refusal,
         )
 
-        private val contracts = Regex("""erp\.\w+\.api""")
+        private val contracts = Regex("""erp\.\w+\.api(?:\.\w+)*""")
 
         private val adapters = Regex("""erp\.\w+\.adapters(?:\.\w+)*""")
 
@@ -786,7 +786,7 @@ class BoundariesTest {
         }
 
         private val useCases = Regex("""erp\.\w+\.application""")
-        private val port = Regex("""erp/\w+/(application|api)/\w+""")
+        private val port = Regex("""erp/\w+/(application|api(?:/\w+)?)/\w+""")
 
         /**
          * O verbo de gravação inteiro, no começo do nome: `reserve` e `reserveAll` gravam; `reserved`, `released`, `stored` e

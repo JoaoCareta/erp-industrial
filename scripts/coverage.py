@@ -30,7 +30,7 @@ CONTEXTS = {
     "backend/acesso": ("erp/access/", ["platform/access", "platform/access-api"]),
     "backend/fabrica": ("erp/plant/", ["platform/plant", "platform/plant-api"]),
     "backend/engenharia": ("erp/engineering/", ["erp/engineering", "erp/engineering-api"]),
-    "backend/estoque": ("erp/stock/", ["erp/stock", "erp/stock-api"]),
+    "backend/estoque": ("erp/stock/", ["erp/stock", "erp/stock-api", "erp/stock-production-api", "erp/stock-planning-api"]),
     "backend/producao": ("erp/production/", ["erp/production", "erp/production-api"]),
     "frontend/acesso": ["access", "app", "shared"],
     "frontend/engenharia": ["engineering"],

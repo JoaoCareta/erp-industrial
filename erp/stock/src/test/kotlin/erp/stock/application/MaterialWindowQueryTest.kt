@@ -5,11 +5,11 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.Balance
-import erp.stock.api.ItemUse
-import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialStock
 import erp.stock.api.StockAlert
 import erp.stock.api.StockMaterial
+import erp.stock.api.planning.ItemUse
+import erp.stock.api.planning.MaterialBalance
 import erp.stock.domain.MaterialTotals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag

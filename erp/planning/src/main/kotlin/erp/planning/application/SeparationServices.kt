@@ -20,9 +20,9 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
-import erp.stock.api.MaterialBalances
-import erp.stock.api.PartStock
 import erp.stock.api.Separation
+import erp.stock.api.planning.MaterialBalances
+import erp.stock.api.planning.PartStock
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service

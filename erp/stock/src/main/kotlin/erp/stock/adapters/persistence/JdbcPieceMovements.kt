@@ -8,7 +8,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.pageCursor
 import erp.shared.kernel.stored
-import erp.stock.api.PartBalance
+import erp.stock.api.planning.PartBalance
 import erp.stock.application.PieceMovements
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent

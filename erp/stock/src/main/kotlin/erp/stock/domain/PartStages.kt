@@ -9,10 +9,10 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.moneyText
-import erp.stock.api.PartBalance
-import erp.stock.api.StageTarget
-import erp.stock.api.StockNeed
-import erp.stock.api.StockedParts
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.production.StageTarget
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockedParts
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID

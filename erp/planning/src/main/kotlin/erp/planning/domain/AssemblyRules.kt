@@ -3,8 +3,8 @@ package erp.planning.domain
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.shared.kernel.ensureNoConflict
-import erp.stock.api.PartBalance
 import erp.stock.api.Separation
+import erp.stock.api.planning.PartBalance
 import java.util.UUID
 
 /** A separação de peças livres para a montagem de uma OS. */

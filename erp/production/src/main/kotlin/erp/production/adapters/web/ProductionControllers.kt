@@ -9,7 +9,6 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
-import erp.production.api.Execution
 import erp.production.api.OrderView
 import erp.production.application.ClosureCosts
 import erp.production.application.ExecutionService
@@ -20,6 +19,7 @@ import erp.production.application.ProductionVisibility
 import erp.production.application.ReportVisibility
 import erp.production.application.StageReportEntry
 import erp.production.domain.ClosureEstimate
+import erp.production.domain.Execution
 import erp.production.domain.OrderFilter
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money

@@ -5,7 +5,6 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.PartnerStep
 import erp.production.api.PieceInput
-import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
@@ -13,6 +12,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.production.domain.StockParts
 import erp.shared.kernel.Money
@@ -22,9 +22,9 @@ import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
 import erp.stock.api.Separation
-import erp.stock.api.StageTarget
-import erp.stock.api.StockNeed
-import erp.stock.api.StockPart
+import erp.stock.api.production.StageTarget
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag

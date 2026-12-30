@@ -4,7 +4,7 @@ import erp.production.api.OrderStatus
 import erp.production.api.PartnerStep
 import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.Separation
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import java.util.UUID
 
 /**

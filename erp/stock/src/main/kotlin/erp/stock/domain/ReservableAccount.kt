@@ -4,9 +4,9 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.plain
-import erp.stock.api.OrderDebit
-import erp.stock.api.ReservationLine
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.ReservationLine
+import erp.stock.api.production.WaitingReservation
 import java.math.BigDecimal
 import java.util.UUID
 

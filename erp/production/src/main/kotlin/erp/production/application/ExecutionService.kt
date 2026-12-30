@@ -1,10 +1,10 @@
 package erp.production.application
 
-import erp.production.api.Execution
-import erp.production.api.PlannedMaterial
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
+import erp.production.domain.Execution
 import erp.production.domain.MaterialUse
+import erp.production.domain.PlannedMaterial
 import erp.production.domain.PlannedMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand

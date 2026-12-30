@@ -2,12 +2,12 @@ package erp.production.application
 
 import erp.access.api.OperationAudit
 import erp.access.api.RecordScope
-import erp.production.api.Consumption
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderView
 import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
+import erp.production.domain.Consumption
 import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
@@ -18,8 +18,8 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.stock.api.AssemblyStock
-import erp.stock.api.OrderDebit
-import erp.stock.api.StockReservations
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service

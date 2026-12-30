@@ -15,8 +15,8 @@ import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.adapters.web.StockJson
 import erp.stock.api.AssemblyEffect
-import erp.stock.api.OrderParts
-import erp.stock.api.PartBalance
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.production.OrderParts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue

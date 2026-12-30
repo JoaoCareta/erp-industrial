@@ -9,8 +9,8 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.Text
 import erp.stock.api.AssemblyEffect
-import erp.stock.api.OrderParts
-import erp.stock.api.PartBalance
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.production.OrderParts
 import java.util.UUID
 
 /** O saldo de cada peça na fábrica, das leituras do roteiro, dos lançamentos manuais e das separações. */

@@ -10,7 +10,7 @@ Produção precisa de dados que pertencem a outros contextos: o valor financeiro
 
 Existem dois tipos de interface nos pacotes `erp.<contexto>.api`:
 
-- **API do provedor:** o dono dos dados publica e implementa. Exemplos: `access.api.Authorizer`, `access.api.AccountNames` (`JdbcAccountNames`), `access.api.PlantSectors`, `costs.api.SalesChannelDirectory`, `stock.api.StockReservations`, `engineering.api.ProductionCatalog`.
+- **API do provedor:** o dono dos dados publica e implementa. Exemplos: `access.api.Authorizer`, `access.api.AccountNames` (`JdbcAccountNames`), `access.api.PlantSectors`, `costs.api.SalesChannelDirectory`, `stock.api.production.StockReservations`, `engineering.api.ProductionCatalog`.
 - **SPI do consumidor:** quem precisa do dado declara a interface na própria `api`, e o contexto que tem o dado a implementa. O KDoc da interface diz quem implementa. Exemplos, todos em `production.api`:
   - `BoardFinances`, implementada por `costs.application.BoardFinanceQuery`;
   - `InternalCostGate`, implementada por `costs.application.InternalCostLedger`;

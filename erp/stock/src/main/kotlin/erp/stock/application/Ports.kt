@@ -10,14 +10,14 @@ import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
-import erp.stock.api.ItemUse
 import erp.stock.api.KitBalance
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
-import erp.stock.api.PartBalance
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
 import erp.stock.api.StockAlert
+import erp.stock.api.planning.ItemUse
+import erp.stock.api.planning.PartBalance
 import erp.stock.domain.BundleComponent
 import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.InternalLot

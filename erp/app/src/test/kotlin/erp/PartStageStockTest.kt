@@ -11,10 +11,10 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
-import erp.stock.api.PartBalance
-import erp.stock.api.PartDemand
-import erp.stock.api.PartStock
-import erp.stock.api.StockNeed
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.planning.PartStock
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.StockNeed
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach

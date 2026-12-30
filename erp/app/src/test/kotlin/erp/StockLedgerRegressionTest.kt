@@ -10,12 +10,12 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.planning.application.PartPlanning
-import erp.production.api.Consumption
 import erp.production.application.OrderClosing
 import erp.production.application.OrderCreation
 import erp.production.application.OrderRelease
 import erp.production.application.ReportReversals
 import erp.production.application.StageReporting
+import erp.production.domain.Consumption
 import erp.production.domain.StageCommand
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
@@ -24,8 +24,8 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.stock.api.MaterialBalances
 import erp.stock.api.MovementKind
+import erp.stock.api.planning.MaterialBalances
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals

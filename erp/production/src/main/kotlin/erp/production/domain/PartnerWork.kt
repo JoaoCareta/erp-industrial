@@ -1,7 +1,6 @@
 package erp.production.domain
 
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.shared.kernel.ensureNotNull
 import java.util.UUID
 

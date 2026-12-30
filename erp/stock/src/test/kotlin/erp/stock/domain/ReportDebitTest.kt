@@ -2,8 +2,8 @@ package erp.stock.domain
 
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
-import erp.stock.api.OrderDebit
-import erp.stock.api.ReservationLine
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.ReservationLine
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test

@@ -3,8 +3,6 @@ package erp.production.domain
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
-import erp.production.api.PlannedMaterial
-import erp.production.api.StageReport
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep

@@ -3,8 +3,8 @@ package erp.stock.adapters.persistence
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.stock.api.ItemUse
 import erp.stock.api.StockAlert
+import erp.stock.api.planning.ItemUse
 import erp.stock.application.LedgerTotals
 import erp.stock.application.MaterialWindows
 import erp.stock.domain.MaterialTotals

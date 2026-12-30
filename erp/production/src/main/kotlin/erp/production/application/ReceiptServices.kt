@@ -5,12 +5,12 @@ import erp.production.api.FinishedBalance
 import erp.production.api.KitReceiving
 import erp.production.api.OrderView
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.production.domain.KitCheck
 import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.SeparatedKits
+import erp.production.domain.StageReport
 import erp.production.domain.finishedProducts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId

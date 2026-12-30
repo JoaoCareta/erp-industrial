@@ -1,11 +1,10 @@
 package erp.production.domain
 
-import erp.production.api.StageReport
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.minutes
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID

@@ -1,6 +1,5 @@
 package erp.production.api
 
-import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -10,7 +9,6 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
-import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.util.Locale
@@ -110,128 +108,6 @@ data class OrderView(
  */
 fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex: Int): List<RouteStep>? =
     if (pieceIndex == pieces.size) productSteps.takeIf { it.isNotEmpty() } else pieces.getOrNull(pieceIndex)?.steps
-
-data class Consumption(val materialId: UUID, val quantity: Quantity)
-
-/** Para onde vai o excedente concluído numa etapa: segue no roteiro para a próxima ou entra no estoque de peças daquela etapa. */
-enum class ExcessDestination(override val key: String) : Keyed {
-    NEXT("next"),
-    STOCK("stock"),
-    ;
-
-    override fun toString() = key
-}
-
-/**
- * Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. [excess] e [excessLost] são
- * as peças além do lote, concluídas e perdidas, e [excessTo] o destino do excedente concluído (nulo na última etapa: estoque).
- * [planned] é o que a baixa automática levava de cada material quando ele foi apontado; fica fora da resposta.
- */
-data class StageReport(
-    val requestId: UUID,
-    val pieceIndex: Int,
-    val stepIndex: Int,
-    val quantity: Int,
-    val consumption: List<Consumption>,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
-    val occurredAt: Instant,
-    val lost: Int = 0,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
-    /** O início medido (nulo quando o tempo foi informado), os minutos trabalhados (os da correção, quando há) e a origem deles. */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val startedAt: Instant? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val workedMinutes: Long? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedTyped: Boolean = false,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedFixed: Boolean = false,
-    @get:JsonIgnore val planned: List<Consumption> = emptyList(),
-)
-
-/** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
-data class PreviewField(val label: Shown.Label, val value: Shown)
-
-/** O que a baixa automática leva de um material se o disponível inteiro da etapa for apontado (Economia, apontamento no Kanban). */
-data class PlannedMaterial(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
-
-data class StageProgress(
-    val stepIndex: Int,
-    val name: String,
-    val available: Quantity,
-    val completed: Quantity,
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
-    /** Falso na etapa visível cujo apontamento a pessoa não estorna (Estornar apontamento fora do setor dela). */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReverse: Boolean? = null,
-    val lost: Quantity = Quantity.ZERO,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val planned: List<PlannedMaterial> = emptyList(),
-    /** O excedente disponível na etapa, fora do lote ([available]); nunca vira kit. */
-    val excess: Quantity = Quantity.ZERO,
-    /** As peças do estoque que a OS recebeu nesta etapa; já estão em [available]. */
-    val fromStock: Quantity = Quantity.ZERO,
-    /** As peças do lote que o estoque já entregou adiante desta etapa: não passam por ela e já saíram de [available]. */
-    val coveredByStock: Quantity = Quantity.ZERO,
-    /** As peças do lote que estão com terceiros nesta etapa (dia na fábrica, R1-07); já saíram de [available]. */
-    val withPartner: Quantity = Quantity.ZERO,
-    /** Os inícios abertos na etapa, do mais antigo: o cartão diz "Em andamento desde" o primeiro. */
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val starts: List<StageStartView> = emptyList(),
-)
-
-/** Um início aberto como a tela o vê: [person] só com `board.data.people`; [id] só no da própria conta, que o cancela. */
-data class StageStartView(
-    val since: Instant,
-    val mine: Boolean,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val id: UUID?,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val person: String?,
-)
-
-/**
- * Trecho do roteiro na execução; [product] marca o roteiro do produto, que vem por último, com `pieceIndex` igual ao número
- * de peças da OS inteira, também na visão setorial.
- */
-data class PieceProgress(
-    val pieceIndex: Int,
-    val name: String,
-    val total: Quantity,
-    val steps: List<StageProgress>,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
-)
-
-/**
- * O material da OS na execução: [consumed] é a baixa [automatic] dos apontamentos mais os ajustes do operador
- * ([adjusted], a perda positiva e a sobra negativa; na OS antiga, o consumo informado), em separado (composição, 7.4).
- */
-data class MaterialProgress(
-    val materialId: UUID,
-    val name: String,
-    val unitCode: String,
-    val initial: Quantity,
-    val consumed: Quantity,
-    val remaining: Quantity,
-    /** Ausente na OS antiga, sem baixa automática: ali o ajuste é o consumo informado e não há sobra a descontar. */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val automatic: Quantity? = null,
-    val adjusted: Quantity = consumed,
-    /** A falta que resta do material na OS liberada com falta, enquanto ela espera; ausente nas outras. */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val shortage: Quantity? = null,
-)
-
-data class Execution(
-    val orderId: UUID,
-    val number: Long,
-    val productName: String,
-    val quantity: Int,
-    val version: Int,
-    val pieces: List<PieceProgress>,
-    val materials: List<MaterialProgress>,
-    val reports: List<StageReport>,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
-    @get:JsonIgnore val productId: UUID,
-    /** OS de produto intermediário: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val intermediateProduct: Boolean = false,
-)
 
 data class StageCard(
     val orderId: UUID,

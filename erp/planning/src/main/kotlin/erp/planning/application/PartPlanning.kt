@@ -15,7 +15,7 @@ import erp.production.api.ProductionOrders
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.FinishedStock
-import erp.stock.api.PartStock
+import erp.stock.api.planning.PartStock
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
