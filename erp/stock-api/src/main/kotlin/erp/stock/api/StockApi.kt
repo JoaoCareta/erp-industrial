@@ -166,7 +166,7 @@ interface MaterialBalances {
 /** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta (composição, 5.1). */
 data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity, val name: String, val unitCode: String)
 
-/** A baixa de uma OS ([orderId]) com a chave do apontamento ([reportId]), numa baixa de várias OS de uma vez. */
+/** A baixa de uma OS ([orderId]) com a chave do apontamento ([reportId]). */
 data class OrderDebit(val orderId: UUID, val reportId: UUID, val lines: List<ReservationLine>)
 
 /**
@@ -207,23 +207,19 @@ interface StockReservations {
     ): List<ReservationLine>
 
     /**
-     * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS, depois do
+     * Trava de uma vez as contas dos [materials], na mesma ordem da baixa e da devolução: quem vai baixar uns e devolver outros
+     * trava todos antes. O material sem conta na fábrica não tem o que travar.
+     */
+    fun lock(plant: PlantId, materials: Collection<UUID>)
+
+    /**
+     * A baixa de cada apontamento de [debits], um movimento por material. Cada material sai da reserva da OS, depois do
      * saldo livre, e o que passar dos dois deixa o estoque negativo e publica [StockWentNegative] (Economia). O material ativo do
      * [group] que ainda não tem conta na fábrica abre a conta, como na primeira entrada, e fica negativo. Só recusa o material
      * sem conta e fora do cadastro ativo, dizendo o que falta, e nada sai. A perda do encerramento usa o id da OS como
-     * [reportId]: o encerramento é único por OS e a sua repetição não baixa de novo.
+     * chave do apontamento: o encerramento é único por OS e a sua repetição não baixa de novo. Várias OS saem com uma trava e
+     * uma leitura: o livre e as entradas internas que uma toma somem para a seguinte.
      */
-    fun consume(
-        group: GroupId,
-        plant: PlantId,
-        orderId: UUID,
-        reportId: UUID,
-        lines: List<ReservationLine>,
-        actor: Actor,
-        occurredAt: LocalDateTime,
-    )
-
-    /** [consume] de várias OS de uma vez, uma trava e uma leitura: o livre e as entradas internas que uma toma somem para a seguinte. */
     fun consume(group: GroupId, plant: PlantId, debits: List<OrderDebit>, actor: Actor, occurredAt: LocalDateTime)
 
     /**
@@ -295,7 +291,8 @@ interface FinishedStock {
     /** O saldo de cada produto pedido numa leitura só; o que nunca teve kit aparece zerado. */
     fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance>
 
-    fun lock(plant: PlantId, product: UUID)
+    /** Trava as contas dos [products] em ordem crescente; a que ainda não existe nasce travada. */
+    fun lock(plant: PlantId, products: Collection<UUID>)
 
     fun receive(plant: PlantId, product: UUID, quantity: Int)
 

@@ -18,6 +18,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.stock.api.AssemblyStock
+import erp.stock.api.OrderDebit
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
@@ -95,12 +96,13 @@ class ClosureStock(
 
     /**
      * A perda já com o custo ([ClosureCosts.priced]) sai do estoque com o id da OS como chave do apontamento; sem perda, nada
-     * muda.
+     * muda. A perda é de alguns materiais e a devolução, de todos: as contas de todos travam antes das duas.
      */
     private fun writeOff(group: GroupId, plant: PlantId, order: ProductionOrder, lines: List<ReportMaterial>, actor: Actor) {
         if (lines.isEmpty()) return
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        reservations.consume(group, plant, order.id, order.id, ReportMaterials.debit(order, lines), actor, occurredAt)
+        reservations.lock(plant, order.materials.map { it.materialId })
+        reservations.consume(group, plant, listOf(OrderDebit(order.id, order.id, ReportMaterials.debit(order, lines))), actor, occurredAt)
         orders.insertClosure(plant, order.id, lines)
     }
 }

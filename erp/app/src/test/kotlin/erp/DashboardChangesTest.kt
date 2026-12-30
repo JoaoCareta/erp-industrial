@@ -11,6 +11,7 @@ import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.stock.api.OrderDebit
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
@@ -77,9 +78,13 @@ class DashboardChangesTest @Autowired constructor(
             reservations.consume(
                 group,
                 PlantId("eduk"),
-                order,
-                UUID.randomUUID(),
-                listOf(ReservationLine(plate.id, unit.id, Quantity.of("5".toBigDecimal()), "Placa", "PL")),
+                listOf(
+                    OrderDebit(
+                        order,
+                        UUID.randomUUID(),
+                        listOf(ReservationLine(plate.id, unit.id, Quantity.of("5".toBigDecimal()), "Placa", "PL")),
+                    ),
+                ),
                 someone,
                 java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
             )

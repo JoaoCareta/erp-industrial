@@ -72,23 +72,17 @@ class ReservationService(
         return reserved
     }
 
+    @Transactional(propagation = MANDATORY)
+    override fun lock(plant: PlantId, materials: Collection<UUID>) {
+        accounts.lockForReservation(plant, materials.toSet())
+    }
+
     /**
      * A baixa reduz o físico pela quantidade inteira e vincula o movimento ao apontamento. O que vem do livre entra antes na
      * reserva da OS, para a falta que resta da OS diminuir (composição, 7.2); o que passa da reserva e do livre deixa o estoque
-     * negativo e publica [StockWentNegative] depois de gravar (Economia). A baixa guarda a sua origem para a devolução.
+     * negativo e publica [StockWentNegative] depois de gravar (Economia). A baixa guarda a sua origem para a devolução. As
+     * contas travam e a reserva e as entradas internas são lidas uma vez para todas as OS; cada OS baixa na sua vez.
      */
-    @Transactional(propagation = MANDATORY)
-    override fun consume(
-        group: GroupId,
-        plant: PlantId,
-        orderId: UUID,
-        reportId: UUID,
-        lines: List<ReservationLine>,
-        actor: Actor,
-        occurredAt: LocalDateTime,
-    ) = consume(group, plant, listOf(OrderDebit(orderId, reportId, lines)), actor, occurredAt)
-
-    /** As contas travam e a reserva e as entradas internas são lidas uma vez para todas as OS; cada OS baixa na sua vez. */
     @Transactional(propagation = MANDATORY)
     override fun consume(group: GroupId, plant: PlantId, debits: List<OrderDebit>, actor: Actor, occurredAt: LocalDateTime) {
         val materials = debits.flatMap { debit -> debit.lines.map { it.materialId } }.toSet()
@@ -222,7 +216,7 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
         accounts.balances(plant, products).let { found -> products.associateWith { found[it] ?: KitBalance(0, 0, 0) } }
 
     @Transactional(propagation = MANDATORY)
-    override fun lock(plant: PlantId, product: UUID) = accounts.lock(plant, product)
+    override fun lock(plant: PlantId, products: Collection<UUID>) = products.toSortedSet().forEach { accounts.lock(plant, it) }
 
     @Transactional(propagation = MANDATORY)
     override fun receive(plant: PlantId, product: UUID, quantity: Int) {

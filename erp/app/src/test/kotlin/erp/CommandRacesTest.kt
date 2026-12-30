@@ -10,6 +10,7 @@ import erp.engineering.domain.IntermediateProductMaterial
 import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
@@ -840,8 +841,8 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(0, get(part)["free"].intValue())
     }
 
-    /** Kit de produtos (ADR 0028): a Bandana com [stock] no inventário inicial e uma OS liberada de 1 kit dela por chave. */
-    private fun bundleOrders(stock: Int, orders: Int): Pair<UUID, List<String>> {
+    /** Kit de produtos (ADR 0028): a Bandana com [stock] no inventário inicial e o Kit Ninja, com uma dela e uma etapa. */
+    private fun bundle(stock: Int): Pair<UUID, UUID> {
         val bandana = item(Kind.PRODUCT, "Bandana")
         val kit = catalog.save(
             GroupId(group),
@@ -857,12 +858,20 @@ class CommandRacesTest @Autowired constructor(
             val draft = sheets.create(GroupId(group), product, body)
             sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
         }
-        return bandana to List(orders) {
-            val id = UUID.randomUUID()
-            put("$base/$id", mapOf("productId" to kit, "version" to 1, "quantity" to 1))
-            put("$base/$id/release")
-            "$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}"
-        }
+        return bandana to kit
+    }
+
+    private fun released(product: UUID, quantity: Int) = UUID.randomUUID().also {
+        put("$base/$it", mapOf("productId" to product, "version" to 1, "quantity" to quantity))
+        put("$base/$it/release")
+    }
+
+    private fun separation(order: UUID) = "$unitPath/planning/orders/$order/separations/${UUID.randomUUID()}"
+
+    /** A Bandana com [stock] no inventário inicial e uma OS liberada de 1 kit dela por chave. */
+    private fun bundleOrders(stock: Int, orders: Int): Pair<UUID, List<String>> {
+        val (bandana, kit) = bundle(stock)
+        return bandana to List(orders) { separation(released(kit, 1)) }
     }
 
     private fun available(product: UUID) = get("$unitPath/sales/products").values().single {
@@ -888,6 +897,102 @@ class CommandRacesTest @Autowired constructor(
         val (bandana, separations) = bundleOrders(1, 2)
         assertEquals(listOf(200, 409), race(*separations.map { putting(it, mapOf("quantity" to 1)) }.toTypedArray()))
         assertEquals(0, available(bandana))
+    }
+
+    /** Duas OS usam os dois materiais, e cada uma encerra com a perda de um: as duas travam as contas na mesma ordem. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/closure")
+    fun closuresWithCrossedLossesNeverDeadlock() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val materials = listOf("Placa", "Cola").map { item(Kind.MATERIAL, it, family, unit) }
+        for (material in materials) {
+            put("$unitPath/stock/materials/$material/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "1000"))
+        }
+        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), materials.map { MaterialLine(it, unit, BigDecimal.ONE) })
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        repeat(ROUNDS) { round ->
+            val closures = materials.map { lost ->
+                val losses = listOf(mapOf("materialId" to lost, "quantity" to "1"))
+                putting("$base/${released(product, 1)}/closure", mapOf("reason" to "Fim do lote", "materials" to losses))
+            }
+            assertEquals(listOf(200, 200), race(*closures.toTypedArray()), "rodada $round")
+        }
+        for (material in materials) {
+            val balance = get("$unitPath/stock/materials/$material")
+            assertEquals(listOf("980", "980"), listOf("physical", "available").map { balance[it].stringValue() })
+        }
+    }
+
+    /**
+     * A Roda pronta que chega completa o kit de uma OS: baixa a caixa e poupa a placa. Ao mesmo tempo, outras OS com os dois
+     * materiais encerram. A corrida só exercita o caminho: quem prova a ordem das travas dele é o `LockOrder`, ao fim da classe,
+     * porque a reserva da peça roda depois do commit da entrada e quase nunca encontra os encerramentos. Como a entrada responde
+     * 200 de qualquer jeito, o saldo dos dois materiais diz, a cada rodada, se a peça chegou à OS.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+    )
+    fun aReadyPartAndClosuresOfTheSameMaterialsNeverDeadlock() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        for (name in listOf("Material A", "Material B")) {
+            val opening = "$unitPath/stock/materials/${item(Kind.MATERIAL, name, family, unit)}/opening/${UUID.randomUUID()}"
+            put(opening, mapOf("unitId" to unit, "quantity" to "1000"))
+        }
+        val byId = "select id from item where group_id=? and kind='material' order by id"
+        val (box, board) = db.query(byId, { row, _ -> row.getObject(1, UUID::class.java) }, group)
+        val author = Actor("teste", "Direção")
+        val cut = listOf(RouteStep("Corte"))
+        fun line(material: UUID) = MaterialLine(material, unit, BigDecimal.ONE)
+        val part = parts.create(GroupId(group), wheel, PartSheet(listOf(PartInput(board, unit, BigDecimal.ONE)), cut))
+        parts.publish(GroupId(group), wheel, part.id, part.revision, author, PlantId("eduk"))
+        val kit = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1)), listOf(line(box))))
+        sheets.publish(GroupId(group), product, kit.id, kit.revision, author, PlantId("eduk"))
+        val other = item(Kind.PRODUCT, "Caixa de ferramentas")
+        val pieces = listOf(PieceLine(item(Kind.PART, "Lateral"), 1, cut))
+        val draft = sheets.create(GroupId(group), other, Sheet(pieces, listOf(line(box), line(board))))
+        sheets.publishIn(db, plant, GroupId(group), other, draft, draft.revision, author)
+        fun balances() = listOf(box, board).map { material ->
+            get("$unitPath/stock/materials/$material").let { balance -> listOf("physical", "available").map { balance[it].stringValue() } }
+        }
+        repeat(ROUNDS) { round ->
+            released(product, 1)
+            val closures = List(3) { putting("$base/${released(other, 1)}/closure", mapOf("reason" to "Fim do lote")) }
+            val gain = mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada")
+            val arrival = putting("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", gain)
+            assertEquals(List(4) { 200 }, race(arrival, *closures.toTypedArray()), "rodada $round")
+            assertEquals(listOf(List(2) { "${999 - round}" }, List(2) { "1000" }), balances(), "rodada $round")
+        }
+    }
+
+    /** A recontagem de uma OS e a conferência de outra do mesmo kit mexem no saldo do kit e no do produto dele, na mesma ordem. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/corrections/{key}",
+        "PUT /api/units/{plant}/production-orders/{id}/finished-receipts/{requestId}",
+    )
+    fun aRecountAndACheckOfABundleNeverDeadlock() {
+        val (bandana, kit) = bundle(2 * ROUNDS)
+        val (recounted, checked) = List(2) {
+            val order = released(kit, ROUNDS)
+            put(separation(order), mapOf("quantity" to ROUNDS))
+            put("$base/$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to ROUNDS, TOOK))
+            "$base/$order"
+        }
+        fun check(order: String, receipt: UUID) = putting("$order/finished-receipts/$receipt", mapOf("quantity" to 1))
+        val receipts = List(ROUNDS) { UUID.randomUUID() }
+        for (receipt in receipts) assertEquals(listOf(200), race(check(recounted, receipt)))
+        receipts.forEachIndexed { round, receipt ->
+            val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Recontagem física")
+            val correction = putting("$recounted/corrections/${UUID.randomUUID()}", recount)
+            assertEquals(listOf(200, 200), race(correction, check(checked, UUID.randomUUID())), "rodada $round")
+        }
+        assertEquals(listOf(ROUNDS, 0), listOf(available(kit), available(bandana)))
     }
 
     @Test
@@ -1071,3 +1176,6 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(1, count("select count(*) from user_policy where plant_id=? and not administrator", plant))
     }
 }
+
+/** Quantas vezes a corrida que só às vezes se encontra é repetida. */
+private const val ROUNDS = 20

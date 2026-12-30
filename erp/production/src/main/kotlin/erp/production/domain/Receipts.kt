@@ -50,6 +50,9 @@ fun ProductionOrder.withFinishedLoss(read: () -> Long) = if (finishedLossAllowed
 /** Os kits do lote que ainda não foram recebidos, também os perdidos; o excedente conferido não deixa negativo. */
 fun ProductionOrder.toReceive(received: Int): Int = maxOf(0, quantity - received)
 
+/** Os produtos cujo saldo de acabados a conferência da OS mexe: o dela e, no kit, os que ele leva. */
+fun ProductionOrder.finishedProducts(): Set<UUID> = bundleLines.mapTo(mutableSetOf(productId)) { it.productId }
+
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
 object ReceiptPolicy {
     /**

@@ -1224,9 +1224,10 @@ class ProductionOrderTest @Autowired constructor(
             put(path, mapOf("productId" to producer, "quantity" to 10, "version" to revision))
             val estimate = "/api/units/$plant/costs/internal-orders/$id/estimate"
             val body = mapOf("unitCost" to "0.03", "source" to "Ensaio")
-            put("$path/closure", mapOf("reason" to "Sem estimativa", "totalCost" to "0"), 409)
-            put(estimate, body)
             put("$path/release")
+            val refused = put("$path/closure", mapOf("reason" to "Sem estimativa", "totalCost" to "0"), 409)
+            assertEquals("Registre a estimativa antes de encerrar esta OS.", refused["error"].stringValue())
+            put(estimate, body)
             finishRouting(path)
             return path
         }

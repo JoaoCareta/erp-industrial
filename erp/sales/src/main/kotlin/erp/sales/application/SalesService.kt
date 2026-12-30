@@ -186,7 +186,7 @@ class SalesService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun sell(group: GroupId, plant: PlantId, request: Sale, actor: Actor): Sale {
         catalog.product(group, request.productId)
-        stock.lock(plant, request.productId)
+        stock.lock(plant, listOf(request.productId))
         val previous = sales.find(plant, request.id)
         val sale = request.ofChannel(previous, { channels.activeName(plant, it) }) {
             channels.referencePrice(plant, request.productId, it)
@@ -262,7 +262,7 @@ class SalesService(
     ): Sale {
         val sale = sale(plant, id, lock = true)
         val inspected = sales.dispatches(plant, id).shipment(dispatch).inspections.inspection(inspection)
-        stock.lock(plant, sale.productId)
+        stock.lock(plant, listOf(sale.productId))
         val available = stock.balance(plant, sale.productId).available
         if (!reversal.reverses(inspected, event, sales.reversal(plant, id, dispatch, inspection), available)) return sale
         InspectionReversal.recorded(sales.insertReversal(plant, id, dispatch, inspected, event, reversal, actor))
