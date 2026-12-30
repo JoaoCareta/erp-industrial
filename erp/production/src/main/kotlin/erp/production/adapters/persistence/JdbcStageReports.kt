@@ -154,7 +154,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         }
 
     override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef> =
-        reports.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+        reports.distinct().chunked(IN_CHUNK / 2).flatMap { chunk ->
             val marks = chunk.joinToString(",") { "(?,?)" }
             val keys = chunk.flatMap { it.toList() }.toTypedArray()
             db.query(

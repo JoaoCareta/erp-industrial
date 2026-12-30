@@ -117,7 +117,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     }
 
     override fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<PublicationSnapshot>> = versions
-        .chunked(IN_CHUNK)
+        .chunked(IN_CHUNK / 2)
         .flatMap { chunk ->
             db.query(
                 "select p.product_id,p.version,p.body $productPublication and (p.product_id,p.version) in (${chunk.joinToString(",") {

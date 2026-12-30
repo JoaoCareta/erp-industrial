@@ -88,7 +88,7 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         cursor: String?,
     ): Page<PersonReport> {
         val before = pageCursor(cursor, 1) { (sequence) -> sequence.toLong() }
-        val batches = only?.chunked(IN_CHUNK) ?: listOf(null)
+        val batches = only?.chunked(IN_CHUNK / 3) ?: listOf(null)
         val rows = batches.flatMap { newest(plant, person, start, end, it, before) }.sortedByDescending { (_, sequence) -> sequence }
         return Page.ofKeyed(rows.take(Page.SIZE + 1)) { _, sequence -> listOf(sequence) }
     }
