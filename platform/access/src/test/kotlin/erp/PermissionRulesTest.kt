@@ -206,7 +206,7 @@ class PermissionRulesTest {
 
     /**
      * Varredura V06: Planejamento, Terceiros, Estoque e os demais módulos de registro só abrem na unidade inteira (o menu
-     * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Pessoas do setor e Painel abrem
+     * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Pessoas e Painel abrem
      * por setor, como a Produtividade, e mostram onde valem.
      */
     @Test fun summaryShowsSectorGrantsOnlyForModulesThatOpenBySector() {

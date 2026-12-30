@@ -53,7 +53,7 @@ test("uma sessão aberta recebe e perde módulos e campos quando o administrador
   expect(screen.queryByText("Pessoa autorizada")).toBeNull();
   apply(4);
   await screen.findByRole("heading", { name: "Nenhum módulo liberado" });
-  expect(screen.queryByRole("heading", { name: "Pessoas do setor" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Pessoas" })).toBeNull();
   await settled();
 });
 
