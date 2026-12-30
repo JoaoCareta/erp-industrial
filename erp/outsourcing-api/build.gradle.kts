@@ -1,4 +1,4 @@
-// O contrato de Terceiros que os outros contextos usam: lotes pendentes e os fatos publicados. Sem Spring.
+// O contrato de Terceiros que os outros contextos usam: lotes pendentes. Sem Spring.
 plugins { id("erp.kotlin") }
 
 dependencies {

@@ -17,7 +17,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
-import erp.stock.api.AssemblyStock
 import erp.stock.api.production.OrderDebit
 import erp.stock.api.production.StockReservations
 import org.springframework.context.ApplicationEventPublisher
@@ -42,9 +41,10 @@ class OrderClosing(
     private val events: ApplicationEventPublisher,
 ) {
     /**
-     * Encerra a OS, recusada com kits ou peças ainda com terceiros: devolve ao estoque as peças do estoque que
-     * sobraram e lança a sobra do lote, baixa a perda de cada material conferido ([losses], Economia) com o custo médio do
-     * momento, grava as perdas e devolve a reserva restante ([ClosureStock.giveBack]), e cancela separações abertas. Intermediários registram o custo final: o informado
+     * Encerra a OS, recusada com kits ou peças ainda com terceiros: baixa a perda de cada material conferido ([losses], Economia)
+     * com o custo médio do momento, grava as perdas e devolve a reserva restante; devolve ao estoque as peças do estoque que
+     * sobraram, lança a sobra do lote e cancela as separações abertas, e o Estoque oferece as peças às OS que esperam (ADR 0044,
+     * [ClosureStock.giveBack]). Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost]). Os inícios abertos da OS
      * somem, sem fato: ninguém mais aponta nela. A repetição só vale com os mesmos dados ([ClosureCosts.recorded]) e não grava de novo. As
      * peças da OS travam antes dos materiais, e o custo é lido com os dois travados ([ClosureStock.lock]). Com ela já encerrada, as
@@ -71,7 +71,7 @@ class OrderClosing(
         costs.settle(plant, inWork, typed, lost)
         work.requireClosable(plant, inWork)
         stock.giveBack(reading.group, plant, inWork, lost, actor)
-        work.cancel(plant, id)
+        work.dropStarts(plant, id)
         orders.markClosed(plant, id, actor, reason.text)
         stock.settle(plant, id)
         audit.record(actor, ProductionOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
@@ -103,14 +103,15 @@ class ClosureStock(
     fun settle(plant: PlantId, id: UUID) = settled.settle(plant, id)
 
     /**
-     * As peças que sobraram ([OrderStockParts.giveBack]) entram antes de a perda sair e de a reserva restante voltar
-     * (OS → peças → materiais).
+     * A perda sai e a reserva restante volta antes de as peças que sobraram entrarem e de as separações se cancelarem
+     * ([OrderStockParts.giveBack]): a separação da OS de kit mexe nos acabados, que travam depois dos materiais (ADR 0010). As
+     * peças já estão travadas ([lock]).
      */
     fun giveBack(group: GroupId, plant: PlantId, work: OrderInWork, lost: List<ReportMaterial>, actor: Actor) {
         val order = work.order
-        stockParts.giveBack(group, plant, work, completed.leftovers(group, plant, order.id), actor)
         writeOff(group, plant, order, lost, actor)
         reservations.releaseRemaining(plant, order.id, order.materials.map { it.materialId })
+        stockParts.giveBack(group, plant, work, completed.leftovers(plant, order.id), actor)
     }
 
     /**
@@ -125,23 +126,12 @@ class ClosureStock(
     }
 }
 
-/**
- * O trabalho em andamento da OS que o encerramento confere e cancela: os kits com terceiros, as separações do Planejamento e os
- * inícios do Kanban.
- */
+/** O trabalho em andamento da OS que o encerramento confere e cancela: os kits com terceiros e os inícios do Kanban. */
 @Component
-class OpenWork(
-    private val external: ExternalKitBacklog,
-    private val assembly: AssemblyStock,
-    private val reports: StageReports,
-    private val starts: StageStarts,
-) {
+class OpenWork(private val external: ExternalKitBacklog, private val reports: StageReports, private val starts: StageStarts) {
     fun outstandingKits(plant: PlantId, id: UUID): Long = external.outstandingKits(plant, id)
 
     fun requireClosable(plant: PlantId, work: OrderInWork) = SeparatedKits.requireClosable(work, reports.forOrder(plant, work.order.id))
 
-    fun cancel(plant: PlantId, id: UUID) {
-        assembly.close(plant, id)
-        starts.removeAll(plant, id)
-    }
+    fun dropStarts(plant: PlantId, id: UUID) = starts.removeAll(plant, id)
 }

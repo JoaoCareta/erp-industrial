@@ -5,6 +5,7 @@ import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.SheetVersion
+import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.application.KitReceiptRepository
 import erp.production.application.OrderProgress
@@ -61,7 +62,7 @@ class HeldPartsRulesTest {
 
     /** Quantas a OS guarda, com [done] pintadas e nenhum kit fora. */
     private fun held(work: OrderInWork, done: Long) = ProductionOrder
-        .heldParts(listOf(work), mapOf(work.order.id to listOf(StepTotal(work.order.id, 0, 1, done))), emptyMap()) { listOf(part) }
+        .heldParts(listOf(work), mapOf(work.order.id to listOf(StepTotal(work.order.id, 0, 1, done))), emptyMap())
         .getValue(work.order.id)[part]
 
     private fun recovered(work: OrderInWork, reports: List<StageReport>, checked: Long = 0): List<Int?> =
@@ -76,7 +77,7 @@ class HeldPartsRulesTest {
         assertEquals(listOf(30L, 27L), listOf(order, broken).map { RoutingProgress.finished(it.inWork(), reports) })
         assertEquals(listOf(30L, 30L), listOf(order, broken).map { RoutingProgress.boxed(it.inWork(), reports) })
         val progress = mapOf(broken.id to listOf(StepTotal(broken.id, 0, 1, 30)))
-        assertEquals(mapOf(part to 30L), ProductionOrder.completedParts(listOf(broken), progress) { emptyList() })
+        assertEquals(mapOf(part to 30L), ProductionOrder.completedParts(listOf(broken.inWork()), progress))
         val undone = LostParts.undone(listOf(broken, order.copy(id = UUID.randomUUID())), loss.movementId, UUID(0, 1))
         assertEquals(mapOf(broken.id to listOf(LostPart(UUID(0, 1), 0, -3))), undone)
         assertEquals(mapOf(broken.id to 3), LostParts.quantities(undone))
@@ -148,10 +149,10 @@ class HeldPartsRulesTest {
         } as T
 
     /**
-     * Só a OS antiga com separação ou roteiro do produto lê a ficha, e só a separação que não gravou tudo lê os apontamentos e
-     * as conferências, uma vez para todas; a OS nova sem separação sai como entrou.
+     * Só a OS antiga lê a ficha, e só a separação que não gravou tudo lê os apontamentos e as conferências, uma vez para todas; a
+     * OS nova sem separação e a de produto intermediário, sem peça cadastrada nem na ficha, saem como entraram.
      */
-    @Test fun theFicheAndTheReportsAreReadOnlyForOldSeparations() {
+    @Test fun theFicheIsReadOnlyForOldOrdersAndTheReportsForOldSeparations() {
         val legacy = order.copy(pieces = listOf(panel.copy(partId = null)), groupId = GroupId("grupo"))
         val plain = order.copy(id = UUID.randomUUID(), productId = UUID.randomUUID())
         val asked = mutableListOf<String>()
@@ -187,15 +188,11 @@ class HeldPartsRulesTest {
         assertSame(plain, read.last().order)
         asked.clear()
         separated.clear()
-        progress.orders(PlantId("fabrica"), listOf(legacy, plain), emptyMap())
-        assertEquals(emptyList<String>(), asked)
-        // Com roteiro do produto, a primeira separação já precisa saber quais peças a OS guarda.
-        val routed = legacy.copy(productSteps = listOf(RouteStep("Embalagem")))
-        assertEquals(listOf(part), progress.orders(PlantId("fabrica"), listOf(routed), emptyMap()).single().parts)
+        assertEquals(listOf(part), progress.orders(PlantId("fabrica"), listOf(legacy, plain), emptyMap()).first().parts)
         assertEquals(listOf("ficha de grupo"), asked)
-        // Encerrada sem separação, não terá a primeira: a ficha fica fechada.
         asked.clear()
-        progress.orders(PlantId("fabrica"), listOf(routed.copy(closedAt = later)), emptyMap())
+        val intermediate = legacy.copy(output = OrderOutput(legacy.productId, "PN", "Painel", UUID.randomUUID(), "un"))
+        assertEquals(listOf(null), progress.orders(PlantId("fabrica"), listOf(intermediate, plain), emptyMap()).first().parts)
         assertEquals(emptyList<String>(), asked)
     }
 }

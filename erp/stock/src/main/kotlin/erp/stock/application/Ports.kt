@@ -6,7 +6,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.UnitCost
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
@@ -18,6 +17,7 @@ import erp.stock.api.Separation
 import erp.stock.api.StockAlert
 import erp.stock.api.planning.ItemUse
 import erp.stock.api.planning.PartBalance
+import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleComponent
 import erp.stock.domain.ConsumptionDraw
 import erp.stock.domain.InternalLot
@@ -246,7 +246,7 @@ interface BundleAccounts {
 }
 
 interface Separations {
-    /** O efeito das separações que ainda contam por si ([AssemblyStock.effects]): as da OS encerrada estão no total dela ([settleAll]). */
+    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. As da OS encerrada ficam fora ([settleAll]). */
     fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect>
 
     /** O que as separações da OS usaram de cada peça ([AssemblyStock.used]). */
@@ -266,6 +266,9 @@ interface Separations {
 
     /** As peças da separação [key]; nenhuma na de kit de produtos. */
     fun parts(plant: PlantId, order: UUID, key: UUID): List<UUID>
+
+    /** As peças que as separações em aberto da OS ainda seguram, cada uma uma vez. */
+    fun openParts(plant: PlantId, order: UUID): List<UUID>
 
     fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
@@ -310,8 +313,9 @@ interface PieceMovements {
 data class PartOffer(val plant: PlantId, val group: GroupId, val partId: UUID, val stage: String?)
 
 /**
- * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça e cada separação cancelada deixa a
- * sua, na própria transação, e quem faz a oferta apaga as que tinha lido. A tabela só guarda o que ainda não foi oferecido.
+ * As ofertas que faltam fazer (ADR 0044): cada movimento que mexe no saldo da peça e cada separação cancelada, sozinha ou com o
+ * encerramento da OS, deixa a sua, na própria transação, e quem faz a oferta apaga as que tinha lido. A tabela só guarda o que
+ * ainda não foi oferecido.
  */
 interface PartOffers {
     /** As peças que entraram ([entered]), pela chave de cada oferta: a do movimento ou, sem movimento, uma própria. */

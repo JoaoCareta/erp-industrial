@@ -94,10 +94,11 @@ interface PartStockEntries {
     )
 
     /**
-     * No encerramento da OS, devolve as [parts] do estoque que ela não usou (`GIVE_BACK`, pelo custo da reserva) e lança a sobra
-     * do lote, as [leftovers] (`LEFTOVER`, na pronta), que a reserva automática passa a oferecer; publica `PartMoved`.
+     * No encerramento da OS [order], com as peças dela já travadas, solta tudo o que ela prende: devolve as [parts] do estoque que
+     * ela não usou (`GIVE_BACK`, pelo custo da reserva), lança a sobra do lote, as [leftovers] (`LEFTOVER`, na pronta), e cancela as
+     * separações em aberto. A reserva automática oferece todas às OS que esperam (ADR 0044); publica `PartMoved`.
      */
-    fun giveBack(group: GroupId, plant: PlantId, parts: List<StockedParts>, actor: Actor, leftovers: List<StockedParts> = emptyList())
+    fun giveBack(group: GroupId, plant: PlantId, order: UUID, parts: List<StockedParts>, leftovers: List<StockedParts>, actor: Actor)
 
     /** Reserva às [needs], na ordem delas, o oferecível de cada peça·etapa (`ALLOCATE`); devolve as peças de cada OS. */
     fun offer(group: GroupId, plant: PlantId, needs: List<StockNeed>, actor: Actor): Map<UUID, List<StockPart>>

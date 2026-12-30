@@ -1,8 +1,8 @@
 package erp
 
 import erp.access.domain.DEFAULT_TIME_ZONE
-import erp.sales.api.KitStockCorrected
-import erp.sales.api.KitStockOpened
+import erp.sales.application.KitStockCorrected
+import erp.sales.application.KitStockOpened
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

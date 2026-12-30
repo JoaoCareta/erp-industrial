@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.engineering.api.ProductionCatalog
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
@@ -20,7 +19,6 @@ class OrderStockParts(
     private val stockParts: StockPartOrders,
     private val reports: StageReports,
     private val entries: PartStockEntries,
-    private val catalog: ProductionCatalog,
     private val boxes: StockPartBoxes,
 ) {
     /**
@@ -42,27 +40,26 @@ class OrderStockParts(
         boxes.debit(group, plant, StockParts.completing(mapOf(order to fresh)), { emptyMap() }, actor)
 
     /**
-     * No encerramento, com a OS travada e antes do material (OS → peças → materiais): devolve ao estoque as peças recebidas
-     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva, e lança na pronta a
-     * sobra do lote ([leftovers], peça → quantidade). A chave de cada devolução sai da OS e do movimento que
-     * reservou a peça; a da sobra, da OS e da peça.
+     * No encerramento, com a OS, as peças e os materiais dela já travados: devolve ao estoque as peças recebidas
+     * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva, lança na pronta a
+     * sobra do lote ([leftovers], peça → quantidade) e cancela as separações em aberto. A chave de cada devolução sai da OS e do
+     * movimento que reservou a peça; a da sobra, da OS e da peça.
      */
     fun giveBack(group: GroupId, plant: PlantId, work: OrderInWork, leftovers: Map<UUID, Long>, actor: Actor) {
         val order = work.order
         val left = leftovers.map { (part, quantity) ->
             StockedParts(UUID.nameUUIDFromBytes("leftover:${order.id}:$part".toByteArray()), order.id, part, null, quantity.toInt(), null)
         }
-        entries.giveBack(group, plant, returned(group, plant, work), actor, left)
+        entries.giveBack(group, plant, order.id, returned(plant, work), left, actor)
     }
 
     /** As peças recebidas que ainda esperam na etapa; sem peças do estoque, nem lê os apontamentos. */
-    private fun returned(group: GroupId, plant: PlantId, work: OrderInWork): List<StockedParts> {
+    private fun returned(plant: PlantId, work: OrderInWork): List<StockedParts> {
         val order = work.order
         if (order.stockParts.isEmpty()) return emptyList()
-        val legacy by lazy { catalog.sheet(group, order.productId, order.version).pieces.map { it.partId } }
         return StockParts.leftovers(work, reports.forOrder(plant, order.id, emptyMap())).map { (part, quantity) ->
             val id = UUID.nameUUIDFromBytes("giveBack:${order.id}:${part.movementId}".toByteArray())
-            StockedParts(id, order.id, order.partOf(part.pieceIndex) { legacy }, StockParts.stage(order, part), quantity, part.unitCost)
+            StockedParts(id, order.id, work.partOf(part.pieceIndex), StockParts.stage(order, part), quantity, part.unitCost)
         }
     }
 }

@@ -12,7 +12,7 @@ from modules import ROOT, git_ref, main_roots, modules
 # Contexto do backend → (pacote em src/main/kotlin enquanto o código mora no erp:app, pastas dos módulos dele depois
 # da divisão). Contexto do front → pacotes em frontend/packages.
 CONTEXTS = {
-    "backend/vendas": ("erp/sales/", ["erp/sales", "erp/sales-api"]),
+    "backend/vendas": ("erp/sales/", ["erp/sales"]),
     "frontend/vendas": ["sales"],
     "backend/compras": ("erp/purchasing/", ["erp/purchasing", "erp/purchasing-api"]),
     "frontend/compras": ["purchasing"],

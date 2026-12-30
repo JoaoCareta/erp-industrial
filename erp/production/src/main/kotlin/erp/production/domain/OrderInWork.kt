@@ -12,7 +12,7 @@ import java.util.UUID
  * cujos kits entram na 1ª etapa do roteiro do produto, o que terceiros fazem nela ([partner]) e as unidades que
  * terminaram o roteiro do produto e se perderam sem conferência ([finishedLost]). Só `OrderProgress` a monta, com as quatro
  * partes: a conta que precisa delas pede este tipo, e a [ProductionOrder] sozinha não serve no lugar. [parts] é a peça cadastrada
- * de cada linha: na OS antiga com separação ou, aberta, com roteiro do produto, que não a gravou, a da ficha publicada.
+ * de cada linha: na OS antiga, que não a gravou ([ProductionOrder.lacksPartIds]), a da ficha publicada.
  */
 class OrderInWork internal constructor(
     val order: ProductionOrder,
@@ -21,6 +21,19 @@ class OrderInWork internal constructor(
     val finishedLost: Long,
     val parts: List<UUID?> = order.pieces.map { it.partId },
 ) {
+    /** A peça cadastrada da linha [index] do roteiro. */
+    fun partOf(index: Int): UUID = checkNotNull(parts[index]) { "Peça do roteiro sem cadastro na ficha publicada" }
+
+    /**
+     * As peças que o apontamento [report] pôs no estoque de peças ([ProductionOrder.completedParts]): o concluído na última etapa da
+     * peça, por peça cadastrada. Vazio no intermediário, no roteiro do produto e nas outras etapas.
+     */
+    fun completedBy(report: StageReport): Map<UUID, Long> {
+        if (order.producesIntermediate) return emptyMap()
+        val done = StepTotal(order.id, report.pieceIndex, report.stepIndex, report.quantity.toLong())
+        return ProductionOrder.completedParts(listOf(this), mapOf(order.id to listOf(done))).filterValues { it > 0 }
+    }
+
     /** A OS como ficaria com a [separation]: a de mesmo id troca de lugar com ela, e a nova entra por último. */
     fun with(separation: Separation): OrderInWork {
         val known = separations.any { it.id == separation.id }

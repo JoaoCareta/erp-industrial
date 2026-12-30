@@ -17,9 +17,9 @@ import erp.shared.kernel.StepParameter
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.shared.kernel.Text
 import erp.stock.api.NegativeStock
-import erp.stock.api.StockWentNegative
 import erp.stock.api.production.PartDemand
 import erp.stock.api.production.StockPart
+import erp.stock.application.StockWentNegative
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

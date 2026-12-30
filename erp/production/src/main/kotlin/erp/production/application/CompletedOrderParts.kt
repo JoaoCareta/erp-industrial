@@ -1,7 +1,5 @@
 package erp.production.application
 
-import erp.engineering.api.ProductionCatalog
-import erp.engineering.api.SheetVersion
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderStatus
 import erp.production.api.SeparableOrder
@@ -22,23 +20,18 @@ import org.springframework.stereotype.Service
 import java.util.UUID
 
 /**
- * As OS de kits com o que as peças delas leem: o avanço, os kits que levam as peças do roteiro (com os mandados a terceiros na
- * remessa por kit) e a peça de cada linha.
+ * As OS de kits com o que as peças delas leem: o avanço e os kits que levam as peças do roteiro (com os mandados a terceiros na
+ * remessa por kit).
  */
-private class Lots(
-    val orders: List<OrderInWork>,
-    val progress: Map<UUID, List<StepTotal>>,
-    val kits: Map<UUID, Long>,
-    val partsOf: (ProductionOrder) -> List<UUID?>,
-) {
+private class Lots(val orders: List<OrderInWork>, val progress: Map<UUID, List<StepTotal>>, val kits: Map<UUID, Long>) {
     /** As concluídas na última etapa ([ProductionOrder.completedParts]); a OS de intermediário não está entre as [orders]. */
-    fun completed() = ProductionOrder.completedParts(orders.map { it.order }, progress, partsOf)
+    fun completed() = ProductionOrder.completedParts(orders, progress)
 
     /** As que os kits do roteiro de cada OS levaram ([ProductionOrder.assembledParts]). */
-    fun assembled() = ProductionOrder.assembledParts(orders, progress, kits, partsOf)
+    fun assembled() = ProductionOrder.assembledParts(orders, progress, kits)
 
     /** As dos kits separados que o roteiro do produto tomou ([ProductionOrder.separatedParts]). */
-    fun separated() = ProductionOrder.separatedParts(orders, progress, partsOf)
+    fun separated() = ProductionOrder.separatedParts(orders, progress)
 
     /** Tudo o que o Estoque conta de cada peça; a que falta numa das contas vale zero nela. */
     fun orderParts(settled: Map<UUID, PartCount>): Map<UUID, OrderParts> {
@@ -57,7 +50,7 @@ private class Lots(
         }
     }
 
-    fun held() = ProductionOrder.heldParts(orders, progress, kits, partsOf)
+    fun held() = ProductionOrder.heldParts(orders, progress, kits)
 
     /** Quantas de cada peça cada OS guarda; a que não guarda nenhuma fica de fora. */
     fun holders(): Map<UUID, List<PartHolder>> {
@@ -69,12 +62,12 @@ private class Lots(
 
     /** As linhas em que cada OS aberta guarda a peça [part] ([ProductionOrder.heldLines]). */
     fun lines(part: UUID): Map<UUID, List<HeldLine>> = orders.filter { it.order.status == OrderStatus.RELEASED }.associate { work ->
-        work.order.id to ProductionOrder.heldLines(work, progress, kits, partsOf).filter { it.partId == part && it.quantity > 0 }
+        work.order.id to ProductionOrder.heldLines(work, progress, kits).filter { it.partId == part && it.quantity > 0 }
     }.filterValues { it.isNotEmpty() }
 
     /** A sobra do lote da OS [id] ([ProductionOrder.leftoverParts]); a OS sem peça concluída nem recebida não tem sobra. */
     fun leftovers(id: UUID) = orders.find { it.order.id == id }
-        ?.let { ProductionOrder.leftoverParts(it, progress, kits, partsOf) }.orEmpty()
+        ?.let { ProductionOrder.leftoverParts(it, progress, kits) }.orEmpty()
 }
 
 /** As peças das OS de kits para o Estoque: as concluídas, as montadas, as que a OS guarda e as que sobram no encerramento. */
@@ -83,7 +76,6 @@ class CompletedOrderParts(
     private val orders: OrderRepository,
     private val reports: StageReports,
     private val receipts: KitReceiptRepository,
-    private val catalog: ProductionCatalog,
     private val external: ExternalKitBacklog,
     private val progress: OrderProgress,
     private val settled: SettledPartTotals,
@@ -96,29 +88,26 @@ class CompletedOrderParts(
      * entra pelo total gravado ([SettledPartTotals], ADR 0045), sem reler a história dela.
      */
     override fun completed(group: GroupId, plant: PlantId): Map<UUID, OrderParts> =
-        lots(group, plant, orders.unsettled(plant), every = false).orderParts(settled.totals(plant))
+        lots(plant, orders.unsettled(plant), every = false).orderParts(settled.totals(plant))
 
     /** A conta da OS [order] encerrada, com o que as separações dela usaram ([used]): o que ela soma ao total ([SettledParts]). */
     fun counted(plant: PlantId, order: ProductionOrder, used: Map<UUID, Long>): Map<UUID, PartCount> {
-        val lots = lots(groupOf(order), plant, listOf(order))
+        val lots = lots(plant, listOf(order))
         return PartCount.of(lots.completed(), lots.assembled(), lots.separated(), used)
     }
 
     /** As peças cadastradas do roteiro da OS [order]; a de intermediário não tem conta de peças. */
     fun parts(order: ProductionOrder): Set<UUID> {
         if (order.producesIntermediate) return emptySet()
-        val old = published(groupOf(order), listOf(order).filter { it.lacksPartIds() }).values.flatten()
-        return (order.pieces.map { it.partId } + old).filterNotNullTo(mutableSetOf())
+        return progress.parts(listOf(order)).getValue(order.id).filterNotNullTo(mutableSetOf())
     }
-
-    private fun groupOf(order: ProductionOrder) = checkNotNull(order.groupId) { "OS ${order.id} sem o grupo da fábrica" }
 
     /**
      * As peças que cada OS liberada de [ids] guarda e os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
      * etapas feitas por terceiros. Só essas OS são lidas.
      */
-    fun separable(group: GroupId, plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder> {
-        val lots = lots(group, plant, orders.orders(plant, ids))
+    fun separable(plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder> {
+        val lots = lots(plant, orders.orders(plant, ids))
         val held = lots.held()
         val reported = reports.forOrders(plant, lots.orders.map { it.order.id })
         return lots.orders.associate { work ->
@@ -129,16 +118,15 @@ class CompletedOrderParts(
     }
 
     /** As linhas em que cada OS aberta guarda a peça [part]. */
-    fun lines(group: GroupId, plant: PlantId, part: UUID): Map<UUID, List<HeldLine>> =
-        lots(group, plant, orders.released(plant)).lines(part)
+    fun lines(plant: PlantId, part: UUID): Map<UUID, List<HeldLine>> = lots(plant, orders.released(plant)).lines(part)
 
     /** As peças que a OS [id] guarda, por peça cadastrada: o estorno do apontamento dela as conta com as livres. */
-    fun held(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = only(group, plant, id).held()[id].orEmpty()
+    fun held(plant: PlantId, id: UUID): Map<UUID, Long> = only(plant, id).held()[id].orEmpty()
 
     /** O que sobra do lote da OS [id] ao encerrá-la, por peça cadastrada: vira "Sobra da OS" no estoque. */
-    fun leftovers(group: GroupId, plant: PlantId, id: UUID): Map<UUID, Long> = only(group, plant, id).leftovers(id)
+    fun leftovers(plant: PlantId, id: UUID): Map<UUID, Long> = only(plant, id).leftovers(id)
 
-    private fun only(group: GroupId, plant: PlantId, id: UUID) = lots(group, plant, listOf(orders.required(plant, id)))
+    private fun only(plant: PlantId, id: UUID) = lots(plant, listOf(orders.required(plant, id)))
 
     /**
      * O avanço das OS de kits entre as [among], com as devolvidas de terceiros como concluídas na etapa delas: na última
@@ -146,7 +134,7 @@ class CompletedOrderParts(
      * fora. Sem [every], Terceiros é lido só das abertas e das que já têm apontamento ou conferência, que é como as encerradas
      * antes do total gravado sempre contaram.
      */
-    private fun lots(group: GroupId, plant: PlantId, among: List<ProductionOrder>, every: Boolean = true): Lots {
+    private fun lots(plant: PlantId, among: List<ProductionOrder>, every: Boolean = true): Lots {
         val kits = among.filterNot { it.producesIntermediate }
         val steps = reports.assemblyProgress(plant, kits.map { it.id })
         val received = receipts.received(plant, kits.map { it.id })
@@ -158,18 +146,6 @@ class CompletedOrderParts(
         val working = known + partner.keys + holding
         val inWork = progress.orders(plant, kits.filter { it.id in working }, partner)
         val returned = external.returnedKits(plant, inWork.map { it.order.id })
-        return Lots(inWork, advance, ReceiptPolicy.routed(inWork, received, returned, advance), partsOf(group, inWork))
+        return Lots(inWork, advance, ReceiptPolicy.routed(inWork, received, returned, advance))
     }
-
-    /** As peças de cada OS que o andamento já traz ([OrderInWork.parts]); só a antiga que ele deixou sem peça lê a ficha aqui. */
-    private fun partsOf(group: GroupId, inWork: List<OrderInWork>): (ProductionOrder) -> List<UUID?> {
-        val old = published(group, inWork.filter { null in it.parts }.map { it.order })
-        val parts = inWork.associate { it.order.id to (old[SheetVersion(it.order.productId, it.order.version)] ?: it.parts) }
-        return { order -> parts.getValue(order.id) }
-    }
-
-    /** As peças de cada linha das fichas publicadas das [orders]. */
-    private fun published(group: GroupId, orders: List<ProductionOrder>): Map<SheetVersion, List<UUID?>> =
-        catalog.sheets(group, orders.map { SheetVersion(it.productId, it.version) }.toSet())
-            .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
 }

@@ -1,7 +1,6 @@
 package erp.stock.domain
 
 import erp.shared.kernel.DomainError
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.KitBalance
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals

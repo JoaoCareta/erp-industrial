@@ -7,6 +7,7 @@ import erp.costs.domain.CostFields
 import erp.costs.domain.MAX_CENTS
 import erp.costs.domain.SaleOutcome
 import erp.costs.domain.SalesChannels
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.DomainError
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
@@ -20,14 +21,15 @@ class SaleOutcomeTest {
         "shopee",
         "Shopee",
         active = true,
-        rates = ChannelRates(commission = 2000, fixed = 400, payment = 500, tax = 1100),
+        rates = ChannelRates(BasisPoints(2000), fixed = 400, BasisPoints(500), BasisPoints(1100)),
         ref = 2800,
     )
 
     private fun rates(change: ChannelRates.() -> ChannelRates) = channel.copy(rates = channel.rates.change())
 
     @Test fun feesNetAndMarginFollowThePrice() {
-        assertEquals(SaleOutcome(ChannelFees(400, 400, 100, 220), total = 1120, net = 380, margin = 1900), channel.outcome(2000, 500))
+        val fees = ChannelFees(400, 400, 100, 220)
+        assertEquals(SaleOutcome(fees, total = 1120, net = 380, margin = BasisPoints(1900)), channel.outcome(2000, 500))
     }
 
     @Test fun aMissingRateLeavesTotalNetAndMarginUnavailable() {
@@ -40,7 +42,7 @@ class SaleOutcomeTest {
 
     @Test fun aZeroPriceHasNoMargin() {
         assertEquals(SaleOutcome(ChannelFees(0, 400, 0, 0), total = 400, net = -400, margin = null), channel.outcome(0, 0))
-        assertEquals(10_000L, rates { copy(fixed = 0) }.outcome(1, 0).margin)
+        assertEquals(BasisPoints(10_000), rates { copy(fixed = 0) }.outcome(1, 0).margin)
     }
 
     @Test fun theProductFixedFeeReplacesTheChannelOne() {
@@ -49,11 +51,12 @@ class SaleOutcomeTest {
     }
 
     @Test fun feesAndMarginRoundHalfAwayFromZero() {
-        val free = ChannelSettings("site", "Site próprio", rates = ChannelRates(commission = 5000, fixed = 0, payment = 0, tax = 0))
+        val zero = BasisPoints(0)
+        val free = ChannelSettings("site", "Site próprio", rates = ChannelRates(BasisPoints(5000), fixed = 0, zero, zero))
         assertEquals(1L, free.outcome(1, null).fees.commission)
-        val noFees = free.copy(rates = ChannelRates(0, 0, 0, 0))
-        assertEquals(-6667L, noFees.outcome(3, 5).margin)
-        assertEquals(6667L, noFees.outcome(3, 1).margin)
+        val noFees = free.copy(rates = ChannelRates(zero, 0, zero, zero))
+        assertEquals(BasisPoints(-6667), noFees.outcome(3, 5).margin)
+        assertEquals(BasisPoints(6667), noFees.outcome(3, 1).margin)
     }
 
     @Test fun priceAndCostStayWithinTheUnitPriceCap() {

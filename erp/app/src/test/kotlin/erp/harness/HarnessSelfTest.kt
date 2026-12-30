@@ -7,10 +7,14 @@ import erp.PermissionKeysTest
 import erp.TableOwnershipTest
 import erp.access.application.AdministrationFixture
 import erp.access.domain.AuditAction
+import erp.costs.api.ContractFixture
 import erp.costs.api.CycleBackFixture
+import erp.costs.api.ProvidedFixture
+import erp.costs.application.OwnUseFixture
 import erp.dashboard.adapters.web.DirectReadFixture
 import erp.dashboard.application.UngatedPanelFixture
 import erp.stock.adapters.persistence.JdbcLoopFixture
+import erp.stock.application.ContractUseFixture
 import erp.stock.application.CycleFixture
 import erp.stock.application.FactoryWriteFixture
 import erp.stock.application.JdbcFixture
@@ -463,16 +467,53 @@ class HarnessSelfTest {
         )
     }
 
+    /** O campo que a leitura da linha não preenche, ou preenche com um valor fixo, reprova, com qualquer comentário ou nenhum. */
     @Test fun theOrderHasOnlyWhatItsRowKeeps() {
-        val text = "data class ProductionOrder(\n    /** O lote, gravado na criação. */\n    val quantity: Int,\n" +
-            "    /** As etapas de terceiros. Não fica gravado na OS. */\n    val steps: List<Step>,\n" +
-            "    /**\n     * As separações. Não ficam\n     * gravadas na OS.\n     */\n    val separations: List<Separation>,\n" +
-            "    /** A perda. Não fica na linha da OS. */\n    val lost: Long,\n)\n"
+        val order = """
+            data class ProductionOrder(
+                val id: UUID,
+                /** O lote, gravado na criação. */
+                val quantity: Int,
+                val steps: List<Step> = emptyList(),
+                /** A perda no roteiro do produto. */
+                val lost: Long = 0,
+                val stockParts: List<StockPart> = emptyList(),
+            ) {
+                val open get() = lost == 0L
+                private var partner: List<Lot> = emptyList()
+
+                fun pending(): Int {
+                    var left = quantity
+                    return left
+                }
+            }
+        """.trimIndent()
+        val rows = """
+            private val other = RowMapper { row, _ -> Other(row.getInt("n")) }
+
+            internal fun orderRows(json: ObjectMapper) = RowMapper { row, _ ->
+                val stored = json.list(row.getString("stock_parts"))
+                ProductionOrder(row.getObject("id", UUID::class.java), row.getInt("quantity"), lost = 0, stockParts = received(stored))
+            }
+        """.trimIndent()
         assertEquals(
-            listOf("steps", "separations", "lost").map { "OrderFixture.kt: $it não fica gravado na OS" },
-            BoundariesTest.theOrderHasOnlyWhatItsRowKeeps(listOf(file("OrderFixture.kt", text))),
+            listOf("steps", "lost", "partner").map { "$it não sai da linha da OS" },
+            BoundariesTest.theOrderHasOnlyWhatItsRowKeeps(listOf(file("OrderFixture.kt", order), file("RowsFixture.kt", rows))),
         )
     }
+
+    /** O método que só o próprio contexto chama reprova; o que outro chama, o de que ele depende e o que outro implementa, não. */
+    @Test fun contractMethodsServeOtherContexts() = assertEquals(
+        listOf("ContractFixture.idle só serve ao próprio contexto"),
+        BoundariesTest.contractMethodsServeOtherContexts(
+            classes(
+                ContractFixture::class.java,
+                ProvidedFixture::class.java,
+                OwnUseFixture::class.java,
+                ContractUseFixture::class.java,
+            ),
+        ),
+    )
 
     @Test fun sqlNumbersHaveNames() {
         val text = """
@@ -799,6 +840,42 @@ class HarnessSelfTest {
         ),
     )
 
+    /** Reprovam a chave e o gatilho que atravessam sem motivo escrito, e a linha do ADR que ninguém mais usa. */
+    @Test fun keysAndTriggersCrossOnlyWhereDeclared() {
+        val first = """
+            create table machine (plant_id int, constraint fk_machine_plant_id foreign key (plant_id) references plant (id));
+            create table stock_account (plant_id int references plant (id), material_id int,
+                constraint fk_stock_account_item foreign key (material_id) references `item` (id));
+            create table finished_stock (plant_id int references plant (id));
+            create table part_offer (movement_id int,
+                constraint fk_part_offer_order foreign key (movement_id) references production_order (id));
+            delimiter $$
+            create trigger old_guard before insert on part_offer for each row begin select id into @a from item; end$$
+            create trigger order_number before insert on production_order for each row update plant_lock set last = last + 1$$
+        """.trimIndent()
+        val second = """
+            -- alter table part_offer add constraint fk_c foreign key (a) references draft (id);
+            alter table part_offer drop foreign key fk_part_offer_order;
+            delimiter $$
+            create or replace trigger old_guard before insert on part_offer for each row
+            begin select physical into @a from stock_account; select name into @b from item_label; end$$
+        """.trimIndent()
+        val adr = "| Tabela | De onde | Por quê |\n|---|---|---|\n" +
+            "| `plant` | `stock_account`, `product_sale` | A fábrica é dona de tudo. |\n| `item` | `stock_account` | O cadastro. |\n"
+        assertEquals(
+            listOf(
+                "machine alcança plant sem estar no ADR 0006",
+                "finished_stock alcança plant sem estar no ADR 0006",
+                "order_number alcança plant_lock sem estar no ADR 0006",
+                "product_sale não alcança plant, que o ADR 0006 declara",
+            ),
+            TableOwnershipTest.keysAndTriggersCrossOnlyWhereDeclared(
+                listOf(file("V1__erp_first.sql", first), file("V2__erp_second.sql", second)),
+                file("adr.md", adr),
+            ),
+        )
+    }
+
     @Test fun everyModuleNumbersItsMigrationsWithoutGapsOrRepeats() {
         val module = dir.resolve("erp")
         listOf("V1__stock_first.sql", "V3__stock_third.sql", "v2-fixture.sql").forEach { file("erp/$it", "select 1;\n") }
@@ -861,7 +938,7 @@ class HarnessSelfTest {
         file("erp/sales/src/main/kotlin/Sale.kt", "package erp.sales\n\nimport erp.stock.api.Balance\nimport erp.stock.api.total\n")
         file("erp/sales/src/test/kotlin/SaleTest.kt", "package erp.sales\n\nimport erp.stock.api.Lonely\n")
         assertEquals(
-            listOf("Lonely", "idle").map { ":erp:stock-api publica $it, que nenhum outro contexto usa" },
+            listOf("Lonely", "Moved", "idle").map { ":erp:stock-api publica $it, que nenhum outro contexto usa" },
             ModuleGraphTest.contractsHoldOnlyWhatOthersUse(modules),
         )
     }

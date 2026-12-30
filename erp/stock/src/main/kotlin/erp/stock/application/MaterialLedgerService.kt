@@ -12,7 +12,6 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
 import erp.stock.api.Balance
-import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
 import erp.stock.api.MaterialUnits
 import erp.stock.api.MovementKind
@@ -87,8 +86,9 @@ class MaterialLedgerService(
     override fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial? =
         materials(listOfNotNull(catalog.find(group, material)), listOfNotNull(accounts.find(plant, material))).singleOrNull()
 
+    /** O extrato a partir do [cursor] e as reservas liberadas a partir de [releasesAfter]; sem eles, a primeira página. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?, releasesAfter: String?): Balance {
+    fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null, releasesAfter: String? = null): Balance {
         val account = accounts.find(plant, material) ?: catalog.find(group, material)?.account() ?: missing()
         return statement(plant, account, pageCursor(cursor, 1) { it[0].toLong() }, pageCursor(releasesAfter, 1) { UUID.fromString(it[0]) })
     }

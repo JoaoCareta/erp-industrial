@@ -1,7 +1,6 @@
 package erp.production.application
 
 import erp.access.api.OperationAudit
-import erp.engineering.api.ProductionCatalog
 import erp.production.domain.ExcessCost
 import erp.production.domain.Execution
 import erp.production.domain.OrderInWork
@@ -45,7 +44,7 @@ class ReportReversals(
         val work = progress.order(plant, id, lock = true)
         val order = work.order
         val recorded = reports.forOrder(plant, id)
-        val parts = guard.accepts(group, plant, work, recorded, reports.reversals(plant, id), signed.key, report)
+        val parts = guard.accepts(plant, work, recorded, reports.reversals(plant, id), signed.key, report)
             ?: return progress.of(plant, work, recorded)
         guard.unstock(group, plant, id, parts, signed.key, actor)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
@@ -77,7 +76,6 @@ data class ReversedParts(val completed: Map<UUID, Long>, val excess: StockedPart
 /** O que o estorno confere e desfaz fora dos apontamentos: a conferência da OS, as peças que ela já pôs no estoque e o consumo. */
 @Component
 class ReversalGuard(
-    private val catalog: ProductionCatalog,
     private val receipts: ReceiptQuery,
     private val entries: PartStockEntries,
     private val completed: CompletedOrderParts,
@@ -88,7 +86,6 @@ class ReversalGuard(
      * apontamento pôs no estoque, ou nulo na repetição.
      */
     fun accepts(
-        group: GroupId,
         plant: PlantId,
         work: OrderInWork,
         recorded: List<StageReport>,
@@ -98,13 +95,12 @@ class ReversalGuard(
     ): ReversedParts? {
         if (!RoutingProgress.acceptsReversal(work, recorded, reversals, request, report, receipts.unchecked(plant, work))) return null
         val order = work.order
-        val sheet = { catalog.sheet(group, order.productId, order.version).pieces.map { it.partId } }
         val target = recorded.first { it.requestId == report }
         val excess = ExcessCost.stocked(order, target)?.let {
             val stage = ExcessCost.stage(order, target.pieceIndex, target.stepIndex)
-            StockedParts(report, order.id, order.partOf(target.pieceIndex, sheet), stage, it, null)
+            StockedParts(report, order.id, work.partOf(target.pieceIndex), stage, it, null)
         }
-        return ReversedParts(order.completedBy(target, sheet), excess)
+        return ReversedParts(work.completedBy(target), excess)
     }
 
     /**
@@ -112,7 +108,7 @@ class ReversalGuard(
      * [request] do estorno.
      */
     fun unstock(group: GroupId, plant: PlantId, id: UUID, parts: ReversedParts, request: UUID, actor: Actor) {
-        val held = if (parts.completed.isEmpty()) emptyMap() else completed.held(group, plant, id)
+        val held = if (parts.completed.isEmpty()) emptyMap() else completed.held(plant, id)
         entries.reverse(group, plant, parts.completed, parts.excess, request, actor, held)
     }
 

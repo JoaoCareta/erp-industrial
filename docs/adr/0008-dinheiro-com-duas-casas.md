@@ -10,7 +10,7 @@ Em 03/12/2026 a fábrica decidiu que valor em reais tem só duas casas depois da
 
 - Tudo que é digitado, gravado, enviado na API ou mostrado tem duas casas. Dinheiro digitado passa por `isMoneyText`/`moneyText` (`shared/kernel/Inputs.kt`), com teto `Caps.UNIT_PRICE` ou `Caps.DOCUMENT`; o valor é `Money`, que arredonda meio para cima.
 - A conta intermediária usa precisão cheia e arredonda só o resultado: o preço por grama (`Limits.UNIT_COST_SCALE`) multiplicado pelas gramas e a soma ponderada da mão de obra (`DECIMAL128`) não aparecem em lugar nenhum antes do arredondamento final. Assim, R$ 0,004/g × 500 g dá R$ 2,00, e não R$ 0,00.
-- Exceção de forma, não de regra: os canais de venda guardam e trafegam preço e taxa fixa em centavos (`Long`) e percentuais em pontos-base. São inteiros exatos, com duas casas por construção; a conversão passa por `Money.ofCents`/`Money.cents`, e o teto é `Caps.UNIT_PRICE_CENTS`.
+- Exceção de forma, não de regra: os canais de venda guardam e trafegam preço e taxa fixa em centavos (`Long`) e percentuais em pontos-base (`BasisPoints`). São inteiros exatos, com duas casas por construção; a conversão passa por `Money.ofCents`/`Money.cents`, e o teto é `Caps.UNIT_PRICE_CENTS`.
 
 ## Consequências
 

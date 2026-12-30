@@ -1,6 +1,6 @@
 package erp
 
-import erp.access.api.AdministrationChanged
+import erp.access.application.AdministrationChanged
 import erp.dashboard.adapters.web.FactoryChanges
 import erp.dashboard.adapters.web.FactoryRevision
 import erp.engineering.application.CatalogService

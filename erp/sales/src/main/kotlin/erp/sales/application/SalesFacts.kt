@@ -1,8 +1,10 @@
-package erp.sales.api
+package erp.sales.application
 
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.util.UUID
+
+/* Fatos de Vendas que só o Painel ouve, como qualquer `PlantEvent`: nenhum outro contexto os importa (ADR 0025). */
 
 /** A venda foi confirmada e reservou os kits. */
 data class SaleConfirmed(override val plant: PlantId, val saleId: UUID, val productId: UUID, val quantity: Int) : PlantEvent
@@ -24,3 +26,9 @@ data class SaleReturned(override val plant: PlantId, val saleId: UUID, val quant
 
 /** Uma inspeção da devolução foi estornada: os [quantity] kits dela deixam de contar como inspecionados. */
 data class SaleInspectionReversed(override val plant: PlantId, val saleId: UUID, val quantity: Int) : PlantEvent
+
+/**
+ * O estorno comercial de [quantity] unidades de uma remessa foi reconhecido: muda o valor da venda, não o estoque. O produto que
+ * volta é outro fato, o [SaleReturned].
+ */
+data class SaleAdjusted(override val plant: PlantId, val saleId: UUID, val quantity: Int) : PlantEvent

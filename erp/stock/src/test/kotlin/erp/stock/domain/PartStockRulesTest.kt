@@ -14,7 +14,6 @@ import erp.shared.kernel.RouteStep
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.adapters.web.StockJson
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.production.OrderParts
 import erp.stock.api.production.PartHolder

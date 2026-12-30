@@ -2,7 +2,6 @@ package erp.purchasing.api
 
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.UnitCost
 import java.util.UUID
@@ -29,12 +28,3 @@ fun interface PurchasePrices {
      */
     fun unitCosts(group: GroupId, plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitPrice>
 }
-
-/** Uma compra entrou no estoque. */
-data class PurchaseRecorded(override val plant: PlantId, val purchaseId: UUID) : PlantEvent
-
-/** Uma compra foi estornada, e a entrada dela saiu do estoque. */
-data class PurchaseReversed(override val plant: PlantId, val purchaseId: UUID) : PlantEvent
-
-/** O preço por unidade digitado de uma matéria-prima mudou. */
-data class MaterialPriceChanged(override val plant: PlantId, val materialId: UUID) : PlantEvent

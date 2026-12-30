@@ -3,9 +3,9 @@ package erp.stock.adapters.persistence
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.Separation
 import erp.stock.application.Separations
+import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleComponent
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -138,6 +138,15 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         plant.value,
         order,
         key,
+    ).filterNotNull()
+
+    override fun openParts(plant: PlantId, order: UUID): List<UUID> = db.queryForList(
+        """select distinct c.part_id from assembly_separation_balance s join assembly_component c
+          on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
+        where s.plant_id=? and s.order_id=? and not s.cancelled and s.consumed<s.quantity""",
+        UUID::class.java,
+        plant.value,
+        order,
     ).filterNotNull()
 
     override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) {

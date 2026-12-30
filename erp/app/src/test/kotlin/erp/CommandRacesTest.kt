@@ -994,11 +994,30 @@ class CommandRacesTest @Autowired constructor(
         "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation",
         "PUT /api/units/{plant}/production-orders/{id}/release",
     )
-    fun aCancelledSeparationAndAReleaseNeverLeaveThePartIdle() {
+    fun aCancelledSeparationAndAReleaseNeverLeaveThePartIdle() = freedPartNeverIdle { _, separation ->
+        putting("$separation/cancellation")
+    }
+
+    /** O mesmo com o encerramento da OS que tem a separação em aberto. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+        "PUT /api/units/{plant}/production-orders/{id}/release",
+    )
+    fun aClosedOrderAndAReleaseNeverLeaveThePartIdle() = freedPartNeverIdle { order, _ ->
+        putting("$order/closure", mapOf("reason" to "Lote encerrado"))
+    }
+
+    /** O comando de [freeing], que solta a única peça separada de uma OS, contra a liberação de outra que precisa dela. */
+    private fun freedPartNeverIdle(freeing: (order: String, separation: String) -> Command) {
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
         sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
         val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
         val found = mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada")
+        // O encerramento lê as separações três vezes: da OS que encerra, das em andamento e da que recebe a oferta (ADR 0044). Com
+        // uma só em andamento, as três têm o mesmo texto e parâmetros diferentes, acima do `REPEAT_MAX` do QueryLog.
+        repeat(2) { put("$base/${released(product, 1)}/reports/${UUID.randomUUID()}", lost) }
         repeat(ROUNDS) { round ->
             val first = released(product, 1)
             put("$base/$first/reports/${UUID.randomUUID()}", lost)
@@ -1007,7 +1026,7 @@ class CommandRacesTest @Autowired constructor(
             put(separation, mapOf("quantity" to 1))
             val second = "$base/${UUID.randomUUID()}"
             put(second, mapOf("productId" to product, "version" to 1, "quantity" to 1))
-            assertEquals(listOf(200, 200), race(putting("$separation/cancellation"), putting("$second/release")), "rodada $round")
+            assertEquals(listOf(200, 200), race(freeing("$base/$first", separation), putting("$second/release")), "rodada $round")
             assertEquals(0, get("$unitPath/stock/parts/$wheel")["free"].intValue(), "rodada $round")
         }
     }

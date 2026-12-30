@@ -30,9 +30,6 @@ class MaterialWindowQueryTest {
 
         override fun listed(group: GroupId, plant: PlantId, material: UUID) = paper.takeIf { it.id == material }
 
-        override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?, releasesAfter: String?): Balance =
-            error("fora do caso")
-
         override fun receive(
             group: GroupId,
             plant: PlantId,

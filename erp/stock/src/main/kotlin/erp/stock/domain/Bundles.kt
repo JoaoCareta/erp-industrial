@@ -1,8 +1,10 @@
 package erp.stock.domain
 
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.Separation
 import java.util.UUID
+
+/** O que as separações montaram ([used]) e ainda reservam ([reserved]) de uma peça ou de um produto. */
+data class AssemblyEffect(val used: Long, val reserved: Long)
 
 /** Produto de uma separação de kit (ADR 0028): [perBundle] unidades dele em cada unidade do kit. */
 data class BundleComponent(val separation: UUID, val product: UUID, val perBundle: Int)

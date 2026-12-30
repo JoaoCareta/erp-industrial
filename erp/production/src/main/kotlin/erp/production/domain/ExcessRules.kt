@@ -55,8 +55,8 @@ internal object ExcessRules {
     }
 
     /**
-     * O teto do excedente é um [lot] na OS inteira (decisão de 30/12/2026): o [reported] nos apontamentos vivos da primeira etapa
-     * da peça, com as perdidas, mais o [extra] deste.
+     * O teto do excedente é um [lot] na OS inteira: o [reported] nos apontamentos vivos da primeira etapa da peça, com as
+     * perdidas, mais o [extra] deste.
      */
     private fun requireWithinOneLot(lot: Long, reported: Long, extra: Long) {
         val room = maxOf(0, lot - reported)
