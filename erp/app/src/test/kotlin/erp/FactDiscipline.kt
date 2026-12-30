@@ -38,6 +38,22 @@ import javax.sql.DataSource
 private val written = ThreadLocal.withInitial { 0L }
 private val running = ThreadLocal<UseCase?>()
 
+private const val DRAFT = "o rascunho só interessa a quem o edita; a publicação da ficha é que avisa"
+
+/** Os casos de uso que gravam e não publicam de propósito, com o motivo. */
+private val SILENT = mapOf(
+    "SheetService.create" to DRAFT,
+    "SheetService.edit" to DRAFT,
+    "SheetService.removeDraft" to DRAFT,
+    "ItemSheetService.create" to DRAFT,
+    "ItemSheetService.edit" to DRAFT,
+    "ItemSheetService.removeDraft" to DRAFT,
+    "ConversionService.convert" to DRAFT,
+    "DenialAudit.record" to "a negativa fica na auditoria, e nada da fábrica mudou",
+    "PartOfferService.offer" to "a oferta sai da fila sem OS à espera da peça; com OS, ela publica (ExcessStockFlowTest confere)",
+    "SalesService.correctOpening" to "corrigir para o mesmo valor não muda o saldo; com outro, ela publica (EntryIntegrityTest confere)",
+)
+
 private class UseCase(val start: Long) {
     var fact: Any? = null
     var first = 0L
@@ -47,7 +63,9 @@ private class UseCase(val start: Long) {
 /**
  * Disciplina dos fatos (glossário), conferida em todo caso de uso que os testes de integração exercitam: um fato só é
  * publicado depois de uma gravação do próprio caso de uso, e nada é gravado depois do último fato. Uma repetição
- * idempotente não grava, logo não publica. Quem esquecer a ordem num comando novo vê qualquer teste dele falhar.
+ * idempotente não grava, logo não publica. O caso de uso que gravou sem publicar reprova, salvo os de [SILENT] e o que exige a
+ * transação de quem chama (`MANDATORY`), porque quem publica é quem chama. Quem esquecer o fato ou a ordem num comando novo vê
+ * qualquer teste dele falhar.
  */
 @Configuration
 class FactDiscipline {
@@ -71,9 +89,8 @@ class FactDiscipline {
         AnnotationMatchingPointcut(null, Transactional::class.java, true),
         MethodInterceptor { call ->
             val outer = running.get()
-            val own =
-                AnnotatedElementUtils.findMergedAnnotation(call.method, Transactional::class.java)?.propagation == Propagation.REQUIRES_NEW
-            if (outer != null && !own) return@MethodInterceptor call.proceed()
+            val propagation = AnnotatedElementUtils.findMergedAnnotation(call.method, Transactional::class.java)?.propagation
+            if (outer != null && propagation != Propagation.REQUIRES_NEW) return@MethodInterceptor call.proceed()
             val before = written.get()
             val useCase = UseCase(before)
             running.set(useCase)
@@ -86,7 +103,11 @@ class FactDiscipline {
                 if (outer != null) written.set(before)
             }
             val fact = useCase.fact
-            if (fact != null) {
+            val name = "${call.method.declaringClass.simpleName}.${call.method.name.substringBefore('-')}"
+            if (fact == null) {
+                val silent = after == before || propagation == Propagation.MANDATORY || name in SILENT
+                check(silent) { "$name gravou sem publicar um fato: quem espera por ele não saberia" }
+            } else {
                 check(useCase.first > useCase.start) { "${call.method.name} publicou $fact sem gravar antes: uma repetição não publica" }
                 check(useCase.last == after) { "${call.method.name} gravou depois de publicar $fact" }
             }
@@ -95,16 +116,39 @@ class FactDiscipline {
     )
 }
 
-/** Conta as linhas que cada `executeUpdate` e `executeBatch` alteram, embrulhando as conexões do `DataSource`. */
+/** A repetição não troca nada: `... on duplicate key update plant_id=values(plant_id)`. O banco conta a linha mesmo assim. */
+private const val SAME_KEY = """[\s\S]*\bon duplicate key update (\w+_id)=(?:values\(\1\)|\1)\s*$"""
+
+/** As tabelas em que a linha é a trava: o `insert` só leva a chave, e nenhum dado da fábrica muda. */
+private val rowLock = Regex(
+    """^\s*insert into (?:catalog_lock|plant_lock|finished_stock|piece_account)\((?:\w+_id,?)+\)$SAME_KEY""",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
+ * A conta do material se abre e se trava no mesmo comando. A conta nova grava dado, a cópia do cadastro, mas nasce sem saldo, e
+ * quem a abre lança o movimento, que conta. A repetição passa pelo mesmo comando sem mudar nada, e o banco conta as duas igual.
+ */
+private val openedAccount = Regex(
+    """^\s*insert into stock_account\(plant_id,material_id,material_code,material_name,unit_id,unit_code\)$SAME_KEY""",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun locksOnly(sql: String?) = sql != null && (rowLock.containsMatchIn(sql) || openedAccount.containsMatchIn(sql))
+
+/**
+ * Conta as linhas que cada `executeUpdate` e `executeBatch` alteram, embrulhando as conexões do `DataSource`. A trava
+ * da linha e a conta do material aberta ([locksOnly]) não contam.
+ */
 @Component
 class WriteCounter : BeanPostProcessor {
     override fun postProcessAfterInitialization(bean: Any, beanName: String): Any = if (bean is DataSource) Counting(bean) else bean
 
     private class Counting(target: DataSource) : DelegatingDataSource(target) {
-        override fun getConnection(): Connection = proxy(super.getConnection()) { statement ->
+        override fun getConnection(): Connection = proxy(super.getConnection()) { statement, sql ->
             when (statement) {
-                is PreparedStatement -> proxy<PreparedStatement>(statement, ::count)
-                is Statement -> proxy<Statement>(statement, ::count)
+                is PreparedStatement -> if (locksOnly(sql)) statement else proxy<PreparedStatement>(statement) { rows, _ -> count(rows) }
+                is Statement -> proxy<Statement>(statement) { rows, own -> if (locksOnly(own)) rows else count(rows) }
                 else -> statement
             }
         }
@@ -119,14 +163,15 @@ class WriteCounter : BeanPostProcessor {
         }
 
         /** Repassa a chamada e a exceção original, para a tradução de erros do Spring continuar igual. */
-        private inline fun <reified T : Any> proxy(target: T, crossinline after: (Any?) -> Any?): T {
+        private inline fun <reified T : Any> proxy(target: T, crossinline after: (Any?, String?) -> Any?): T {
             val handler = InvocationHandler { _, method, args ->
                 val result = try {
                     method.invoke(target, *(args ?: emptyArray()))
                 } catch (e: InvocationTargetException) {
                     throw e.targetException
                 }
-                if (listOf("createStatement", "prepare", "execute").any(method.name::startsWith)) after(result) else result
+                val counts = listOf("createStatement", "prepare", "execute").any(method.name::startsWith)
+                if (counts) after(result, args?.firstOrNull() as? String) else result
             }
             return Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java), handler) as T
         }
@@ -165,6 +210,27 @@ class FactRehearsal(private val events: ApplicationEventPublisher, private val d
     fun publishWithoutWriting() = events.publishEvent(fact)
 
     @Transactional
+    fun writeWithoutPublishing() {
+        write()
+    }
+
+    /** O `insert` que grava dado uma vez só tem a forma da trava, mas grava. */
+    @Transactional
+    fun writeOnceWithoutPublishing() {
+        db.update(
+            """insert into plant(id,group_id,name) select id,group_id,name from plant order by id limit 1
+            on duplicate key update group_id=values(group_id)""",
+        )
+    }
+
+    /** A trava da linha não é gravação: a repetição que só trava não publica nem precisa. */
+    @Transactional
+    fun onlyLock(publishes: Boolean) {
+        db.update("insert into catalog_lock(group_id) select min(id) from business_group on duplicate key update group_id=group_id")
+        if (publishes) events.publishEvent(fact)
+    }
+
+    @Transactional
     fun writeAfterPublishing() {
         writeThenPublish()
         write()
@@ -191,6 +257,13 @@ class FactDisciplineTest @Autowired constructor(private val rehearsal: FactRehea
         rehearsal.writeThenPublish()
         assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.publishWithoutWriting() }.message.orEmpty())
         assertTrue("gravou depois" in assertThrows<IllegalStateException> { rehearsal.writeAfterPublishing() }.message.orEmpty())
+    }
+
+    @Test fun aWriteWithoutAFactIsRefused() {
+        rehearsal.onlyLock(publishes = false)
+        assertTrue("sem publicar" in assertThrows<IllegalStateException> { rehearsal.writeWithoutPublishing() }.message.orEmpty())
+        assertTrue("sem publicar" in assertThrows<IllegalStateException> { rehearsal.writeOnceWithoutPublishing() }.message.orEmpty())
+        assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.onlyLock(publishes = true) }.message.orEmpty())
     }
 
     /** O caso de uso em transação própria é conferido sozinho, chamado direto (não por listener, que só loga a falha). */

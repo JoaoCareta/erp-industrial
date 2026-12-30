@@ -52,9 +52,11 @@ architecture|erp.TableOwnershipTest#onlyTheOwnerQueriesItsTables
 architecture|erp.TableOwnershipTest#viewsReadOtherContextsOnlyThroughPublishedViews
 architecture|erp.harness.HarnessSelfTest#administrationCommandsCloseThroughTheGate
 architecture|erp.harness.HarnessSelfTest#anAliasWithoutATableIsCaught
+architecture|erp.harness.HarnessSelfTest#apiModulesStayPlain
 architecture|erp.harness.HarnessSelfTest#auditedKeysBelongToOneContext
 architecture|erp.harness.HarnessSelfTest#balancesAreCountedInTheDomain
 architecture|erp.harness.HarnessSelfTest#batchesUseInChunk
+architecture|erp.harness.HarnessSelfTest#contextsComeFromTheModules
 architecture|erp.harness.HarnessSelfTest#contextsHaveNoCycles
 architecture|erp.harness.HarnessSelfTest#contextsMeetOnlyThroughTheirApi
 architecture|erp.harness.HarnessSelfTest#contextsSeeEachOtherOnlyThroughTheirApi
@@ -69,6 +71,7 @@ architecture|erp.harness.HarnessSelfTest#docsDescribeTheirDeclaration
 architecture|erp.harness.HarnessSelfTest#docsSitOnTheirDeclaration
 architecture|erp.harness.HarnessSelfTest#eachModuleCreatesOnlyItsOwnTables
 architecture|erp.harness.HarnessSelfTest#enumsCarryAStableKey
+architecture|erp.harness.HarnessSelfTest#everyModuleHoldsCodeOfItsOwnPackages
 architecture|erp.harness.HarnessSelfTest#everyModuleNumbersItsMigrationsWithoutGapsOrRepeats
 architecture|erp.harness.HarnessSelfTest#everyPermissionLiteralIsInTheCatalog
 architecture|erp.harness.HarnessSelfTest#everyReadIsSeenWhateverComesBeforeIt
@@ -92,6 +95,7 @@ architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#nobodyLocksThePlantRow
 architecture|erp.harness.HarnessSelfTest#onlyOrderProgressBuildsTheOrderInWork
 architecture|erp.harness.HarnessSelfTest#onlyTheAccessWritesTheFactory
+architecture|erp.harness.HarnessSelfTest#onlyTheAppDependsOnImplementations
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheLedgerMovesTheBalance
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
@@ -363,6 +367,7 @@ integration|erp.ExcessStockFlowTest#stockPartsBeyondAShortReservationNeverComeBa
 integration|erp.ExcessStockFlowTest#thePartnerServiceEntersTheIntermediateCost
 integration|erp.ExcessStockFlowTest#whatStockPartsSpareIsNotInTheInitialReservation
 integration|erp.ExcessStockFlowTest#whatStockPartsSpareOfAMaterialWithoutInventoryIsNotReservedEither
+integration|erp.FactDisciplineTest#aWriteWithoutAFactIsRefused
 integration|erp.FactDisciplineTest#anOwnTransactionIsItsOwnUseCase
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
 integration|erp.HistoryReadsTest#aDayOfProductivityReadsOnlyItsReports
@@ -840,8 +845,10 @@ integration|erp.TenantIsolationTest#onlyTokensIssuedForTheErpApiAreAccepted
 integration|erp.TenantIsolationTest#theAddressComesFromTheProxyAndASingleClientAnswersAnyAddress
 integration|erp.TenantIsolationTest#theInstallationIssuerUsesTheKeysAddressOfTheRunningProcess
 integration|erp.TenantIsolationTest#theLoginPageFindsTheClientByItsAddressAndRevealsNoOther
+integration|erp.TextLimitsTest#everyIntegerOfARequestDeclaresTheLimitOfTheDomain
 integration|erp.TextLimitsTest#everyTextOfARequestDeclaresTheLimitOfTheDomain
 integration|erp.TextLimitsTest#everyTypedColumnHasTheWidthTheDomainAccepts
+integration|erp.TextLimitsTest#theSectorListsAsManyParametersAsTheDomainAccepts
 integration|erp.UnitFieldProjectionTest#aCustomLegacyGrantNeverMakesItsOwnerAnAdministrator
 integration|erp.UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords
 integration|erp.UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions
@@ -1202,6 +1209,7 @@ ui|tests/domain-operations.test.ts#montagem > faltas para separar kits
 ui|tests/domain-operations.test.ts#montagem > textos de falta e de separação
 ui|tests/domain-operations.test.ts#movimentos de peças > descrição da operação
 ui|tests/domain-operations.test.ts#movimentos de peças > fora de pronta só há inventário, ajuste para mais e perda
+ui|tests/domain-operations.test.ts#movimentos de peças > inventário inicial e ajuste para mais, lançar e estornar, só o administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lança peças quem tem stock.write ou é administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lugar atual das peças
 ui|tests/domain-operations.test.ts#movimentos de peças > o estorno de peças aparece só quando o servidor diz que o lançamento ainda se estorna
@@ -1348,6 +1356,7 @@ ui|tests/domain-sales-refusals.test.ts#a inspeção cabe nos kits estornados ain
 ui|tests/domain-sales-refusals.test.ts#a inspeção pede ao menos um kit, e a primeira recusa da lista vale
 ui|tests/domain-sales-refusals.test.ts#a quantidade acima do limite diz quanto cabe; no limite, segue
 ui|tests/domain-schedule.test.ts#a primeira linha nova vem de segunda a sexta, e a segunda sem dia
+ui|tests/domain-schedule.test.ts#a tela aceita os horários que o servidor aceita
 ui|tests/domain-schedule.test.ts#as horas saem como a fábrica fala
 ui|tests/domain-schedule.test.ts#das 7h às 17h com 90 minutos, de segunda a sexta, dá 42 h 30 por semana
 ui|tests/domain-schedule.test.ts#dois horários na semana somam, e o encerrado não conta
@@ -1610,7 +1619,7 @@ ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > só os minutos 
 ui|tests/lint-rules.test.ts#lint do front > não deixa comentário calar uma regra
 ui|tests/lint-rules.test.ts#lint do front > reprova a falha de leitura trocada por lista vazia fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @erp/shared
-ui|tests/lint-rules.test.ts#lint do front > reprova limite de texto escrito na tela e aceita o de textLimits
+ui|tests/lint-rules.test.ts#lint do front > reprova limite de texto ou de número escrito na tela e aceita o de textLimits e numberLimits
 ui|tests/lint-rules.test.ts#lint do front > reprova moeda e porcentagem formatadas fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova número solto e aceita 0, 1, -1 e 100
 ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em testes, e2e e operações
@@ -1647,6 +1656,7 @@ ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outra
 ui|tests/new-unit-dialog.test.tsx#a dica da família vale para a matéria-prima e para o produto intermediário
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
 ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
+ui|tests/number-limits.test.ts#os limites numéricos das telas são os do contrato
 ui|tests/outsourcing.test.tsx#Nova remessa abre e fecha o formulário no alto sem perder o digitado, e o aviso leva à ficha
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha do kit
 ui|tests/outsourcing.test.tsx#Vincular na ficha abre a ficha do produto
@@ -2055,6 +2065,8 @@ ui|tests/stock.test.tsx#o produto do kit mostra os separados para kit e os usado
 ui|tests/stock.test.tsx#o produto intermediário com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo muda na tela
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
+ui|tests/stock.test.tsx#quem lança no estoque sem ser administrador começa por uma entrada e não estorna o inventário inicial
+ui|tests/stock.test.tsx#quem lança no estoque sem ser administrador vê o produto sem inventário inicial e não o lança
 ui|tests/stock.test.tsx#quem não vê custos não vê a coluna Custo médio nem o campo de custo
 ui|tests/stock.test.tsx#quem só consulta o estoque não lança nem corrige o inventário inicial do produto
 ui|tests/stock.test.tsx#quem só consulta o estoque não vê o formulário de peças
@@ -2854,6 +2866,7 @@ unit|erp.TeamScheduleTest#stationsMultiplyTheHoursOfTheDayInItsOwnRow
 unit|erp.TeamScheduleTest#theBreakNeedsItsStartAndFitsTheShift
 unit|erp.TeamScheduleTest#theBreakStartSplitsTheShiftInTwoWindows
 unit|erp.TeamScheduleTest#theScheduleIsAcceptedUpToItsLimits
+unit|erp.TeamScheduleTest#theServerAcceptsWhatTheScreenAccepts
 unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
 unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm

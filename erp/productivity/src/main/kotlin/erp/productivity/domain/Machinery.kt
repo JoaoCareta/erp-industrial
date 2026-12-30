@@ -2,10 +2,10 @@ package erp.productivity.domain
 
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Revised
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
-import erp.shared.kernel.requireUnchanged
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -14,17 +14,8 @@ import java.util.UUID
  * Máquina de um setor. O setor excluído continua gravado nela: a tela a mostra sem setor até alguém a mover. A [revision]
  * avança a cada alteração (ADR 0043).
  */
-data class Machine(val id: UUID, val name: String, val sectorId: String, val revision: Int = 1) {
-    /**
-     * O que gravar sobre a máquina atual ([before], nula no cadastro novo), com a revisão seguinte; nulo se nada muda, com
-     * qualquer revisão: é a repetição de uma edição já aceita. A edição feita sobre outra revisão que a [read] é conflito.
-     */
-    fun over(before: Machine?, read: Int?): Machine? {
-        if (before == null) return this
-        if (copy(revision = before.revision) == before) return null
-        requireUnchanged(before.revision, read)
-        return copy(revision = before.revision + 1)
-    }
+data class Machine(val id: UUID, val name: String, val sectorId: String, override val revision: Int = 1) : Revised<Machine> {
+    override fun at(revision: Int) = copy(revision = revision)
 
     /** O nome é único entre as máquinas do setor, sem caixa nem acento. */
     fun requireFreeName(machines: List<Machine>) = ensureNoConflict(
@@ -48,18 +39,12 @@ data class Preventive(
     val service: String,
     val everyDays: Int,
     val lastDone: LocalDate,
-    val revision: Int = 1,
-) {
+    override val revision: Int = 1,
+) : Revised<Preventive> {
     /** A [revision] é a que a tela mostrava, na edição; o cadastro novo vai sem ela (ADR 0043). */
     data class Request(val service: String, val everyDays: Int, val lastDone: LocalDate, val revision: Int? = null)
 
-    /** O que gravar sobre a preventiva atual ([before], nula no cadastro novo): a mesma regra de [Machine.over]. */
-    fun over(before: Preventive?, read: Int?): Preventive? {
-        if (before == null) return this
-        if (copy(revision = before.revision) == before) return null
-        requireUnchanged(before.revision, read)
-        return copy(revision = before.revision + 1)
-    }
+    override fun at(revision: Int) = copy(revision = revision)
 
     /** O serviço é único na máquina: é por ele que a pessoa escolhe o que fez. */
     fun requireFreeService(preventives: List<Preventive>) = ensureNoConflict(
@@ -67,7 +52,7 @@ data class Preventive(
     ) { "A máquina já tem uma preventiva deste serviço" }
 
     companion object {
-        private const val MAX_DAYS = 3650
+        const val MAX_DAYS = 3650
 
         fun of(id: UUID, machineId: UUID, request: Request, today: LocalDate): Preventive {
             val service = Text.of(request.service, Limits.NAME) { "Informe o serviço da preventiva, com até ${Limits.NAME} caracteres" }

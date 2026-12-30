@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { moneyText } from "@erp/shared/format/money";
-import { useRead } from "@erp/shared/reads/useRead";
+import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { DataTable } from "@erp/shared/ui/DataTable";
@@ -63,7 +63,7 @@ export function CostForm(props: Readonly<Props>) {
   const saved = useRead<Rates>(useApi(), keepsRates ? costPaths.stageRates : null, ratesRevision);
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
   if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
-  const rates = saved.value === null || saved.value === "error" ? NO_RATES : saved.value;
+  const rates = loaded(saved.value) ?? NO_RATES;
   return (
     <>
       {/* `refresh`, e não `reload`: o formulário continua montado, com o que já foi digitado. */}

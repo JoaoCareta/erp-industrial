@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { parameterKinds, type ParameterKind, type SectorParameter } from "@erp/shared/domain/parameters";
 import { textLimits } from "@erp/shared/domain/textLimits";
 import { stageName } from "@erp/shared/navigation/routes";
@@ -7,8 +8,6 @@ import type { DirectorySector } from "../domain/administration";
 import { nameProblem } from "./EditorParts";
 import type { Administration } from "./useAdministration";
 
-/** O limite do servidor de parâmetros por setor. */
-const PARAMETERS_MAX = 20;
 const REPEATED = "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.";
 
 type Row = SectorParameter & { key: number };
@@ -130,7 +129,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
         <button
           type="button"
           className="ua-grid-footer"
-          disabled={rows.length >= PARAMETERS_MAX}
+          disabled={rows.length >= numberLimits.sectorParameters}
           onClick={() => setRows([...rows, { kind: "info", name: "", key: (rows.at(-1)?.key ?? -1) + 1 }])}
         >
           <span aria-hidden="true">+ </span>Incluir parâmetro

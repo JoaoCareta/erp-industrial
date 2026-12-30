@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { formatDate, todayIn } from "@erp/shared/format/dates";
 import { useTimeZone } from "@erp/shared/session/PlantSession";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
@@ -9,7 +10,6 @@ import {
   scheduleOf,
   scheduleProblems,
   scheduleSummary,
-  STATIONS_MAX,
   withRow,
   type Schedule,
   type ScheduleDraft,
@@ -53,7 +53,7 @@ function ScheduleReach({ state }: Readonly<{ state: State }>) {
           <IntegerInput
             label="Postos ao mesmo tempo"
             min={1}
-            max={STATIONS_MAX}
+            max={numberLimits.stations}
             value={draft.stations}
             onInteger={(stations) => change({ ...draft, stations })}
             aria-invalid={!!problems?.stations || undefined}

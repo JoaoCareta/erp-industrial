@@ -3,7 +3,9 @@ package erp
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.harness.Command
 import erp.harness.Races
+import erp.harness.race
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
@@ -438,6 +441,13 @@ class StockTest @Autowired constructor(
         val expected = if (outcomes.first() == 200) listOf("100", "30", "70") else listOf("0", "0", "0")
         val balance = get(path(plate))
         assertEquals(expected, listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+        // Contra a própria repetição, o estorno entra uma vez.
+        val (again, sameUnit) = material()
+        val source = UUID.randomUUID()
+        put("${path(again)}/opening/$source", incoming(sameUnit))
+        val twice = Command(HttpMethod.PUT, "${path(again)}/reversals/${UUID.randomUUID()}", json.writeValueAsString(reverse(source)))
+        assertEquals(listOf(200, 200), mvc.race(admin, twice, twice))
+        assertEquals(2, get(path(again))["movements"].size())
     }
 
     @Test fun reconcilesReceiptsAndLinkedReversals() {

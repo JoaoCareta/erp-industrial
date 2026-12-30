@@ -1,10 +1,9 @@
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { formatTime, todayIn } from "@erp/shared/format/dates";
 import { displayHours, workedTime } from "@erp/shared/format/hours";
 import { moneyValue } from "@erp/shared/format/money";
 import type { StageReport, StageStart, StepProgress } from "./execution";
 
-/** O teto do tempo informado: 99 h 59 (`WORKED_MINUTES_MAX` da Produção). */
-export const WORKED_MINUTES_MAX = 5999;
 const HOUR_MINUTES = 60;
 /** Somada antes do `floor`, arredonda ao mais próximo (o `Math.round` é dos helpers de dinheiro). */
 const HALF = 0.5;
@@ -68,7 +67,7 @@ export function typedMinutes(hours: string, minutes: string): number | string {
   const h = Number(moneyValue(hours));
   const m = Number(minutes);
   const worked = Math.floor(h * HOUR_MINUTES + HALF) + m;
-  const valid = h >= 0 && m >= 0 && worked >= 1 && worked <= WORKED_MINUTES_MAX;
+  const valid = h >= 0 && m >= 0 && worked >= 1 && worked <= numberLimits.workedMinutes;
   return valid && Number.isInteger(worked) ? worked : TIME_RANGE;
 }
 

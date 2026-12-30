@@ -1,9 +1,9 @@
 import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/commands/intent";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { textLimits } from "@erp/shared/domain/textLimits";
 import type { ReportCounts } from "./excess";
 import type { Consumption, ExcessTo, ReportData } from "./execution";
 import type { CreateOrder } from "./order";
-import { WORKED_MINUTES_MAX } from "./starts";
 
 /* Só os campos aceitos por cada comando voltam do armazenamento, com textos e quantidades limitados. */
 
@@ -63,7 +63,7 @@ const destinations: unknown[] = ["next", "stock"] satisfies ExcessTo[];
  */
 function parseTail({ excessTo, minutes }: Record<string, unknown>): Pick<ReportData, "excessTo" | "minutes"> | null {
   const destination = excessTo === undefined || destinations.includes(excessTo);
-  const time = minutes === undefined || isInteger(minutes, 1, WORKED_MINUTES_MAX);
+  const time = minutes === undefined || isInteger(minutes, 1, numberLimits.workedMinutes);
   if (!destination || !time) return null;
   return {
     ...(excessTo ? { excessTo: excessTo as ExcessTo } : {}),
