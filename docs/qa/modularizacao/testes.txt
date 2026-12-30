@@ -3050,6 +3050,7 @@ unit|erp.stock.domain.PartStageRulesTest#theHistoryTellsWhetherAnEntryCanStillBe
 unit|erp.stock.domain.PartStageRulesTest#theLedgerChecksTheBalanceOfItsStage
 unit|erp.stock.domain.PartStageRulesTest#theLedgerFollowsWhatTheTransactionRecords
 unit|erp.stock.domain.PartStageRulesTest#theLedgerTrustsTheStoredTotals
+unit|erp.stock.domain.PartStageRulesTest#theOpeningAndTheGainCountTheStock
 unit|erp.stock.domain.PartStageRulesTest#typedCostIsOnlyForTheOpeningOfWhoSeesCosts
 unit|erp.stock.domain.PartStageRulesTest#unvaluedOpeningKeepsTheAverageNull
 unit|erp.stock.domain.PartStockRulesTest#aLossLeavesTheChosenOrderOrTheFreeOnes

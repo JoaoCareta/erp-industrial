@@ -14,6 +14,7 @@ import erp.stock.application.InventoryMaterial
 import erp.stock.application.InventoryProduct
 import erp.stock.application.ListedProduct
 import erp.stock.application.MaterialLedgerService
+import erp.stock.application.StockCounting
 import erp.stock.application.StockInventoryService
 import erp.stock.domain.Balance
 import org.springframework.web.bind.annotation.GetMapping
@@ -40,6 +41,7 @@ data class ReverseStock(val sourceId: UUID)
 class StockController(
     private val stock: MaterialLedgerService,
     private val inventory: StockInventoryService,
+    private val counting: StockCounting,
     private val authorizer: Authorizer,
 ) {
     @ScopedProjection
@@ -60,8 +62,9 @@ class StockController(
         return inventory.balance(scope, access.plant, materialId, after, releasesAfter)
     }
 
+    /** Só administrador lança o inventário inicial (ADR 0054). */
     @PutMapping("/{materialId}/opening/{requestId}")
-    @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)
+    @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
     fun open(
         access: PlantAccess,
         @PathVariable materialId: UUID,
@@ -84,6 +87,7 @@ class StockController(
         return shown(access, materialId)
     }
 
+    /** O estorno do inventário inicial é do administrador; o da entrada, de quem lança (ADR 0054). */
     @PutMapping("/{materialId}/reversals/{requestId}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)
     fun reverse(
@@ -92,6 +96,7 @@ class StockController(
         @PathVariable requestId: UUID,
         @RequestBody input: ReverseStock,
     ): Balance {
+        counting.authorizeReversal(access, materialId, input.sourceId)
         inventory.requireStockEntry(access.plant, input.sourceId)
         stock.reverseEntry(access.group, access.plant, materialId, requestId, access.actor, input.sourceId)
         return shown(access, materialId)

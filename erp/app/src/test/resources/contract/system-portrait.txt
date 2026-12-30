@@ -151,14 +151,14 @@ route|PUT /api/units/{plant}/purchases/prices/{materialId}|erp.purchasing.adapte
 route|PUT /api/units/{plant}/purchases/{id}/reversal|erp.purchasing.adapters.web.PurchaseController#reverse|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/purchases/{id}|erp.purchasing.adapters.web.PurchaseController#record|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/sales/products/{product}/opening/correction|erp.sales.adapters.web.SalesController#correctOpening|auth=RequiresAction:sales.open+stock.write+admin.open|unit=sales
-route|PUT /api/units/{plant}/sales/products/{product}/opening/{id}|erp.sales.adapters.web.SalesController#open|auth=RequiresAction:sales.open+stock.write|unit=sales
+route|PUT /api/units/{plant}/sales/products/{product}/opening/{id}|erp.sales.adapters.web.SalesController#open|auth=RequiresAction:sales.open+stock.write+admin.open|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/cancellation|erp.sales.adapters.web.SalesController#cancel|auth=RequiresAction:sales.open+sales.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}|erp.sales.adapters.web.SalesController#adjust|auth=RequiresAction:sales.open+sales.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event}|erp.sales.adapters.web.SalesController#inspect|auth=RequiresAction:sales.open+stock.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}|erp.sales.adapters.web.SalesController#reverseInspection|auth=RequiresAction:sales.open+stock.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{event}|erp.sales.adapters.web.SalesController#dispatch|auth=RequiresAction:sales.open+sales.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}|erp.sales.adapters.web.SalesController#sell|auth=RequiresAction:sales.open+sales.write|unit=sales
-route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|erp.stock.adapters.web.StockController#open|auth=RequiresAction:stock.open+stock.write|unit=stock
+route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|erp.stock.adapters.web.StockController#open|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adapters.web.PartStockController#move|auth=RequiresAction:stock.open+stock.write|unit=stock
@@ -390,6 +390,7 @@ bean|stageStartVisibility|erp.production.application.StageStartVisibility
 bean|stageTimeController|erp.production.adapters.web.StageTimeController
 bean|stageTimes|erp.production.application.StageTimes
 bean|stockController|erp.stock.adapters.web.StockController
+bean|stockCounting|erp.stock.application.StockCounting
 bean|stockInventoryService|erp.stock.application.StockInventoryService
 bean|stockJson|erp.stock.adapters.web.StockJson
 bean|stockOrderNumbers|erp.production.application.StockOrderNumbers
@@ -1736,6 +1737,7 @@ class|erp.stock.application.Reservations$DefaultImpls
 class|erp.stock.application.Separations
 class|erp.stock.application.ShortageCoverage
 class|erp.stock.application.StockCategory
+class|erp.stock.application.StockCounting
 class|erp.stock.application.StockInventoryService
 class|erp.stock.application.StockOperation
 class|erp.stock.application.StockPartsAllocated
