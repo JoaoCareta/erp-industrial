@@ -1,6 +1,6 @@
 # 0026: o apontamento fecha o tempo que a pessoa levou na etapa, só no horário da equipe
 
-Data: 17/12/2026. Situação: aceita. Revê, quanto ao tempo por apontamento, a [0021](0021-produtividade-e-manutencao.md) e completa a [0024](0024-produtividade-por-funcionario.md).
+Data: 17/12/2026. Situação: aceita. Revê, quanto ao tempo por apontamento, a [0021](0021-produtividade-e-manutencao.md) e completa a [0024](0024-produtividade-por-funcionario.md). Revista pela [0049](0049-a-fabrica-sai-do-acesso.md) quanto ao módulo do horário da equipe, que é a Fábrica.
 
 ## Contexto
 

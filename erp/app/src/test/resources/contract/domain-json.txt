@@ -298,6 +298,33 @@ erp.planning.domain.PartCapacity
 erp.planning.domain.PlannedProduct
   {"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","code":"code-a","name":"name-a","version":7,"removed":true}
   {"productId":"c9066187-9d09-399d-ab90-878af8d7670a","code":"code-b","name":"name-b","version":3,"removed":false}
+erp.plant.api.PlantSector
+  {"id":"id-a","name":"name-a","productionStep":true,"parameters":[{"kind":"time","name":"name-a"}],"revision":7}
+  {"id":"id-b","name":"name-b","productionStep":false,"parameters":[{"kind":"number","name":"name-b"}],"revision":3}
+erp.plant.api.SavedSector
+  {"sector":{"id":"id-a","name":"name-a","productionStep":true,"parameters":[{"kind":"time","name":"name-a"}],"revision":7},"changed":true}
+  {"sector":{"id":"id-b","name":"name-b","productionStep":false,"parameters":[{"kind":"number","name":"name-b"}],"revision":3},"changed":false}
+erp.plant.api.Sector
+  {"id":"id-a","name":"name-a","productionStep":true}
+  {"id":"id-b","name":"name-b","productionStep":false}
+erp.plant.api.SectorChange
+  {"productionStep":true,"parameters":[{"kind":"time","name":"name-a"}],"revision":7}
+  {"productionStep":false,"parameters":[{"kind":"number","name":"name-b"}],"revision":3}
+erp.plant.api.SectorInput
+  {"name":"name-a","productionStep":true,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e"}
+  {"name":"name-b","productionStep":false,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f"}
+erp.plant.api.SectorSchedule
+  {"team":"e5a9d843-162a-3d62-ba58-cbe102861c26","sectorId":"sectorId-a","schedule":{"since":"2026-11-20","stations":7,"shifts":[{"days":[7],"start":"07:00:00","end":"07:00:00","breakMinutes":7,"breakStart":"07:00:00"}]}}
+  {"team":"84e9939c-c38a-3f66-aeb2-e4717242f4b7","sectorId":"sectorId-b","schedule":{"since":"2026-11-21","stations":3,"shifts":[{"days":[3],"start":"16:30:00","end":"16:30:00","breakMinutes":3,"breakStart":"16:30:00"}]}}
+erp.plant.api.Shift
+  {"days":[7],"start":"07:00:00","end":"07:00:00","breakMinutes":7,"breakStart":"07:00:00"}
+  {"days":[3],"start":"16:30:00","end":"16:30:00","breakMinutes":3,"breakStart":"16:30:00"}
+erp.plant.api.TeamSchedule
+  {"since":"2026-11-20","stations":7,"shifts":[{"days":[7],"start":"07:00:00","end":"07:00:00","breakMinutes":7,"breakStart":"07:00:00"}]}
+  {"since":"2026-11-21","stations":3,"shifts":[{"days":[3],"start":"16:30:00","end":"16:30:00","breakMinutes":3,"breakStart":"16:30:00"}]}
+erp.plant.api.WorkWindow
+  {"start":"07:00:00","end":"07:00:00"}
+  {"start":"16:30:00","end":"16:30:00"}
 erp.production.domain.Closure
   {"reason":"reason-a","losses":{"b48614e1-3c4e-354e-ad9a-705c6f9fb9e9":"7.25"},"totalCost":"7.25"}
   {"reason":"reason-b","losses":{"6ed7cea2-c82b-3a42-9250-dbe6e8f4db80":"3.5"},"totalCost":"3.50"}

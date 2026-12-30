@@ -4,6 +4,8 @@ import erp.plant.api.SectorSchedule
 import erp.plant.api.Shift
 import erp.plant.api.TeamSchedule
 import erp.plant.api.WorkWindow
+import erp.plant.application.TeamScheduleRepository
+import erp.plant.application.TeamSchedules
 import erp.plant.domain.endedOn
 import erp.plant.domain.keepingSectorsOf
 import erp.plant.domain.minutes
@@ -13,6 +15,7 @@ import erp.plant.domain.sectorWindows
 import erp.plant.domain.validate
 import erp.plant.domain.windows
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -20,6 +23,15 @@ import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
+
+/** A fábrica sem horário gravado. */
+private object NoSchedules : TeamScheduleRepository {
+    override fun current(plant: PlantId, team: UUID?) = emptyMap<UUID, TeamSchedule>()
+
+    override fun startedUntil(plant: PlantId, until: LocalDate) = emptyList<SectorSchedule>()
+
+    override fun replace(plant: PlantId, schedules: List<SectorSchedule>) = Unit
+}
 
 /** O horário da equipe: as horas de um dia, a vigência e as recusas, sem banco. */
 @Tag("unit")
@@ -60,6 +72,7 @@ class TeamScheduleTest {
         val full = schedule(*shifts, since = today, stations = 999)
         full.validate(today)
         schedule().validate(today)
+        TeamSchedules(NoSchedules) { emptyList() }.validate(null, today)
     }
 
     @Test fun eachRefusalSaysWhatToFix() {

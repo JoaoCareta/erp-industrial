@@ -360,6 +360,7 @@ class PortContractTest @Autowired constructor(
     @Test fun aNewPlantHasNoSectorNamesNorSchedules() {
         assertTrue(sectorNames.names(plant).isEmpty())
         assertTrue(sectorNames.names(listOf(plant)).isEmpty())
+        assertTrue(sectorNames.names(emptyList()).isEmpty())
         assertTrue(schedules.current(plant, null).isEmpty())
     }
 

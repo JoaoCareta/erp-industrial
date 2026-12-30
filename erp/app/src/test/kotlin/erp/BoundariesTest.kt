@@ -31,6 +31,8 @@ import erp.dashboard.application.ReportGate
 import erp.harness.KotlinText
 import erp.harness.LoopCalls
 import erp.harness.RepoFiles
+import erp.plant.api.ScheduleRegistry
+import erp.plant.api.SectorRegistry
 import erp.shared.kernel.Keyed
 import erp.shared.web.PUBLIC_ROUTES
 import erp.shared.web.PublicRoute
@@ -112,6 +114,10 @@ class BoundariesTest {
 
     @Test fun onlyTheGatePublishesAccessFacts() {
         assertEquals(emptyList<String>(), onlyTheGatePublishesAccessFacts(classes))
+    }
+
+    @Test fun onlyTheAccessWritesTheFactory() {
+        assertEquals(emptyList<String>(), onlyTheAccessWritesTheFactory(classes))
     }
 
     @Test fun everyRouteDeclaresItsAuthorization() {
@@ -335,6 +341,14 @@ class BoundariesTest {
                 .flatMap { it.methodCallsFromSelf }
                 .filter { it.targetOwner.isAssignableTo(ApplicationEventPublisher::class.java) }
                 .map { it.originOwner.simpleName }.distinct()
+
+        /**
+         * O cadastro da Fábrica se grava pelo comando do Acesso, que trava o grupo, exige o administrador, confere o uso e
+         * audita (ADR 0049). Os outros contextos leem setor e horário pelas portas de leitura da `plant-api`.
+         */
+        fun onlyTheAccessWritesTheFactory(classes: JavaClasses): List<String> =
+            noClasses().that().resideOutsideOfPackages("erp.access..", "erp.plant..").should().dependOnClassesThat()
+                .belongToAnyOf(SectorRegistry::class.java, ScheduleRegistry::class.java).violations(classes)
 
         private fun handlers(classes: JavaClasses) = classes.filter { it.isAnnotatedWith(RestController::class.java) }
             .flatMap { it.methods }

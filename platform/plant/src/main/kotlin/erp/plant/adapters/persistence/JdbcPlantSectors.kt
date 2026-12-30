@@ -40,12 +40,15 @@ class JdbcPlantSectors(private val db: JdbcTemplate, private val json: ObjectMap
         plant.value,
     )
 
-    /** As fábricas são as de um grupo, poucas: o `in` não precisa de lotes. */
-    override fun names(plants: Collection<PlantId>): Map<PlantId, List<Sector>> = db.query(
-        "select plant_id,id,name,production_step from sector where plant_id in (${plants.joinToString(",") { "?" }}) order by name,id",
-        { row, _ -> PlantId(row.getString(1)) to Sector(row.getString(2), row.getString(3), row.getBoolean(4)) },
-        *plants.map { it.value }.toTypedArray(),
-    ).groupBy({ it.first }, { it.second })
+    /** As fábricas são as de um grupo, poucas: o `in` não precisa de lotes. Sem fábrica não há o que consultar. */
+    override fun names(plants: Collection<PlantId>): Map<PlantId, List<Sector>> {
+        if (plants.isEmpty()) return emptyMap()
+        return db.query(
+            "select plant_id,id,name,production_step from sector where plant_id in (${plants.joinToString(",") { "?" }}) order by name,id",
+            { row, _ -> PlantId(row.getString(1)) to Sector(row.getString(2), row.getString(3), row.getBoolean(4)) },
+            *plants.map { it.value }.toTypedArray(),
+        ).groupBy({ it.first }, { it.second })
+    }
 
     override fun createSector(plant: PlantId, sector: Sector, key: UUID?) {
         db.update(

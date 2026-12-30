@@ -12,6 +12,7 @@ import erp.dashboard.adapters.web.DirectReadFixture
 import erp.dashboard.application.UngatedPanelFixture
 import erp.stock.adapters.persistence.JdbcLoopFixture
 import erp.stock.application.CycleFixture
+import erp.stock.application.FactoryWriteFixture
 import erp.stock.application.JdbcFixture
 import erp.stock.application.LeakFixture
 import erp.stock.application.LoopFixture
@@ -119,6 +120,14 @@ class HarnessSelfTest {
         "PublisherFixture",
         BoundariesTest.onlyTheGatePublishesAccessFacts(classes(AdministrationFixture.PublisherFixture::class.java)),
     )
+
+    /** As duas portas de gravação reprovam, cada uma pelo seu nome. */
+    @Test fun onlyTheAccessWritesTheFactory() {
+        val violations = BoundariesTest.onlyTheAccessWritesTheFactory(classes(FactoryWriteFixture::class.java))
+        listOf("SectorRegistry", "ScheduleRegistry").forEach { port ->
+            assertTrue(violations.any { "FactoryWriteFixture" in it && port in it }, "A regra não citou $port: $violations")
+        }
+    }
 
     @Test fun everyRouteDeclaresItsAuthorization() {
         val violations = BoundariesTest.everyRouteDeclaresItsAuthorization(classes(RouteFixture::class.java))
