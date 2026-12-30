@@ -269,6 +269,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: sessões abertas (information_schema.processlist) - <https://mariadb.com/docs/server/reference/system-tables/information-schema/information-schema-tables/information-schema-processlist-table> · `texto:processlist`
 - MariaDB: CTE recursiva - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/common-table-expressions/recursive-common-table-expressions-overview> · `texto:with recursive`
 - MariaDB: função de janela ROW_NUMBER - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/window-functions/row_number> · `texto:row_number()`
+- MariaDB: SUM como função de janela - <https://mariadb.com/docs/server/reference/sql-functions/aggregate-functions/sum> · `texto:sum(quantity) over`
 - MariaDB: JSON_TABLE e NESTED PATH - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/json-functions/json_table> · `texto:json_table`
 - MariaDB: funções JSON - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/json-functions> · `texto:json_value` `texto:json_extract` `texto:json_contains` `texto:json_object` `texto:json_valid`
 - MariaDB: JSON_ARRAYAGG e limite do resultado - <https://mariadb.com/docs/server/reference/sql-functions/aggregate-functions/json_arrayagg> · `texto:json_arrayagg`
@@ -280,6 +281,8 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: DROP TRIGGER - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/drop/drop-trigger> · `texto:drop trigger`
 - MariaDB: SIGNAL - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/signal> · `texto:signal sqlstate`
 - MariaDB: bloco BEGIN NOT ATOMIC fora de rotina - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/begin-end> · `texto:begin not atomic`
+- MariaDB: EXPLAIN - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain> · `texto:"explain `
+- MariaDB: FORCE INDEX - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/force-index> · `texto:force index`
 - MariaDB: visões - <https://mariadb.com/docs/server/server-usage/views/create-view> · `texto:create view` `texto:create or replace view`
 - MariaDB: DECIMAL - <https://mariadb.com/docs/server/reference/data-types/numeric-data-types/decimal> · `texto:decimal(18,2)` `texto:decimal(18,6)`
 - MariaDB: DATETIME(6) - <https://mariadb.com/docs/server/reference/data-types/date-and-time-data-types/datetime> · `texto:datetime(6)`

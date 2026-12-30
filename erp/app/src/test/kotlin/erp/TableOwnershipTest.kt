@@ -70,6 +70,7 @@ class TableOwnershipTest {
                 "external_lot_balance",
                 "external_shipment_author",
                 "external_return",
+                "external_settled_total",
                 "external_shipment",
                 "external_supplement",
                 "outsourcing_management_posting",
@@ -236,6 +237,7 @@ class TableOwnershipTest {
             "tenant", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price", "catalog_lock", "item",
             "item_label", "item_photo", "finished_stock", "piece_account", "stock_account", "material_price", "team_schedule",
             "machine", "machine_plan", "production_stage_start", "plant_lock", "part_offer",
+            "external_settled_total",
         )
 
         /** Toda tabela diz se cresce com o uso ou se é cadastro; tabela nova sem marcação reprova. */

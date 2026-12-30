@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.dao.PessimisticLockingFailureException
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource
 import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator
@@ -14,6 +15,9 @@ import javax.sql.DataSource
 
 /** Ligada na thread enquanto a transação de fora está suspensa: a que corre é a de dentro (`REQUIRES_NEW`). */
 private val nested = ThreadLocal.withInitial { false }
+
+/** `ER_CHECKREAD`: outra transação mudou a linha depois do retrato desta. */
+private const val RECORD_CHANGED = 1020
 
 /**
  * ADR 0031: a transação de dentro usa um pool só dela. Quem espera por ela segura uma conexão do pool principal; se as duas
@@ -38,10 +42,16 @@ class NestedPool {
 
     /**
      * Traduz a falha do banco pelo código do MariaDB: a espera de trava esgotada (1205) chega com o SQLSTATE genérico `HY000`,
-     * e só o código diz que é uma falha de trava (`PessimisticLockingFailureException`, ADR 0010). O `JdbcTemplate` o usa.
+     * e só o código diz que é uma falha de trava (`PessimisticLockingFailureException`, ADR 0010). O `JdbcTemplate` o usa. A
+     * lista do Spring não tem o [RECORD_CHANGED]: ele entra pela tradução própria, e os outros códigos seguem os da lista.
      */
     @Bean
-    fun sqlExceptionTranslator(): SQLExceptionTranslator = SQLErrorCodeSQLExceptionTranslator("MariaDB")
+    fun sqlExceptionTranslator(): SQLExceptionTranslator = SQLErrorCodeSQLExceptionTranslator("MariaDB").apply {
+        customTranslator = SQLExceptionTranslator { task, sql, failure ->
+            if (failure.errorCode != RECORD_CHANGED) return@SQLExceptionTranslator null
+            PessimisticLockingFailureException("$task; SQL [$sql]; ${failure.message}", failure)
+        }
+    }
 }
 
 /** O pool principal ou, com uma transação suspensa na thread, o da transação de dentro. Fecha os dois. */
