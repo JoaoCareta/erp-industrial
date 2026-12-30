@@ -133,6 +133,19 @@ where r.consumed <> (select coalesce(sum(c.quantity), 0) from internal_consumpti
 
 Cada linha é uma entrada cuja sobra não bate com as baixas. As baixas é que valem.
 
+A `V10` recusa uma entrada com mais baixas que o aceito, e pararia no meio. Antes de publicar a versão que a leva, no staging e na produção, rode esta no banco do ERP. Ela só lê, e tem de voltar vazia:
+
+```sql
+select r.plant_id, r.movement_id, r.accepted, sum(c.quantity) as used from internal_receipt r
+join internal_consumption c on c.plant_id = r.plant_id and c.receipt_movement = r.movement_id
+where not exists (select 1 from stock_movement x where x.plant_id = r.plant_id
+                      and x.material_id = r.material_id and x.source_id = c.consumption_movement)
+group by r.plant_id, r.movement_id, r.accepted
+having used > r.accepted;
+```
+
+Se vier alguma linha, não publique: descubra de onde ela veio antes de corrigi-la.
+
 ### Conferir as OS encerradas antes de publicar
 
 A API recusa montar uma OS encerrada que nunca foi liberada, também ao ler do banco: com uma linha assim, a tela que a incluísse responderia erro 500. Nenhum comando nem migração grava essa linha, porque encerrar sempre exigiu a OS liberada, mas o banco não a impede. Antes de publicar a versão que traz essa recusa, no staging e na produção, e depois de carregar dados de fora, rode a contagem no banco do ERP. Ela só lê, e tem de dar zero:
