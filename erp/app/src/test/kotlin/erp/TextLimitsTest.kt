@@ -79,7 +79,7 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
                 "post /user-administration/sectors.name",
             ),
         ),
-        // O nome da conta também chega do provedor de login: a coluna não tem largura.
+        // O nome da primeira conta vem da implantação; a coluna é longtext, sem largura.
         Typed(
             Limits.RECORD_NAME,
             setOf("account.name"),
@@ -145,38 +145,112 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
         ),
     )
 
-    /** As colunas de texto que ninguém digita, por nome ou por `tabela.coluna`. */
+    /** As colunas de texto que ninguém digita. */
     private val otherColumns = mapOf(
         "identificador ou chave" to setOf(
-            "action", "business_group.id", "directory_client", "group_id", "job_role.id", "permission_key", "plant.id", "plant_id",
-            "product_channel_price.channel_id", "realm", "role_id", "sales_channel.channel_id", "sector.id", "sector_id",
-            "web_host",
+            "access_audit.action", "access_audit.group_id", "access_audit.plant_id", "access_profile.plant_id",
+            "access_profile_right.permission_key", "access_profile_right.plant_id", "access_team.plant_id", "access_team.sector_id",
+            "access_team_member.plant_id", "access_team_right.permission_key", "account.group_id", "assembly_component.plant_id",
+            "assembly_receipt.plant_id", "assembly_separation.plant_id", "assignment.group_id", "assignment.plant_id",
+            "assignment.role_id", "assignment.sector_id", "bundle_component.plant_id", "business_group.id", "catalog_lock.group_id",
+            "cost_stage_rate.plant_id", "external_closure.plant_id", "external_return.plant_id", "external_settled_total.plant_id",
+            "external_shipment.plant_id", "external_supplement.plant_id", "finished_kit_loss.plant_id", "finished_kit_receipt.plant_id",
+            "finished_stock.plant_id", "internal_consumption.plant_id", "internal_order_cost.plant_id", "internal_receipt.plant_id",
+            "item.group_id", "item_photo.group_id", "job_role.id", "kit_correction.plant_id", "machine.plant_id", "machine.sector_id",
+            "machine_maintenance.plant_id", "machine_maintenance.sector_id", "machine_maintenance_reversal.plant_id",
+            "machine_plan.plant_id", "material_price.plant_id", "material_purchase.plant_id", "operational_action.action",
+            "operational_decision.action", "operational_decision.plant_id", "operational_grant.action", "operational_grant.group_id",
+            "operational_grant.plant_id", "part_offer.group_id", "part_offer.plant_id", "person_rule.permission_key",
+            "person_rule.plant_id", "person_rule.sector_id", "piece_account.plant_id", "piece_movement.plant_id",
+            "piece_movement_total.plant_id", "plant.group_id", "plant.id", "plant_calendar.plant_id", "plant_lock.plant_id",
+            "product_base_price.group_id", "product_base_price.plant_id", "product_channel_price.channel_id",
+            "product_channel_price.group_id", "product_channel_price.plant_id", "product_sale.plant_id",
+            "production_closure_material.plant_id", "production_order.group_id", "production_order.plant_id",
+            "production_report_material.plant_id", "production_report_reversal.plant_id", "production_report_worked_fix.plant_id",
+            "production_settled_part.plant_id", "production_stage_report.plant_id", "production_stage_start.plant_id",
+            "removed_record.plant_id", "role_action.action", "role_action.role_id", "sale_dispatch.plant_id",
+            "sale_inspection_reversal.plant_id", "sale_return_event.plant_id", "sales_channel.channel_id", "sales_channel.plant_id",
+            "sector.id", "sector.plant_id", "stock_account.group_id", "stock_account.plant_id", "stock_movement.plant_id",
+            "stock_reservation.plant_id", "team_member.group_id", "team_member.plant_id", "team_member.sector_id",
+            "team_schedule.plant_id", "team_schedule.sector_id", "tenant.directory_client", "tenant.group_id", "tenant.realm",
+            "tenant.web_host", "user_policy.plant_id",
         ),
         "quem fez, copiado da sessão" to setOf(
-            "access_audit.ip", "actor", "actor_issuer", "actor_name", "actor_subject", "cancelled_by", "cancelled_issuer",
-            "closed_by", "closed_issuer", "created_by", "created_issuer", "estimated_by", "estimated_issuer", "issuer", "opening_actor",
-            "opening_issuer", "released_by", "released_issuer", "resolved_by", "resolved_issuer", "subject",
+            "access_audit.actor", "access_audit.ip", "access_audit.issuer", "account.issuer", "account.subject",
+            "assembly_separation.actor_issuer", "assembly_separation.actor_subject", "assembly_separation.cancelled_by",
+            "assembly_separation.cancelled_issuer", "external_closure.actor_issuer", "external_closure.actor_subject",
+            "external_return.actor_issuer", "external_return.actor_subject", "external_shipment.actor_issuer",
+            "external_shipment.actor_subject", "external_supplement.actor_issuer", "external_supplement.actor_subject",
+            "finished_kit_loss.actor_issuer", "finished_kit_loss.actor_name", "finished_kit_loss.actor_subject",
+            "finished_kit_receipt.actor_issuer", "finished_kit_receipt.actor_name", "finished_kit_receipt.actor_subject",
+            "finished_stock.opening_actor", "finished_stock.opening_issuer", "internal_order_cost.estimated_by",
+            "internal_order_cost.estimated_issuer", "internal_receipt.actor_issuer", "internal_receipt.actor_name",
+            "internal_receipt.actor_subject", "kit_correction.actor_issuer", "kit_correction.actor_subject", "kit_correction.resolved_by",
+            "kit_correction.resolved_issuer", "machine_maintenance.actor_issuer", "machine_maintenance.actor_subject",
+            "machine_maintenance_reversal.actor_issuer", "machine_maintenance_reversal.actor_subject", "material_price.actor_issuer",
+            "material_price.actor_subject", "material_purchase.actor_issuer", "material_purchase.actor_subject",
+            "piece_movement.actor_issuer", "piece_movement.actor_subject", "product_sale.actor_issuer", "product_sale.actor_subject",
+            "product_sale.cancelled_by", "product_sale.cancelled_issuer", "production_order.closed_by", "production_order.closed_issuer",
+            "production_order.created_by", "production_order.created_issuer", "production_order.released_by",
+            "production_order.released_issuer", "production_report_reversal.actor_issuer", "production_report_reversal.actor_name",
+            "production_report_reversal.actor_subject", "production_report_worked_fix.actor_issuer",
+            "production_report_worked_fix.actor_name", "production_report_worked_fix.actor_subject",
+            "production_stage_report.actor_issuer", "production_stage_report.actor_name", "production_stage_report.actor_subject",
+            "production_stage_start.actor_issuer", "production_stage_start.actor_name", "production_stage_start.actor_subject",
+            "publication.actor", "publication.actor_issuer", "removed_publication.actor_issuer", "removed_publication.actor_subject",
+            "sale_dispatch.actor_issuer", "sale_dispatch.actor_subject", "sale_inspection_reversal.actor_issuer",
+            "sale_inspection_reversal.actor_subject", "sale_return_event.actor_issuer", "sale_return_event.actor_subject",
+            "stock_movement.actor_issuer", "stock_movement.actor_subject", "tenant.issuer",
         ),
-        "valor de lista fechada" to setOf("contract_unit", "excess_to", "inspection_kind", "kind", "media_type", "reverses", "state"),
-        "calculado pelo sistema" to setOf("lot_name", "name_key", "plant_scope", "sector_scope"),
+        "valor de lista fechada" to setOf(
+            "external_settled_total.contract_unit", "external_shipment.contract_unit", "item.kind", "item_photo.media_type",
+            "kit_correction.state", "piece_movement.kind", "piece_movement_total.kind", "piece_movement_total.reverses",
+            "production_stage_report.excess_to", "sale_inspection_reversal.inspection_kind", "sale_return_event.kind",
+            "stock_movement.kind",
+        ),
+        "calculado pelo sistema" to setOf(
+            "assignment.plant_scope",
+            "assignment.sector_scope",
+            "external_shipment.lot_name",
+            "person_rule.sector_scope",
+            "sales_channel.name_key",
+        ),
         "documento JSON" to setOf(
-            "actor_snapshot", "body", "bundle_lines", "materials", "parameters", "pieces", "product_steps", "shifts", "shortage",
-            "snapshot", "stock_output", "stock_parts",
+            "draft.body", "production_order.bundle_lines", "production_order.materials", "production_order.pieces",
+            "production_order.product_steps", "production_order.shortage", "production_order.stock_output",
+            "production_order.stock_parts", "publication.actor_snapshot", "publication.body", "removed_record.snapshot",
+            "sector.parameters", "team_schedule.shifts",
         ),
-        "trilha de auditoria, que copia o fato" to setOf("access_audit.reason", "result", "target"),
-        "cadastro da implantação" to setOf("business_group.name", "finance_url", "job_role.name", "jwks_uri", "plant.name", "time_zone"),
+        "trilha de auditoria, que copia o fato" to setOf("access_audit.reason", "access_audit.result", "access_audit.target"),
+        "cadastro da implantação" to setOf(
+            "business_group.name",
+            "job_role.name",
+            "plant.name",
+            "plant_calendar.time_zone",
+            "tenant.finance_url",
+            "tenant.jwks_uri",
+        ),
     )
 
-    /** Os textos dos pedidos que não são texto livre, por nome do campo ou pelo caminho inteiro. */
+    /** Os textos dos pedidos que não são texto livre. */
     private val otherInputs = mapOf(
-        "identificador, chave ou marca de página" to setOf("after", "releasesAfter", "rights", "sector", "sectorId"),
-        "decimal conferido pelo formato" to setOf(
-            "amount", "commission", "fixedFee", "margin", "minutes", "put /costs/stage-rates.*", "quantity", "tax", "totalCost",
-            "unitPrice",
+        "identificador, chave ou marca de página" to setOf(
+            "CreateDirectoryProfile.rights", "CreateDirectoryTeam.rights", "CreateDirectoryTeam.sectorId", "DirectoryRule.sectorId",
+            "MachineInput.sectorId", "RouteStep.sectorId", "UpdateDirectoryProfile.rights", "UpdateDirectoryTeam.rights",
+            "UpdateDirectoryTeam.sectorId", "get /outsourcing?after", "get /production-orders/corrections?after",
+            "get /production-orders?after", "get /productivity/maintenance?after", "get /productivity/people/{person}/reports?after",
+            "get /productivity/people/{person}/reports?sector", "get /purchases?after", "get /sales?after",
+            "get /stock/materials/{materialId}?after", "get /stock/materials/{materialId}?releasesAfter",
+            "get /stock/parts/{partId}?after", "get /user-administration/people?after",
         ),
-        "horário" to setOf("breakStart", "end", "start"),
-        "escolhido entre os que existem" to setOf("basis", "get /outsourcing?partner", "method"),
-        "foto, com limite em bytes" to setOf("dataUrl"),
+        "decimal conferido pelo formato" to setOf(
+            "Estimate.commission", "Estimate.fixedFee", "Estimate.margin", "Estimate.tax", "PurchaseInput.amount",
+            "PurchaseInput.quantity", "SaleInput.unitPrice", "ShipmentInput.unitPrice", "StageRate.minutes", "put /costs/stage-rates.*",
+            "put /production-orders/{id}/closure.totalCost",
+        ),
+        "horário" to setOf("TeamShift.breakStart", "TeamShift.end", "TeamShift.start"),
+        "escolhido entre os que existem" to setOf("Estimate.method", "get /outsourcing?partner", "get /planning/replenishment?basis"),
+        "foto, com limite em bytes" to setOf("ItemPhoto.dataUrl"),
     )
 
     private val contract = json.readTree(RepoFiles.doc("openapi.json"))
@@ -219,29 +293,20 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
             and c.data_type in ('char','varchar','tinytext','text','mediumtext','longtext')""",
         ) { row, _ -> row.getString(1) to row.getLong(2) }.toMap()
         val others = otherColumns.values.flatten().toSet()
-        val limits = typed.flatMap { text -> text.columns.map { it to text.width } }.toMap().toSortedMap()
-        val (known, declared) = columns.toSortedMap().entries.partition { (name, _) ->
-            name !in limits && (name in others || name.substringAfter('.') in others)
-        }
         assertEquals(
-            limits,
-            declared.associate { it.toPair() },
+            typed.flatMap { text -> text.columns.map { it to text.width } }.toMap().toSortedMap(),
+            columns.filterKeys { it !in others }.toSortedMap(),
             "Coluna de texto: esperado o limite do domínio, veio a largura do banco",
         )
-        assertEquals(
-            emptySet<String>(),
-            others - known.flatMap { listOf(it.key, it.key.substringAfter('.')) }.toSet(),
-            "Coluna que não existe mais",
-        )
+        assertEquals(emptySet<String>(), others - columns.keys, "Coluna que não existe mais")
     }
 
     @Test fun everyTextOfARequestDeclaresTheLimitOfTheDomain() {
         val others = otherInputs.values.flatten().toSet()
-        val (known, declared) = requests.entries.partition { (name, _) -> name in others || lastName(name) in others }
         val fields = typed.flatMap { text -> text.fields.map { it to text } }.toMap().toSortedMap()
         assertEquals(
             fields.filterKeys { it !in responses }.mapValues { it.value.max },
-            declared.associate { it.toPair() },
+            requests.filter { (name, max) -> name !in others || max != null },
             "Texto de pedido: esperado o limite do domínio, veio o maxLength do contrato",
         )
         assertEquals(
@@ -249,10 +314,8 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
             responses.filterValues { it != null },
             "Texto de resposta com maxLength no contrato",
         )
-        assertEquals(emptySet<String>(), others - known.flatMap { listOf(it.key, lastName(it.key)) }.toSet(), "Campo que não existe mais")
+        assertEquals(emptySet<String>(), others - requests.keys, "Campo que não existe mais")
     }
-
-    private fun lastName(name: String) = name.substringAfterLast('?').substringAfterLast('.')
 
     private companion object {
         /** O `character_maximum_length` do `longtext`. */

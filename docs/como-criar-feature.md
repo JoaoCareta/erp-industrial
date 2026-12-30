@@ -249,7 +249,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 |---|---|---|
 | `git diff` do `schema.d.ts` (Fast) | Contrato mudado sem gerar os tipos | `npm run api:types` e commit |
 | `openApiMatchesHandlers`, `declaredResponsesAreTheOnesTheRoutesProduce` (`ContractTest`, integração) | Rota do código fora do contrato, ou o contrário; resposta que a rota não dá | Acerte o `openapi.json` |
-| `TextLimitsTest` (integração) | Coluna de texto ou texto de pedido fora da tabela do teste; limite diferente entre o domínio, a coluna e o `maxLength` | Ponha o campo na tabela com a constante do domínio. Se não é texto livre, ponha o nome no grupo do motivo |
+| `TextLimitsTest` (integração) | Coluna de texto ou texto de pedido fora da tabela do teste; limite diferente entre o domínio, a coluna e o `maxLength` | Ponha o campo na tabela com a constante do domínio. Se não é texto livre, ponha `tabela.coluna` ou `Esquema.campo` no grupo do motivo |
 | `test_the_contract_writes_null_as_nullable` (`scripts/test_code_rules.py`) | `"type": ["string", "null"]` no contrato, a forma do OpenAPI 3.1 | Escreva `"nullable": true` |
 | `editsCarryTheRevision` (`scripts/test_inventory.py`) | `PUT` sem `revision` no corpo, se o caminho também tem `DELETE` ou o corpo leva `active` | Ponha `revision` no corpo e confira-a no domínio. O lançamento que não se edita termina em `/{requestId}` |
 | `test_every_command_of_the_repository_races` (`scripts/test_inventory.py`) | Rota `POST`, `PUT`, `PATCH` ou `DELETE` sem corrida | Escreva a corrida ([passo 7](#7-testes-de-integração)) |
