@@ -8,7 +8,8 @@ O setor marcado como "Setor de corte a laser" levava à etapa um bloco que o cli
 
 ## Decisão
 
-- **Saem do sistema** o bloco "Cálculo do corte a laser", a caixa "Placa do corte", a marca do setor e os campos `cutting`, `plate`, `thicknessMm`, `piecesPerPlate`, `piecesPerCut` e `minutesPerCut` da ficha, do contrato e da tela. Toda etapa é igual: só tem o que o cliente cadastrou.
+- **Saem do sistema** o bloco "Cálculo do corte a laser", a caixa "Placa do corte", a marca do setor e os campos `cutting`, `plate`, `thicknessMm`, `piecesPerPlate`, `piecesPerCut` e `minutesPerCut` da ficha e da tela. Toda etapa é igual: só tem o que o cliente cadastrou.
+- **No contrato, eles ficam só na versão publicada**, que sai como foi gravada: `StoredSheet`, `StoredPartSheet` e `StoredIntermediateProductSheet`. O rascunho e os pedidos de gravação seguem o esquema de hoje, e o `ResponseContractTest` reprova o rascunho com campo antigo.
 - **A ficha antiga é traduzida na leitura, e o corpo gravado não muda** ([ADR 0004](0004-publicacao-com-corpo-gravado.md)). No servidor, `SheetJson` acha o formato antigo e `LegacyCut` o traduz, para a versão publicada, o rascunho e o pedido de uma aba aberta antes da atualização. A versão publicada chega à tela como foi gravada, e `legacyCut.ts` faz a mesma tradução num ponto só, ao ler.
 
 | Campo gravado | Vira |

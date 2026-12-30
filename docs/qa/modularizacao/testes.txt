@@ -2910,6 +2910,7 @@ unit|erp.harness.LockOrderTest#manyRowsAreLockedInOrder
 unit|erp.harness.LockOrderTest#onlyLockingCommandsCount
 unit|erp.harness.LockOrderTest#oppositeOrdersAreCaught
 unit|erp.harness.LockOrderTest#rowsOfALockedOwnerMakeNobodyWait
+unit|erp.harness.ResponseContractTest#onlyThePublishedVersionCarriesTheOldCut
 unit|erp.harness.ResponseContractTest#theBodyOutsideTheSchemaFails
 unit|erp.harness.ResponseContractTest#theDocumentedResponsePasses
 unit|erp.harness.ResponseContractTest#theSchemaWordNobodyChecksFails

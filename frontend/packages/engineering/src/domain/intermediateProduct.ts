@@ -27,7 +27,7 @@ export type IntermediateProductLine = {
 /** Ficha do produto intermediário no editor: as etapas em cartões, com setor e o tempo por unidade nos parâmetros de tempo. */
 export type EditableIntermediateProduct = { lines: IntermediateProductLine[]; steps: RouteStep[] };
 /** Ficha do produto intermediário como o contrato a grava: quantidades por unidade em número JSON; a antiga traz minutos por etapa. */
-export type PublishedIntermediateProduct = components["schemas"]["IntermediateProductSheet"];
+export type PublishedIntermediateProduct = components["schemas"]["StoredIntermediateProductSheet"];
 export type IntermediateProductSnapshot = components["schemas"]["IntermediateProductPublication"];
 
 export const blankIntermediateProductLine = (key: number): IntermediateProductLine => ({

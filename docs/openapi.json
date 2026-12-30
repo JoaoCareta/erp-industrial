@@ -11613,7 +11613,7 @@
         }
       },
       "StoredStep": {
-        "description": "Etapa como a ficha a guarda: nas fichas antigas, só o nome",
+        "description": "Etapa da versão publicada, como foi gravada: nas fichas antigas, só o nome",
         "oneOf": [
           {"type": "string"},
           {
@@ -11625,7 +11625,7 @@
       },
       "LegacyCut": {
         "type": "object",
-        "description": "Corte a laser das fichas gravadas até 15/12/2026 (ADR 0023); a ficha de hoje usa os parâmetros da etapa e o rendimento do insumo",
+        "description": "Corte a laser das fichas gravadas até 15/12/2026 (ADR 0023); a ficha de hoje usa os parâmetros da etapa e o rendimento do insumo. Só a versão publicada o devolve, como foi gravada; o pedido nesse formato, de uma aba aberta antes da atualização, ainda é aceito e traduzido",
         "properties": {
           "thicknessMm": {"type": "number", "nullable": true},
           "piecesPerPlate": {"type": "integer", "nullable": true},
@@ -11635,7 +11635,6 @@
       },
       "PieceLine": {
         "type": "object",
-        "allOf": [{"$ref": "#/components/schemas/LegacyCut"}],
         "properties": {
           "partId": {
             "type": "string",
@@ -11648,7 +11647,7 @@
           "steps": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/StoredStep"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "description": "Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela: etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro"
           },
@@ -11665,6 +11664,18 @@
           "partId",
           "quantity"
         ]
+      },
+      "StoredPieceLine": {
+        "type": "object",
+        "description": "Linha de peça da versão publicada, como foi gravada",
+        "allOf": [{"$ref": "#/components/schemas/LegacyCut"}],
+        "properties": {
+          "partId": {"type": "string", "format": "uuid"},
+          "quantity": {"type": "integer", "minimum": 1},
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "stageMinutes": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+        },
+        "required": ["partId", "quantity"]
       },
       "MaterialLine": {
         "type": "object",
@@ -11730,7 +11741,7 @@
           "productSteps": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/StoredStep"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "description": "Roteiro do produto, depois das etapas das peças; na ficha do kit, o roteiro do kit, com ao menos uma etapa"
           },
@@ -11765,6 +11776,18 @@
           "pieces",
           "materials"
         ]
+      },
+      "StoredSheet": {
+        "type": "object",
+        "description": "Ficha do produto na versão publicada, como foi gravada (ADR 0004)",
+        "properties": {
+          "pieces": {"type": "array", "items": {"$ref": "#/components/schemas/StoredPieceLine"}},
+          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/MaterialLine"}},
+          "productSteps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "bundleLines": {"type": "array", "items": {"$ref": "#/components/schemas/BundleLine"}, "maxItems": 200},
+          "output": {"type": "object", "required": ["materialId", "unitId"], "properties": {"materialId": {"type": "string", "format": "uuid"}, "unitId": {"type": "string", "format": "uuid"}}, "nullable": true}
+        },
+        "required": ["pieces", "materials"]
       },
       "KitPreview": {
         "type": "object",
@@ -11864,7 +11887,7 @@
             "$ref": "#/components/schemas/Item"
           },
           "sheet": {
-            "$ref": "#/components/schemas/Sheet"
+            "$ref": "#/components/schemas/StoredSheet"
           },
           "parts": {
             "type": "array",
@@ -11956,7 +11979,7 @@
                       "$ref": "#/components/schemas/Item"
                     },
                     "sheet": {
-                      "$ref": "#/components/schemas/PartSheet"
+                      "$ref": "#/components/schemas/StoredPartSheet"
                     },
                     "materials": {
                       "type": "array",
@@ -12048,7 +12071,7 @@
           "steps": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/StoredStep"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "minItems": 1,
             "maxItems": 50,
@@ -12067,6 +12090,16 @@
           "materials",
           "steps"
         ]
+      },
+      "StoredIntermediateProductSheet": {
+        "type": "object",
+        "description": "Ficha do produto intermediário na versão publicada, como foi gravada (ADR 0004)",
+        "properties": {
+          "materials": {"type": "array", "items": {"$ref": "#/components/schemas/IntermediateProductMaterial"}, "minItems": 1},
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "stageMinutes": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+        },
+        "required": ["materials", "steps"]
       },
       "IntermediateProductDraft": {
         "type": "object",
@@ -12111,7 +12144,7 @@
             "$ref": "#/components/schemas/Item"
           },
           "sheet": {
-            "$ref": "#/components/schemas/IntermediateProductSheet"
+            "$ref": "#/components/schemas/StoredIntermediateProductSheet"
           },
           "materials": {
             "type": "array",
@@ -12185,17 +12218,23 @@
             "type": "string",
             "nullable": true,
             "description": "Consumido em: a etapa do roteiro que consome o insumo; sem ela, a primeira etapa"
-          },
-          "plate": {"type": "boolean", "description": "Só na ficha gravada com o corte a laser antigo: a placa do corte"}
+          }
         },
         "required": [
           "materialId",
           "unitId"
         ]
       },
+      "StoredPartInput": {
+        "type": "object",
+        "description": "Insumo da versão publicada, como foi gravado",
+        "allOf": [{"$ref": "#/components/schemas/PartInput"}],
+        "properties": {
+          "plate": {"type": "boolean", "description": "Só na ficha gravada com o corte a laser antigo: a placa do corte"}
+        }
+      },
       "PartSheet": {
         "type": "object",
-        "allOf": [{"$ref": "#/components/schemas/LegacyCut"}],
         "properties": {
           "inputs": {
             "type": "array",
@@ -12209,7 +12248,7 @@
           "steps": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/StoredStep"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "minItems": 1,
             "maxItems": 50,
@@ -12228,6 +12267,17 @@
           "inputs",
           "steps"
         ]
+      },
+      "StoredPartSheet": {
+        "type": "object",
+        "description": "Ficha da peça na versão publicada, como foi gravada (ADR 0004)",
+        "allOf": [{"$ref": "#/components/schemas/LegacyCut"}],
+        "properties": {
+          "inputs": {"type": "array", "items": {"$ref": "#/components/schemas/StoredPartInput"}},
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/StoredStep"}},
+          "stageMinutes": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+        },
+        "required": ["inputs", "steps"]
       },
       "PartDraft": {
         "type": "object",
@@ -12272,7 +12322,7 @@
             "$ref": "#/components/schemas/Item"
           },
           "sheet": {
-            "$ref": "#/components/schemas/PartSheet"
+            "$ref": "#/components/schemas/StoredPartSheet"
           },
           "materials": {
             "type": "array",

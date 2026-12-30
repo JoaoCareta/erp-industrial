@@ -13893,12 +13893,12 @@ export interface components {
             /** @description No parâmetro Tempo, a cada quantas unidades da ficha (peças, unidades do produto) os minutos valem: 120 min a cada 474 peças. Vazio, os minutos são de uma unidade só */
             every?: number | null;
         };
-        /** @description Etapa como a ficha a guarda: nas fichas antigas, só o nome */
+        /** @description Etapa da versão publicada, como foi gravada: nas fichas antigas, só o nome */
         StoredStep: string | ({
             /** @description Só na ficha gravada com o corte a laser antigo: a etapa do corte */
             cutting?: boolean;
         } & components["schemas"]["RouteStep"]);
-        /** @description Corte a laser das fichas gravadas até 15/12/2026 (ADR 0023); a ficha de hoje usa os parâmetros da etapa e o rendimento do insumo */
+        /** @description Corte a laser das fichas gravadas até 15/12/2026 (ADR 0023); a ficha de hoje usa os parâmetros da etapa e o rendimento do insumo. Só a versão publicada o devolve, como foi gravada; o pedido nesse formato, de uma aba aberta antes da atualização, ainda é aceito e traduzido */
         LegacyCut: {
             thicknessMm?: number | null;
             piecesPerPlate?: number | null;
@@ -13910,8 +13910,18 @@ export interface components {
             partId: string;
             quantity: number;
             /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela: etapas, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro */
-            steps?: components["schemas"]["StoredStep"][];
+            steps?: components["schemas"]["RouteStep"][];
             /** @description Minutos desta peça por unidade do produto, por etapa. */
+            stageMinutes?: {
+                [key: string]: number;
+            };
+        };
+        /** @description Linha de peça da versão publicada, como foi gravada */
+        StoredPieceLine: {
+            /** Format: uuid */
+            partId: string;
+            quantity: number;
+            steps?: components["schemas"]["StoredStep"][];
             stageMinutes?: {
                 [key: string]: number;
             };
@@ -13934,8 +13944,21 @@ export interface components {
             pieces: components["schemas"]["PieceLine"][];
             materials: components["schemas"]["MaterialLine"][];
             /** @description Roteiro do produto, depois das etapas das peças; na ficha do kit, o roteiro do kit, com ao menos uma etapa */
-            productSteps?: components["schemas"]["StoredStep"][];
+            productSteps?: components["schemas"]["RouteStep"][];
             /** @description Produtos acabados da ficha do kit, ao menos um e sem repetição; ausente na ficha do produto, que não os aceita */
+            bundleLines?: components["schemas"]["BundleLine"][];
+            output?: {
+                /** Format: uuid */
+                materialId: string;
+                /** Format: uuid */
+                unitId: string;
+            } | null;
+        };
+        /** @description Ficha do produto na versão publicada, como foi gravada (ADR 0004) */
+        StoredSheet: {
+            pieces: components["schemas"]["StoredPieceLine"][];
+            materials: components["schemas"]["MaterialLine"][];
+            productSteps?: components["schemas"]["StoredStep"][];
             bundleLines?: components["schemas"]["BundleLine"][];
             output?: {
                 /** Format: uuid */
@@ -13975,7 +13998,7 @@ export interface components {
             /** Format: date-time */
             publishedAt: string;
             product: components["schemas"]["Item"];
-            sheet: components["schemas"]["Sheet"];
+            sheet: components["schemas"]["StoredSheet"];
             parts: components["schemas"]["Item"][];
             materials: {
                 material: components["schemas"]["Item"];
@@ -13998,7 +14021,7 @@ export interface components {
                 version: number;
                 snapshot: {
                     part: components["schemas"]["Item"];
-                    sheet: components["schemas"]["PartSheet"];
+                    sheet: components["schemas"]["StoredPartSheet"];
                     materials: {
                         material: components["schemas"]["Item"];
                         category: components["schemas"]["Item"];
@@ -14023,8 +14046,16 @@ export interface components {
             /** @description Só matérias-primas, sem repetição; nenhum produto intermediário entra */
             materials: components["schemas"]["IntermediateProductMaterial"][];
             /** @description Etapas que a fábrica faz para produzir o produto intermediário, em ordem, com setor e parâmetros de tempo e informativos (sem material) */
-            steps: components["schemas"]["StoredStep"][];
+            steps: components["schemas"]["RouteStep"][];
             /** @description Minutos por unidade do produto intermediário em cada etapa; a etapa sem tempo conta zero */
+            stageMinutes?: {
+                [key: string]: number;
+            };
+        };
+        /** @description Ficha do produto intermediário na versão publicada, como foi gravada (ADR 0004) */
+        StoredIntermediateProductSheet: {
+            materials: components["schemas"]["IntermediateProductMaterial"][];
+            steps: components["schemas"]["StoredStep"][];
             stageMinutes?: {
                 [key: string]: number;
             };
@@ -14043,7 +14074,7 @@ export interface components {
             /** Format: date-time */
             publishedAt: string;
             intermediateProduct: components["schemas"]["Item"];
-            sheet: components["schemas"]["IntermediateProductSheet"];
+            sheet: components["schemas"]["StoredIntermediateProductSheet"];
             materials: {
                 material: components["schemas"]["Item"];
                 category: components["schemas"]["Item"];
@@ -14066,15 +14097,26 @@ export interface components {
             unitsPerCycle?: number | null;
             /** @description Consumido em: a etapa do roteiro que consome o insumo; sem ela, a primeira etapa */
             step?: string | null;
+        };
+        /** @description Insumo da versão publicada, como foi gravado */
+        StoredPartInput: {
             /** @description Só na ficha gravada com o corte a laser antigo: a placa do corte */
             plate?: boolean;
-        };
+        } & components["schemas"]["PartInput"];
         PartSheet: {
             /** @description Insumos da peça, sem repetição */
             inputs: components["schemas"]["PartInput"][];
             /** @description Etapas que a fábrica faz para produzir a peça, em ordem, com setor e parâmetros de tempo e informativos (sem material: o insumo marca em que etapa é consumido) */
-            steps: components["schemas"]["StoredStep"][];
+            steps: components["schemas"]["RouteStep"][];
             /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. */
+            stageMinutes?: {
+                [key: string]: number;
+            };
+        };
+        /** @description Ficha da peça na versão publicada, como foi gravada (ADR 0004) */
+        StoredPartSheet: {
+            inputs: components["schemas"]["StoredPartInput"][];
+            steps: components["schemas"]["StoredStep"][];
             stageMinutes?: {
                 [key: string]: number;
             };
@@ -14093,7 +14135,7 @@ export interface components {
             /** Format: date-time */
             publishedAt: string;
             part: components["schemas"]["Item"];
-            sheet: components["schemas"]["PartSheet"];
+            sheet: components["schemas"]["StoredPartSheet"];
             materials: {
                 material: components["schemas"]["Item"];
                 category: components["schemas"]["Item"];

@@ -64,6 +64,40 @@ class ResponseContractTest {
         assertEquals(listOf("""corpo.listed: fora de type ["string","null"]: "a""""), deviations(item("listed" to "\"a\"")))
     }
 
+    /** ADR 0023: os campos do corte antigo só saem na versão publicada, como foi gravada; o rascunho sai no formato de hoje. */
+    @Test fun onlyThePublishedVersionCarriesTheOldCut() {
+        val real = ResponseContract.Documented(ObjectMapper().readTree(RepoFiles.doc("openapi.json")))
+        val id = "00000000-0000-4000-8000-000000000001"
+        fun sheet(step: String, input: String = "", cut: String = "") =
+            """{"inputs":[{"materialId":"$id","unitId":"$id","perPiece":1$input}],"steps":[$step]$cut}"""
+        fun fields(uri: String, body: String) = MockHttpServletResponse().run {
+            contentType = "application/json"
+            writer.write(body)
+            real.deviations("GET", "/api/units/$id/parts/$id/$uri", this).map { it.substringAfter("(200) ") }
+        }
+        fun draft(sheet: String) = fields("draft", """{"draft":{"id":"$id","revision":1,"sheet":$sheet}}""")
+        val today = sheet("""{"name":"Corte"}""")
+        val old = listOf(
+            sheet("\"Corte\""),
+            sheet("""{"name":"Corte","cutting":true}"""),
+            sheet("""{"name":"Corte"}""", input = ""","plate":true"""),
+            sheet("""{"name":"Corte"}""", cut = ""","piecesPerPlate":33"""),
+        )
+        assertEquals(emptyList<String>(), draft(today))
+        assertEquals(
+            listOf(
+                """corpo.draft.sheet.steps[]: fora de type "object": "Corte"""",
+                "corpo.draft.sheet.steps[].cutting: campo fora do contrato",
+                "corpo.draft.sheet.inputs[].plate: campo fora do contrato",
+                "corpo.draft.sheet.piecesPerPlate: campo fora do contrato",
+            ),
+            old.flatMap(::draft),
+        )
+        val item = """{"id":"$id","value":{"code":"A","name":"A","active":true}}"""
+        val version = """{"kind":"part","version":1,"publishedAt":"2026-12-08T10:00:00Z","part":$item,"materials":[],"sheet":"""
+        assertEquals(emptyList<String>(), (old + today).flatMap { fields("versions/1", "$version$it}") })
+    }
+
     private companion object {
         val GOOD = mapOf("id" to "\"00000000-0000-4000-8000-000000000001\"", "name" to "\"Placa\"")
 

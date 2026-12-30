@@ -29,8 +29,8 @@ export type Piece = {
 export type BundledProduct = components["schemas"]["BundleLine"];
 /** Linha de material como o contrato a publica: quantidade em número JSON. */
 export type PublishedMaterial = components["schemas"]["MaterialLine"];
-export type PublishedPiece = components["schemas"]["PieceLine"];
-export type PublishedSheet = components["schemas"]["Sheet"];
+export type PublishedPiece = components["schemas"]["StoredPieceLine"];
+export type PublishedSheet = components["schemas"]["StoredSheet"];
 export type Snapshot = components["schemas"]["Publication"];
 
 /** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
