@@ -12,6 +12,7 @@ import erp.harness.QueryChecks
 import erp.harness.QueryLog
 import erp.harness.Races
 import erp.harness.race
+import erp.outsourcing.application.ExternalLotRepository
 import erp.production.application.StageReports
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
@@ -66,6 +67,7 @@ class HistoryReadsTest @Autowired constructor(
     val prices: PurchasePrices,
     val transaction: TransactionTemplate,
     val stageReports: StageReports,
+    val externalLots: ExternalLotRepository,
 ) {
     private val account = UUID.randomUUID()
     private val group = GroupId("history-group-$account")
@@ -367,6 +369,16 @@ class HistoryReadsTest @Autowired constructor(
         val last = listOf(lot to 2, lot to 2, other to 3).map { (key, quantity) -> putting("$key/returns", returned(quantity)) }
         assertEquals(listOf(200, 200, 409), mvc.race(admin, *last.toTypedArray()))
         assertEquals(setOf(lot, other), settled())
+        assertEveryLotCounts()
+    }
+
+    /** O lote já liberado não entra outra vez no total, mesmo que a liberação chegue de novo com outro evento. */
+    @Test fun aLotReleasedTwiceEntersTheTotalOnce() {
+        val lot = dispatch(3)
+        receive(lot, 3)
+        assertEveryLotCounts()
+        transaction.executeWithoutResult { externalLots.release(plant, lot, LocalDate.parse(BACK), UUID.randomUUID()) }
+        assertEquals(setOf(lot), settled())
         assertEveryLotCounts()
     }
 

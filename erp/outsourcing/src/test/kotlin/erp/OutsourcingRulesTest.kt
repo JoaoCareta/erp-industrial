@@ -346,6 +346,18 @@ class OutsourcingRulesTest {
         assertEquals("6.00", closed.serviceOnReturned.toString())
     }
 
+    /** Só a devolução de peças de um lote por etapa traz peças à etapa da OS: kits, lote antigo e só perda, não. */
+    @Test fun onlyPiecesReturnedFromAStepReachTheOrder() {
+        val lot = externalLot(5, completion = true).copy(stepIndex = 1)
+        val back = Delivery(id(), lotDay, 3, 1, "Primeira")
+        val step = checkNotNull(lot.piecesIn(back))
+        assertEquals(listOf(lot.pieceIndex, 1), listOf(step.pieceIndex, step.stepIndex))
+        assertEquals(listOf(0L, 3L, 0L), listOf(step.sent, step.returned, step.lost))
+        assertNull(lot.piecesIn(Delivery(id(), lotDay, 0, 2, "Perdeu")))
+        assertNull(lot.copy(unit = ContractUnit.KIT).piecesIn(back))
+        assertNull(lot.copy(stepIndex = null).piecesIn(back))
+    }
+
     /** O evento que libera o lote é a última devolução que trouxe peças: a perda sem peça voltando não conta. */
     @Test fun theClosureReleasesOnTheLastReturnThatBroughtPiecesBack() {
         val first = Delivery(id(), lotDay.plusDays(1), 3, 0, "Primeira")
