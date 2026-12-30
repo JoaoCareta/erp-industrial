@@ -313,12 +313,11 @@ class DashboardFlowTest : OrderScenario() {
 
     /**
      * O que cada lançamento mostra no turno, na data dele: o estorno do apontamento e o da compra saem como linhas próprias, com o
-     * registro que desfazem, e a recontagem retida só entra quando é resolvida, na data da resolução.
+     * registro que desfazem. A recontagem aplicada na hora vale desde o registro; a retida só entra quando é resolvida, na data da
+     * resolução. Cada data gravada é trocada por um dia só dela, às 15h UTC.
      */
     @Test fun everyReversalAndRecountEntersTheShiftOnItsOwnDate() {
         publish()
-        val today = LocalDate.now(java.time.ZoneOffset.UTC)
-        val yesterday = today.minusDays(1).toString()
         val order = UUID.randomUUID()
         put("$base/$order", command(30))
         put("$base/$order/release")
@@ -326,49 +325,54 @@ class DashboardFlowTest : OrderScenario() {
         put("$base/$order/reports/$report", work(quantity = 5))
         put("$base/$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
         finishRouting("$base/$order")
-        val receipt = UUID.randomUUID()
-        put("$base/$order/finished-receipts/$receipt", mapOf("quantity" to 29))
+        fun receive(quantity: Int) = UUID.randomUUID().also { put("$base/$order/finished-receipts/$it", mapOf("quantity" to quantity)) }
+        fun recount(receipt: UUID, counted: Int): Pair<String, String> {
+            val path = "$base/$order/corrections/${UUID.randomUUID()}"
+            val body = mapOf("receiptId" to receipt, "revision" to 0, "counted" to counted, "reason" to "Recontagem")
+            return path to put(path, body)["state"].stringValue()
+        }
+        fun on(day: Int, table: String, column: String, rows: String = "true") = db.rewritingLedger(table) {
+            db.update("update $table set $column='2026-11-$day 15:00:00' where plant_id=? and $rows", plant)
+        }
+        val receipt = receive(29)
         val sale = UUID.randomUUID()
         put(
             "/api/units/$plant/sales/$sale",
-            saleOf("date" to yesterday, "productId" to product, "quantity" to 29, "channel" to "Loja", "unitPrice" to "10"),
+            saleOf("date" to "2026-11-14", "productId" to product, "quantity" to 29, "channel" to "Loja", "unitPrice" to "10"),
         )
         val purchase = UUID.randomUUID()
-        put(
-            "/api/units/$plant/purchases/$purchase",
-            mapOf(
-                "materialId" to plate(),
-                "unitId" to unit,
-                "quantity" to "10",
-                "amount" to "100.00",
-                "date" to yesterday,
-                "supplier" to "Madeireira",
-            ),
-        )
+        val bought = mapOf("materialId" to plate(), "unitId" to unit, "quantity" to "10", "amount" to "100.00", "supplier" to "Madeireira")
+        put("/api/units/$plant/purchases/$purchase", bought + ("date" to "2026-11-15"))
         put("/api/units/$plant/purchases/$purchase/reversal")
-        val recount = "$base/$order/corrections/${UUID.randomUUID()}"
-        val counted = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 28, "reason" to "Recontagem")
-        assertEquals("pending", put(recount, counted)["state"].stringValue())
-        db.rewritingLedger("kit_correction") {
-            db.update("update kit_correction set created_at=date_sub(created_at,interval 30 day) where plant_id=?", plant)
-        }
-        fun movements() = get("/api/units/$plant/dashboard?from=$yesterday&until=${today.plusDays(1)}").values()
-            .filter { it["kind"].stringValue() != "stage" || it["label"].stringValue().startsWith("Estorno") }
-            .map { event -> listOf("kind", "label", "quantity", "unit", "recordId").map { event[it].stringValue() } }.toSet()
+        val (held, state) = recount(receipt, 28)
+        assertEquals("pending", state)
+        on(10, "production_order", "created_at")
+        on(12, "production_report_reversal", "occurred_at")
+        on(13, "finished_kit_receipt", "received_at")
+        on(16, "stock_movement", "occurred_at", "kind='reversal'")
+        on(17, "kit_correction", "created_at")
+        fun movements() = get("/api/units/$plant/dashboard?from=2026-11-01&until=2026-11-30").values()
+            .map { event -> listOf("date", "kind", "label", "quantity", "unit", "recordId").map { event[it].stringValue() } }.toSet()
+        fun noon(day: Int) = "2026-11-${day}T12:00-03:00"
         val before = setOf(
-            listOf("order", "Carrinho de madeira", "1", "OS", "$order"),
-            listOf("stage", "Estorno · Carrinho de madeira · Roda · Corte", "-5", "peças", "$order"),
-            listOf("finished", "Carrinho de madeira", "29", "kits", "$order"),
-            listOf("sale", "Carrinho de madeira · WhatsApp", "29", "kits", "$sale"),
-            listOf("purchase", "Placa de MDF · Madeireira", "100", "R$", "$purchase"),
-            listOf("purchase", "Estorno · Placa de MDF · Madeireira", "-100", "R$", "$purchase"),
+            listOf(noon(10), "order", "Carrinho de madeira", "1", "OS", "$order"),
+            listOf(noon(12), "stage", "Estorno · Carrinho de madeira · Roda · Corte", "-5", "peças", "$order"),
+            listOf(noon(13), "finished", "Carrinho de madeira", "29", "kits", "$order"),
+            listOf("2026-11-14", "sale", "Carrinho de madeira · WhatsApp", "29", "kits", "$sale"),
+            listOf("2026-11-15", "purchase", "Placa de MDF · Madeireira", "100", "R$", "$purchase"),
+            listOf(noon(16), "purchase", "Estorno · Placa de MDF · Madeireira", "-100", "R$", "$purchase"),
         )
         assertEquals(before, movements())
-        put("$base/$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
-        put("$recount/resolution", mapOf("reason" to "Conferência complementar"))
+        val late = receive(1)
+        put("$held/resolution", mapOf("reason" to "Conferência complementar"))
+        assertEquals("applied", recount(late, 2).second)
+        on(18, "kit_correction", "resolved_at", "resolved_at is not null")
+        on(19, "kit_correction", "created_at", "resolved_at is null")
+        on(20, "finished_kit_receipt", "received_at", "request_id='$late'")
         val after = before + setOf(
-            listOf("finished", "Carrinho de madeira", "1", "kits", "$order"),
-            listOf("finished", "Carrinho de madeira · Recontagem", "-1", "kits", "$order"),
+            listOf(noon(18), "finished", "Carrinho de madeira · Recontagem", "-1", "kits", "$order"),
+            listOf(noon(19), "finished", "Carrinho de madeira · Recontagem", "1", "kits", "$order"),
+            listOf(noon(20), "finished", "Carrinho de madeira", "1", "kits", "$order"),
         )
         assertEquals(after, movements())
     }

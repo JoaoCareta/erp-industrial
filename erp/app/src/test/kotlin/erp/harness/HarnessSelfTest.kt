@@ -702,7 +702,7 @@ class HarnessSelfTest {
         val bare = "select a from t where id = ?"
         val written = listOf(
             "set statement max_statement_time=10 for\n  $bare",
-            "SET STATEMENT max_statement_time=10, sort_buffer_size=1 FOR $bare",
+            "SET STATEMENT max_statement_time = 10 FOR $bare",
             "/* painel */ $bare",
             "/* painel */ set statement max_statement_time=10 for $bare",
         )
@@ -712,7 +712,9 @@ class HarnessSelfTest {
             assertEquals(listOf("GET /x repete ${QueryLog.statement(sql)}"), QueryLog.repeatedReads("GET /x", perRow))
         }
         val known = written.map(QueryLog::statement) + "insert into t values(?)" + "update t set a=?" + "delete from t"
-        assertEquals(listOf("table t", "call close_all()"), QueryLog.unrecognized(known + "table t" + "call close_all()"))
+        val replanned = QueryLog.statement("set statement optimizer_switch='index_merge=off' for $bare")
+        val unknown = listOf("table t", "call close_all()", replanned)
+        assertEquals(unknown, QueryLog.unrecognized(known + unknown))
     }
 
     /**
