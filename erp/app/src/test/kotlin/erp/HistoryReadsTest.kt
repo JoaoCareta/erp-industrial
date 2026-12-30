@@ -8,6 +8,7 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.harness.Command
+import erp.harness.QueryChecks
 import erp.harness.QueryLog
 import erp.harness.Races
 import erp.harness.race
@@ -243,7 +244,8 @@ class HistoryReadsTest @Autowired constructor(
 
     @Test fun settledLotsNeverMakeTheReadsOfPartnersHeavier() {
         dispatch(3)
-        val paths = listOf("$lots/summary", "$units/dashboard/current/outsourcing")
+        val statements = listOf("release", "dispatch").map { "$lots/statement?by=$it&from=$AFTER" }
+        val paths = listOf("$lots/summary", "$units/dashboard/current/outsourcing") + statements
         fun settle(times: Int) = repeat(times) { receive(dispatch(1), 1) }
         fun measured(): List<Long> {
             schemaOwner().execute("analyze table external_shipment,external_return,external_supplement")
@@ -452,9 +454,21 @@ class HistoryReadsTest @Autowired constructor(
         assertTrue(many - few < REPORTS / 2, rows + plans.joinToString("\n"))
     }
 
+    /** A regra das leituras (`QueryChecks`) no caso que a fez mudar: a quinzena sem o índice da data lê a fábrica inteira. */
+    @Test fun theFortnightWithoutItsIndexIsCaught() {
+        val read = selects(ask(HttpMethod.GET, "$units/dashboard/current/fortnight"), "finished_kit_receipt")
+        val (sql, parameters) = read.single { (sql, _) -> "received_at>?" in sql }
+        val bare = sql.replace(" where", " ignore index (ix_finished_kit_receipt_received_at) where")
+        assertEquals(emptyList<String>(), QueryChecks.scans(sql, parameters))
+        assertEquals(listOf("finished_kit_receipt"), QueryChecks.scans(bare, parameters).map { it.substringBefore(':') })
+    }
+
     private companion object {
         const val SENT = "2026-12-01"
         const val BACK = "2026-12-03"
+
+        /** Um período depois de todos os lotes deste teste. */
+        const val AFTER = "2026-12-10"
         const val FEW = 5
         const val MANY = 35
         const val REPORTS = 500

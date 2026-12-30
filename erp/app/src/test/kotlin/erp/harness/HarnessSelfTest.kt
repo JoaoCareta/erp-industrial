@@ -24,11 +24,11 @@ import erp.stock.domain.OperationFixture
 import erp.stock.domain.TransactionalFixture
 import erp.stock.domain.UnkeyedFixture
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import tools.jackson.databind.ObjectMapper
 import java.io.File
 
 /**
@@ -642,13 +642,64 @@ class HarnessSelfTest {
         assertEquals(emptyList<String>(), QueryLog.repeatedReads("GET /x", same))
     }
 
+    /**
+     * As tabelas que o [ReadPlan] acusa em [query], com o plano e o rastro como o MariaDB os escreve: [reads] traz o acesso de cada
+     * apelido, [ranges], a faixa do índice `(plant_id, at)` dele, e [equals], a coluna dele que um índice compara e com o quê.
+     */
+    private fun growing(
+        query: String,
+        reads: Map<String, String>,
+        ranges: Map<String, String> = emptyMap(),
+        equals: Map<String, String> = emptyMap(),
+    ): List<String> {
+        val json = ObjectMapper()
+        val tables = reads.map { (alias, access) -> """{"table":{"table_name":"$alias",$access}}""" }
+        val uses = equals.map { (alias, value) -> """{"table":"$alias","index":"k","field":"id","equals":"$value"}""" }
+        val estimates = ranges.map { (alias, range) ->
+            """{"table":"$alias","range_analysis":{"potential_range_indexes":[{"index":"k","key_parts":["plant_id","at"]}],
+            "analyzing_range_alternatives":{"range_scan_alternatives":[{"index":"k","ranges":["$range"]}]}}}"""
+        }
+        val steps = """{"table_dependencies":${reads.keys.map { """{"table":"$it"}""" }}},{"ref_optimizer_key_uses":$uses},
+            {"rows_estimation":$estimates}"""
+        return ReadPlan(
+            json.readTree("""{"query_block":{"select_id":1,"nested_loop":$tables}}"""),
+            json.readTree(
+                """{"steps":[{"join_preparation":{"select_id":1,"steps":[{"expanded_query":"$query"}]}},
+                {"join_optimization":{"select_id":1,"steps":[$steps]}}]}""",
+            ),
+        ).growing()
+    }
+
     @Test fun readsUseAKey() {
-        val sql = "select * from stock_movement"
-        assertTrue(QueryChecks.scans(QueryChecks.Plan("stock_movement", "ALL", null), sql))
-        assertTrue(QueryChecks.scans(QueryChecks.Plan("stock_movement", "index", null), sql))
-        assertFalse(QueryChecks.scans(QueryChecks.Plan("stock_movement", "index", null), "$sql order by at limit 50"))
-        assertFalse(QueryChecks.scans(QueryChecks.Plan("stock_movement", "ALL", "plant_id"), sql))
-        assertFalse(QueryChecks.scans(QueryChecks.Plan("item", "ALL", null), "select * from item"))
+        val sql = "select m.id AS id from stock_movement m where m.plant_id = 'eduk'"
+        val scan = mapOf("m" to """"access_type":"ALL","possible_keys":["plant_id"]""")
+        val index = mapOf("m" to """"access_type":"index","key":"PRIMARY","used_key_parts":["id"]""")
+        val plant = mapOf("m" to """"access_type":"ref","key":"k","used_key_parts":["plant_id"]""")
+        val wholePlant = mapOf("m" to "(eduk) <= (plant_id) <= (eduk)")
+        val byDate = mapOf("m" to "(eduk,2026-12-16) < (plant_id,at) <= (eduk)")
+        val caught = listOf("stock_movement")
+        // O índice possível não basta: a varredura, o índice inteiro e a chave usada só até a fábrica reprovam.
+        assertEquals(caught, growing(sql, scan))
+        assertEquals(caught, growing(sql, index))
+        assertEquals(caught, growing(sql, plant, wholePlant))
+        // Em tabela pequena o banco escolhe qualquer um deles mesmo com o índice da data, que atende a leitura.
+        for (read in listOf(scan, index, plant)) assertEquals(emptyList<String>(), growing(sql, read, byDate))
+        assertEquals(emptyList<String>(), growing(sql, mapOf("m" to """"access_type":"ref","used_key_parts":["plant_id","at"]""")))
+        // O `limit` vale para a leitura pela chave e no próprio `select`.
+        assertEquals(emptyList<String>(), growing("$sql order by m.at limit 50", plant))
+        assertEquals(caught, growing("$sql order by m.at limit 50", scan))
+        assertEquals(caught, growing("select (select 1 from item i limit 1) AS one from stock_movement m", plant))
+        assertEquals(emptyList<String>(), growing("select 1 from item m", scan))
+    }
+
+    @Test fun joinedReadsNeedAKeyOfTheirOwn() {
+        val sql = "select 1 from (production_order o join stock_movement m on(m.order_id = o.id))"
+        val reads = listOf("o", "m").associateWith { """"access_type":"ref","used_key_parts":["plant_id"]""" }
+        val joined = mapOf("o" to "m.order_id", "m" to "o.`id`")
+        assertEquals(listOf("production_order", "stock_movement"), growing(sql, reads, equals = joined))
+        assertEquals(emptyList<String>(), growing(sql, reads, mapOf("o" to "(eduk,1) <= (plant_id,at) <= (eduk,1)"), joined))
+        // A subconsulta compara com a linha do `select` de fora, que não está entre as tabelas dela.
+        assertEquals(emptyList<String>(), growing(sql, reads.minus("o"), equals = joined.minus("o")))
     }
 
     @Test fun onlyTheOwnerQueriesItsTables() = assertCites(

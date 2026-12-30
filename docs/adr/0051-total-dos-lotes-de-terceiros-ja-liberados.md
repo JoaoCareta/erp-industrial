@@ -10,8 +10,8 @@ O resumo de Terceiros mostra os totais de todos os lotes da fábrica, e o Painel
 
 - `external_settled_total` guarda, por fábrica e unidade de contrato, a soma dos lotes já liberados: quantos são, o planejado, o entregue e o perdido. O pendente deles é zero.
 - `JdbcExternalLots.release` libera o lote, grava `external_shipment.settled_at` e soma o lote no total, na mesma transação. Passam por ele a última devolução e o encerramento com a perda. O `update` só pega o lote ainda não liberado, então cada um entra uma vez.
-- O resumo é um `select` só: o total mais os lotes sem `settled_at`, um a um. O Painel lê só estes.
-- As duas consultas indicam o índice `(plant_id, settled_at)` com `force index`. O lote que acaba de ser somado deixa no índice uma entrada velha, que o banco apaga depois. Até lá ela entra na estimativa, e o otimizador troca o índice pela chave primária, que lê todos os lotes da fábrica. Medido no CI, com um lote em aberto e 35 somados: 37 linhas pela chave primária e 3 pelo índice; 3 segundos depois o plano se corrigia sozinho.
+- O resumo é um `select` só: o total mais os lotes sem `settled_at`, um a um. O Painel lê só estes. O resumo por terceiro lê estes e, dos somados, só os do período pedido, pelo índice da liberação ou do envio; o nome de cada terceiro vem do último lote dele, pelo índice `(plant_id, partner, plant_lot_number)`.
+- As três consultas indicam o índice `(plant_id, settled_at)` com `force index`. O lote que acaba de ser somado deixa no índice uma entrada velha, que o banco apaga depois. Até lá ela entra na estimativa, e o otimizador troca o índice pela chave primária, que lê todos os lotes da fábrica. Medido no CI, com um lote em aberto e 35 somados: 37 linhas pela chave primária e 3 pelo índice; 3 segundos depois o plano se corrigia sozinho.
 - O lote sem `settled_at` é sempre contado. O caminho que liberar um lote sem passar pelo total custa linhas lidas, e o número continua certo.
 - O banco guarda o lote somado: a restrição `ck_external_shipment_settled_released` só aceita `settled_at` no lote liberado, e os gatilhos `*_settled_lot` recusam retorno e complemento nele e a mudança de `settled_at`.
 - O total é a **última trava** do comando, depois da ordem do ADR 0010: OS, peças, materiais, acabados, total. A linha dele é de todos os lotes da fábrica, e comandos de OS diferentes só se encontram nela. Nada é travado depois, então ela não fecha um ciclo.
@@ -64,7 +64,7 @@ commit;
 
 ## Consequências
 
-- O resumo e o Painel leem os lotes em aberto, os antigos e uma linha por unidade de contrato.
+- O resumo e o Painel leem os lotes em aberto, os antigos e uma linha por unidade de contrato. O resumo por terceiro lê também os somados do período: com o período aberto nas duas pontas, são todos.
 - Duas liberações da mesma fábrica e unidade de contrato esperam uma pela outra na linha do total, do fim do comando até o commit.
 - O banco não confere a soma: quem gravar `settled_at` sem somar tira o lote das leituras. Por isso só `release` grava a coluna, e a consulta acima mostra a diferença.
 - `HistoryReadsTest` protege a decisão: `settledLotsNeverMakeTheReadsOfPartnersHeavier`, `aLotIsSettledOnceByEveryPathThatClosesIt`, `aLotReleasedOutsideTheTotalIsStillCounted`, `nothingReopensASettledLot`, `aReturnAndASupplementTogetherNeverLoseAnOpenLot` e `lotsOfTwoOrdersThatEndTogetherAreBothInTheTotal`.
@@ -76,6 +76,7 @@ commit;
 - [MariaDB: CHECK](https://mariadb.com/docs/server/reference/sql-statements/data-definition/constraint): a restrição é avaliada antes de incluir ou atualizar a linha, e, se der falso, a linha não é gravada. É o que impede somar um lote em aberto ou desfazer a liberação de um somado.
 - [MariaDB: CREATE TRIGGER](https://mariadb.com/docs/server/server-usage/triggers-events/triggers/create-trigger): pode haver vários gatilhos para o mesmo momento e evento, e o novo roda por último. Os da `V9` convivem com os que já existiam.
 - [MariaDB: limpeza do InnoDB](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-purge): mudar uma coluna indexada cria uma entrada nova no índice e marca a velha, que as threads de limpeza apagam depois. A página não fala da estimativa; quem a mostrou foi a medida acima.
+- [MariaDB: MIN/MAX com GROUP BY](https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizer/minmax-optimization): o banco salta de um grupo ao outro no índice quando as colunas do `group by` são as do começo dele, na ordem, e o `max` é da coluna seguinte. Por isso o `group by` dos nomes de terceiros repete a fábrica: sem ela, a CI mediu uma linha lida por lote.
 - [MariaDB: FORCE INDEX](https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/force-index): só os índices indicados são considerados, e a leitura da tabela inteira passa a contar como muito cara.
 - [MariaDB: EXPLAIN](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain): `Using index` diz que só o índice foi lido, sem a linha da tabela. Não diz que menos entradas foram lidas, e é por isso que o índice de cobertura não resolve.
 - [MariaDB: níveis de isolamento](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/set-commands/set-transaction): em `READ COMMITTED`, cada leitura tem o próprio retrato. O total e os lotes em aberto precisam sair do mesmo retrato, por isso o resumo é um `select` só.

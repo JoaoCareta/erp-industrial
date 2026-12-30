@@ -282,6 +282,10 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: SIGNAL - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/signal> · `texto:signal sqlstate`
 - MariaDB: bloco BEGIN NOT ATOMIC fora de rotina - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/begin-end> · `texto:begin not atomic`
 - MariaDB: EXPLAIN - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain> · `texto:"explain `
+- MariaDB: EXPLAIN FORMAT=JSON - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain-format-json> · `texto:explain format=json`
+- MariaDB: rastro do otimizador (optimizer_trace) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizer/optimizer-trace/optimizer-trace-overview> · `texto:optimizer_trace`
+- MariaDB: otimizações ligadas (optimizer_switch) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/optimizer-switch> · `texto:optimizer_switch`
+- MariaDB: salto por grupo no índice (MIN/MAX com GROUP BY) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizer/minmax-optimization> · `texto:group by plant_id,partner`
 - MariaDB: FORCE INDEX - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/force-index> · `texto:force index`
 - MariaDB: visões - <https://mariadb.com/docs/server/server-usage/views/create-view> · `texto:create view` `texto:create or replace view`
 - MariaDB: DECIMAL - <https://mariadb.com/docs/server/reference/data-types/numeric-data-types/decimal> · `texto:decimal(18,2)` `texto:decimal(18,6)`

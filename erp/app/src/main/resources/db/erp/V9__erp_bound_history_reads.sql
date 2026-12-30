@@ -18,6 +18,10 @@ create table external_settled_total (
   constraint fk_external_settled_total_plant_id foreign key (plant_id) references plant (id)
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_nopad_bin;
 
+-- O resumo por terceiro lê os lotes liberados no período, e o nome de cada terceiro sai do último lote dele.
+alter table external_shipment add key ix_external_shipment_release_date (plant_id, release_date),
+  add key ix_external_shipment_partner (plant_id, partner, plant_lot_number);
+
 -- A Produtividade lê os apontamentos de um período.
 alter table production_stage_report add key ix_production_stage_report_occurred_at (plant_id, occurred_at);
 
