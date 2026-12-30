@@ -70,12 +70,15 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         )
     }
 
-    override fun finishedLost(plant: PlantId, order: UUID): Long = db.one(
-        "select coalesce(sum(quantity),0) from finished_kit_loss where plant_id=? and order_id=?",
-        Long::class.java,
-        plant.value,
-        order,
-    )
+    override fun finishedLost(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = orders.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select order_id,sum(quantity) from finished_kit_loss
+                where plant_id=? and order_id in (${chunk.joinToString(",") { "?" }}) group by order_id""",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
 
     override fun lossOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
         "select quantity from finished_kit_loss where plant_id=? and order_id=? and request_id=?",

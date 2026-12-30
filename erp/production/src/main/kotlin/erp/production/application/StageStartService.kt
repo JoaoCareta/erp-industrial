@@ -4,7 +4,7 @@ import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.production.api.Execution
-import erp.production.domain.ProductionOrder
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionView
 import erp.production.domain.StageStart
 import erp.production.domain.StageStartRules
@@ -35,11 +35,11 @@ class StageStartService(
     /** Marca o início de [access] na etapa; a repetição da chave e o segundo início da pessoa nela não gravam nem publicam. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun start(access: PlantAccess, id: UUID, request: UUID, pieceIndex: Int, stepIndex: Int): Execution {
-        val (order, execution) = locked(access.plant, id)
+        val (work, execution) = locked(access.plant, id)
         val open = starts.open(access.plant, listOf(id))[id].orEmpty()
         val at = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         val start = StageStart(request, pieceIndex, stepIndex, access.actor, access.actorName, at)
-        if (!StageStartRules.acceptsStart(order, execution, open, start) ||
+        if (!StageStartRules.acceptsStart(work.order, execution, open, start) ||
             !starts.insert(access, id, request, pieceIndex, stepIndex, at)
         ) {
             return execution.withStarts(open, access.actor)
@@ -59,9 +59,9 @@ class StageStartService(
     }
 
     /** A OS travada, com as etapas de terceiros e as separações, e o andamento dela. */
-    private fun locked(plant: PlantId, id: UUID): Pair<ProductionOrder, Execution> {
-        val order = progress.order(plant, id, lock = true)
-        return order to progress.of(plant, order, reports.forOrder(plant, id))
+    private fun locked(plant: PlantId, id: UUID): Pair<OrderInWork, Execution> {
+        val work = progress.order(plant, id, lock = true)
+        return work to progress.of(plant, work, reports.forOrder(plant, id))
     }
 }
 

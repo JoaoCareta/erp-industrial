@@ -29,6 +29,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 ## Kotlin, JDK, Gradle e scripts
 
 - Kotlin: Value classes - <https://kotlinlang.org/docs/inline-classes.html> · `texto:@JvmInline` `texto:value class`
+- Kotlin: Modificadores de visibilidade - <https://kotlinlang.org/docs/visibility-modifiers.html> · `texto:internal constructor`
 - Kotlin: Data classes - <https://kotlinlang.org/docs/data-classes.html>
 - Kotlin: Sealed classes e interfaces - <https://kotlinlang.org/docs/sealed-classes.html> · `texto:sealed interface` `texto:sealed class`
 - Kotlin: Fun interfaces - <https://kotlinlang.org/docs/fun-interfaces.html> · `texto:fun interface`

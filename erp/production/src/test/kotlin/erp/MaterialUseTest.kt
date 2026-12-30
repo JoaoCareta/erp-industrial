@@ -59,7 +59,7 @@ class MaterialUseTest {
         StageReport(UUID.randomUUID(), piece, step, done, used.toList(), "Ana", now, lost)
 
     private fun lines(order: ProductionOrder, reports: List<StageReport>, command: StageCommand) =
-        ReportMaterials.debit(order, ReportMaterials.of(order, reports, command))
+        ReportMaterials.debit(order, ReportMaterials.of(order.inWork(), reports, command))
 
     private fun debit(command: StageCommand, reports: List<StageReport> = emptyList()) =
         lines(order, reports, command).map { it.materialId to it.quantity.toString() }
@@ -106,7 +106,8 @@ class MaterialUseTest {
     @Test fun eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces() {
         assertEquals(listOf(glue.materialId to "5.5"), debit(command(0, 1, 10, lost = 1)))
         assertEquals(listOf(painted.materialId), debit(command(0, 0, 1)).map { it.first })
-        val totals = MaterialUse.automatic(order, listOf(report(0, 0, 70), report(0, 0, 30), report(0, 1, 9, lost = 1), report(1, 0, 50)))
+        val reports = listOf(report(0, 0, 70), report(0, 0, 30), report(0, 1, 9, lost = 1), report(1, 0, 50))
+        val totals = MaterialUse.automatic(order.inWork(), reports)
         assertEquals(
             mapOf(painted.materialId to "6", glue.materialId to "5", carton.materialId to "9"),
             totals.mapValues {
@@ -142,10 +143,10 @@ class MaterialUseTest {
                 listOf(it.materialId, it.unitId, it.quantity.toString(), it.name, it.unitCode)
             },
         )
-        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(old, listOf(report(0, 0, 100))))
+        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(old.inWork(), listOf(report(0, 0, 100))))
         // Correção 1 da Fase 7: a OS antiga não tem baixa automática a mostrar, e a tela não oferece a sobra.
-        assertEquals(listOf(null, null, null), RoutingProgress.of(old, listOf(report(0, 0, 100))).materials.map { it.automatic })
-        assertEquals("0", RoutingProgress.of(order, emptyList()).materials.first().automatic.toString())
+        assertEquals(listOf(null, null, null), RoutingProgress.of(old.inWork(), listOf(report(0, 0, 100))).materials.map { it.automatic })
+        assertEquals("0", RoutingProgress.of(order.inWork(), emptyList()).materials.first().automatic.toString())
     }
 
     /**
@@ -160,7 +161,7 @@ class MaterialUseTest {
             report(0, 1, 1, 0, Consumption(glue.materialId, q("0.5")), Consumption(carton.materialId, q("101"))),
         )
         val left = mapOf(painted.materialId to q("6"), glue.materialId to q("45.5"))
-        val totals = RoutingProgress.of(order, reports, left).materials.map {
+        val totals = RoutingProgress.of(order.inWork(), reports, left).materials.map {
             listOf(it.name, it.automatic.toString(), it.adjusted.toString(), it.consumed.toString(), it.remaining.toString())
         }
         assertEquals(
@@ -206,7 +207,7 @@ class MaterialUseTest {
         assertEquals(listOf(carton.materialId to "7"), debit(leftover, before))
         assertEquals(listOf(glue.materialId to "5"), debit(command(0, 1, 10), before))
         val all = listOf(report(0, 0, 100), report(0, 1, 100), report(1, 0, 200))
-        assertEquals("100", MaterialUse.automatic(order, all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
+        assertEquals("100", MaterialUse.automatic(order.inWork(), all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
     }
 
     /**
@@ -226,7 +227,7 @@ class MaterialUseTest {
             mapOf(carton.materialId to "10", painted.materialId to "10", glue.materialId to "7"),
             leaves(cut, command(0, 1, 10)),
         )
-        val whole = MaterialUse.automatic(both, cut + report(0, 1, 100)).mapValues { Quantity.of(it.value).toString() }
+        val whole = MaterialUse.automatic(both.inWork(), cut + report(0, 1, 100)).mapValues { Quantity.of(it.value).toString() }
         assertEquals(mapOf(carton.materialId to "100", painted.materialId to "110", glue.materialId to "70"), whole)
     }
 }

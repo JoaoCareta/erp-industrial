@@ -201,8 +201,8 @@ interface KitReceiptRepository {
 
     fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String)
 
-    /** As unidades da OS perdidas depois do roteiro do produto (A1), somadas. */
-    fun finishedLost(plant: PlantId, order: UUID): Long
+    /** As unidades perdidas depois do roteiro do produto (A1), somadas, de cada OS de [orders] que tem perda. */
+    fun finishedLost(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
     /** A perda depois do roteiro que a chave [request] da conferência gravou, ou nulo. */
     fun lossOf(plant: PlantId, order: UUID, request: UUID): Int?

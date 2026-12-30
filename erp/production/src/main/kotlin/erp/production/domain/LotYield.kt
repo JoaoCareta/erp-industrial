@@ -9,11 +9,12 @@ object LotYield {
      * dividido pela quantidade por unidade, valendo a mais atrasada; o kit perdido no roteiro do produto sai uma vez. A perda
      * no terceiro conta como a dos apontamentos (R1-07); a do excedente não conta: o excedente é além do lote.
      */
-    fun attainable(order: ProductionOrder, reports: List<StageReport>): Long {
-        val lost = reports.filterNot { it.reversed }.groupBy { it.pieceIndex }.mapValues { (_, work) -> work.sumOf { it.lost.toLong() } }
+    fun attainable(work: OrderInWork, reports: List<StageReport>): Long {
+        val order = work.order
+        val lost = reports.filterNot { it.reversed }.groupBy { it.pieceIndex }.mapValues { (_, all) -> all.sumOf { it.lost.toLong() } }
         val lot = order.quantity.toLong()
         val kits = order.routedPieces().fold(lot) { least, (index, piece) ->
-            minOf(least, (lot * piece.perKit - lost.getOrDefault(index, 0L) - PartnerWork.lost(order, index)) / piece.perKit)
+            minOf(least, (lot * piece.perKit - lost.getOrDefault(index, 0L) - PartnerWork.lost(work, index)) / piece.perKit)
         }
         return (kits - (lost[order.pieces.size] ?: 0)).coerceAtLeast(0)
     }

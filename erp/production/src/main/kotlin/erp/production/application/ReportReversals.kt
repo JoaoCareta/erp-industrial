@@ -6,7 +6,7 @@ import erp.engineering.api.ProductionCatalog
 import erp.production.api.Execution
 import erp.production.api.StageReport
 import erp.production.domain.ExcessCost
-import erp.production.domain.ProductionOrder
+import erp.production.domain.OrderInWork
 import erp.production.domain.RoutingProgress
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -42,16 +42,18 @@ class ReportReversals(
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reverse(group: GroupId, plant: PlantId, id: UUID, request: UUID, report: UUID, actor: Actor, actorName: String): Execution {
-        val order = progress.order(plant, id, lock = true)
+        val work = progress.order(plant, id, lock = true)
+        val order = work.order
         val recorded = reports.forOrder(plant, id)
-        val parts = guard.accepts(group, plant, order, recorded, reports.reversals(plant, id), request, report)
-            ?: return progress.of(plant, order, recorded)
+        val parts = guard.accepts(group, plant, work, recorded, reports.reversals(plant, id), request, report)
+            ?: return progress.of(plant, work, recorded)
         guard.unstock(group, plant, parts, request, actor)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         guard.restore(plant, id, report, actor, occurredAt)
         reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
         val after = reports.forOrder(plant, id)
-        route.lose(plant, order, after)
+        // O estorno da perda grava nas separações: a resposta sai do andamento relido.
+        route.lose(plant, work, after)
         // O histórico de acessos não lê a Produção: o motivo cita a etapa, a quantidade e a OS pelo número, não o id.
         val reversed = recorded.first { it.requestId == report }
         val step = checkNotNull(order.route(reversed.pieceIndex)?.getOrNull(reversed.stepIndex)) { "Apontamento fora do roteiro da OS" }
@@ -62,7 +64,7 @@ class ReportReversals(
             "Estorno do apontamento de ${reversed.quantity} em ${step.name} na OS ${order.number}",
         )
         events.publishEvent(StageReportReversed(plant, id, report))
-        return progress.of(plant, order, after)
+        return progress.of(plant, progress.refreshed(plant, work), after)
     }
 }
 
@@ -87,13 +89,14 @@ class ReversalGuard(
     fun accepts(
         group: GroupId,
         plant: PlantId,
-        order: ProductionOrder,
+        work: OrderInWork,
         recorded: List<StageReport>,
         reversals: Map<UUID, UUID>,
         request: UUID,
         report: UUID,
     ): ReversedParts? {
-        if (!RoutingProgress.acceptsReversal(order, recorded, reversals, request, report, receipts.unchecked(plant, order))) return null
+        if (!RoutingProgress.acceptsReversal(work, recorded, reversals, request, report, receipts.unchecked(plant, work))) return null
+        val order = work.order
         val sheet = { catalog.sheet(group, order.productId, order.version).pieces.map { it.partId } }
         val target = recorded.first { it.requestId == report }
         val excess = ExcessCost.stocked(order, target)?.let {
