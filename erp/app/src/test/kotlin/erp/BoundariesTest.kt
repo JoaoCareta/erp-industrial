@@ -212,6 +212,8 @@ class BoundariesTest {
                     "erp.*.application..",
                     "erp.*.adapters..",
                     "tools.jackson..",
+                    "com.fasterxml..",
+                    "javax.imageio..",
                     "jakarta..",
                 ),
             noClasses().that().resideInAPackage("erp.*.application..").should().dependOnClassesThat()

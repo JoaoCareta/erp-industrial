@@ -15,6 +15,7 @@ import erp.stock.application.JdbcFixture
 import erp.stock.application.LeakFixture
 import erp.stock.application.LoopFixture
 import erp.stock.application.RouteFixture
+import erp.stock.domain.LibraryFixture
 import erp.stock.domain.TransactionalFixture
 import erp.stock.domain.UnkeyedFixture
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -53,12 +54,12 @@ class HarnessSelfTest {
     )
 
     /** Cada camada entra com uma classe: a regra reprova quando o `that()` de uma camada não acha nenhuma (`failOnEmptyShould`). */
-    @Test fun layersPointInward() = assertCites(
-        "TransactionalFixture",
-        BoundariesTest.layersPointInward(
-            classes(TransactionalFixture::class.java, LeakFixture::class.java, CycleBackFixture::class.java),
-        ),
-    )
+    @Test fun layersPointInward() {
+        val violations = BoundariesTest.layersPointInward(
+            classes(TransactionalFixture::class.java, LibraryFixture::class.java, LeakFixture::class.java, CycleBackFixture::class.java),
+        )
+        listOf("TransactionalFixture", "JsonInclude", "ImageIO").forEach { assertCites(it, violations) }
+    }
 
     @Test fun transactionsBelongToUseCases() =
         assertCites("TransactionalFixture", BoundariesTest.transactionsBelongToUseCases(classes(TransactionalFixture::class.java)))

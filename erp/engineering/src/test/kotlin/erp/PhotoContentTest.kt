@@ -53,6 +53,12 @@ class PhotoContentTest {
         assertEquals("A foto deve ter até 4 megapixels", problem(url("png", image(4_194_305, 1, "png", binary))))
     }
 
+    /** Só com o cabeçalho no arquivo, a recusa ainda é a do tamanho: a imagem grande nunca chega a ser decodificada. */
+    @Test fun pixelsAreCountedFromTheHeaderBeforeDecoding() {
+        val header = image(2048, 2049, "png", BufferedImage.TYPE_BYTE_BINARY).copyOf(40)
+        assertEquals("A foto deve ter até 4 megapixels", problem(url("png", header)))
+    }
+
     @Test fun unreadableContentIsRejected() {
         val png = image(8, 8, "png")
         assertEquals("O arquivo da foto é inválido", problem("data:image/png;base64,@@@"))
