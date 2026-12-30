@@ -47,15 +47,17 @@ group by plant_id, contract_unit
 having more_lots <> 0 or more_planned <> 0 or more_delivered <> 0 or more_lost <> 0;
 ```
 
-Para refazer, com a API parada e numa transação só, apague as linhas do total e inclua a soma dos lotes com `settled_at`:
+Para refazer, com a API parada e numa transação só (sem ela, o cliente confirma cada comando sozinho), apague as linhas do total e inclua a soma dos lotes com `settled_at`:
 
 ```sql
+start transaction;
 delete from external_settled_total;
 insert into external_settled_total (plant_id, contract_unit, lots, planned, delivered, lost)
 select b.plant_id, b.contract_unit, count(*), sum(b.quantity), sum(b.delivered), sum(b.lost)
 from external_lot_balance b join external_shipment s on s.plant_id = b.plant_id and s.id = b.id
 where s.settled_at is not null
 group by b.plant_id, b.contract_unit;
+commit;
 ```
 
 ## Consequências
