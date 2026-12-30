@@ -7340,7 +7340,7 @@ export interface paths {
         get?: never;
         /**
          * Alterar o preço por unidade da matéria-prima
-         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita.
+         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita. A unidade do pedido precisa ser a do material: se ela mudou depois que a tela foi aberta, 409.
          */
         put: {
             parameters: {
@@ -7355,7 +7355,12 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description Reais por unidade de referência do material, com até duas casas decimais */
+                        /**
+                         * Format: uuid
+                         * @description Unidade em que o preço foi informado, a que a tela mostrava
+                         */
+                        unitId: string;
+                        /** @description Reais por unidade do material, com até duas casas decimais */
                         unitPrice: string;
                     };
                 };
@@ -7400,7 +7405,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado */
+                /** @description Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado; ou a unidade do material mudou */
                 409: {
                     headers: {
                         [name: string]: unknown;

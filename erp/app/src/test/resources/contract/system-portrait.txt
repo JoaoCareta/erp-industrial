@@ -864,6 +864,7 @@ class|erp.engineering.api.StockMaterialUse
 class|erp.engineering.api.StockedMaterials
 class|erp.engineering.application.CatalogRepository
 class|erp.engineering.application.CatalogService
+class|erp.engineering.application.CatalogService$save$2
 class|erp.engineering.application.CompositionReads
 class|erp.engineering.application.ConversionService
 class|erp.engineering.application.ConvertedDrafts
@@ -1402,7 +1403,6 @@ class|erp.purchasing.domain.MaterialPrice$Companion
 class|erp.purchasing.domain.Purchase
 class|erp.purchasing.domain.PurchaseKt
 class|erp.purchasing.domain.PurchaseMath
-class|erp.purchasing.domain.PurchaseMath$WhenMappings
 class|erp.purchasing.domain.PurchaseOrder
 class|erp.purchasing.domain.PurchaseOrder$Companion
 class|erp.purchasing.domain.PurchasePeriod

@@ -174,10 +174,10 @@ object PurchaseMath {
         else -> null
     }
 
-    /** Custo unitário das compras de um material, pela última ou pela média ponderada das que estão na unidade da última. */
+    /** Custo unitário das compras de um material, pela última ou pela média ponderada, na unidade delas: a da conta da fábrica. */
     private fun purchased(purchases: List<Purchase>, method: PriceMethod): UnitPrice {
         val last = purchases.first()
-        val counted = if (method == PriceMethod.LAST) listOf(last) else purchases.filter { it.unitId == last.unitId }
+        val counted = if (method == PriceMethod.LAST) listOf(last) else purchases
         return UnitPrice(UnitCost.of(counted.amount().per(counted.quantity(), Limits.UNIT_COST_SCALE)), last.unitId)
     }
 }

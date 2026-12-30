@@ -33,10 +33,11 @@ class MaterialPriceQuery(private val purchases: PurchasePriceQuery, private val 
 
     private fun calculated(group: GroupId, material: UUID) = compositions.compositions(group, setOf(material)).isNotEmpty()
 
-    /** A última compra não estornada do [material], que precisa aceitar preço digitado. */
-    fun typable(group: GroupId, plant: PlantId, material: UUID): Purchase? {
+    /** A última compra não estornada do [material], que precisa aceitar preço digitado e estar na [unit] do pedido. */
+    fun typable(group: GroupId, plant: PlantId, material: UUID, unit: UUID): Purchase? {
         val last = purchases.lastPurchase(group, plant, material)
         MaterialPrice.requireTypable(calculated(group, material))
+        MaterialPrice.requireUnit(unit, purchases.unit(group, plant, material))
         return last
     }
 }
@@ -56,13 +57,15 @@ class MaterialPriceService(
      * Grava o preço digitado sob o bloqueio da fábrica, que vem antes da leitura: dois pedidos iguais simultâneos gravam,
      * auditam e publicam uma vez só. Repetir o preço que já está em uso não grava, não audita e não publica
      * ([MaterialPrice.change]). Devolve o preço em uso, que pode continuar sendo o da compra (empate no mesmo dia).
+     * O preço vale por [unit], a unidade que a tela mostrava. O cadastro fica travado antes de conferi-la, como na entrada do
+     * estoque: a troca da unidade espera o preço gravado e é recusada, ou termina antes e recusa o preço.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun setPrice(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor): PriceInUse {
+    fun setPrice(group: GroupId, plant: PlantId, material: UUID, unit: UUID, text: String, actor: Actor): PriceInUse {
         plants.lock(plant)
         // O histórico de acessos não lê o catálogo: o motivo leva o nome do material. Material fora do cadastro não ganha preço.
-        val name = catalog.find(group, material)?.name ?: notFound("Material ausente")
-        val last = query.typable(group, plant, material)
+        val name = catalog.lockForReceipt(group, material)?.name ?: notFound("Material ausente")
+        val last = query.typable(group, plant, material, unit)
         val zone = calendar.timeZone(plant)
         val current = prices.stored(plant, setOf(material))[material]
         MaterialPrice.change(current, text, last, zone)?.let { price ->

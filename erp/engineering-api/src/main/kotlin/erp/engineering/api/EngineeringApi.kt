@@ -210,7 +210,7 @@ interface StockCatalog {
 
     fun find(group: GroupId, id: UUID): MaterialReference?
 
-    /** Na transação de recebimento, conserva a unidade e o estado do cadastro até o commit. */
+    /** Na transação que grava na unidade do material (a entrada ou o preço), conserva a unidade e o estado do cadastro até o commit. */
     fun lockForReceipt(group: GroupId, id: UUID): MaterialReference?
 
     /** A unidade de referência de cada um dos [materials] do grupo, ativo ou não. */

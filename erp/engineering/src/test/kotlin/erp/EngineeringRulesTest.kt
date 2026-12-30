@@ -5,6 +5,8 @@ import erp.access.api.PlantSector
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
+import erp.engineering.application.CompositionReads
+import erp.engineering.application.MaterialUse
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.display
 import erp.engineering.domain.BundleLine
@@ -22,6 +24,7 @@ import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Limits
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
@@ -118,6 +121,25 @@ class EngineeringRulesTest {
     @Test fun aMaterialWithAPriceKeepsItsUnit() {
         val prices = mapOf(material.id to "7.90")
         keepsItsUnit { it in prices }
+    }
+
+    /** Cada fonte sozinha basta: a conta de estoque para o motivo do estoque; a ficha publicada ou o preço para o outro. */
+    @Test fun theUseOfAMaterialComesFromStockSheetsAndPrices() {
+        val group = GroupId("eduk")
+        fun use(stock: Boolean = false, sheet: Boolean = false, price: Boolean = false): List<Boolean> {
+            val sheets = object : CompositionReads {
+                override fun frozen(group: GroupId, part: UUID): Nothing = error("não lê as peças congeladas")
+                override fun citing(group: GroupId, parts: Collection<UUID>): Nothing = error("não lê as versões")
+                override fun published(group: GroupId, item: UUID) = sheet && item == material.id
+            }
+            val use = MaterialUse({ stock && it == material.id }, sheets, { price && it == material.id })
+            assertFalse(use.stocked(glue.id) || use.used(group, glue.id))
+            return listOf(use.stocked(material.id), use.used(group, material.id))
+        }
+        assertEquals(listOf(false, false), use())
+        assertEquals(listOf(true, false), use(stock = true))
+        assertEquals(listOf(false, true), use(sheet = true))
+        assertEquals(listOf(false, true), use(price = true))
     }
 
     /** Volta ao 10/10, 4.6: material com estoque lançado não troca de unidade; os novos e os demais cadastros não têm a trava. */

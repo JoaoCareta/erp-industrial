@@ -139,6 +139,9 @@ class PurchasePriceQuery(
         return lastPurchases(plant, setOf(material)).firstOrNull()
     }
 
+    /** A unidade em que o preço digitado de [material] vale na fábrica. */
+    fun unit(group: GroupId, plant: PlantId, material: UUID): UUID = units.units(group, plant, setOf(material)).getValue(material)
+
     /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */
     private fun standing(plant: PlantId, materials: Set<UUID>) =
         stock.markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }

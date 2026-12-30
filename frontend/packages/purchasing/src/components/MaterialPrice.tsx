@@ -13,7 +13,7 @@ import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { formText } from "@erp/shared/ui/forms";
 import { saveMaterialPrice } from "../api";
 
-type Props = { materialId: string; unit: string; price: PriceInUse | null; saved: () => void };
+type Props = { materialId: string; unitId: string; unit: string; price: PriceInUse | null; saved: () => void };
 /** A confirmação guarda o preço que o servidor devolveu ([about]): ela só vale enquanto ele é o preço em uso. */
 type Status = { ok: false; text: string } | { ok: true; text: string; about: SavedPrice } | null;
 
@@ -23,7 +23,7 @@ type Status = { ok: false; text: string } | { ok: true; text: string; about: Sav
  * com data do mesmo dia ou de depois (a data da compra, não a do registro); no mesmo dia, vale a compra. O produto intermediário com ficha publicada tem o custo calculado pela
  * ficha e não oferece alterar o preço.
  */
-export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props>) {
+export function MaterialPrice({ materialId, unitId, unit, price, saved }: Readonly<Props>) {
   const api = useApi();
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   const [status, setStatus] = useState<Status>(null);
@@ -36,7 +36,7 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
     setBusy(true);
     setStatus(null);
     try {
-      const about = await saveMaterialPrice(api, materialId, text);
+      const about = await saveMaterialPrice(api, materialId, unitId, text);
       setStatus({ ok: true, text: priceSavedText(about), about });
       saved();
     } catch (error) {

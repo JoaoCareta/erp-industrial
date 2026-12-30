@@ -61,8 +61,8 @@ data class PurchaseFilter(
     fun query() = PurchaseQuery(id, materialId, Search.of(supplier), from, until, state?.let(PurchaseState::parse))
 }
 
-/** Preço em texto decimal (`35.90`); número JSON é recusado, como nos valores das compras. */
-data class MaterialPriceInput(val unitPrice: JsonNode)
+/** Preço em texto decimal (`35.90`), por [unitId]; número JSON é recusado, como nos valores das compras. */
+data class MaterialPriceInput(val unitId: UUID, val unitPrice: JsonNode)
 
 @RestController
 @RequestMapping("/api/units/{plant}/purchases")
@@ -133,8 +133,10 @@ class PurchaseController(
     /** Sem `@ScopedProjection`: altera o preço quem vê a fábrica inteira e todos os campos de Compras, o de preços inclusive. */
     @PutMapping("/prices/{materialId}")
     @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
-    fun price(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: MaterialPriceInput): PriceInUse =
-        prices.setPrice(access.group, access.plant, materialId, input.unitPrice.decimalText(MaterialPrice.INVALID), access.actor)
+    fun price(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: MaterialPriceInput): PriceInUse {
+        val text = input.unitPrice.decimalText(MaterialPrice.INVALID)
+        return prices.setPrice(access.group, access.plant, materialId, input.unitId, text, access.actor)
+    }
 
     private fun scope(access: PlantAccess) = authorizer.unitScope(access.actor, Permission.PURCHASES_OPEN, access.plant)
 }

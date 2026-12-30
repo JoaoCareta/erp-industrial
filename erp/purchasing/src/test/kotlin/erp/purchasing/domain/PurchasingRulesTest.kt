@@ -149,11 +149,9 @@ class PurchasingRulesTest {
         }
     }
 
-    /** O preço sai com a unidade em que está, e a média não mistura unidades: conta só as compras na unidade da última. */
+    /** O preço sai com a unidade em que está: a das compras ou, no digitado, a do material. */
     @Test fun thePriceComesWithTheUnitOfItsPurchases() {
         val former = id()
-        val mixed = purchases + bought("2026-11-20", "10", "900.00", former)
-        assertEquals(mapOf(material to cost("13")), PurchaseMath.unitCosts(mixed, PriceMethod.AVERAGE, emptyMap(), emptyMap(), zone))
         val old = listOf(bought("2026-11-20", "10", "900.00", former))
         val typed = mapOf(material to typed("12.50", "2026-12-07"))
         for (method in PriceMethod.entries) {
@@ -163,6 +161,13 @@ class PurchasingRulesTest {
             assertNull(price.inUnit(null))
             assertEquals(mapOf(material to cost("12.5")), PurchaseMath.unitCosts(old, method, typed, units, zone))
         }
+    }
+
+    /** O pedido de preço diz a unidade que a tela mostrava: só a do material passa. */
+    @Test fun aTypedPriceNamesTheUnitOfTheMaterial() {
+        MaterialPrice.requireUnit(unit, unit)
+        val refused = assertThrows<DomainError.Conflict> { MaterialPrice.requireUnit(id(), unit) }
+        assertEquals("A unidade do material mudou. Atualize a tela e informe o preço de novo", refused.message)
     }
 
     /** Composição, 1.1: digitado no mesmo dia da última compra é empate, e o empate fica com a compra. */

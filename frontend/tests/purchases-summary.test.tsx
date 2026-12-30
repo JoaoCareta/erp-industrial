@@ -254,7 +254,7 @@ test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez 
 test("o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela", async () => {
   const sameDay = { unitPrice: "13.00", source: "purchase", date: "2026-12-07" } as const;
   const price = (current: React.ComponentProps<typeof MaterialPrice>["price"]) => (
-    <MaterialPrice materialId="mdf" unit="PL" price={current} saved={() => {}} />
+    <MaterialPrice materialId="mdf" unitId="un" unit="PL" price={current} saved={() => {}} />
   );
   const view = renderWithPlant(price(sameDay), { api: api(undefined, () => sameDay), actions: ["purchases.write"] });
   fireEvent.click(screen.getByText("Alterar preço"));

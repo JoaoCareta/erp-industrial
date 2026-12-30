@@ -132,11 +132,16 @@ class StageRateService(
     }
 }
 
-/** O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o produto intermediário pelo custo calculado. */
+/**
+ * O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o produto intermediário pelo
+ * custo calculado.
+ *
+ * Limite: a Produção pede o custo só pelo material, sem a unidade da linha da OS, então aqui não há o que comparar. O preço está
+ * na unidade da conta de estoque, a mesma da baixa; a ficha da OS só estaria em outra num cadastro trocado antes da trava da unidade.
+ */
 @Service
 class AverageMaterialCosts(private val prices: PurchasePrices, private val itemCosts: ItemCostService) : MaterialCosts {
     override fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> {
-        // A baixa sai da conta de estoque, na unidade da qual o preço de Compras também está.
         val purchased = prices.unitCosts(group, plant, PriceMethod.AVERAGE, materials).mapValues { it.value.cost.amount }
         val calculated = itemCosts.calculated(group, plant, PriceMethod.AVERAGE, materials)
         return CostRollup.priced(purchased, calculated).mapValues { UnitCost.of(it.value) }
