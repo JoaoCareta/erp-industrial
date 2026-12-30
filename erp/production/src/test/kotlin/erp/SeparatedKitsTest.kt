@@ -125,4 +125,39 @@ class SeparatedKitsTest {
         val recorded = work.with(separated.copy(consumed = 2, lost = 1))
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(recorded, reports, received = 5))
     }
+
+    /**
+     * As 3 unidades foram ao terceiro antes de haver peça pronta, e ele as montou com as peças dele: 2 voltaram e 1 se perdeu. A
+     * separação de 2 veio depois; a unidade que a Montagem toma dela não paga a perda dele.
+     */
+    @Test fun aLossOfTheUnitsThePartnerMadeIsOfNoSeparation() {
+        val separated = separation(2, before = 3)
+        val work = lot(6).inWork(listOf(separated), sent(kits = 3, returned = 2, lost = 1))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(work, listOf(assembled(1)), received = 2))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(work, listOf(packed(2, lost = 0), assembled(2)), received = 2))
+    }
+
+    /**
+     * O terceiro levou as 2 da primeira separação e montou outras 2 com as peças dele, e as 4 se perderam: 2 são da separação que ele
+     * levou, e as 2 dele não vão à segunda, feita depois, de que a Montagem tomou 1. Gravada a perda, a conta não muda mais nada.
+     */
+    @Test fun aPartnersLossTakesTheSeparatedUnitsItHadAndNoOther() {
+        val (gone, later) = separation(2) to separation(2, before = 4)
+        val partner = sent(kits = 4, returned = 0, lost = 4)
+        val reports = listOf(assembled(1))
+        assertEquals(mapOf(gone.id to 2), SeparatedKits.lost(lot(8).inWork(listOf(gone, later), partner), reports, received = 0))
+        val recorded = lot(8).inWork(listOf(gone.copy(consumed = 2, lost = 2), later), partner)
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(recorded, reports, received = 0))
+    }
+
+    /**
+     * O terceiro montou 3 unidades com as peças dele: 2 voltaram e 1 se perdeu. A Montagem tomou 3 separadas e 2 da OS, e 1 de cada
+     * foi conferida. Das 2 perdidas na Embalagem, a da OS sem conferência cobre 1; a outra é da separação.
+     */
+    @Test fun aLossAtThePartnerDoesNotCoverTheOneInTheRoute() {
+        val separated = separation(3, consumed = 1, before = 3)
+        val work = lot(8).inWork(listOf(separated), sent(kits = 3, returned = 2, lost = 1))
+        val reports = listOf(packed(3, lost = 2), assembled(5), cut(4))
+        assertEquals(mapOf(separated.id to 1), SeparatedKits.lost(work, reports, received = 4))
+    }
 }

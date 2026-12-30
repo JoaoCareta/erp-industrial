@@ -596,6 +596,29 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
+     * As 3 unidades vão ao terceiro sem Parede pronta, e ele as monta com as peças dele: devolve 2 e perde 1. A separação de 2,
+     * feita depois com as Paredes livres, passa pela Montagem sem registrar a perda dele; as 2 são conferidas e a OS encerra.
+     */
+    @Test fun aLossOfThePartnersOwnUnitsStaysOutOfTheSeparation() {
+        publish()
+        val order = released(6)
+        back(dispatch(order, mapOf("contractUnit" to "kit", "quantity" to 3)), returned = 2, lost = 1)
+        report(order, 0, 0, 0, lost = 24)
+        opening(8)
+        send(separation(order), mapOf("quantity" to 2))
+        fun separated() = choice(order)["separations"].values().single().let { listOf(it["consumed"].intValue(), it["lost"].intValue()) }
+        report(order, 1, 0, 1)
+        assertEquals(listOf(0, 0), separated())
+        report(order, 1, 0, 1)
+        report(order, 1, 1, 2)
+        assertEquals(listOf(0, 0), separated())
+        receive(order, 2)
+        assertEquals(listOf(2, 0), separated())
+        send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        assertEquals(listOf(0L, 0L, 0L, 8L, 0L), stock())
+    }
+
+    /**
      * O complemento repõe a perda do terceiro com as unidades separadas que ainda esperam na etapa do produto: das 5 separadas, 4
      * vão à Montagem externa, que devolve 1 e perde 3; só a 5ª espera, e o complemento de 2 passa dela.
      */
