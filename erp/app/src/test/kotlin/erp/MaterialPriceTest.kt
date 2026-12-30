@@ -128,8 +128,9 @@ class MaterialPriceTest @Autowired constructor(
 
     /** Salva o cadastro de [material] na unidade [unitId], como a tela da Engenharia. */
     private fun edit(material: UUID, unitId: UUID, status: Int = 200, name: String = "Placa de MDF"): JsonNode {
-        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL).value
-        val body = mapOf("code" to saved.code, "name" to name, "categoryId" to saved.categoryId, "unitId" to unitId)
+        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
+        val references = mapOf("categoryId" to saved.value.categoryId, "unitId" to unitId)
+        val body = references + mapOf("code" to saved.value.code, "name" to name, "revision" to saved.revision)
         return put("$units/catalog/material/$material", body, status)
     }
     private fun inUse(material: UUID, actor: RequestPostProcessor = admin) =

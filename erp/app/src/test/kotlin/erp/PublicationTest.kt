@@ -127,7 +127,7 @@ class PublicationTest @Autowired constructor(
         val third = sheets.create(group, product.id, sheet)
         assertEquals(listOf(2, 3), publishTogether(second, third))
         val invalidated = sheets.create(group, product.id, sheet)
-        catalog.save(group, Kind.PART, part.value.copy(active = false), part.id)
+        catalog.edit(group, Kind.PART, part.value.copy(active = false), part.id)
         assertThrows<DomainError> {
             sheets.publishIn(db, plant, group, product.id, invalidated, 1, Actor("teste", "teste"))
         }

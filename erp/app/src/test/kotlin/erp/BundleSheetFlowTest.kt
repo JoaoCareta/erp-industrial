@@ -169,20 +169,20 @@ class BundleSheetFlowTest @Autowired constructor(
         assertEquals(listOf("bundle Kit Ninja"), usedIn.values().map { it["kind"].stringValue() + " " + it["name"].stringValue() })
     }
 
+    /** O corpo da edição de [product] com a descrição [name], sobre a revisão em que ele foi lido. */
+    private fun edited(product: Item, name: String) =
+        mapOf("code" to product.value.code, "name" to name, "revision" to product.revision)
+
     /** Decisão 4 do plano e Review Focus 5: com ficha publicada, nem o produto vira kit nem o kit volta a produto. */
     @Test fun aPublishedProductOrBundleKeepsWhatItIs() {
         publish(shuriken, cut())
         publish(ninja, kit(BundleLine(shuriken.id, 2)))
         val message = "Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item"
         val shurikenPath = "$units/catalog/product/${shuriken.id}"
-        refused(put(shurikenPath, mapOf("code" to shuriken.value.code, "name" to "Shuriken", "isBundle" to true)), 409, message)
-        refused(
-            put("$units/catalog/product/${ninja.id}", mapOf("code" to ninja.value.code, "name" to "Kit", "isBundle" to false)),
-            409,
-            message,
-        )
+        refused(put(shurikenPath, edited(shuriken, "Shuriken") + ("isBundle" to true)), 409, message)
+        refused(put("$units/catalog/product/${ninja.id}", edited(ninja, "Kit") + ("isBundle" to false)), 409, message)
         val draft = ok(drafting(ninja, kit()))["id"].stringValue()
-        ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "isBundle" to true)))
+        ok(put("$units/catalog/product/${bandana.id}", edited(bandana, "Bandana") + ("isBundle" to true)))
         refused(
             post("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1)),
             400,
@@ -199,7 +199,7 @@ class BundleSheetFlowTest @Autowired constructor(
         refused(drafting(ninja, kit().copy(pieces = cut().pieces)), 400, "A ficha do kit leva produtos, não peças")
         refused(drafting(ninja, kit().copy(productSteps = emptyList())), 400, "Inclua uma etapa no roteiro do kit")
         refused(drafting(bandana, kit()), 400, "Só a ficha do kit leva produtos")
-        ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "active" to false)))
+        ok(put("$units/catalog/product/${bandana.id}", edited(bandana, "Bandana") + ("active" to false)))
         refused(drafting(ninja, kit(BundleLine(bandana.id, 1))), 400, "Cadastro inativo: ${bandana.value.code}")
     }
 

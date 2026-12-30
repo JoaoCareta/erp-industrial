@@ -229,7 +229,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
         val draft = draft(kit())
         refused(publication(draft), 409, "Publique a ficha da peça Casinha Branca antes de publicar o produto")
         publishPart(house, 49)
-        catalog.save(group, Kind.PART, house.value.copy(active = false), house.id)
+        catalog.edit(group, Kind.PART, house.value.copy(active = false), house.id)
         refused(publication(draft), 400, "Cadastro inativo: ${house.value.code}")
     }
 

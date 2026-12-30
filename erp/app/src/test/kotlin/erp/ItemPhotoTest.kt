@@ -67,10 +67,11 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
                     )
                 }
             }
+            var revision = 1
             fun update(extra: Map<String, Any>) = mvc.put("$base/$id") {
                 with(actor(2))
                 contentType = MediaType.APPLICATION_JSON
-                content = json.writeValueAsString(fields + extra)
+                content = json.writeValueAsString(fields + extra + ("revision" to revision++))
             }
             // O servidor grava a imagem codificada de novo, não os bytes enviados.
             val storedPng = PhotoContent.decode(png).dataUrl()
@@ -123,7 +124,8 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
         mvc.put("/api/units/eduk/catalog/category/${category.id}") {
             with(actor(2))
             contentType = MediaType.APPLICATION_JSON
-            content = json.writeValueAsString(mapOf("code" to "C", "name" to "Categoria", "photo" to mapOf("dataUrl" to png)))
+            val sent = mapOf("code" to "C", "name" to "Categoria", "photo" to mapOf("dataUrl" to png), "revision" to 1)
+            content = json.writeValueAsString(sent)
         }.andExpect { status { isBadRequest() } }
     }
 

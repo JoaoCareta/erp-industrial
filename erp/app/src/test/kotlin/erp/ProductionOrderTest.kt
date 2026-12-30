@@ -1289,10 +1289,10 @@ class ProductionOrderTest @Autowired constructor(
         val otherUnit = item(Kind.UNIT, "Par")
         val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
         val refused = assertThrows<DomainError.Conflict> {
-            catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
+            catalog.edit(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
         }
         assertTrue(refused.message.orEmpty().contains("cadastre um material novo"))
-        catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(name = "Placa renomeada"), material)
+        catalog.edit(GroupId(group), Kind.MATERIAL, saved.value.copy(name = "Placa renomeada"), material)
         assertEquals(2, get("$second/finished-receipts")["stock"].intValue())
     }
 

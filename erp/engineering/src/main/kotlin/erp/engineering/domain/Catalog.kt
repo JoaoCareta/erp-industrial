@@ -10,6 +10,7 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
+import erp.shared.kernel.requireUnchanged
 import java.util.UUID
 
 /** Tipos de cadastro. Os nomes em minúsculas são o valor gravado e o segmento da rota. */
@@ -50,8 +51,16 @@ data class ItemInput(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val isBundle: Boolean? = null,
 )
 
-/** Cadastro do grupo. Uma ficha publicada guarda uma cópia deste registro. */
-data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
+/**
+ * Cadastro do grupo. Uma ficha publicada guarda uma cópia deste registro. A [revision] avança a cada alteração (ADR 0043) e só
+ * vem no cadastro lido para mostrar ou editar: a cópia da ficha não a leva, e o corpo das versões não muda.
+ */
+data class Item(
+    val id: UUID,
+    val kind: Kind,
+    val value: ItemInput,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val revision: Int? = null,
+) {
     /** Só cadastros ativos entram em fichas novas e em lançamentos novos. */
     fun usable(): Item = also { ensure(value.active) { "Cadastro inativo: ${value.code}" } }
 }
@@ -107,6 +116,11 @@ object CatalogRules {
 
     /** O código é único no grupo, sem caixa, acento nem invisíveis; o banco barra a repetição e a recusa nasce aqui. */
     fun requireUniqueCode(written: Boolean) = ensureNoConflict(written) { "Código já cadastrado" }
+
+    /** A edição parte da [revision] que a tela mostrava; o cadastro novo ([current] nulo) não tem com o que comparar (ADR 0043). */
+    fun requireCurrent(current: Item?, revision: Int?) {
+        if (current != null) requireUnchanged(current.revision, revision)
+    }
 
     /**
      * Material usado não troca de unidade: o saldo ([stocked]), a quantidade da ficha publicada e o preço ([used]) estão gravados

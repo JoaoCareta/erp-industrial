@@ -1951,7 +1951,7 @@
             "description": "Registro ausente"
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Código já cadastrado, item em uso ou cadastro alterado depois da revisão enviada"
           }
         },
         "requestBody": {
@@ -11223,7 +11223,13 @@
       "CatalogWrite": {
         "allOf":[
           {"$ref":"#/components/schemas/ItemInput"},
-          {"type":"object","properties":{"photo":{"$ref":"#/components/schemas/ItemPhoto"}}}
+          {
+            "type": "object",
+            "properties": {
+              "photo": {"$ref":"#/components/schemas/ItemPhoto"},
+              "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo."}
+            }
+          }
         ],
         "description":"Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto."
       },
@@ -11293,7 +11299,8 @@
           },
           "value": {
             "$ref": "#/components/schemas/ItemInput"
-          }
+          },
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava. Ausente na cópia de uma ficha."}
         },
         "required": [
           "id",

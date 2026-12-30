@@ -341,7 +341,9 @@ class IntermediateProductSheetFlowTest @Autowired constructor(
     /** Salva o cadastro de [material] com a classificação e a situação pedidas. */
     private fun register(material: Item, intermediateProduct: Boolean, active: Boolean = true) {
         val value = material.value
-        val body = mapOf("code" to value.code, "name" to value.name, "categoryId" to value.categoryId, "unitId" to value.unitId)
+        val references = mapOf("categoryId" to value.categoryId, "unitId" to value.unitId)
+        val revision = catalog.get(group, material.id, Kind.MATERIAL).revision
+        val body = references + mapOf("code" to value.code, "name" to value.name, "revision" to revision)
         ok(
             put(
                 "/api/units/eduk/catalog/material/${material.id}",
@@ -367,7 +369,8 @@ class IntermediateProductSheetFlowTest @Autowired constructor(
         assertEquals(1, publish())
         for (material in listOf(painted, paint)) {
             val other = if (material == paint) plate else liter
-            val body = with(material.value) { mapOf("code" to code, "name" to name, "categoryId" to categoryId, "unitId" to other.id) }
+            val read = mapOf("revision" to material.revision, "categoryId" to material.value.categoryId)
+            val body = read + mapOf("code" to material.value.code, "name" to material.value.name, "unitId" to other.id)
             refused(put("/api/units/eduk/catalog/material/${material.id}", body), 409, kept)
         }
     }

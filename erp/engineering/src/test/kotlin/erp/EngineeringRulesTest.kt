@@ -162,6 +162,14 @@ class EngineeringRulesTest {
         assertEquals(listOf(material.id), asked)
     }
 
+    /** ADR 0043: a edição parte da revisão gravada; o cadastro novo não tem com o que comparar. */
+    @Test fun anItemIsEditedFromItsCurrentRevision() {
+        val current = product.copy(revision = 2)
+        CatalogRules.requireCurrent(null, null)
+        CatalogRules.requireCurrent(current, 2)
+        for (stale in listOf(1, null)) assertThrows<DomainError.Conflict> { CatalogRules.requireCurrent(current, stale) }
+    }
+
     /** Kit de produtos: só o produto é marcado como kit; nos demais cadastros, a coluna gravada não vale. */
     @Test fun onlyProductsAreBundles() {
         CatalogRules.validate(Kind.PRODUCT, product.value.copy(isBundle = true), ::lookup)

@@ -86,12 +86,13 @@ class CatalogService(
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
      * conferir o uso, e a entrada e o preço travam o mesmo item antes de ler a unidade: nenhum dos dois entra com a antiga
      * enquanto a nova é gravada. A trava do catálogo do grupo vem antes, como na publicação: o cadastro não muda enquanto uma
-     * ficha que o cita é publicada.
+     * ficha que o cita é publicada. A edição feita sobre outra [revision] é recusada (ADR 0043).
      */
     @Transactional
-    fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
+    fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null, revision: Int? = null): Item {
         sheets.lockCatalog(group)
         val current = locked(group, existing, kind)
+        CatalogRules.requireCurrent(current, revision)
         val content = content(kind, photo)
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
         CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }

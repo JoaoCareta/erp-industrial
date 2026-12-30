@@ -1,6 +1,6 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { SavedPrice } from "@erp/shared/domain/priceInUse";
-import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
+import { kinds, type Catalog, type Item, type ItemSubmission, type Kind } from "./domain/catalog";
 import { currentProduct } from "./domain/legacyCut";
 import { toSheet, type EditableSheet, type PublishedSheet, type RouteSector, type Snapshot } from "./domain/sheet";
 import type { conversionRequest } from "./domain/conversion";
@@ -17,7 +17,7 @@ export async function loadCatalog(api: ApiClient): Promise<Catalog> {
 }
 
 /** Sem `photo`, o servidor preserva a foto salva. */
-export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) {
+export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemSubmission) {
   return id
     ? api<Item>(urlPath("catalog", kind, id), "PUT", value)
     : api<Item>(urlPath("catalog", kind), "POST", value);

@@ -3323,7 +3323,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de código ou revisão */
+                /** @description Código já cadastrado, item em uso ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -13078,6 +13078,11 @@ export interface components {
         /** @description Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto. */
         CatalogWrite: components["schemas"]["ItemInput"] & {
             photo?: components["schemas"]["ItemPhoto"];
+            /**
+             * Format: int32
+             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo.
+             */
+            revision?: number;
         };
         ItemInput: {
             /** @description Classificação explícita de um material como produto intermediário. Omitir o campo preserva a classificação ao editar. */
@@ -13100,6 +13105,11 @@ export interface components {
             id: string;
             kind: components["schemas"]["Kind"];
             value: components["schemas"]["ItemInput"];
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava. Ausente na cópia de uma ficha.
+             */
+            revision?: number;
         };
         RouteSector: {
             id: string;

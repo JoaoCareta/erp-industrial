@@ -50,7 +50,10 @@ import java.util.UUID
 /** Foto enviada com o cadastro; `dataUrl` é obrigatório e, nulo, remove a foto. */
 data class PhotoRequest(@param:JsonProperty(required = true) val dataUrl: String?)
 
-/** Cadastro recebido. Sem `photo`, a foto gravada não muda; a foto nunca volta na resposta do cadastro. */
+/**
+ * Cadastro recebido. Sem `photo`, a foto gravada não muda; a foto nunca volta na resposta do cadastro. A edição traz a
+ * `revision` que a tela mostrava (ADR 0043).
+ */
 data class ItemRequest(
     val code: String,
     val name: String,
@@ -61,6 +64,7 @@ data class ItemRequest(
     val isIntermediateProduct: Boolean? = null,
     val photo: PhotoRequest? = null,
     val isBundle: Boolean? = null,
+    val revision: Int? = null,
 ) {
     fun input() = ItemInput(code, name, dimension, active, categoryId, unitId, isIntermediateProduct, isBundle)
 
@@ -86,7 +90,7 @@ class CatalogController(private val catalog: CatalogService) {
     @PutMapping("/{id}")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun update(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID, @RequestBody input: ItemRequest): Item =
-        catalog.save(access.group, Kind.parse(kind), input.input(), id, input.photo())
+        catalog.save(access.group, Kind.parse(kind), input.input(), id, input.photo(), input.revision)
 
     /** Exclusão definitiva, só para o administrador do grupo; cadastro em uso é recusado com 409. */
     @DeleteMapping("/{id}")

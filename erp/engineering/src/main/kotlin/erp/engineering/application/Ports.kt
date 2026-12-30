@@ -24,6 +24,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 interface CatalogRepository {
+    /** Como [find] e [lock], traz a revisão do cadastro; [found] e [cited], que vão para as fichas, não. */
     fun list(group: GroupId, kind: Kind): List<Item>
 
     fun find(group: GroupId, id: UUID, kind: Kind): Item?
@@ -40,7 +41,7 @@ interface CatalogRepository {
     /** Grava o item novo; `false`, sem gravar, quando o código já existe no grupo (`code_key`). */
     fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
-    /** Como [insert], para o item que já existe. */
+    /** Como [insert], para o item que já existe; avança a revisão. */
     fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
     /** Apaga o item e a foto; `false`, sem apagar nada, quando outro registro aponta para ele (chave estrangeira). */
