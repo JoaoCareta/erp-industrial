@@ -53,13 +53,18 @@ class ResponseContract :
         /**
          * Os desvios da [response] a `[method] [uri]`. A rota sai do caminho, e não do Spring, porque a recusa do filtro de
          * segurança vem antes de ele a escolher; a que não está no contrato é do `ContractTest`, que compara as duas listas.
+         * A recusa do próprio Spring (`sendError`, como a do parâmetro que falta) só tem o status: o corpo dela é do contêiner.
          */
         fun deviations(method: String, uri: String, response: MockHttpServletResponse): List<String> {
             val path = PathContainer.parsePath(uri)
             val (route, operations) = routes.firstOrNull { it.first.matches(path) } ?: return emptyList()
             val operation = operations[method.lowercase()] ?: return emptyList()
             val documented = operation["responses"][response.status.toString()]
-            val problems = if (documented == null) listOf("status fora do contrato") else body(documented["content"], response)
+            val problems = when {
+                documented == null -> listOf("status fora do contrato")
+                response.errorMessage != null -> emptyList()
+                else -> body(documented["content"], response)
+            }
             return problems.map { "$method $route (${response.status}) $it" }
         }
 

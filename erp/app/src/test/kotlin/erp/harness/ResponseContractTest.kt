@@ -28,10 +28,15 @@ class ResponseContractTest {
         assertEquals(emptyList<String>(), deviations(item("step" to "\"Corte\"")) + deviations(item("step" to """{"name":"Corte"}""")))
         assertEquals(emptyList<String>(), deviations("", 403, type = null))
         assertEquals(emptyList<String>(), deviations("", 401, "/api/fora-do-contrato", null))
+        assertEquals(emptyList<String>(), refused(200))
     }
+
+    private fun refused(status: Int) =
+        MockHttpServletResponse().apply { sendError(status, "Falta um parâmetro") }.let { documented.deviations("GET", "/api/items/7", it) }
 
     @Test fun theWrongStatusOrBodyFails() {
         assertEquals(listOf("status fora do contrato"), deviations("", 404))
+        assertEquals(listOf("GET /api/items/{id} (409) status fora do contrato"), refused(409))
         assertEquals(listOf("""corpo que o contrato não tem: {"error":"x"}"""), deviations("""{"error":"x"}""", 403))
         assertEquals(listOf("corpo do tipo text/plain fora do contrato"), deviations(item(), type = "text/plain"))
         assertEquals(listOf("corpo do tipo null fora do contrato"), deviations("", type = null))
