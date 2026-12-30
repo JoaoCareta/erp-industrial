@@ -2,8 +2,10 @@
 import unittest
 from collections import defaultdict
 import subprocess
+import tempfile
+from pathlib import Path
 from unittest import mock
-from coverage import CONTEXTS, MODULES, ROOT, changes, evaluate, roots
+from coverage import CONTEXTS, MODULES, ROOT, changes, evaluate, executable, roots
 
 
 class CoverageGateTest(unittest.TestCase):
@@ -53,6 +55,16 @@ class CoverageGateTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     changes(base)
             git.assert_not_called()
+
+    def test_a_kotlin_file_with_only_abstract_interfaces_needs_no_report(self):
+        port = "package a\n\n/** Grava = guarda. */\ninterface Port<T> : Other {\n    val name: String\n    fun find(id: Int): T?\n%s}\n"
+        cases = {port % "": False, port % "    fun all(limit: Int = 5): List<T>\n": True, port % "    fun one() { find(1) }\n": True,
+                 port % "" + "data class Row(val id: Int)\n": True, port % "" + "object Rows\n": True, "fun a() = 1\n": True}
+        for text, expected in cases.items():
+            with self.subTest(text), tempfile.TemporaryDirectory() as folder:
+                file = Path(folder, "Ports.kt")
+                file.write_text(text, encoding="utf8")
+                self.assertEqual(executable(str(file)), expected)
 
 
 if __name__ == "__main__":

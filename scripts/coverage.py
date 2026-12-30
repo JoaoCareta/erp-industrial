@@ -112,10 +112,14 @@ def changes(base):
 
 
 def executable(path):
-    """Declarations (`.d.ts`) and barrels that only re-export produce no coverage records."""
+    """Declarations (`.d.ts`), barrels that only re-export and Kotlin files with only abstract interfaces produce no coverage records."""
     if path.endswith(".d.ts"):
         return False
-    lines = [text.strip() for text in Path(path).read_text(encoding="utf8").splitlines() if text.strip()]
+    text = Path(path).read_text(encoding="utf8")
+    if path.endswith(".kt"):
+        code = re.sub(r"/\*.*?\*/|//[^\n]*|\binterface\s[^{\n]*\{", "", text, flags=re.DOTALL)
+        return re.search(r"[={]|\b(?:class|object)\b", code) is not None
+    lines = [text.strip() for text in text.splitlines() if text.strip()]
     return not all(text.startswith("export ") and " from " in text for text in lines)
 
 
