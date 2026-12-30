@@ -21,8 +21,8 @@ class StockCounting(private val authorizer: Authorizer, private val accounts: Ma
     }
 
     fun authorize(access: PlantAccess, move: PartMove) {
-        val source = move.origin?.let { origin -> movements.keyed(access.plant, setOf(origin)).find { it.id == origin } }
-        if (move.kind.counting || source?.kind?.counting == true) requireAdministrator(access)
+        val kinds = movements.keyed(access.plant, setOfNotNull(move.origin)).map { it.kind } + move.kind
+        if (kinds.any { it.counting }) requireAdministrator(access)
     }
 
     private fun requireAdministrator(access: PlantAccess) {
