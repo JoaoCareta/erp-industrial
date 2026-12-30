@@ -28,7 +28,7 @@ As linhas, os valores e a ordem das respostas não mudam.
 
 ## Migração e volta
 
-A `V11` só acrescenta índices e uma coluna calculada e troca três visões. A versão anterior da API roda sobre o esquema novo: lê as mesmas visões pelas mesmas colunas e não grava a coluna calculada, que nenhuma instrução precisa citar.
+A `V11` só acrescenta índices e uma coluna calculada e troca três visões. A coluna gravada refaz a tabela `kit_correction` inteira, e quem grava ou resolve uma recontagem nesse momento pode esperar a cópia acabar; a tabela tem uma linha por recontagem, e a cópia é curta. A versão anterior da API roda sobre o esquema novo: lê as mesmas visões pelas mesmas colunas e não grava a coluna calculada, que nenhuma instrução precisa citar.
 
 ## Consequências
 

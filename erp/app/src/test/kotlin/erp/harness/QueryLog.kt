@@ -35,8 +35,11 @@ object QueryLog {
     private val whitespace = Regex("""\s+""")
     private val ENDS = setOf("commit", "rollback")
 
-    /** O que vem antes do comando e não muda o que ele lê: o comentário e o `set statement ... for`, que limita o tempo dele. */
-    private val prefix = Regex("""^(?:/\*.*?\*/ ?|set statement .+? for )+""", RegexOption.IGNORE_CASE)
+    /**
+     * O que vem antes do comando e não muda como o banco o lê: o comentário e o limite de tempo. Outra variável no `set statement`
+     * pode mudar o plano, que o `EXPLAIN` mostraria sem ela: o comando fica desconhecido e reprova.
+     */
+    private val prefix = Regex("""^(?:/\*.*?\*/ ?|set statement max_statement_time ?= ?\d+ for )+""", RegexOption.IGNORE_CASE)
     private val reading = Regex("""^[( ]*(?:select|with)\b""", RegexOption.IGNORE_CASE)
     private val writing = Regex("""^(?:insert|update|delete)\b""", RegexOption.IGNORE_CASE)
 
