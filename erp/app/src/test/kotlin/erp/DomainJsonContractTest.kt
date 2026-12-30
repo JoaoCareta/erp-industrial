@@ -33,9 +33,10 @@ import kotlin.reflect.full.primaryConstructor
 import kotlin.reflect.jvm.isAccessible
 
 /**
- * Retrato do JSON de cada classe de dados do domínio e do núcleo, montada duas vezes com valores de exemplo (booleanos
- * verdadeiros e depois falsos). Uma propriedade renomeada, removida ou calculada de outro jeito muda o retrato: a mudança
- * de contrato tem de ser intencional. Para aceitar a nova forma, apague `contract/domain-json.txt` e rode o teste de novo.
+ * Retrato do JSON de cada classe de dados do domínio, do núcleo e do contrato da Fábrica (a tela de Permissões envia e recebe
+ * essas), montada duas vezes com valores de exemplo (booleanos verdadeiros e depois falsos). Uma propriedade renomeada, removida
+ * ou calculada de outro jeito muda o retrato: a mudança de contrato tem de ser intencional. Para aceitar a nova forma, apague
+ * `contract/domain-json.txt` e rode o teste de novo.
  */
 @Tag("unit")
 class DomainJsonContractTest {
@@ -43,7 +44,7 @@ class DomainJsonContractTest {
         .keyedEnums().build()
 
     private val classes = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("erp")
-        .filter { it.packageName.endsWith(".domain") || it.packageName == "erp.shared.kernel" }
+        .filter { it.packageName.endsWith(".domain") || it.packageName in setOf("erp.shared.kernel", "erp.plant.api") }
         .map { it.reflect().kotlin }
         .filter { it.isData && it.visibility == KVisibility.PUBLIC }
         .sortedBy { it.qualifiedName }

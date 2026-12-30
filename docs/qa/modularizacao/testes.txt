@@ -21,6 +21,7 @@ architecture|erp.BoundariesTest#moneyTravelsTypedInContracts
 architecture|erp.BoundariesTest#noNotNullAssertion
 architecture|erp.BoundariesTest#noQueryInALoop
 architecture|erp.BoundariesTest#onlyOrderProgressBuildsTheOrderInWork
+architecture|erp.BoundariesTest#onlyTheAccessWritesTheFactory
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
 architecture|erp.BoundariesTest#panelControllersReadThroughServices
 architecture|erp.BoundariesTest#panelReadsWaitForASlot
@@ -79,6 +80,7 @@ architecture|erp.harness.HarnessSelfTest#noQueryInALoopInTheRepository
 architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#nobodyLocksThePlantRow
 architecture|erp.harness.HarnessSelfTest#onlyOrderProgressBuildsTheOrderInWork
+architecture|erp.harness.HarnessSelfTest#onlyTheAccessWritesTheFactory
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
 architecture|erp.harness.HarnessSelfTest#panelControllersReadThroughServices
