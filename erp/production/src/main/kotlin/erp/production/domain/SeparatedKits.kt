@@ -146,12 +146,13 @@ object SeparatedKits {
     /**
      * Os kits perdidos no roteiro do produto ou no terceiro que cada separação ativa da OS dá por consumidos, só onde mudam: dos
      * perdidos, os que os kits da própria OS que saíram da fila da 1ª etapa e nenhuma conferência levou não cobrem, tirados dos
-     * separados abertos na ordem das separações. As conferências da própria OS são as [received] menos as que levaram kits das
-     * separações e as dos que o terceiro montou com as peças dele ([AssemblyQueue.unbacked]). A conferência leva primeiro os
-     * separados ([checkable]); a perda, os da OS. Sem roteiro, nada. Os kits da OS que a 1ª etapa toma depois de uma perda não a
-     * cobrem: o perdido quando só o separado estava no roteiro continua da separação, também depois de a OS montar outros kits
-     * ([uncovered]), e o do terceiro que ela já deu por consumido também. A perda depois do roteiro conta como uma perda na
-     * última etapa dele ([ReceiptPolicy.lostKits]).
+     * separados abertos na ordem das separações. A perda no terceiro sai primeiro dos kits que saíram da fila, os separados e os da
+     * OS; o que passa deles é dos que ele montou com as peças dele ([AssemblyQueue.unbacked]) e não é de separação nenhuma. As
+     * conferências da própria OS são as [received] menos as que levaram kits das separações e as dos que o terceiro montou com as
+     * peças dele e não perdeu. A conferência leva primeiro os separados ([checkable]); a perda, os da OS. Sem roteiro, nada. Os
+     * kits da OS que a 1ª etapa toma depois de uma perda não a cobrem: o perdido quando só o separado estava no roteiro continua
+     * da separação, também depois de a OS montar outros kits ([uncovered]), e o do terceiro que ela já deu por consumido também. A
+     * perda depois do roteiro conta como uma perda na última etapa dele ([ReceiptPolicy.lostKits]).
      */
     fun lost(work: OrderInWork, reports: List<StageReport>, received: Int): Map<UUID, Int> {
         if (work.order.productSteps.isEmpty()) return emptyMap()
@@ -159,8 +160,11 @@ object SeparatedKits {
         val out = AssemblyQueue.out(work, reports)
         val used = used(work.separations, out)
         val before = reports.indices.maxOfOrNull { uncovered(work, reports.subList(it, reports.size)) } ?: 0L
-        val kept = minOf(ReceiptPolicy.partnerLost(work), active.sumOf { it.lost.toLong() })
-        val uncovered = ReceiptPolicy.lostKits(work, reports) - unchecked(work, reports, received, out - used.values.sum())
+        val unbacked = AssemblyQueue.unbacked(work, reports)
+        val unbackedLost = maxOf(0, work.partner.lostKits - (work.partner.sentKits - unbacked))
+        val kept = minOf(ReceiptPolicy.partnerLost(work) - unbackedLost, active.sumOf { it.lost.toLong() })
+        val covering = unchecked(work, received, out - used.values.sum() - unbacked, unbacked - unbackedLost)
+        val uncovered = ReceiptPolicy.lostKits(work, reports) - unbackedLost - covering
         var left = maxOf(0, uncovered, maxOf(before, kept))
         return active.associate {
             val kits = minOf(left, maxOf(0, used.getOrDefault(it.id, 0L) - (it.consumed - it.lost)))
@@ -169,11 +173,13 @@ object SeparatedKits {
         }.filter { (id, kits) -> active.any { it.id == id && it.lost != kits } }
     }
 
-    /** Dos [own] kits da própria OS que saíram da fila da 1ª etapa, os que as peças dela fecharam e nenhuma conferência levou. */
-    private fun unchecked(work: OrderInWork, reports: List<StageReport>, received: Int, own: Long): Long {
-        val unbacked = AssemblyQueue.unbacked(work, reports)
+    /**
+     * Dos [own] kits que as peças da própria OS fecharam e que saíram da fila da 1ª etapa, os que nenhuma conferência levou: elas
+     * levam antes os [foreign], que o terceiro montou com as peças dele e não perdeu.
+     */
+    private fun unchecked(work: OrderInWork, received: Int, own: Long, foreign: Long): Long {
         val checked = received - work.separations.sumOf { it.consumed.toLong() - it.lost }
-        return own - unbacked - if (unbacked > 0) maxOf(0, checked - unbacked) else checked
+        return own - if (foreign > 0) maxOf(0, checked - foreign) else checked
     }
 }
 
