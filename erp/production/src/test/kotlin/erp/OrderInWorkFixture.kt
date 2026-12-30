@@ -21,8 +21,13 @@ internal fun ProductionOrder.inWork(
 /** A baixa automática da OS nos [reports], apontados nesta ordem: a soma do previsto de cada um sobre os anteriores. */
 internal fun OrderInWork.automaticUse(reports: List<StageReport>): Map<UUID, BigDecimal> = reports.flatMapIndexed { index, report ->
     val command = StageCommand(
-        report.pieceIndex, report.stepIndex, report.quantity,
-        lost = report.lost, excess = report.excess, excessLost = report.excessLost, excessTo = report.excessTo,
+        report.pieceIndex,
+        report.stepIndex,
+        report.quantity,
+        lost = report.lost,
+        excess = report.excess,
+        excessLost = report.excessLost,
+        excessTo = report.excessTo,
     )
     MaterialUse.planned(this, reports.take(index), command).entries
 }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
