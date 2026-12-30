@@ -1,3 +1,4 @@
+import { textLimits } from "@erp/shared/domain/textLimits";
 import type { Person } from "../domain/administration";
 import { PersonField, type FieldRefusal } from "./EditorParts";
 
@@ -11,30 +12,30 @@ export function Credentials({ person, refusal }: Readonly<{ person?: Person; ref
         label="Nome"
         name="name"
         required
-        pattern="\s*\S(.{0,126}\S)?\s*"
+        pattern={String.raw`\s*(?=\S).{0,${textLimits.recordName - 1}}\S\s*`}
         defaultValue={person?.name}
-        error="Informe o nome do usuário. Use até 128 caracteres."
+        error={`Informe o nome do usuário. Use até ${textLimits.recordName} caracteres.`}
       />
       <PersonField
         refusal={refusal}
         label="Login"
         name="login"
         required={!preserveLogin}
-        pattern="\s*[a-z0-9._\-]{3,64}\s*"
-        maxLength={64}
+        pattern={String.raw`\s*[a-z0-9._\-]{3,${textLimits.login}}\s*`}
+        maxLength={textLimits.login}
         autoCapitalize="none"
         spellCheck={false}
         autoComplete="off"
         defaultValue={person?.login}
         help={preserveLogin ? "Deixe em branco para manter o login atual." : undefined}
-        error="Use no login de 3 a 64 letras minúsculas sem acento, números, ponto, hífen ou sublinhado."
+        error={`Use no login de 3 a ${textLimits.login} letras minúsculas sem acento, números, ponto, hífen ou sublinhado.`}
       />
       <PersonField
         refusal={refusal}
         label="E-mail"
         name="email"
         type="email"
-        maxLength={254}
+        maxLength={textLimits.email}
         autoCapitalize="none"
         spellCheck={false}
         autoComplete="off"
@@ -54,13 +55,14 @@ export function Credentials({ person, refusal }: Readonly<{ person?: Person; ref
         autoComplete="new-password"
         required={!person}
         minLength={12}
-        maxLength={128}
+        maxLength={textLimits.password}
         help={
           (person ? "Deixe em branco para manter a senha atual. " : "") +
-          "Use de 12 a 128 caracteres. O usuário deverá trocar a senha temporária no próximo acesso." +
+          `Use de 12 a ${textLimits.password} caracteres. ` +
+          "O usuário deverá trocar a senha temporária no próximo acesso." +
           (person?.administrator ? " A senha de um administrador só pode ser trocada por ele mesmo." : "")
         }
-        error="Informe uma senha temporária de 12 a 128 caracteres."
+        error={`Informe uma senha temporária de 12 a ${textLimits.password} caracteres.`}
       />
     </div>
   );

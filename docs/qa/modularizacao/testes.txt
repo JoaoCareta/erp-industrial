@@ -836,6 +836,8 @@ integration|erp.TenantIsolationTest#onlyTokensIssuedForTheErpApiAreAccepted
 integration|erp.TenantIsolationTest#theAddressComesFromTheProxyAndASingleClientAnswersAnyAddress
 integration|erp.TenantIsolationTest#theInstallationIssuerUsesTheKeysAddressOfTheRunningProcess
 integration|erp.TenantIsolationTest#theLoginPageFindsTheClientByItsAddressAndRevealsNoOther
+integration|erp.TextLimitsTest#everyTextOfARequestDeclaresTheLimitOfTheDomain
+integration|erp.TextLimitsTest#everyTypedColumnHasTheWidthTheDomainAccepts
 integration|erp.UnitFieldProjectionTest#aCustomLegacyGrantNeverMakesItsOwnerAnAdministrator
 integration|erp.UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords
 integration|erp.UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions
@@ -1604,6 +1606,7 @@ ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > só os minutos 
 ui|tests/lint-rules.test.ts#lint do front > não deixa comentário calar uma regra
 ui|tests/lint-rules.test.ts#lint do front > reprova a falha de leitura trocada por lista vazia fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @erp/shared
+ui|tests/lint-rules.test.ts#lint do front > reprova limite de texto escrito na tela e aceita o de textLimits
 ui|tests/lint-rules.test.ts#lint do front > reprova moeda e porcentagem formatadas fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova número solto e aceita 0, 1, -1 e 100
 ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em testes, e2e e operações
@@ -2068,6 +2071,7 @@ ui|tests/team-schedule.test.tsx#o horário recusado marca o campo, leva o foco a
 ui|tests/team-schedule.test.tsx#remover as linhas tira o horário de hoje em diante; a linha aberta e fechada numa equipe sem horário não envia
 ui|tests/tenant.test.ts#endereço sem empresa não inicia login, e falha da API não vira empresa
 ui|tests/tenant.test.ts#o endereço leva à empresa e ao realm do seu login
+ui|tests/text-limits.test.ts#os limites de texto das telas são os do contrato
 ui|tests/ui.test.tsx#Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada
 ui|tests/ui.test.tsx#UI-A1 carregamento, equipe, lista vazia, erro e saída
 ui|tests/ui.test.tsx#UI-E2 cadastros, rascunho e histórico consultável

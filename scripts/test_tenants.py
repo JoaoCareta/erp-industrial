@@ -1,4 +1,5 @@
 import gzip
+import json
 import re
 import subprocess
 import sys
@@ -123,6 +124,25 @@ class TenantScriptsTest(unittest.TestCase):
                 onboard_tenant.main()
             onboard.assert_not_called()
             self.assertIn("Endereço do Financeiro inválido", stderr.getvalue())
+
+    def test_the_first_administrator_follows_the_limits_of_the_contract(self):
+        contract = json.loads((Path(__file__).parent.parent / "docs" / "openapi.json").read_text(encoding="utf-8"))
+        fields = contract["components"]["schemas"]["CreateDirectoryPerson"]["properties"]
+        login, name = (fields[field]["maxLength"] for field in ("login", "name"))
+        required = ["onboard_tenant.py", "--kcadm", "kcadm", "--group", "acme", "--name", "Acme", "--plant", "acme-sp", "--plant-name",
+                    "SP", "--host", "acme.example.com", "--admin-email", "ana@acme.example.com"]
+        cases = [("ana", "Ana", None), ("a" * login, "A" * name, None), ("an", "Ana", "Login"), ("a" * (login + 1), "Ana", "Login"),
+                 ("Ana", "Ana", "Login"), ("ana souza", "Ana", "Login"), ("ana", "A" * (name + 1), "Nome"), ("ana", " ", "Nome"),
+                 ("ana", "Ana ", "Nome"), ("ana", "Ana\u200b", "Nome")]
+        for admin, person, refusal in cases:
+            stderr = StringIO()
+            given = required + ["--admin-login", admin, "--admin-name", person]
+            with self.subTest(login=admin, name=person), patch.object(sys, "argv", given), \
+                    patch.object(onboard_tenant, "onboard", side_effect=onboard_tenant.SetupError("chegou")) as onboard, \
+                    patch("sys.stderr", stderr), self.assertRaises(SystemExit):
+                onboard_tenant.main()
+            self.assertEqual(refusal is None, onboard.called)
+            self.assertIn((refusal or "Entrada interrompida: chegou"), stderr.getvalue())
 
     def test_a_refused_onboarding_says_the_realm_stays_in_keycloak(self):
         refused = Namespace(returncode=1, stdout=b"", stderr=b"ERROR 1644 (45000): dados diferentes")

@@ -188,6 +188,8 @@ Cada cliente tem o próprio realm, o próprio endereço e o próprio segredo do 
 python3 ~/.local/lib/erp-industrial/onboard_tenant.py --kcadm ~/keycloak/bin/kcadm.sh   --group acme --name "Acme" --plant acme-sp --plant-name "São Paulo" --host acme.exemplo.com.br   --admin-login ana --admin-name "Ana Souza" --admin-email ana@acme.exemplo.com.br
 ```
 
+O login e o nome do primeiro administrador seguem os limites da ficha de usuário: login de 3 a 64 letras minúsculas sem acento, números, ponto, hífen ou sublinhado; nome de até 128 caracteres. Fora deles, o script para antes de criar qualquer coisa.
+
 O script cria o realm a partir de `realm-template.json` (sem usuários de demonstração, PKCE no `erp-web`, bloqueio por senha errada e política de senha). Também cria o `erp-directory` com segredo gerado no servidor, em `~/.config/erp-industrial/tenants/<grupo>.secret`, o primeiro administrador com senha provisória em `<grupo>.first-login`, e as linhas de grupo, fábrica, cliente e administração no banco. Repetir o comando não duplica nada. O tema de login é o mesmo para todos; o nome do cliente aparece pelo `displayName` do realm. Depois:
 - Aponte o DNS.
 - Crie o virtual host do Apache com HTTPS, levando `/`, `/api` e `/auth` aos mesmos destinos do endereço atual.

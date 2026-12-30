@@ -1,4 +1,5 @@
 import React from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
 import { movePart, type PartDetail, type PartMoveBody } from "../api";
@@ -58,7 +59,7 @@ export function PartMovementForm({ partId, part, done }: Readonly<Props>) {
     ...(part.showsCosts && values.kind === "opening"
       ? [{ name: "unitCost", label: "Custo unitário (R$)", kind: "decimal" as const, optional: true }]
       : []),
-    { name: "reason", label: "Motivo", maxLength: 500 },
+    { name: "reason", label: "Motivo", maxLength: textLimits.note },
   ];
   return (
     <EntryForm

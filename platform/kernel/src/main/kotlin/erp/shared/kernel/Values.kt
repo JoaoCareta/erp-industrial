@@ -22,7 +22,7 @@ data class Actor(val issuer: String, val subject: String)
 @JvmInline
 value class Reason private constructor(val text: String) {
     companion object {
-        const val MAX_LENGTH = 500
+        const val MAX_LENGTH = Limits.NOTE
 
         /** Limpa como qualquer texto digitado ([Text.clean]): motivo feito só de caracteres invisíveis é recusado. */
         fun of(text: String): Reason = Reason(Text.of(text, MAX_LENGTH) { "Informe um motivo de até $MAX_LENGTH caracteres" })

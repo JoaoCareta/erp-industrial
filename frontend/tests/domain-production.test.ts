@@ -82,11 +82,11 @@ describe("intenção de criar OS", () => {
       unit: "kg",
       data: { productId: "p_1", version: 2, quantity: 3 },
     });
-    expect(parseCreate({ ...valid, unit: "u".repeat(32), productName: "n".repeat(512) })).toMatchObject({
-      unit: "u".repeat(32),
-      productName: "n".repeat(512),
+    expect(parseCreate({ ...valid, unit: "u".repeat(40), productName: "n".repeat(160) })).toMatchObject({
+      unit: "u".repeat(40),
+      productName: "n".repeat(160),
     });
-    expect(parseCreate({ ...valid, unit: "u".repeat(33) })).toStrictEqual({
+    expect(parseCreate({ ...valid, unit: "u".repeat(41) })).toStrictEqual({
       id: "c-1",
       productName: "Kit",
       unit: undefined,
@@ -103,7 +103,7 @@ describe("intenção de criar OS", () => {
     ["nulo", null],
     ["lista", [valid]],
     ["id inválido", { ...valid, id: "a b" }],
-    ["nome longo", { ...valid, productName: "n".repeat(513) }],
+    ["nome longo", { ...valid, productName: "n".repeat(161) }],
     ["nome ausente", { ...valid, productName: 1 }],
     ["dados ausentes", { ...valid, data: "x" }],
     ["produto inválido", { ...valid, data: { ...valid.data, productId: "p/1" } }],

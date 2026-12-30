@@ -32,14 +32,23 @@ ANALYZED = {".py", ".kt", ".kts", ".java", ".ts", ".tsx", ".js", ".mjs", ".cjs",
 
 # Comentário de cada linguagem. Os textos entre aspas são lidos e descartados, para `"MP-12"` e `"http://x"` não contarem.
 TEXT = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
-SLASHED = re.compile(r'"""[\s\S]*?"""|' + TEXT + r"|`[^`]*`|(/\*[\s\S]*?\*/|//[^\n]*)")
-HASHED = re.compile(r'("""[\s\S]*?""")|' + TEXT + r"|((?:(?<=\s)|^)#[^\n]*)", re.MULTILINE)
+SLASHED = re.compile(r'"""[\s\S]*?"""|' + TEXT + r"|`[^`]*`|(/\*[\s\S]*?\*/|//[^\n]*(?:\n[ \t]*//[^\n]*)*)")
+HASHED = re.compile(r'("""[\s\S]*?""")|' + TEXT + r"|((?:(?<=\s)|^)#[^\n]*(?:\n[ \t]*#[^\n]*)*)", re.MULTILINE)
 SLASH_FILES = {".kt", ".kts", ".java", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".css"}
 HASH_FILES = {".py", ".ps1", ".sh", ".yml", ".yaml", ".toml", ".properties"}
 # Código de achado, de decisão de plano ou de seção de auditoria: uma letra e um número (o exemplo de cada um está no teste).
 # `V9` é migração, e só conta como achado escrito `V09` ou depois de "varredura". ADR, OS e regra do Sonar têm outra forma.
 FINDING = re.compile(r"\b(?:RAN|[A-UW-Z])\d{1,2}(?:-\d{1,3})?\b|\bV0\d\b|\bR\d[A-Z]+\d*\b|(?i:varredura)[\s*/#]+V\d|"
                      r"(?i:\bachado|\bdecisão|\bdecisões|\bcomposição,|\bauditoria)[\s*/#]+\d")
+# Data de decisão, de pedido ou de validação: a história fica no ADR. "Até 28/12/2026", "medido em 17/12/2026" e "os pedidos com
+# data de 05/12/2026" dizem outra coisa. Entre as palavras pode haver a quebra de linha do comentário.
+WHO = r"(?:cliente|usuári[oa]|don[oa])"
+GAP = r"[\s*/#]+"
+DECIDED = re.compile(r"(?i:\b(?:decis(?:ão|ões)|validaç(?:ão|ões)|decidid[oa]s?|aprovad[oa]s?|pedid[oa]s?" + GAP + r"(?:d[aeo]|pel[ao])"
+                     + GAP + WHO + "|" + WHO + GAP + r"pediu)\b)"
+                     r"[^.;:()]{0,60}?\(?\b(?:[0-3]\d/[01]\d(?:/\d{4})?|\d{4}-\d\d-\d\d)\b")
+# Comentário de documentação seguido de linha em branco ou de outro: não descreve nada. No Kotlin, é o `docsSitOnTheirDeclaration`.
+LOOSE_DOC = re.compile(r"/\*\*(?:(?!\*/)[\s\S])*\*/[ \t]*\n[ \t]*(?=\n|/\*\*)")
 # Teste cita o achado que ele prova; o código de produção explica a regra.
 TEST_FILE = re.compile(r"/src/test(?:Fixtures)?/|/tests/|/e2e/|(?:^|/)test_|\.(?:test|spec)\.")
 
@@ -65,14 +74,28 @@ def type_lists(contract):
     return [contract.count("\n", 0, found.start()) + 1 for found in TYPE_LIST.finditer(contract)]
 
 
-def finding_codes(source, suffix):
-    """(linha, código) de cada código de achado nos comentários: quem lê o código não tem a lista de onde ele veio."""
+def in_comments(pattern, source, suffix):
+    """(linha, trecho) de cada ocorrência de [pattern] nos comentários."""
     found = []
     for match in (HASHED if suffix in HASH_FILES else SLASHED).finditer(source):
         for group in range(1, match.re.groups + 1):
             found += [(source.count("\n", 0, match.start(group) + code.start()) + 1, code.group())
-                      for code in FINDING.finditer(match.group(group) or "")]
+                      for code in pattern.finditer(match.group(group) or "")]
     return found
+
+
+def finding_codes(source, suffix):
+    """Os códigos de achado nos comentários: quem lê o código não tem a lista de onde ele veio."""
+    return in_comments(FINDING, source, suffix)
+
+
+def decision_dates(source, suffix):
+    """As datas de decisão nos comentários, também a que a quebra de linha separou da palavra."""
+    return in_comments(DECIDED, source, suffix)
+
+
+def loose_docs(source):
+    return [source.count("\n", 0, found.start()) + 1 for found in LOOSE_DOC.finditer(source)]
 
 
 def production_files(root):
@@ -192,7 +215,7 @@ class Rules(unittest.TestCase):
                 with self.subTest(source=source):
                     self.assertNotEqual([], finding_codes(source, suffix))
         right = {
-            ".kt": ["/** O saldo (ADR 0045), como a V14 o deixou; a OS-0001 e a decisão de 30/12/2026. */", 'val code = "A1-46"',
+            ".kt": ["/** O saldo (ADR 0045), como a V14 o deixou; a OS-0001 e as compras até 30/12/2026. */", 'val code = "A1-46"',
                     "/** O SHA-256 do UTF-8, sem a auditoria. */"],
             ".tsx": ['const url = "http://x/A1-02"', "const T1 = `// R2-07`"],
             ".toml": ['# Plugins (kotlin:S6624)', 'item = "# P0.4"'],
@@ -202,6 +225,46 @@ class Rules(unittest.TestCase):
                 with self.subTest(source=source):
                     self.assertEqual([], finding_codes(source, suffix))
         self.assertEqual([(2, "R2-07")], finding_codes("/**\n * tira (R2-07)\n */", ".kt"))
+
+    def test_decision_dates_are_caught_in_comments(self):
+        wrong = {
+            ".kt": ["/** O extrato (pedido do cliente de 15/12/2026). */", "/** A sobra (ADR 0017; a sobra, decisão de 11/12). */",
+                    "/**\n * O que cobre o lote (pedido do\n * cliente, 22/12).\n */", "// Vale um (decisão do\n// usuário em 10/12)"],
+            ".tsx": ["{/* Não pisca (validação de 11/12/2026). */}"],
+            ".css": ["/* Sem divisória (validação de 11/12/2026). */"],
+            ".py": ["# Só o staging (pedido do\n# usuário, 28/12)", "# O cliente pediu em 22/12", "# Decidido em 30/12/2026",
+                    "# Aprovado pelo usuário em 28/12", "# Vale um (decisão de 2026-12-30)", "# O pedido do cliente (22/12)"],
+        }
+        for suffix, sources in wrong.items():
+            for source in sources:
+                with self.subTest(source=source):
+                    self.assertEqual(1, len(decision_dates(source, suffix)))
+        right = {
+            ".kt": ["/** As fichas gravadas até 28/12/2026. */", "// Medido em 17/12/2026: 40 ms",
+                    'val text = "pedido de 15/12/2026"',
+                    "/** O pedido do cliente. O dia sai como 05/12/2026. */", "/** A decisão do ADR 0017 (medido em 17/12/2026). */",
+                    "/** Os pedidos com data de 05/12/2026 entram na semana. */", "/** O filtro do pedido, de 01/12 a 31/12. */"],
+            ".tsx": ["// dd/mm/aaaa, como 05/12/2026"],
+        }
+        for suffix, sources in right.items():
+            for source in sources:
+                with self.subTest(source=source):
+                    self.assertEqual([], decision_dates(source, suffix))
+
+    def test_comments_leave_the_date_of_the_decision_to_the_adr(self):
+        for path in production_files(ROOT):
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                self.assertEqual([], decision_dates(path.read_text(encoding="utf-8"), path.suffix))
+
+    def test_front_docs_sit_on_their_declaration(self):
+        self.assertEqual([1], loose_docs("/** O preço. */\n\nconst price = 1;\n"))
+        self.assertEqual([2], loose_docs("\n/**\n * O preço.\n */\n/** A ficha. */\nconst sheet = 1;\n"))
+        self.assertEqual([], loose_docs("/** O preço. */\nconst price = 1;\n\n/* Cabeçalho. */\n\n/** A ficha. */\nconst sheet = 1;\n"))
+        # O `schema.d.ts` é gerado, com o cabeçalho da ferramenta.
+        for path in analyzed_files(ROOT):
+            if path.suffix in {".ts", ".tsx"} and path.name != "schema.d.ts":
+                with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                    self.assertEqual([], loose_docs(path.read_text(encoding="utf-8")))
 
     def test_comments_explain_the_rule_and_not_the_finding(self):
         for path in production_files(ROOT):

@@ -1,4 +1,5 @@
 import React from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { minorUnits, money } from "@erp/shared/format/money";
 import { orderNumber } from "@erp/shared/format/order";
@@ -27,8 +28,8 @@ function EstimateCorrection({ orderId, result }: Readonly<{ orderId: string; res
         label="Corrigir estimativa"
         fields={[
           { name: "unitCost", label: "Custo correto por unidade (R$)", kind: "money" },
-          { name: "source", label: "Origem da correção", maxLength: 500 },
-          { name: "reason", label: "Motivo da correção", maxLength: 500 },
+          { name: "source", label: "Origem da correção", maxLength: textLimits.note },
+          { name: "reason", label: "Motivo da correção", maxLength: textLimits.note },
         ]}
         submit={(_, v) => correctInternalEstimate(api, orderId, v)}
         done={result.refresh}
@@ -142,7 +143,12 @@ function CostBody({
                 kind: "money",
                 defaultValue: cost.suggestion?.unitCost.replace(".", ","),
               },
-              { name: "source", label: "Origem da estimativa", maxLength: 500, defaultValue: cost.suggestion?.source },
+              {
+                name: "source",
+                label: "Origem da estimativa",
+                maxLength: textLimits.note,
+                defaultValue: cost.suggestion?.source,
+              },
             ]}
             submit={(_, v) => estimateInternalCost(api, orderId, v)}
             done={() => {

@@ -1,11 +1,9 @@
 import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/commands/intent";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import type { ReportCounts } from "./excess";
 import type { Consumption, ExcessTo, ReportData } from "./execution";
 import type { CreateOrder } from "./order";
 import { WORKED_MINUTES_MAX } from "./starts";
-
-const PRODUCT_NAME_MAX = 512;
-const UNIT_MAX = 32;
 
 /* Só os campos aceitos por cada comando voltam do armazenamento, com textos e quantidades limitados. */
 
@@ -15,11 +13,10 @@ export type ReportIntent = { orderId: string; requestId: string; data: ReportDat
 export type ReceiptIntent = { id: string; quantity: number; lost?: number };
 
 export function parseCreate(raw: unknown): CreateIntent | null {
-  if (!isRecord(raw) || !isKey(raw.id) || !isText(raw.productName, PRODUCT_NAME_MAX) || !isRecord(raw.data))
-    return null;
+  if (!isRecord(raw) || !isKey(raw.id) || !isText(raw.productName, textLimits.name) || !isRecord(raw.data)) return null;
   const { productId, version, quantity } = raw.data;
   if (!isKey(productId) || !isInteger(version, 1) || !isInteger(quantity, 1)) return null;
-  const unit = isText(raw.unit, UNIT_MAX) ? raw.unit : undefined;
+  const unit = isText(raw.unit, textLimits.code) ? raw.unit : undefined;
   return { id: raw.id, productName: raw.productName, unit, data: { productId, version, quantity } };
 }
 

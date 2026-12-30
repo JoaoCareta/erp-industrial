@@ -1,5 +1,6 @@
 import type { components } from "@erp/shared/api/schema";
 import { counted } from "@erp/shared/domain/plural";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { formatDate } from "@erp/shared/format/dates";
 import { workedTime } from "@erp/shared/format/hours";
 import { stageName } from "@erp/shared/navigation/routes";
@@ -12,8 +13,6 @@ export type Machine = Schemas["Machine"];
 export type Preventive = Schemas["Preventive"];
 export type Maintenance = Schemas["Maintenance"];
 
-const NAME_MAX = 160;
-const NOTE_MAX = 500;
 const NONE = "—";
 
 /** Coluna de texto ou de data, à esquerda. */
@@ -68,7 +67,7 @@ export function maintenanceFields(machines: Machine[], machineId: string | undef
     { name: "service", label: "Serviço", options: services ?? [] },
     { name: "day", label: "Data", kind: "date", defaultValue: today },
     { name: "stoppedMinutes", label: "Tempo parada (min)", kind: "integer", min: "0", max: "1440" },
-    { name: "note", label: "O que foi feito", maxLength: NOTE_MAX },
+    { name: "note", label: "O que foi feito", maxLength: textLimits.note },
   ];
 }
 
@@ -80,7 +79,7 @@ export const maintenanceBody = ({ machine, service, ...rest }: EntryValues) => (
 
 /** Os campos da máquina, com os valores dela na edição. */
 export const machineFields = (sectors: MachineBoard["sectors"], machine?: Machine): EntryField[] => [
-  { name: "name", label: "Nome da máquina", maxLength: NAME_MAX, defaultValue: machine?.name },
+  { name: "name", label: "Nome da máquina", maxLength: textLimits.name, defaultValue: machine?.name },
   {
     name: "sectorId",
     label: "Setor",
@@ -91,7 +90,7 @@ export const machineFields = (sectors: MachineBoard["sectors"], machine?: Machin
 
 /** Os campos da preventiva, com os valores dela na edição. */
 export const preventiveFields = (preventive?: Preventive): EntryField[] => [
-  { name: "service", label: "Serviço", maxLength: NAME_MAX, defaultValue: preventive?.service },
+  { name: "service", label: "Serviço", maxLength: textLimits.name, defaultValue: preventive?.service },
   {
     name: "everyDays",
     label: "Repete a cada (dias)",

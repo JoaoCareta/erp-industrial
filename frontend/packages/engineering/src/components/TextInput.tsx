@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { Refusable } from "./Refusable";
 import type { Feedback } from "./saveFeedback";
 
@@ -36,10 +37,15 @@ export function TextInput({ label, value, max, set, invalid = false }: Readonly<
   );
 }
 
+/** A Descrição do cadastro, que é o nome do item. */
+export function NameInput({ value, set }: Readonly<Pick<TextInputProps, "value" | "set">>) {
+  return <TextInput label="Descrição" value={value} max={textLimits.name} set={set} />;
+}
+
 type CodeProps = { value: string; set: (code: string) => void; feedback: Feedback };
 
 /** O Código do cadastro: a recusa do servidor que fala do código ("Código já cadastrado") marca o campo. */
 export function CodeInput({ value, set, feedback }: Readonly<CodeProps>) {
   const refused = feedback?.role === "alert" && feedback.text.startsWith("Código");
-  return <TextInput label="Código" value={value} max={40} invalid={refused} set={set} />;
+  return <TextInput label="Código" value={value} max={textLimits.code} invalid={refused} set={set} />;
 }

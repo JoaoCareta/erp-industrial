@@ -8,6 +8,7 @@ import {
   type ProfileScope,
 } from "../domain/administration";
 import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { formText } from "@erp/shared/ui/forms";
 import { goTo } from "@erp/shared/ui/goTo";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
@@ -99,7 +100,7 @@ export function ProfileEditor({
           </label>
           <label>
             {"Descrição"}
-            <input name="description" maxLength={255} defaultValue={profile?.description} />
+            <input name="description" maxLength={textLimits.description} defaultValue={profile?.description} />
           </label>
         </div>
         <section className="ua-block">

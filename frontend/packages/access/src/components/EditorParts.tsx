@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { toggledRight, type AccessModule, type Directory } from "../domain/administration";
 
 export type EditorProps<T> = {
@@ -25,15 +26,12 @@ export function EditorActions({
   );
 }
 
-/** O limite do servidor para o nome do setor, da equipe e do perfil. */
-const RECORD_NAME_MAX = 128;
-
 /**
  * O que impede salvar o nome do setor, da equipe ou do perfil ([of] é "do setor", "da equipe"...): acima do limite,
  * avisado ao digitar e sem cortar, ou, depois de tentar salvar ([tried]), em branco ou só com espaços, dito pela tela e
  * não pela bolha do navegador. O parâmetro do setor tem o próprio limite [max].
  */
-export function nameProblem(name: string, of: string, tried = true, max = RECORD_NAME_MAX) {
+export function nameProblem(name: string, of: string, tried = true, max: number = textLimits.recordName) {
   const length = name.trim().length;
   if (length > max) return `Use até ${max} caracteres no nome ${of} (tem ${length}).`;
   return tried && !length ? `Informe o nome ${of}.` : "";

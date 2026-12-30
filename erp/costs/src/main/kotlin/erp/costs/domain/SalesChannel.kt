@@ -15,7 +15,7 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
 import java.math.BigDecimal
 
-private const val CHANNEL_NAME_MAX = 70
+const val CHANNEL_NAME_MAX = 70
 
 /** As taxas do canal, com a fixa ([fixed]) em centavos. Nulo indica que o vendedor não informou a taxa. */
 data class ChannelRates(

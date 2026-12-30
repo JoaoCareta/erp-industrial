@@ -15,6 +15,7 @@
     "./domain/partBalance": "./src/domain/partBalance.ts",
     "./domain/plural": "./src/domain/plural.ts",
     "./domain/priceInUse": "./src/domain/priceInUse.ts",
+    "./domain/textLimits": "./src/domain/textLimits.ts",
     "./format/dates": "./src/format/dates.ts",
     "./format/hours": "./src/format/hours.ts",
     "./format/money": "./src/format/money.ts",

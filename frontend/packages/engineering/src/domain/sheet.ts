@@ -46,10 +46,6 @@ type SheetRequest = {
   bundleLines?: BundledProduct[];
 };
 
-/** Limite de caracteres do nome da etapa e do parâmetro, o mesmo do servidor. */
-export const STEP_NAME_MAX = 80;
-/** Limite do servidor para o parâmetro Informativo de uma etapa (`SheetLimits.INFO`). */
-export const INFO_MAX = 80;
 /** Teto do servidor para a quantidade da peça por unidade e para o ciclo do tempo e do rendimento (`SheetLimits`). */
 export const PIECES_PER_KIT_MAX = 100_000;
 export const PER_CYCLE_MAX = 100_000;

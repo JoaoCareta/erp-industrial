@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { hasPendingCommand } from "@erp/shared/commands/useIdempotentCommand";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { integerFormat, kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
@@ -35,8 +36,6 @@ const noOrders: Record<OrderStatus, string> = {
   closed: "Nenhuma OS encerrada nesta unidade.",
 };
 const PANEL = "order-list-panel";
-/** O maior texto de busca que o servidor aceita. */
-const SEARCH_MAX = 100;
 
 const correctionColumns: TableColumn[] = [
   "OS",
@@ -188,7 +187,7 @@ export function OrderList() {
             ref={field}
             type="search"
             autoComplete="off"
-            maxLength={SEARCH_MAX}
+            maxLength={textLimits.search}
             value={view.search}
             onChange={(e) => show({ ...view, search: e.target.value })}
           />

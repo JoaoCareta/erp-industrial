@@ -90,7 +90,7 @@
   color: var(--muted);
 }
 /* A divisória fica no vão entre os valores; a do primeiro de cada linha cai fora da caixa e é cortada, então a linha que
-   quebra começa alinhada à esquerda, sem recuo nem divisória (validação de 11/12/2026). */
+   quebra começa alinhada à esquerda, sem recuo nem divisória. */
 .stock-summary-balances {
   display: flex;
   flex-wrap: wrap;
