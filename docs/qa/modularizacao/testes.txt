@@ -1207,6 +1207,7 @@ ui|tests/domain-operations.test.ts#montagem > faltas para separar kits
 ui|tests/domain-operations.test.ts#montagem > textos de falta e de separação
 ui|tests/domain-operations.test.ts#movimentos de peças > descrição da operação
 ui|tests/domain-operations.test.ts#movimentos de peças > fora de pronta só há inventário, ajuste para mais e perda
+ui|tests/domain-operations.test.ts#movimentos de peças > inventário inicial e ajuste para mais, lançar e estornar, só o administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lança peças quem tem stock.write ou é administrador
 ui|tests/domain-operations.test.ts#movimentos de peças > lugar atual das peças
 ui|tests/domain-operations.test.ts#movimentos de peças > o estorno de peças aparece só quando o servidor diz que o lançamento ainda se estorna
@@ -2062,6 +2063,8 @@ ui|tests/stock.test.tsx#o produto do kit mostra os separados para kit e os usado
 ui|tests/stock.test.tsx#o produto intermediário com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo muda na tela
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
+ui|tests/stock.test.tsx#quem lança no estoque sem ser administrador começa por uma entrada e não estorna o inventário inicial
+ui|tests/stock.test.tsx#quem lança no estoque sem ser administrador vê o produto sem inventário inicial e não o lança
 ui|tests/stock.test.tsx#quem não vê custos não vê a coluna Custo médio nem o campo de custo
 ui|tests/stock.test.tsx#quem só consulta o estoque não lança nem corrige o inventário inicial do produto
 ui|tests/stock.test.tsx#quem só consulta o estoque não vê o formulário de peças
