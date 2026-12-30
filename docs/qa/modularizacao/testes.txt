@@ -1774,7 +1774,8 @@ ui|tests/remove-version.test.tsx#products: a versão em consulta sai depois de c
 ui|tests/remove-version.test.tsx#products: excluída a única versão, a ficha volta a ficar em branco para criar
 ui|tests/remove-version.test.tsx#products: o cadastro excluído com a ficha aberta leva a ficha junto
 ui|tests/remove-version.test.tsx#quem não é administrador não vê o botão de excluir versão
-ui|tests/sale-terms.test.ts#resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo
+ui|tests/sale-terms.test.ts#never shows a net amount with a missing rate
+ui|tests/sale-terms.test.ts#resume as taxas e o líquido, arredondando cada percentual ao centavo
 ui|tests/sales.test.tsx#a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé
 ui|tests/sales.test.tsx#a data de Registrar venda começa em hoje; vazia ou futura, a tela diz o porquê e marca o campo, sem a bolha
 ui|tests/sales.test.tsx#a expedição de 1 kit diz cada número no singular

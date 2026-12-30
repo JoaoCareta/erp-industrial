@@ -441,7 +441,7 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
               id: "shopee",
               name: "Shopee",
               price: "28.00",
-              rates: { commission: 2000, fixed: 400, payment: null, tax: 1100 },
+              rates: { commission: 2000, fixed: 400, payment: 0, tax: 1100 },
             },
             { id: "site", name: "Site", price: null, rates: null },
           ],
@@ -458,7 +458,8 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
   expect(price.value).toBe("28,00");
   expect(
     await screen.findByText(
-      "Comissão 20,00%: R$ 5,60 · Imposto 11,00%: R$ 3,08 · Taxa fixa: R$ 4,00 · Líquido por unidade: R$ 15,32",
+      "Comissão 20,00%: R$ 5,60 · Pagamento 0,00%: R$ 0,00 · Imposto 11,00%: R$ 3,08 · Taxa fixa: R$ 4,00 · " +
+        "Líquido por unidade: R$ 15,32",
     ),
   ).toBeTruthy();
   fireEvent.change(price, { target: { value: "30.5" } });
