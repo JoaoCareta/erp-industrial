@@ -9,9 +9,9 @@ O tópico sem padrão é referência: aparece no código de um jeito que nenhum 
 
 Sem opção, confere o sumário (toda API externa importada tem tópico), os ADRs (toda decisão tem a justificativa numa
 página oficial, de um site do sumário, com o que ela diz) e o glossário (todo termo com mais de um contexto dono tem a linha
-dele no mapa de contextos, ADR 0050, com quem decide, quem guarda e quem consome). Com `--base`, lista os tópicos que a
-mudança usa, no formato que o PR pede. Com `--evidence`, lê a descrição do PR na entrada padrão e reprova o tópico sem
-anotação.
+dele no mapa de contextos, ADR 0050, com quem decide, quem guarda e quem consome, e o mapa só tem termo do
+glossário). Com `--base`, lista os tópicos que a mudança usa, no formato que o PR pede. Com `--evidence`, lê a descrição do
+PR na entrada padrão e reprova o tópico sem anotação.
 """
 import argparse
 import ast
@@ -162,14 +162,17 @@ def table(path):
 
 
 def unmapped(root):
-    """Os termos do glossário com mais de um contexto dono sem linha completa no mapa de contextos."""
+    """Os termos com mais de um contexto dono sem linha no mapa, e as linhas do mapa incompletas ou de termo fora do glossário."""
     owners = {}
     for cells in table(root / GLOSSARY):
         if len(cells) != COLUMNS:
             raise SystemExit(f"{GLOSSARY.as_posix()}: a linha de '{cells[0]}' precisa de {COLUMNS} colunas")
         owners.setdefault(cells[0], set()).update(OWNERS.split(cells[2]))
-    mapped = {cells[0] for cells in table(root / CONTEXT_MAP) if len(cells) == COLUMNS and all(cells)}
-    return sorted(term for term, contexts in owners.items() if len(contexts) > 1 and term not in mapped)
+    rows = table(root / CONTEXT_MAP)[2:]  # Sem o cabeçalho e o traço da única tabela do ADR.
+    broken = {cells[0] or "(linha sem conceito)" for cells in rows
+              if len(cells) != COLUMNS or not all(cells) or cells[0] not in owners}
+    shared = {term for term, contexts in owners.items() if len(contexts) > 1}
+    return sorted(broken | shared - {cells[0] for cells in rows})
 
 
 def added_lines(diff):
@@ -231,7 +234,7 @@ def main():
     if gaps := unjustified(ROOT, summary):
         raise SystemExit(f"ADR sem '{JUSTIFICATION}' com link oficial e o que a página diz:\n" + "\n".join(gaps))
     if gaps := unmapped(ROOT):
-        raise SystemExit(f"Termo do glossário com mais de um dono sem linha completa em {CONTEXT_MAP.as_posix()}:\n" + "\n".join(gaps))
+        raise SystemExit(f"Termo de mais de um dono sem linha, linha incompleta ou termo fora do glossário em {CONTEXT_MAP.as_posix()}:\n" + "\n".join(gaps))
     if not options.base:
         print(f"Sumário da documentação conferido: {len(summary)} tópicos, todo ADR com a justificativa e todo termo de mais de um dono no mapa.")
         return

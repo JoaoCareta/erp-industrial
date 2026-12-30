@@ -47,7 +47,7 @@ Cada termo do [glossário](../glossario.md) tem um contexto dono, mas alguns con
 
 - Quem muda uma regra começa pela coluna "Quem decide"; quem muda uma tabela, pela "Quem guarda".
 - Um termo novo com dois donos custa uma linha a mais no mesmo PR.
-- `scripts/documentation.py` reprova o termo com mais de um dono sem linha completa; o caso errado está no `test_documentation.py`. O conteúdo da linha fica com a revisão.
+- `scripts/documentation.py` reprova o termo com mais de um dono sem linha, a linha incompleta e a de termo que não está no glossário; os casos errados estão no `test_documentation.py`. O conteúdo da linha fica com a revisão.
 
 ## Justificativa na documentação
 

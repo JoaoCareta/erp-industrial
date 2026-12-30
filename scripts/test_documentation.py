@@ -130,7 +130,11 @@ class Documentation(unittest.TestCase):
                  "donos com e": (shared.format("Planning e Stock"), "", ["Separação"]),
                  "um dono em cada linha": (shared.format("Planning") + shared.format("Stock"), "", ["Separação"]),
                  "sem quem guarda": (shared.format("Planning / Stock"), "| Separação | Planejamento | | Produção |\n", ["Separação"]),
-                 "linha de outro termo": (shared.format("Planning / Stock"), mapped.replace("Separação", "Reserva"), ["Separação"])}
+                 "só a linha de outro termo": (shared.format("Planning / Stock") + shared.format("Stock").replace("Separação", "Reserva"),
+                                               mapped.replace("Separação", "Reserva"), ["Separação"]),
+                 "um dono só, sem quem consome": (shared.format("Planning"), "| Separação | Planejamento | Estoque | |\n", ["Separação"]),
+                 "um dono só, com três colunas": (shared.format("Planning"), "| Separação | Planejamento | Estoque |\n", ["Separação"]),
+                 "termo fora do glossário": (shared.format("Planning"), mapped.replace("Separação", "Reserva"), ["Reserva"])}
         for name, (glossary, context_map, expected) in cases.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 root = repository(folder, {"docs/glossario.md": head + glossary,
