@@ -28,13 +28,17 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         )
     }
 
+    /**
+     * As separações que ainda não estão no total das OS encerradas. `straight_join` prende a ordem: elas primeiro, e só as linhas
+     * delas em `assembly_component`. Pela peça, o banco leria antes as linhas de todas as separações que ela já teve.
+     */
     override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = named.query(
         """select c.part_id,sum(c.per_kit*s.consumed) used,
             sum(c.per_kit*case when s.cancelled then 0 else s.quantity-s.consumed end) reserved
         from (select b.plant_id,b.order_id,b.id,b.quantity,b.cancelled,b.lost+coalesce((select sum(r.quantity) from assembly_receipt r
             where r.plant_id=b.plant_id and r.order_id=b.order_id and r.separation_id=b.id),0) consumed
             from assembly_separation b where b.plant_id=:plant and b.settled=false) s
-        join assembly_component c on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
+        straight_join assembly_component c on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
         where :allParts or c.part_id in (:parts) group by c.part_id""",
         mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
     ) { row, _ -> row.getObject("part_id", UUID::class.java) to AssemblyEffect(row.getLong("used"), row.getLong("reserved")) }.toMap()
