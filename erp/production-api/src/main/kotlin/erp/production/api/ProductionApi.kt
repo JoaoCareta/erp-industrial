@@ -333,6 +333,12 @@ interface KitReceiving {
 
     /** Na transação do chamador, com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
     fun loseExternal(plant: PlantId, order: UUID, lost: Int)
+
+    /**
+     * Na transação do chamador, antes de ele gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
+     * completar kits da OS, e a caixa deles sai do estoque.
+     */
+    fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep, delivery: UUID, actor: Actor)
 }
 
 /**

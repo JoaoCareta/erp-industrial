@@ -248,6 +248,7 @@ class OutsourcingService(
 
     /**
      * As devolvidas de uma etapa contam como concluídas nela (a Produção as lê de [OutsourcedKits], R1-07);
+     * a caixa das unidades que elas completam sai na devolução ([KitReceiving.returnPieces]);
      * o lote antigo devolve ao material fixado no envio. Kits de que o terceiro fez todas as etapas entram como kits prontos da OS.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -257,6 +258,7 @@ class OutsourcingService(
         lot.requireAccepts(delivery)
         val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
         val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
+        lot.piecesIn(delivery)?.let { receipts.returnPieces(group, plant, lot.orderId, it, delivery.id, actor) }
         lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
         receipts.loseExternal(plant, lot.orderId, lot.kitsLostIn(delivery))
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }

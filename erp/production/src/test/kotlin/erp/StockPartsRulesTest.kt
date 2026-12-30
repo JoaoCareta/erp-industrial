@@ -293,7 +293,7 @@ class StockPartsRulesTest {
     )
 
     private fun boxes(on: ProductionOrder, reports: List<StageReport>, vararg parts: StockPart) =
-        StockParts.directDebit(on.inWork(), reports, parts.toList()).associate { it.name to it.quantity }
+        StockParts.directDebit(on.inWork(), on.inWork().receiving(parts.toList()), reports).associate { it.name to it.quantity }
 
     /** A caixa dos kits que as prontas do estoque completam sai na recepção, uma vez: antes ou depois dos apontamentos. */
     @Test fun readyStockPaysTheBoxOfTheKitsItCompletes() {

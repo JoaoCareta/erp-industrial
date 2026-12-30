@@ -3,6 +3,7 @@ package erp.outsourcing.domain
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.PartnerStep
 import erp.production.api.routeAt
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
@@ -247,6 +248,10 @@ data class ExternalLot(
 
     /** Kits prontos que esta devolução entrega à OS: só em kits de que o terceiro fez todas as etapas, com kits devolvidos. */
     fun kitsIn(delivery: Delivery): Int? = delivery.returned.takeIf { unit == ContractUnit.KIT && stepIndex == null && it > 0 }
+
+    /** As peças que esta devolução traz à etapa da OS que o terceiro fez; em kits, no lote antigo e só com perda, nenhuma. */
+    fun piecesIn(delivery: Delivery): PartnerStep? = stepIndex?.takeIf { unit == ContractUnit.PIECE && delivery.returned > 0 }
+        ?.let { PartnerStep(pieceIndex, it, sent = 0, returned = delivery.returned.toLong(), lost = 0, service = Money.ZERO) }
 
     /** Kits da OS que se perderam no terceiro nesta devolução; na remessa por peça, nenhum. */
     fun kitsLostIn(delivery: Delivery): Int = if (unit == ContractUnit.KIT) delivery.lost else 0

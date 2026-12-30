@@ -62,6 +62,10 @@ object PartnerWork {
     /** O que terceiros fazem na 1ª etapa do roteiro do produto: os kits mandados a ela saem da fila no envio. */
     fun firstStep(work: OrderInWork): List<PartnerStep> = work.partner.steps.filter { inProduct(work.order, it) && it.stepIndex == 0 }
 
+    /** O terceiro devolveu peças da última etapa delas numa OS sem roteiro do produto: elas podem completar kits ao chegar. */
+    fun completesKits(work: OrderInWork): Boolean = work.order.productSteps.isEmpty() &&
+        work.partner.steps.any { it.returned > 0 && it.stepIndex == work.order.pieces.getOrNull(it.pieceIndex)?.steps?.lastIndex }
+
     /** A etapa é do roteiro do produto. */
     fun inProduct(order: ProductionOrder, step: PartnerStep): Boolean = step.pieceIndex == order.pieces.size
 

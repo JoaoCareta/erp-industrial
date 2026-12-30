@@ -4,20 +4,26 @@ import erp.production.api.Consumption
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
+import erp.production.api.PartnerStep
 import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StockParts
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
@@ -208,6 +214,110 @@ class MaterialUseTest {
         assertEquals(listOf(glue.materialId to "5"), debit(command(0, 1, 10), before))
         val all = listOf(report(0, 0, 100), report(0, 1, 100), report(1, 0, 200))
         assertEquals("100", MaterialUse.automatic(order.inWork(), all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
+    }
+
+    /** Todas as ordens das [events]. */
+    private fun <T> orders(events: List<T>): List<List<T>> =
+        if (events.isEmpty()) listOf(emptyList()) else events.flatMap { first -> orders(events - first).map { listOf(first) + it } }
+
+    /** O que chega à OS: um apontamento da fábrica ou uma devolução do terceiro. */
+    private sealed interface Arrival {
+        data class Factory(val piece: Int, val step: Int, val done: Int) : Arrival
+
+        data class Partner(val piece: Int, val step: Int, val returned: Long) : Arrival
+    }
+
+    /** A mesma Vila num lote de [lot], que leva um corte inteiro de cada peça (4 PL), a cola dos Chalés e [boxes] caixas. */
+    private fun village(lot: Int, boxes: String): ProductionOrder {
+        val used = Quantity.of("0.5".toBigDecimal() * lot.toBigDecimal())
+        val materials = listOf(carton.copy(required = q(boxes)), painted.copy(required = q("4")), glue.copy(required = used))
+        return order.copy(quantity = lot, materials = materials)
+    }
+
+    private fun step(piece: Int, step: Int, sent: Long, returned: Long) = PartnerStep(piece, step, sent, returned, 0, Money.ZERO)
+
+    /** As caixas que cada chegada leva, na ordem: o apontamento, pelo previsto; a devolução, pelos kits que ela completa. */
+    private fun boxes(work: OrderInWork, reports: List<StageReport>, arrivals: List<Arrival>): List<BigDecimal> {
+        var now = work
+        var recorded = reports
+        return arrivals.map { arrival ->
+            when (arrival) {
+                is Arrival.Factory -> MaterialUse.planned(now, recorded, command(arrival.piece, arrival.step, arrival.done))
+                    .also { recorded = listOf(report(arrival.piece, arrival.step, arrival.done)) + recorded }[carton.materialId]
+                    ?: BigDecimal.ZERO
+
+                is Arrival.Partner -> {
+                    val before = now
+                    now = now.returning(step(arrival.piece, arrival.step, 0, arrival.returned))
+                    StockParts.directDebit(before, now, recorded).sumOf { it.quantity.value }
+                }
+            }
+        }
+    }
+
+    /** A soma das caixas em cada ordem das [arrivals], sem repetir, e nenhuma baixa negativa. */
+    private fun totals(work: OrderInWork, reports: List<StageReport>, arrivals: List<Arrival>): Set<String> =
+        orders(arrivals).map { sequence ->
+            val left = boxes(work, reports, sequence)
+            assertTrue(left.all { it.signum() >= 0 }, "$sequence: $left")
+            Quantity.of(left.fold(BigDecimal.ZERO, BigDecimal::add)).toString()
+        }.toSet()
+
+    /**
+     * Decisão de 30/12/2026: a caixa sai por kit completo, com quem o completa. O terceiro monta 4 dos 10 Chalés e a fábrica, 6, com
+     * as Casinhas em dois apontamentos: em toda ordem saem as 10 caixas da OS. Com 1 caixa para 7 kits, o arredondamento de cada
+     * baixa também fecha em 1.
+     */
+    @Test fun theOrderOfPartnerAndFactoryNeverChangesTheTotal() {
+        fun totals(lot: Int, partner: Long, required: String): Set<String> {
+            val arrivals = listOf(
+                Arrival.Factory(0, 1, lot - partner.toInt()),
+                Arrival.Partner(0, 1, 1),
+                Arrival.Partner(0, 1, partner - 1),
+                Arrival.Factory(1, 0, lot),
+                Arrival.Factory(1, 0, lot),
+            )
+            return totals(village(lot, required).inWork(partner = listOf(step(0, 1, partner, 0))), listOf(report(0, 0, lot)), arrivals)
+        }
+        assertEquals(setOf("10"), totals(10, 4, "10"))
+        assertEquals(setOf("1"), totals(7, 3, "1"))
+    }
+
+    /**
+     * Com roteiro do produto, a caixa da unidade que o terceiro embala é dele (decisão de 22/12/2026): a fábrica embala 4 das 7 e
+     * leva a parte das 4, a mesma antes, no meio ou depois da devolução.
+     */
+    @Test fun theBoxOfTheUnitThePartnerPacksIsHisInAnyOrder() {
+        val packed = village(7, "1").copy(productSteps = listOf(RouteStep("Embalagem")))
+        val made = listOf(report(1, 0, 14), report(0, 1, 7), report(0, 0, 7))
+        val arrivals = listOf(Arrival.Factory(2, 0, 2), Arrival.Partner(2, 0, 3), Arrival.Factory(2, 0, 2))
+        assertEquals(setOf("0.571429"), totals(packed.inWork(partner = listOf(step(2, 0, 3, 0))), made, arrivals))
+    }
+
+    /**
+     * A OS aberta de antes da regra: 10 Chalés montados e 8 Casinhas já devolvidas, que completaram 4 kits sem levar caixa. A
+     * devolução das outras 12 leva só as caixas dos 6 kits que ela completa: nada volta, nada sai duas vezes, e a reserva das 4
+     * segue na OS até o encerramento.
+     */
+    @Test fun anOrderOpenBeforeTheRulePaysOnlyTheKitsCompletedFromNowOn() {
+        val mounted = listOf(report(0, 1, 10), report(0, 0, 10))
+        val work = village(10, "10").inWork(partner = listOf(step(1, 0, 20, 8)))
+        assertEquals(listOf("6"), boxes(work, mounted, listOf(Arrival.Partner(1, 0, 12))).map { Quantity.of(it).toString() })
+        assertEquals(emptyList<Any>(), StockParts.directDebit(work, work, mounted))
+    }
+
+    /**
+     * O estorno devolve o que o apontamento levou. As Casinhas do terceiro completaram os kits e levaram as caixas: estornar o
+     * Chalé, que não levou nenhuma, desfaria esses kits e o novo apontamento as levaria de novo. Quando a devolução vem antes e
+     * o Chalé leva as caixas, o estorno dele vale.
+     */
+    @Test fun theReversalThatUndoesKitsThePartnerPaidIsRefused() {
+        val back = village(10, "10").inWork(partner = listOf(step(1, 0, 20, 20)))
+        fun reverses(chalets: StageReport) =
+            RoutingProgress.acceptsReversal(back, listOf(chalets, report(0, 0, 10)), emptyMap(), UUID.randomUUID(), chalets.requestId) { 0 }
+        val refusal = assertThrows<DomainError.Conflict> { reverses(report(0, 1, 10)) }
+        assertEquals("As peças devolvidas pelo terceiro já completaram unidades com este apontamento", refusal.message)
+        assertTrue(reverses(report(0, 1, 10, used = arrayOf(Consumption(carton.materialId, q("10"))))))
     }
 
     /**

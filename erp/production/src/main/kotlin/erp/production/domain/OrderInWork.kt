@@ -29,6 +29,9 @@ class OrderInWork internal constructor(
     fun receiving(parts: List<StockPart>) =
         OrderInWork(order.copy(stockParts = order.stockParts + parts), separations, partner, finishedLost)
 
+    /** A OS como fica com as peças [returned] que o terceiro acaba de devolver. */
+    fun returning(returned: PartnerStep) = OrderInWork(order, separations, partner.returning(returned), finishedLost)
+
     /**
      * Decide o encerramento. Devolve falso quando a OS já foi encerrada com os mesmos dados ([recorded], os gravados; nulo na OS
      * aberta): a repetição com outros é recusada. Kits ou peças ainda com terceiros ([PartnerWork.pending]) impedem o
@@ -53,7 +56,7 @@ class OrderInWork internal constructor(
  * O que terceiros fazem na OS, das remessas dela ([all], de Terceiros): as etapas das peças e do produto ([steps]) e os kits da
  * remessa por kit (lotes e complementos), que levam as prontas da OS (R1-07, decisão de 11/12/2026).
  */
-class PartnerProgress(all: List<PartnerStep>) {
+class PartnerProgress(private val all: List<PartnerStep>) {
     private val kits = all.filter(PartnerWork::wholeKit)
 
     /** As etapas feitas por terceiros ([PartnerWork]). */
@@ -67,4 +70,7 @@ class PartnerProgress(all: List<PartnerStep>) {
 
     /** Dos [sentKits], os que ainda estão com o terceiro. */
     val awayKits: Long = kits.sumOf { it.sent - it.returned } - lostKits
+
+    /** O mesmo andamento com mais uma devolução. */
+    fun returning(returned: PartnerStep) = PartnerProgress(all + returned)
 }

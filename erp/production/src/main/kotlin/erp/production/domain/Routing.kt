@@ -104,6 +104,14 @@ object RoutingProgress {
     }
 
     /**
+     * Dos kits [finished], os que levam a caixa da fábrica: todos, menos os que o terceiro devolveu da última etapa do roteiro do
+     * produto, cujo material é dele (decisão de 22/12/2026).
+     */
+    internal fun boxed(work: OrderInWork, reports: List<StageReport>): Long = finished(work, reports) -
+        work.partner.steps.filter { PartnerWork.inProduct(work.order, it) && it.stepIndex == work.order.productSteps.lastIndex }
+            .sumOf { it.returned }
+
+    /**
      * O excedente pronto do produto intermediário, em unidades: o concluído na última etapa das peças, que entra pela conferência além
      * do lote. Nas outras OS (kit e produto com saída), zero: a peça pronta vai ao estoque de peças e nunca vira kit.
      */
@@ -256,29 +264,32 @@ object RoutingProgress {
         ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {
             "Estorne antes os apontamentos mais recentes desta etapa"
         }
-        val kits = finished(work, after) to finished(work, reports)
-        if (kits.first < kits.second) undoesKits(order, target, newer, kits)
+        val kits = boxed(work, after) to boxed(work, reports)
+        if (kits.first < kits.second) undoesKits(work, target, newer, kits)
         return true
     }
 
     /**
      * O estorno que derruba [kits] terminados (depois e antes) só vale para quem os terminou, porque a caixa (item direto) saiu
-     * com ele: com apontamento vivo mais novo numa última etapa, foi esse que terminou; com peças prontas do estoque, a recepção
-     * paga a caixa dos kits que completa, e o [target] só desfaz os kits cuja caixa levou. Senão o novo apontamento a levaria de
-     * novo.
+     * com ele: com apontamento vivo mais novo numa última etapa, foi esse que terminou; com peças prontas do estoque ou
+     * devolvidas pelo terceiro, a chegada delas paga a caixa dos kits que completa, e o [target] só desfaz os kits cuja caixa
+     * levou. Senão o novo apontamento a levaria de novo.
      */
-    private fun undoesKits(order: ProductionOrder, target: StageReport, newer: List<StageReport>, kits: Pair<Long, Long>) {
+    private fun undoesKits(work: OrderInWork, target: StageReport, newer: List<StageReport>, kits: Pair<Long, Long>) {
+        val order = work.order
         fun last(report: StageReport) =
             report.stepIndex == (order.pieces.getOrNull(report.pieceIndex)?.steps ?: order.productSteps).lastIndex
         // O apontamento só de excedente não termina kit: não segura o estorno.
         ensureNoConflict(newer.none { !it.reversed && it.quantity > 0 && last(it) }) {
             "Estorne antes o apontamento mais recente que terminou unidades"
         }
-        if (order.pieces.indices.none { StockParts.ready(order, it) > 0 }) return
+        val fromStock = order.pieces.indices.any { StockParts.ready(order, it) > 0 }
+        if (!fromStock && !PartnerWork.completesKits(work)) return
         val paid = target.consumption.associate { it.materialId to it.quantity.value }
         val undone = MaterialUse.direct(order, kits.first, kits.second)
         ensureNoConflict(undone.all { (material, boxes) -> (paid[material] ?: BigDecimal.ZERO) >= boxes }) {
-            "As peças prontas do estoque já completaram unidades com este apontamento"
+            (if (fromStock) "As peças prontas do estoque" else "As peças devolvidas pelo terceiro") +
+                " já completaram unidades com este apontamento"
         }
     }
 

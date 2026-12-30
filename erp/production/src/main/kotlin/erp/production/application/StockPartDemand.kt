@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.production.api.PartnerStep
 import erp.production.api.StageReport
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartNeeds
@@ -67,7 +68,10 @@ class StockPartDemand(
     }
 }
 
-/** A caixa dos kits que as prontas completam ao chegar à OS ([StockParts.directDebit]) sai pela reserva, numa baixa só. */
+/**
+ * A caixa dos kits que as prontas do estoque ou as devolvidas pelo terceiro completam ao chegar à OS ([StockParts.directDebit])
+ * sai pela reserva, numa baixa só.
+ */
 @Component
 class StockPartBoxes(private val progress: OrderProgress, private val reservations: StockReservations, private val clock: Clock) {
     /**
@@ -85,16 +89,36 @@ class StockPartBoxes(private val progress: OrderProgress, private val reservatio
         val reports = reported()
         val fresh = ready.mapKeys { it.key.id }
         val debits = progress.orders(plant, ready.keys.toList())
-            .mapNotNull { box(it, reports[it.order.id].orEmpty(), fresh.getValue(it.order.id)) }
+            .mapNotNull { work ->
+                val id = work.order.id
+                val parts = fresh.getValue(id)
+                box(work, work.receiving(parts), reports[id].orEmpty(), "receive:$id:${parts.first().movementId}")
+            }
+        consume(group, plant, debits, actor)
+    }
+
+    /**
+     * As peças [returned] que o terceiro devolve à OS [work] na devolução [delivery], ainda não gravada, com os apontamentos
+     * [reports] dela; sem kit completo, nenhuma baixa.
+     */
+    fun debit(
+        group: GroupId,
+        plant: PlantId,
+        work: OrderInWork,
+        reports: List<StageReport>,
+        returned: PartnerStep,
+        delivery: UUID,
+        actor: Actor,
+    ) = consume(group, plant, listOfNotNull(box(work, work.returning(returned), reports, "return:$delivery")), actor)
+
+    private fun consume(group: GroupId, plant: PlantId, debits: List<OrderDebit>, actor: Actor) {
         if (debits.isEmpty()) return
         reservations.consume(group, plant, debits, actor, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS))
     }
 
-    /** A baixa da caixa da OS, com a chave da recepção; sem kit completo, nenhuma. */
-    private fun box(work: OrderInWork, reports: List<StageReport>, fresh: List<StockPart>): OrderDebit? {
-        val box = StockParts.directDebit(work, reports, fresh)
-        if (box.isEmpty()) return null
-        val id = work.order.id
-        return OrderDebit(id, UUID.nameUUIDFromBytes("receive:$id:${fresh.first().movementId}".toByteArray()), box)
+    /** A baixa da caixa da OS [before] e [after] a chegada, com a chave dela ([arrival]); sem kit completo, nenhuma. */
+    private fun box(before: OrderInWork, after: OrderInWork, reports: List<StageReport>, arrival: String): OrderDebit? {
+        val box = StockParts.directDebit(before, after, reports)
+        return if (box.isEmpty()) null else OrderDebit(before.order.id, UUID.nameUUIDFromBytes(arrival.toByteArray()), box)
     }
 }
