@@ -264,11 +264,11 @@ class MaterialUseFlowTest @Autowired constructor(
         put("$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}", mapOf("quantity" to kits)),
     )
 
-    /** As [quantity] peças [part] que o Estoque conta no inventário inicial entram livres na pronta. */
-    private fun countParts(part: Item, quantity: Int) = ok(
+    /** As [quantity] peças [part] que o Estoque conta, no inventário inicial ou num ajuste ([kind]), entram livres na pronta. */
+    private fun countParts(part: Item, quantity: Int, kind: String = "opening") = ok(
         put(
             "$units/stock/parts/${part.id}/movements/${UUID.randomUUID()}",
-            mapOf("kind" to "opening", "quantity" to quantity, "reason" to "Contagem"),
+            mapOf("kind" to kind, "quantity" to quantity, "reason" to "Contagem"),
         ),
     )
 
@@ -521,6 +521,36 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("100", "10", "90"), balance(carton))
         receiveReady(order, 10, 0)
         assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /**
+     * O terceiro corta 4 Casinhas da OS de 10, e as 16 que faltam chegam prontas do estoque com os 10 Chalés: as unidades que
+     * elas completam contam as devolvidas, e saem as 10 caixas, sem reserva sobrando.
+     */
+    @Test fun theBoxLeavesWhenStockPartsCompleteWhatThePartnerReturned() {
+        val order = releasedVillage()
+        val lot = "$units/outsourcing/${UUID.randomUUID()}"
+        val day = "2026-12-12"
+        val service = mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to 4, "partner" to "Corte externo", "unitPrice" to "2")
+        ok(put(lot, service + mapOf("orderId" to order.substringAfterLast('/'), "date" to day)))
+        ok(put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to day, "returned" to 4, "lost" to 0, "note" to "Cortadas")))
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        receiveReady(order, 10, 16)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /**
+     * A separação de 2 unidades tira 2 dos 10 Chalés prontos que a OS guarda. As 20 Casinhas que chegam depois completam só as 8
+     * unidades dos outros Chalés, e saem 8 caixas: a unidade separada não leva a dela na recepção.
+     */
+    @Test fun readyStockDoesNotTakeTheBoxOfTheSeparatedKits() {
+        val order = releasedVillage()
+        receiveReady(order, 10, 0)
+        countParts(house, 4, "gain")
+        separate(order, 2)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        receiveReady(order, 0, 20)
+        assertEquals(listOf("92", "2", "90"), balance(carton))
     }
 
     /**
