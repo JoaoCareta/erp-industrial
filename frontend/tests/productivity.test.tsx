@@ -327,13 +327,21 @@ test("a edição vai com a revisão da tela em que começou, mesmo depois de out
   await click("Salvar preventiva");
   expect(await screen.findByText("Alteração da preventiva salva.")).toBeTruthy();
   backend.refuse = (path) => path === "productivity/machines/laser" && new ApiError(409, conflict);
+  backend.board = reading(5, 6);
   await click("Salvar máquina");
   expect(await screen.findByText("Operação recusada. " + conflict)).toBeTruthy();
   const name = within(formOf("Salvar máquina")).getByLabelText("Nome da máquina");
   expect((name as HTMLInputElement).value).toBe("Laser 2");
+  // A recusa relê a lista sem trocar a edição aberta; reabrir parte da versão atual.
+  await click("Salvar máquina");
+  await click("Cancelar Laser 1 · Corte a Laser");
+  await click("Editar Laser 1 · Corte a Laser");
+  await click("Salvar máquina");
   expect(writes(api).map(([path, , body]) => [path, (body as { revision?: number }).revision])).toEqual([
     ["productivity/machines/laser/preventives/lentes", 5],
     ["productivity/machines/laser", 3],
+    ["productivity/machines/laser", 3],
+    ["productivity/machines/laser", 5],
   ]);
 });
 

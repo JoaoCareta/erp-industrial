@@ -132,9 +132,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
             ) : (
               <small>{inUse(s, directory)}</small>
             )}
-            {opened === s.id && s.productionStep && (
-              <SectorParameters key={JSON.stringify(s.parameters)} sector={s} admin={admin} />
-            )}
+            {opened === s.id && s.productionStep && <SectorParameters sector={s} admin={admin} />}
           </li>
         ))}
       </ul>

@@ -2,6 +2,7 @@ import React from "react";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
+import { ApiError } from "../packages/shared/src/api/http";
 import { StockPage } from "../packages/stock/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { settled } from "./support/settled";
@@ -93,10 +94,15 @@ test("o cadastro que mudou enquanto se editava mantém o digitado e vai com a re
   const conflict = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.";
   const value = { code: "PIN", name: "Pinus", active: true, dimension: "", unitId: "un", categoryId: "cat" };
   let revision = 3;
+  const units: unknown[] = [unit];
   const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
-    if (method === "POST") return { id: "kg", kind: "unit", value: body };
-    if (method === "PUT") throw new Error(conflict);
-    if (path === "catalog/unit") return [unit];
+    if (method === "POST") {
+      const created = { id: "kg", kind: "unit", value: body };
+      units.push(created);
+      return created;
+    }
+    if (method === "PUT") throw new ApiError(409, conflict);
+    if (path === "catalog/unit") return [...units];
     if (path === "catalog/category") return [category];
     return path === "catalog/material" ? [{ id: "pinus", kind: "material", value, revision }] : [];
   });
@@ -116,13 +122,22 @@ test("o cadastro que mudou enquanto se editava mantém o digitado e vai com a re
     fireEvent.click(dialog.getByRole("button", { name: "Salvar e usar" }));
   });
   expect(api.mock.calls.filter(([path]) => path === "catalog/material")).toHaveLength(2);
+  revision = 5;
+  // A recusa também relê a lista, sem trocar a edição aberta: reenviar repete a revisão dela.
+  for (const readings of [3, 4]) {
+    await submit("Salvar alterações");
+    expect((await screen.findByRole("alert")).textContent).toBe(conflict);
+    expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Pinus claro");
+    expect(api.mock.calls.filter(([path]) => path === "catalog/material")).toHaveLength(readings);
+  }
+  // Abrir o item de novo parte da versão atual.
+  fireEvent.click(screen.getByRole("button", { name: "PIN · Pinus" }));
   await submit("Salvar alterações");
-  expect(screen.getByRole("alert").textContent).toBe(conflict);
-  expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Pinus claro");
-  const [path, , body] = api.mock.calls.find(([, method]) => method === "PUT") ?? [];
-  expect([path, body]).toEqual([
-    "catalog/material/pinus",
-    expect.objectContaining({ name: "Pinus claro", unitId: "kg", revision: 3 }),
+  const typed = ["catalog/material/pinus", expect.objectContaining({ name: "Pinus claro", unitId: "kg", revision: 3 })];
+  expect(api.mock.calls.filter(([, method]) => method === "PUT").map(([path, , body]) => [path, body])).toEqual([
+    typed,
+    typed,
+    ["catalog/material/pinus", expect.objectContaining({ name: "Pinus", unitId: "un", revision: 5 })],
   ]);
   await settled();
 });

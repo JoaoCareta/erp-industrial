@@ -12,6 +12,7 @@ const NAME_MAX = 80;
 const REPEATED = "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.";
 
 type Row = SectorParameter & { key: number };
+const rowsOf = (sector: DirectorySector): Row[] => sector.parameters.map((p, key) => ({ ...p, key }));
 const nameKey = (name: string) =>
   name
     .trim()
@@ -30,14 +31,27 @@ function rowProblems(rows: Row[], tried: boolean) {
   );
 }
 
-/** Os campos que o cartão da etapa do setor mostra na ficha; grava a lista inteira. */
+/**
+ * Os campos que o cartão da etapa do setor mostra na ficha; grava a lista inteira. A releitura do setor troca os campos só
+ * enquanto ninguém os mudou: a edição fica, e vai com a revisão de quando começou (ADR 0043).
+ */
 export function SectorParameters({ sector, admin }: Readonly<{ sector: DirectorySector; admin: Administration }>) {
-  const [rows, setRows] = useState<Row[]>(sector.parameters.map((p, key) => ({ ...p, key })));
+  const [base, setBase] = useState(sector);
+  const [rows, setRows] = useState(rowsOf(sector));
+  const [dirty, setDirty] = useState(false);
+  if (base !== sector && !dirty) {
+    setBase(sector);
+    setRows(rowsOf(sector));
+  }
+  const edit = (next: Row[]) => {
+    setRows(next);
+    setDirty(true);
+  };
   // Depois da primeira tentativa, a recusa acompanha a lista: marca os repetidos e o nome em branco, e sai quando eles somem.
   const [tried, setTried] = useState(false);
   const problems = rowProblems(rows, tried);
   const problemId = useId();
-  const replace = (next: Row) => setRows(rows.map((row) => (row.key === next.key ? next : row)));
+  const replace = (next: Row) => edit(rows.map((row) => (row.key === next.key ? next : row)));
   function save(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
@@ -48,8 +62,10 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
       return;
     }
     const parameters = rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
-    const item = { id: sector.id, revision: sector.revision };
-    void admin.submit({ kind: "sectors", mode: "edit", item, data: { parameters } });
+    const item = { id: base.id, revision: base.revision };
+    void admin.submit({ kind: "sectors", mode: "edit", item, data: { parameters } }).then((saved) => {
+      if (saved) setDirty(false);
+    });
   }
   return (
     <form className="ua-sector-parameters" aria-label={`Parâmetros de ${stageName(sector.name)}`} onSubmit={save}>
@@ -92,7 +108,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
             <button
               type="button"
               aria-label={`Remover parâmetro ${index + 1}`}
-              onClick={() => setRows(rows.filter((other) => other.key !== row.key))}
+              onClick={() => edit(rows.filter((other) => other.key !== row.key))}
             >
               Remover
             </button>
@@ -102,7 +118,7 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
           type="button"
           className="ua-grid-footer"
           disabled={rows.length >= PARAMETERS_MAX}
-          onClick={() => setRows([...rows, { kind: "info", name: "", key: (rows.at(-1)?.key ?? -1) + 1 }])}
+          onClick={() => edit([...rows, { kind: "info", name: "", key: (rows.at(-1)?.key ?? -1) + 1 }])}
         >
           <span aria-hidden="true">+ </span>Incluir parâmetro
         </button>

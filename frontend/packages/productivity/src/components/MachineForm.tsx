@@ -1,4 +1,5 @@
 import React, { useRef, useState, type ReactNode } from "react";
+import { isConflict } from "@erp/shared/api/http";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm, type EntryField, type EntryValues } from "@erp/shared/ui/EntryForm";
@@ -83,7 +84,11 @@ function Registered(props: Readonly<RegisteredProps>) {
           capture={(values) => ({ ...values, revision: String(opened) })}
           submit={async (_, values) => {
             saved.current = false;
-            await save({ ...values, revision: Number(values.revision) });
+            await save({ ...values, revision: Number(values.revision) }).catch((error: unknown) => {
+              // Reabrir a edição parte da versão atual; a aberta continua como está.
+              if (isConflict(error)) changed();
+              throw error;
+            });
             saved.current = true;
           }}
           done={() => {

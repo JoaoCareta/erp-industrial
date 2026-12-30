@@ -51,6 +51,9 @@ export class ApiError extends Error {
   }
 }
 
+/** O cadastro ou o estado mudou no servidor: vale reler o que a tela mostra. */
+export const isConflict = (error: unknown) => error instanceof ApiError && error.status === Status.CONFLICT;
+
 /** Texto de recusa: a mensagem do domínio quando existe, senão a orientação da tela. */
 export function refusalDetail(error: ApiError, fallback: string): string {
   return error.serverMessage ?? fallback;

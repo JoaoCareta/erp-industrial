@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { isConflict } from "@erp/shared/api/http";
 
 export type Run = (action: () => Promise<void>) => Promise<void>;
 
@@ -17,6 +18,21 @@ export const refusedNear = (show: (outcome: Outcome) => void, action: () => Prom
     show({ text: (error as Error).message, refusal: true });
   }
 };
+
+/**
+ * Grava um cadastro ([send]) e relê a lista, também no conflito: abrir o item de novo parte da versão atual. A edição aberta
+ * continua com o que foi digitado e com a revisão dela (ADR 0043).
+ */
+export async function savedAndReread<T>(send: () => Promise<T>, reread: () => unknown): Promise<T> {
+  try {
+    const saved = await send();
+    await reread();
+    return saved;
+  } catch (error) {
+    if (isConflict(error)) await reread();
+    throw error;
+  }
+}
 
 /** A confirmação de salvar o rascunho de uma ficha, ao lado dos botões dela. */
 export const DRAFT_SAVED = "Rascunho salvo.";
