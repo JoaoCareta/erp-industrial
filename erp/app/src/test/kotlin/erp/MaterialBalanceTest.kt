@@ -3,6 +3,7 @@ package erp
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.harness.QueryLog
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
@@ -16,7 +17,11 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
+import org.springframework.web.servlet.DispatcherServlet
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
@@ -246,7 +251,11 @@ class MaterialBalanceTest @Autowired constructor(
         val many = measured(materials)
         val report = few.map { (name, rows) -> "$name: $rows -> ${many[name]}" }.joinToString("\n", "Linhas lidas:\n")
         assertTrue(few.values.all { it > 0 }, report)
-        assertEquals(setOf(SCAN), few.filter { (name, rows) -> many.getValue(name) - rows > (MANY - FEW) / 2 }.keys, report)
+        val grown = few.filter { (name, rows) -> many.getValue(name) - rows > (MANY - FEW) / 2 }.keys
+        assertEquals(setOf(SCAN), grown) {
+            val plans = readings(materials).filterKeys { it in grown - SCAN }.map { (name, read) -> "$name: ${plans(read)}" }
+            plans.joinToString("\n", "$report\n")
+        }
     }
 
     private fun history(materials: List<UUID>, times: Int) = materials.forEach { material ->
@@ -261,9 +270,13 @@ class MaterialBalanceTest @Autowired constructor(
     private fun measured(materials: List<UUID>): Map<String, Long> {
         // O plano não pode depender da hora em que o banco refaz as estatísticas sozinho.
         schemaOwner().execute("analyze table stock_account, stock_movement, stock_reservation")
+        return readings(materials).mapValues { (_, read) -> rowsRead(read) }
+    }
+
+    private fun readings(materials: List<UUID>): Map<String, () -> Unit> {
         val now = Instant.now()
         val start = now.minus(WINDOW)
-        return mapOf<String, () -> Unit>(
+        return mapOf(
             "Lista do estoque" to { windows.current(plant) },
             "Alertas" to { windows.negative(plant) },
             "Livre" to { windows.free(plant, materials) },
@@ -274,7 +287,25 @@ class MaterialBalanceTest @Autowired constructor(
             "Consumo" to { windows.uses(plant, start, now) },
             "Físico" to { accounts.physical(plant, materials.first()) },
             SCAN to { totalsFromTheLedger(start, now) },
-        ).mapValues { (_, read) -> rowsRead(read) }
+        )
+    }
+
+    /**
+     * Os planos dos comandos de [read], com as linhas lidas de verdade. O [QueryLog] só anota o que roda numa requisição, e esta é uma
+     * de mentira.
+     */
+    private fun plans(read: () -> Unit): List<String> {
+        val request = MockHttpServletRequest().apply { setAttribute(DispatcherServlet.WEB_APPLICATION_CONTEXT_ATTRIBUTE, "plano") }
+        RequestContextHolder.setRequestAttributes(ServletRequestAttributes(request))
+        try {
+            read()
+        } finally {
+            RequestContextHolder.resetRequestAttributes()
+        }
+        return QueryLog.of(request).map { sql ->
+            val parameters = QueryLog.selects.getValue(sql).toTypedArray()
+            db.query("analyze format=json $sql", { row, _ -> row.getString(1) }, *parameters).joinToString("\n", "$sql\n")
+        }
     }
 
     /** As linhas que o banco leu em [read], pelos contadores da sessão: a transação prende a conexão que os dois usam. */
