@@ -179,6 +179,30 @@ async function newOrder() {
   await enter("Quantidade de unidades", "100");
 }
 
+test("um botão que leva a outra tela pergunta antes de descartar a Nova OS digitada", async () => {
+  portal((path) => (path === base ? page([draft]) : path === catalog ? [product] : draft));
+  await newOrder();
+  await click("Voltar para ordens");
+  await click("Continuar editando");
+  expect((screen.getByLabelText("Quantidade de unidades") as HTMLInputElement).value).toBe("100");
+  await click("Voltar para ordens");
+  await click("Sair e descartar");
+  await click("Nova OS");
+  // Sem nada digitado, o mesmo botão sai direto.
+  await click("Voltar para ordens");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
+
+test("a OS criada abre sem perguntar, porque o digitado já foi gravado", async () => {
+  portal((path) => (path === base ? page([]) : path === catalog ? [product] : draft));
+  await newOrder();
+  await click("Criar OS");
+  expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
+
 /**
  * Produção interna custeada: o servidor guarda estimativa, conferência e encerramento; [start] diz o que já aconteceu.
  * A jornada fica em dois testes para que cada um caiba no tempo de um teste mesmo com a máquina carregada.
@@ -911,6 +935,9 @@ test("a OS sem saldo mostra o necessário, o disponível e a falta, também ante
   expect(await materialRow("Placa de MDF")).toEqual({ Necessário: "30 PL", Disponível: "6 PL", Falta: "24 PL" });
   expect((await materialRow("Caixa")).Falta).toBe("0 CX");
   await click("Voltar para ordens");
+  // A quantidade digitada ainda não virou OS: sair da tela pergunta antes.
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  await click("Sair e descartar");
   await click(/OS-0019/);
   // Item 97: um aviso só, no alto da OS, e a linha do material com os três números.
   expect((await screen.findAllByRole("region", { name: "Faltam materiais" })).map((n) => n.textContent)).toEqual([

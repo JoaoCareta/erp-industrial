@@ -1600,6 +1600,8 @@ ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recus
 ui|tests/production-intents.test.ts#apontamento só de excedente entra na fila offline
 ui|tests/production-intents.test.ts#intenção guardada com consumption objeto continua o ajuste antigo
 ui|tests/production-intents.test.ts#lista com material repetido é descartada
+ui|tests/production.test.tsx#a OS criada abre sem perguntar, porque o digitado já foi gravado
+ui|tests/production.test.tsx#um botão que leva a outra tela pergunta antes de descartar a Nova OS digitada
 ui|tests/production.test.tsx#Encerrar OS abre a conferência e envia a perda por material
 ui|tests/production.test.tsx#Encerrar OS abre e fecha o painel no alto, também a partir do Consumo
 ui|tests/production.test.tsx#Por conferir mostra só os kits que a conferência aceita e o campo vai até eles
@@ -1743,14 +1745,22 @@ ui|tests/read-failures.test.tsx#negociação > sem as taxas do servidor, avisa e
 ui|tests/read-failures.test.tsx#releitura do R$/hora > a releitura que falha não apaga o campo nem o digitado
 ui|tests/read-failures.test.tsx#terceiros > a remessa avisa quando a lista de terceiros não veio
 ui|tests/read-failures.test.tsx#venda > sem as taxas, avisa, não calcula o resumo e mantém o digitado ao tentar de novo
+ui|tests/reload-tab.test.tsx#a âncora da própria tela não pergunta, e o digitado fica
+ui|tests/reload-tab.test.tsx#depois de uma âncora, o Voltar continua alinhado com a tela mostrada
+ui|tests/reload-tab.test.tsx#Avançar ou Voltar de novo com a pergunta aberta não desalinham o histórico
+ui|tests/reload-tab.test.tsx#a pergunta aberta é descartada quando a unidade sai da tela
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação
 ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alteração pendente
 ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
+ui|tests/reload-tab.test.tsx#o Voltar do navegador com algo digitado pergunta antes, e o endereço continua o da tela mostrada
+ui|tests/reload-tab.test.tsx#o aviso do navegador ao fechar a aba só existe enquanto há algo digitado
+ui|tests/reload-tab.test.tsx#o botão Sair com algo digitado pergunta antes de encerrar a sessão
 ui|tests/reload-tab.test.tsx#o cadastro recusado pelo servidor volta a contar como alteração pendente, e o aceito depois dele não
 ui|tests/reload-tab.test.tsx#o formulário que grava dentro do envio e o que a tela recusa continuam por salvar
 ui|tests/reload-tab.test.tsx#o formulário que só calcula não conta como alteração pendente
+ui|tests/reload-tab.test.tsx#trocar de unidade com algo digitado pergunta antes, e a releitura do contexto não pergunta
 ui|tests/remove-version.test.tsx#com a ficha em edição, a versão não pode ser excluída
 ui|tests/remove-version.test.tsx#intermediate-products: a versão em consulta sai depois de confirmar, e a ficha volta à atual
 ui|tests/remove-version.test.tsx#intermediate-products: excluída a única versão, a ficha volta a ficar em branco para criar
@@ -1764,7 +1774,8 @@ ui|tests/remove-version.test.tsx#products: a versão em consulta sai depois de c
 ui|tests/remove-version.test.tsx#products: excluída a única versão, a ficha volta a ficar em branco para criar
 ui|tests/remove-version.test.tsx#products: o cadastro excluído com a ficha aberta leva a ficha junto
 ui|tests/remove-version.test.tsx#quem não é administrador não vê o botão de excluir versão
-ui|tests/sale-terms.test.ts#resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo
+ui|tests/sale-terms.test.ts#never shows a net amount with a missing rate
+ui|tests/sale-terms.test.ts#resume as taxas e o líquido, arredondando cada percentual ao centavo
 ui|tests/sales.test.tsx#a busca recusada mostra o motivo do servidor junto do filtro, e o resto de Vendas fica de pé
 ui|tests/sales.test.tsx#a data de Registrar venda começa em hoje; vazia ou futura, a tela diz o porquê e marca o campo, sem a bolha
 ui|tests/sales.test.tsx#a expedição de 1 kit diz cada número no singular

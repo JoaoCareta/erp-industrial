@@ -6,6 +6,7 @@ import { currentPlant, forgetPlant, keepPlant, rememberPlant, rememberedPlant } 
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
 import { allowedRoute } from "./menu";
 import { useRoute } from "./navigation";
+import { useUnsavedEdits } from "./ReloadGuard";
 import { NoUnit, UnitChoices, UnitPicker, type Context } from "./UnitChoice";
 
 /** Intervalo da conferência do contexto da sessão, com a aba visível. */
@@ -171,17 +172,21 @@ type ShellProps = { token: () => Promise<string>; logout: () => void; user?: str
 
 export function AppShell({ token, logout, user }: Readonly<ShellProps>) {
   const { api, context, selected, choose, message } = useAccountContext(token);
-  const { route, previous, denied, navigate, replace } = useRoute();
+  const edits = useUnsavedEdits();
+  const { route, previous, denied, navigate, replace } = useRoute(edits);
   const plant = context?.units.find((p) => p.id === selected);
   /** Outra unidade abre no Painel dela, ou na primeira tela liberada. */
-  const pick = (id: string) => {
-    const unit = context?.units.find((p) => p.id === id);
-    choose(id);
-    navigate((unit && allowedRoute({ page: "dashboard" }, unit)) ?? { page: "dashboard" });
-  };
+  const pick = (id: string) =>
+    edits.ask(() => {
+      const unit = context?.units.find((p) => p.id === id);
+      choose(id);
+      navigate((unit && allowedRoute({ page: "dashboard" }, unit)) ?? { page: "dashboard" });
+    });
   const several = context !== null && context.units.length > 1;
   const picker = several && <UnitPicker context={context} selected={selected} choose={pick} />;
-  const controls = <Controls context={context} plant={plant} picker={picker} logout={logout} />;
+  // Sair também pergunta: com algo digitado, o aviso do navegador viria só depois de a sessão começar a encerrar.
+  const leave = () => edits.ask(logout);
+  const controls = <Controls context={context} plant={plant} picker={picker} logout={leave} />;
   if (context && plant) {
     return (
       <>
@@ -192,7 +197,9 @@ export function AppShell({ token, logout, user }: Readonly<ShellProps>) {
           redirect={replace}
           denied={denied}
           controls={controls}
+          edits={edits}
         />
+        {edits.dialog}
         <p className="station-offline">
           <output>{message && OFFLINE_OPEN}</output>
         </p>

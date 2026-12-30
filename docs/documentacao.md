@@ -430,7 +430,11 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - inert - <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inert> · `texto:.inert`
 - History: pushState - <https://developer.mozilla.org/en-US/docs/Web/API/History/pushState> · `texto:history.pushState`
 - History: replaceState - <https://developer.mozilla.org/en-US/docs/Web/API/History/replaceState> · `texto:history.replaceState`
+- History: go - <https://developer.mozilla.org/en-US/docs/Web/API/History/go> · `texto:history.go`
+- History: state - <https://developer.mozilla.org/en-US/docs/Web/API/History/state> · `texto:history.state`
 - popstate - <https://developer.mozilla.org/en-US/docs/Web/API/Window/popstate_event> · `texto:"popstate"`
+- beforeunload - <https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event> · `texto:"beforeunload"`
+- MutationObserver - <https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver/observe> · `texto:new MutationObserver`
 - URLSearchParams - <https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams> · `texto:URLSearchParams`
 - URL - <https://developer.mozilla.org/en-US/docs/Web/API/URL> · `texto:new URL(`
 - FormData - <https://developer.mozilla.org/en-US/docs/Web/API/FormData> · `texto:new FormData`
