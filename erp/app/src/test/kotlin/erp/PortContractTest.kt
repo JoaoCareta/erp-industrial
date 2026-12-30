@@ -26,7 +26,10 @@ import erp.plant.api.WorkWindow
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
+import erp.production.api.KitReceiving
 import erp.production.api.MaterialCosts
+import erp.production.api.OrderStatus
+import erp.production.api.OrderView
 import erp.production.api.PartAssemblies
 import erp.production.api.StageHourlyRates
 import erp.production.api.StageLocator
@@ -138,6 +141,7 @@ class PortContractTest @Autowired constructor(
     private val windows: MaterialBalances,
     private val internal: InternalProductionStock,
     private val heldParts: HeldParts,
+    private val receiving: KitReceiving,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -223,6 +227,26 @@ class PortContractTest @Autowired constructor(
         assertThrows<IllegalTransactionStateException> {
             demand.receive(GroupId("mundo-eduk"), plant, mapOf(order to parts), Actor("local", "contrato"))
         }
+    }
+
+    /** Terceiros confere e grava com a OS travada na transação dele: fora de uma, a Produção recusa antes de ler, mesmo sem nada a fazer. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun receivingKitsFromPartnersOutsideATransactionIsRefused() {
+        val actor = Actor("local", "contrato")
+        val kits = OrderView(
+            id = order, number = 1, productId = UUID.randomUUID(), productCode = "K1", productName = "Kit", version = 1, quantity = 1,
+            createdAt = Instant.EPOCH, releasedAt = Instant.EPOCH, pieces = emptyList(), materials = emptyList(), status = OrderStatus.RELEASED,
+        )
+        assertThrows<IllegalTransactionStateException> { receiving.balance(plant, kits) }
+        assertThrows<IllegalTransactionStateException> {
+            receiving.receiveExternal(plant, order, UUID.randomUUID(), 1, actor, "Contrato")
+        }
+        assertThrows<IllegalTransactionStateException> { receiving.loseExternal(plant, order, 0) }
+        assertThrows<IllegalTransactionStateException> {
+            receiving.returnPieces(GroupId("mundo-eduk"), plant, order, null, UUID.randomUUID(), actor)
+        }
+        assertThrows<IllegalTransactionStateException> { receiving.revising(plant, order) {} }
     }
 
     /** O Estoque oferece a peça que entrou às OS liberadas (Decisão 7): a fábrica sem OS não tem necessidade. */
