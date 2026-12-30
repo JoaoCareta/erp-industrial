@@ -703,4 +703,4 @@ class MaterialUseFlowTest @Autowired constructor(
 
 /** A recusa do estorno cujas unidades a chegada das peças completou, depois de quem as trouxe. */
 private const val PAID_ON_ARRIVAL = " já completaram unidades com este apontamento, e essa entrada não se estorna: " +
-    "lance as peças que faltam em Estoque › Peças como Perda confirmada, e a diferença de material como perda ao encerrar a OS"
+    "lance no estoque de peças as que faltam, como Perda confirmada, e a diferença de material como perda ao encerrar a OS"

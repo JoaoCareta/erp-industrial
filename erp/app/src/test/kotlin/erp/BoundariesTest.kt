@@ -439,9 +439,9 @@ class BoundariesTest {
             }
 
         /**
-         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`, lista juntada com `", "`) não é
-         * montado em `domain` nem em `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e da web, ou pelo
-         * front. Um teto citado numa mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um
+         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`, caminho de tela com ` › `, lista juntada
+         * com `", "`) não é montado em `domain` nem em `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e
+         * da web, ou pelo front. Um teto citado numa mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um
          * `Shown.Label`, nunca um texto fixo embrulhado em `Shown.Plain`.
          */
         fun screenTextStaysOutOfTheBack(files: List<File>): List<String> {
@@ -456,7 +456,7 @@ class BoundariesTest {
         private val joinedList = Regex("""\bjoinToString\(\s*["], ["]""")
 
         private val contextCore = Regex("""erp\.\w+\.(domain|application)""")
-        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$""")
+        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$| › """)
 
         private val plantTypes = Regex("""class (PlantUnit|WorkUnit)\(\s*val id: String\b""")
 
