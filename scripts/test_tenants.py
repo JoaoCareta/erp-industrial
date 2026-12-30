@@ -135,10 +135,10 @@ class TenantScriptsTest(unittest.TestCase):
         with self.assertRaises(offboard_tenant.OffboardError):
             offboard_tenant.set_active("ninguem", False, self.run_fake([b"0\t0\n"]))
 
-    def export(self, *programs):
+    def export(self, *programs, plants=b"acme-sp\n"):
         """Exporta o grupo acme; cada programa Python faz o papel de um mariadb-dump, num processo de verdade."""
         programs = list(programs)
-        run = self.run_fake([b"acme-sp\n", b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
+        run = self.run_fake([plants, b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
 
         def popen(command, **kwargs):
             self.calls.append((command, None, kwargs["env"]["MYSQL_PWD"]))
@@ -159,7 +159,17 @@ class TenantScriptsTest(unittest.TestCase):
         self.assertEqual(["--where=group_id='acme'", "erp", "account", "plant"], dumps[0][-4:])
         self.assertEqual(["--where=plant_id in ('acme-sp')", "erp", "user_policy"], dumps[1][-3:])
         with gzip.open(str(target)) as exported:
-            self.assertEqual(b"-- grupo\n-- fabrica\n", exported.read())
+            lines = exported.read().decode().split("\n", 2)
+        self.assertEqual(["-- grupo", "-- fabrica"], lines[:2])
+        # A carga soma cada lançamento na conta, que já vem somada: o arquivo termina refazendo o físico pelo razão (ADR 0046).
+        self.assertEqual("update stock_account a set a.physical=(select coalesce(sum(m.quantity),0) from stock_movement m "
+                         "where m.plant_id=a.plant_id and m.material_id=a.material_id) where a.plant_id in ('acme-sp');",
+                         lines[2].strip())
+
+    def test_a_group_without_plants_has_no_balance_to_rebuild(self):
+        target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", plants=b"")
+        with gzip.open(str(target)) as exported:
+            self.assertEqual(b"-- grupo\n", exported.read())
 
 
 if __name__ == "__main__":

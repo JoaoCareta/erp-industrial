@@ -36,16 +36,19 @@ class MaterialBalanceTest @Autowired constructor(
 ) {
     private val group = GroupId("balance-${UUID.randomUUID()}")
     private val plant = PlantId("$group-factory")
+    private val neighbour = PlantId("$group-neighbour")
     private lateinit var unit: UUID
+    private lateinit var family: UUID
 
     @BeforeEach fun factory() {
         db.createGroup(group.value)
-        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant.value, group.value, plant.value)
+        for (id in listOf(plant.value, neighbour.value)) db.update("insert into plant(id,group_id,name) values(?,?,?)", id, group.value, id)
         unit = catalog.save(group, Kind.UNIT, ItemInput("PL", "Placa", "contagem"), null).id
+        family = catalog.save(group, Kind.CATEGORY, ItemInput("MAD", "Madeira"), null).id
     }
 
     private fun account(name: String): UUID {
-        val material = catalog.save(group, Kind.MATERIAL, ItemInput(name, name, unitId = unit), null).id
+        val material = catalog.save(group, Kind.MATERIAL, ItemInput(name, name, categoryId = family, unitId = unit), null).id
         db.update(
             "insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code) values(?,?,?,?,?,'PL')",
             plant.value,
@@ -94,11 +97,38 @@ class MaterialBalanceTest @Autowired constructor(
         relinquished,
     )
 
+    /**
+     * A outra fábrica do grupo recebe os mesmos materiais, lançamentos (com as mesmas chaves) e reservas: a leitura que esquecesse a
+     * fábrica em qualquer junção contaria em dobro.
+     */
+    private fun fillTheNeighbour() {
+        db.update(
+            """insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code)
+            select ?,material_id,material_code,material_name,unit_id,unit_code from stock_account where plant_id=?""",
+            neighbour.value,
+            plant.value,
+        )
+        db.update(
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,actor_issuer,
+            actor_subject,occurred_at) select ?,material_id,request_id,kind,quantity,source_id,order_id,report_id,actor_issuer,
+            actor_subject,occurred_at from stock_movement where plant_id=? order by sequence_id""",
+            neighbour.value,
+            plant.value,
+        )
+        db.update(
+            """insert into stock_reservation(plant_id,material_id,order_id,quantity,consumed,relinquished)
+            select ?,material_id,order_id,quantity,consumed,relinquished from stock_reservation where plant_id=?""",
+            neighbour.value,
+            plant.value,
+        )
+    }
+
     private fun Instant.utc() = LocalDateTime.ofInstant(this, ZoneOffset.UTC)
 
     /**
      * As contas de antes do ADR 0046, com o razão inteiro, dizem o que cada leitura tem de dar: a baixa estornada fora da janela,
-     * a estornada em parte, a de cada limite do intervalo, a reserva encerrada, a conta sem movimento e a negativa.
+     * a estornada em parte, a de cada limite do intervalo, a reserva encerrada, a conta sem movimento e a negativa. A outra fábrica,
+     * com os mesmos materiais, fica de fora.
      */
     @Test fun readingsMatchTheLedgerCalculation() {
         val end = Instant.parse("2026-11-28T13:20:00Z")
@@ -124,6 +154,7 @@ class MaterialBalanceTest @Autowired constructor(
         val order = UUID.randomUUID()
         move(ink, "consumption", "-9", start.plus(hour), order = order)
         reserve(ink, 1)
+        fillTheNeighbour()
 
         val totals = totalsFromTheLedger(start, end)
         val read = windows.totals(plant, start, end).mapValues { (_, row) -> listOf(row.physical, row.consumed) }
@@ -132,7 +163,8 @@ class MaterialBalanceTest @Autowired constructor(
         val one = windows.totals(plant, start, end, plate).mapValues { (_, row) -> listOf(row.physical, row.consumed) }
         assertEquals(counted(totals.filterKeys { it == plate }), counted(one))
         val uses = windows.uses(plant, start, end).groupBy { it.itemId to it.at.utc() }
-        assertEquals(counted(usesFromTheLedger(start, end)), counted(uses.mapValues { (_, same) -> same.map { it.quantity.value } }))
+        val used = uses.mapValues { (_, same) -> listOf(same.sumOf { it.quantity.value }) }
+        assertEquals(counted(usesFromTheLedger(start, end)), counted(used))
 
         val balances = balancesFromTheLedger()
         val current = windows.current(plant)
@@ -147,6 +179,8 @@ class MaterialBalanceTest @Autowired constructor(
         for ((material, quantity) in left) {
             assertEquals(Quantity.of(quantity), Quantity.of(lots.available(plant, material)))
             assertEquals(Quantity.of(balances.getValue(material)[0]), Quantity.of(accounts.physical(plant, material)))
+            val held = accounts.reserved(plant, material).values.fold(BigDecimal.ZERO, BigDecimal::add)
+            assertEquals(Quantity.of(balances.getValue(material)[1]), Quantity.of(held))
         }
         val alerts = windows.negative(plant).map { Triple(it.materialId, it.free, it.orderId) }
         fun free(quantity: String) = Quantity.of(quantity.toBigDecimal())
@@ -199,7 +233,8 @@ class MaterialBalanceTest @Autowired constructor(
 
     /**
      * O tempo varia de máquina para máquina; a linha lida, não. Cada leitura é medida com pouco e com muito histórico (entradas,
-     * baixas antigas e reservas encerradas) e não pode ler mais por causa dele. A varredura de propósito prova que o medidor vê.
+     * baixas antigas e reservas encerradas), que na segunda vez a outra fábrica também tem, e não pode ler mais por causa dele. A
+     * varredura de propósito prova que o medidor vê.
      */
     @Test fun readingsNeverWalkTheLedger() {
         val materials = listOf("Chapa", "Cola").map(::account)
@@ -207,6 +242,7 @@ class MaterialBalanceTest @Autowired constructor(
         history(materials, FEW)
         val few = measured(materials)
         history(materials, MANY - FEW)
+        fillTheNeighbour()
         val many = measured(materials)
         val report = few.map { (name, rows) -> "$name: $rows -> ${many[name]}" }.joinToString("\n", "Linhas lidas:\n")
         assertTrue(few.values.all { it > 0 }, report)
@@ -233,6 +269,7 @@ class MaterialBalanceTest @Autowired constructor(
             "Livre" to { windows.free(plant, materials) },
             "Livre com trava" to { accounts.lockForReservation(plant, materials) },
             "Reservado" to { windows.reservedByMaterial(plant) },
+            "Reservas do material" to { accounts.reserved(plant, materials.first()) },
             "Janela" to { windows.totals(plant, start, now) },
             "Consumo" to { windows.uses(plant, start, now) },
             "Físico" to { accounts.physical(plant, materials.first()) },

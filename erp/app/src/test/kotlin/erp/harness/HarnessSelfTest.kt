@@ -486,11 +486,14 @@ class HarnessSelfTest {
             val b = "insert into stock_account(plant_id,material_id,physical) values(?,?,?)"
             val c = "insert into stock_account(plant_id,material_id) values(?,?)"
             val d = "select physical from stock_account where plant_id=? for update"
+            val e = "update stock_movement m join stock_account a on a.plant_id=m.plant_id set a.physical=0"
+            val f = "update stock_reservation r join stock_account a on a.plant_id=r.plant_id set r.spared=0"
         """.trimIndent()
         assertEquals(
             listOf(
                 "BalanceFixture.kt: \"update stock_account set physical=physical+? where plant_id=? and material_id=?\"",
                 "BalanceFixture.kt: \"insert into stock_account(plant_id,material_id,physical) values(?,?,?)\"",
+                "BalanceFixture.kt: \"update stock_movement m join stock_account a on a.plant_id=m.plant_id set a.physical=0\"",
             ),
             BoundariesTest.onlyTheLedgerMovesTheBalance(listOf(file("BalanceFixture.kt", text))),
         )
