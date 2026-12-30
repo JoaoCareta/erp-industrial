@@ -41,10 +41,11 @@ function rowProblems(rows: Row[], tried: boolean) {
 export function SectorParameters({ sector, admin }: Readonly<{ sector: DirectorySector; admin: Administration }>) {
   const [base, setBase] = useState(sector);
   const [rows, setRows] = useState(() => rowsOf(sector));
-  // As linhas que o servidor tem, até onde esta tela sabe. A edição só passa à revisão relida se a lista ainda for essa.
+  // As linhas que o servidor tem, até onde esta tela sabe. A edição só passa à revisão relida se a lista ainda for essa, e
+  // nunca com um envio em curso: a lista igual à de antes pode ser de outra pessoa, gravada por cima da enviada.
   const [clean, setClean] = useState(rows);
   const untouched = rows === clean;
-  if (base !== sector && (untouched || same(sector.parameters, clean))) {
+  if (base !== sector && (untouched || (!admin.busy && same(sector.parameters, clean)))) {
     setBase(sector);
     if (untouched) {
       const next = rowsOf(sector);

@@ -1680,6 +1680,7 @@ test.each([
   ["a releitura chega depois da confirmação", null, painting(4, "Tinta"), 4],
   ["a releitura chega antes da confirmação", painting(4, "Tinta"), painting(4, "Tinta"), 4],
   ["outra pessoa grava no meio", painting(5, "Demãos"), painting(5, "Demãos"), 3],
+  ["outra pessoa volta à lista de antes", painting(5, "Cor"), painting(5, "Cor"), 3],
 ])("o parâmetro digitado durante o envio fica na tela: %s", async (_case, before, after, revision) => {
   let sectors = painting(3, "Cor");
   let confirm: (saved?: unknown) => void = () => undefined;
