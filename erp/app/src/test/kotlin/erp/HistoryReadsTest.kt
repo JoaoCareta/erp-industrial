@@ -683,7 +683,7 @@ class HistoryReadsTest @Autowired constructor(
             "Lançamento" to {
                 ask(HttpMethod.PUT, "$path/${UUID.randomUUID()}", mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada"))
             },
-            "Devolução" to { partEntries.giveBack(group, plant, List(2) { back() }, author) },
+            "Devolução" to { partEntries.giveBack(group, plant, order, List(2) { back() }, emptyList(), author) },
             "Reserva automática" to { assertEquals(1, partEntries.offer(group, plant, listOf(need), author).size) },
         )
         fun measured(): Map<String, Long> {

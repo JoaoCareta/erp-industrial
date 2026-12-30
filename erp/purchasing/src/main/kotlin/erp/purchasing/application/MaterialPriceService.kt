@@ -5,7 +5,6 @@ import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.StockCatalog
-import erp.purchasing.api.MaterialPriceChanged
 import erp.purchasing.domain.MaterialPrice
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath

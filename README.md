@@ -54,7 +54,7 @@ A demonstração usa a **Vila Natalina 1 – Vermelha (Montagem Interna)**. Na p
 2. Clique em **Liberar OS → Confirmar liberação**. A ordem passa a **Liberada** quando todos os materiais forem reservados. Abra **Estoque** e escolha a placa branca para conferir 100 físicas, 30 reservadas e 70 disponíveis. A OS preserva a versão da criação se Engenharia publicar outra ficha.
 3. Na demonstração, `admin` pode criar e liberar. Na fábrica, a liberação cabe à direção. As concessões `production.read`, `production.create` e `production.release` são verificadas na unidade a cada operação. Se faltar material, a confirmação mostra o que falta e oferece **Liberar mesmo assim**.
 
-O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](erp/app/src/test/kotlin/erp/ProductionOrderTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por unidade.
+O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](erp/app/src/test/kotlin/erp/OrderFlowTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por unidade.
 
 ### Conferir os produtos acabados da OS
 

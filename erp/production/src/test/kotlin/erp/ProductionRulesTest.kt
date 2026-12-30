@@ -385,14 +385,13 @@ class ProductionRulesTest {
             "A necessidade de MDF excede a precisão do estoque. Revise a ficha ou o lote.",
             conflict { ProductionOrder.materials(tooPrecise, 1) }.message,
         )
-        assertEquals(output.materialId, intermediate.partOf(0) { listOf(output.materialId) }.let { output.materialId })
         val part = UUID.randomUUID()
-        assertEquals(part, released.partOf(0) { listOf(part) })
-        assertEquals(part, released.copy(pieces = listOf(released.pieces[0].copy(partId = part))).partOf(0) { error("não consulta") })
+        assertEquals(part, released.inWork(parts = listOf(part)).partOf(0))
+        assertThrows<IllegalStateException> { released.inWork(parts = listOf(null)).partOf(0) }
     }
 
     /**
-     * Volta ao 10/10, 3.2: só a última etapa conta, somada por peça entre as OS; a OS antiga consulta a ficha uma vez.
+     * Volta ao 10/10, 3.2: só a última etapa conta, somada por peça entre as OS; a da OS antiga vem com o andamento dela.
      * O apontamento do roteiro do produto não é peça e fica de fora.
      */
     @Test fun completedPartsCountTheLastStepOfEachOrderByRegisteredPart() {
@@ -408,6 +407,7 @@ class ProductionRulesTest {
         val legacy = released.copy(id = id(), pieces = listOf(OrderPiece("Roda", 4, listOf(RouteStep("Corte")))))
         assertFalse(routed.lacksPartIds())
         assertTrue(legacy.lacksPartIds())
+        assertFalse(legacy.copy(output = output.copy(materialId = legacy.productId)).lacksPartIds())
         val progress = mapOf(
             routed.id to
                 listOf(
@@ -418,13 +418,8 @@ class ProductionRulesTest {
                 ),
             legacy.id to listOf(StepTotal(legacy.id, 0, 0, 5)),
         )
-        val asked = mutableListOf<UUID>()
-        val parts = ProductionOrder.completedParts(listOf(routed, legacy, released.copy(id = id())), progress) {
-            asked += it.id
-            listOf(wheel)
-        }
-        assertEquals(mapOf(wheel to 17L, roof to 3L), parts)
-        assertEquals(listOf(legacy.id), asked)
+        val work = listOf(routed.inWork(), legacy.inWork(parts = listOf(wheel)), released.copy(id = id()).inWork())
+        assertEquals(mapOf(wheel to 17L, roof to 3L), ProductionOrder.completedParts(work, progress))
     }
 
     @Test fun kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners() {

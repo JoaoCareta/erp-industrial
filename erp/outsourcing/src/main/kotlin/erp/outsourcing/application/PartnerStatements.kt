@@ -18,7 +18,7 @@ interface PartnerRepository {
     fun movements(plant: PlantId, period: LotPeriod): List<PartnerMovement>
 }
 
-/** O que foi entregue a cada terceiro e quanto pagar por período (pedido do cliente de 15/12/2026). Só consulta. */
+/** O que foi entregue a cada terceiro e quanto pagar por período. Só consulta. */
 @Service
 class PartnerStatementService(private val partners: PartnerRepository) {
     /** Os nomes já usados, para o filtro do resumo e a sugestão na remessa. */

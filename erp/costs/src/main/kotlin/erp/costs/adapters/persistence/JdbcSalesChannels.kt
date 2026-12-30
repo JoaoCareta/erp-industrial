@@ -5,6 +5,7 @@ import erp.costs.application.SalesChannelRepository
 import erp.costs.domain.ChannelRates
 import erp.costs.domain.ChannelSettings
 import erp.costs.domain.SalesChannels
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
@@ -15,11 +16,13 @@ import java.util.UUID
 
 private fun ResultSet.amount(column: String) = getLong(column).takeUnless { wasNull() }
 
+private fun ResultSet.rate(column: String) = amount(column)?.let(::BasisPoints)
+
 private fun ResultSet.channel() = ChannelSettings(
     getString("channel_id"),
     getString("name"),
     getBoolean("active"),
-    ChannelRates(amount("commission_bp"), amount("fixed_cents"), amount("payment_bp"), amount("tax_bp")),
+    ChannelRates(rate("commission_bp"), amount("fixed_cents"), rate("payment_bp"), rate("tax_bp")),
     amount("reference_cents"),
     amount("fixed_override_cents"),
 )
@@ -61,7 +64,7 @@ class JdbcSalesChannels(private val db: JdbcTemplate) : SalesChannelRepository {
             values(?,?,?,?,?,?,?,?,?) on duplicate key update name=values(name),name_key=values(name_key),active=values(active),
             commission_bp=values(commission_bp),fixed_cents=values(fixed_cents),payment_bp=values(payment_bp),tax_bp=values(tax_bp)""",
             plant.value, channel.id, channel.name, SalesChannels.nameKey(channel.name), channel.active,
-            rates.commission, rates.fixed, rates.payment, rates.tax,
+            rates.commission?.value, rates.fixed, rates.payment?.value, rates.tax?.value,
         )
     }
 

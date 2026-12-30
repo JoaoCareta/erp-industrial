@@ -15,9 +15,9 @@ import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import erp.shared.kernel.UnitCost
 import erp.stock.api.NegativeStock
-import erp.stock.api.StockPartsAllocated
 import erp.stock.api.production.PartDemand
 import erp.stock.api.production.StockPart
+import erp.stock.application.StockPartsAllocated
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
@@ -485,6 +485,29 @@ class ExcessStockFlowTest @Autowired constructor(
         // A2-26 (2): as 98 pintadas sem kit sobram do lote e entram na pronta como "Sobra da OS", uma vez só.
         assertEquals(listOf(98), history().filter { it["kind"].stringValue() == "leftover" }.map { it["quantity"].intValue() })
         assertEquals(5, read("$order/consumption")["stockParts"]["quantity"].intValue())
+    }
+
+    /**
+     * A OS antiga, sem a peça cadastrada nela, põe o excedente no estoque, tira-o no estorno e, ao encerrar, devolve as 2 que não
+     * pintou e deixa a sobra das 98, na peça da ficha publicada.
+     */
+    @Test fun anOldOrderMovesThePartsOfItsPublishedSheet() {
+        val order = releasedOrder()
+        receive(order)
+        db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where id=?", id(order))
+        val lot = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 95, TOOK)
+        val cutReport = UUID.randomUUID()
+        send("$order/reports/$cutReport", lot + mapOf("excess" to 5, "excessTo" to "stock"))
+        assertEquals(5L, checkNotNull(cut())["physical"].longValue())
+        reverse(order, cutReport)
+        assertEquals(0L, checkNotNull(cut())["physical"].longValue())
+        cut(order, 95)
+        send("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 1, "quantity" to 98, TOOK))
+        send("$order/closure", mapOf("reason" to "Lote encerrado"))
+        val closed = history().filter { it["kind"].stringValue() in setOf("giveBack", "leftover") }
+        assertEquals(setOf("giveBack" to 2, "leftover" to 98), closed.map { it["kind"].stringValue() to it["quantity"].intValue() }.toSet())
+        assertEquals(2L, checkNotNull(cut())["free"].longValue())
+        assertEquals(listOf(98L, 0L, 98L), listOf("physical", "reserved", "free").map { row()[it].longValue() })
     }
     private fun key(order: String) = order.substringAfterLast('/')
 

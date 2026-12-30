@@ -86,7 +86,7 @@ object RoutingProgress {
 
     /**
      * Dos kits [finished], os que levam a caixa da fábrica: todos, menos os que o terceiro devolveu da última etapa do roteiro do
-     * produto, cujo material é dele (decisão de 22/12/2026).
+     * produto, cujo material é dele.
      */
     internal fun boxed(work: OrderInWork, reports: List<StageReport>): Long {
         val route = work.order.productSteps

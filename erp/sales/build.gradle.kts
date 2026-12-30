@@ -2,7 +2,6 @@
 plugins { id("erp.spring") }
 
 dependencies {
-    api(project(":erp:sales-api"))
     implementation(project(":erp:costs-api"))
     implementation(project(":erp:stock-api"))
     implementation(project(":erp:engineering-api"))

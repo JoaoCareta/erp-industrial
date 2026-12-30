@@ -8,7 +8,6 @@ import erp.engineering.api.StockItemReference
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.Text
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.planning.PartBalance
 import erp.stock.api.production.OrderParts
 import erp.stock.api.production.PartHolder

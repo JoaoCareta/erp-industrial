@@ -71,10 +71,10 @@ data class Purchase(
     fun reversalReason(unitCode: String) = "$quantity $unitCode de $supplier, compra de $date: $amount"
 }
 
-/** Pedido de registro de uma compra, já validado. */
 const val INTERMEDIATE_PRODUCT_PURCHASE =
     "Compras registra só matéria-prima: o produto intermediário entra no estoque pela OS de produto intermediário"
 
+/** Pedido de registro de uma compra, já validado. */
 data class PurchaseOrder(
     val id: UUID,
     val materialId: UUID,

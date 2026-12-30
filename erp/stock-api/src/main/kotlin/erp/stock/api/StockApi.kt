@@ -6,7 +6,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
-import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import java.time.Instant
@@ -138,9 +137,6 @@ interface MaterialStock {
     /** O [material] como a lista o mostra, lido sozinho; nulo quando nem o cadastro nem a fábrica o conhecem. */
     fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial?
 
-    /** O extrato a partir do [cursor] e as reservas liberadas a partir de [releasesAfter]; sem eles, a primeira página. */
-    fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null, releasesAfter: String? = null): Balance
-
     fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID): Balance
 
     fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance
@@ -240,17 +236,12 @@ data class Separation(
     fun outstanding() = if (cancelled) 0 else quantity - consumed
 }
 
-data class AssemblyEffect(val used: Long, val reserved: Long)
-
 /**
  * Separações de peças para montagem e de produtos para o kit de produtos (ADR 0028). O bloqueio da OS precede os das contas
  * das peças e dos produtos. Em toda mudança das separações de uma OS de kit (criar, cancelar, encerrar, perder, conferir), o
  * que os produtos deixam de ter separado ou usado volta ao disponível de acabados, e o que passam a ter sai dele.
  */
 interface AssemblyStock {
-    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. As da OS que o [close] encerrou ficam fora. */
-    fun effects(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, AssemblyEffect>
-
     /** O que as separações da OS montaram de cada peça, também com ela encerrada: entra no total das OS encerradas (ADR 0045). */
     fun used(plant: PlantId, order: UUID): Map<UUID, Long>
 
@@ -271,9 +262,6 @@ interface AssemblyStock {
 
     /** Trava as peças da separação, cancela-a e as oferece às OS que esperam (ADR 0044). */
     fun cancel(group: GroupId, plant: PlantId, order: UUID, key: UUID, actor: Actor)
-
-    /** Cancela as separações em aberto da OS; dali em diante, o que todas usaram conta pelo total dela ([used]), e não no [effects]. */
-    fun close(plant: PlantId, order: UUID)
 
     /** Grava, de cada separação ativa da OS em [lost], os kits perdidos no roteiro do produto, que ela dá por consumidos. */
     fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>)
@@ -303,12 +291,6 @@ interface InternalProductionStock {
     /** O que cada OS de [orders] já resolveu na conferência (aprovadas e perdidas); a OS sem conferência fica fora. */
     fun settled(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 }
-
-/** Uma abertura, entrada ou estorno foi lançado no razão de um material. */
-data class MaterialPosted(override val plant: PlantId, val materialId: UUID) : PlantEvent
-
-/** A baixa de um apontamento da OS [orderId] passou do saldo livre do material em [quantity]: o estoque ficou negativo. */
-data class StockWentNegative(override val plant: PlantId, val materialId: UUID, val orderId: UUID, val quantity: Quantity) : PlantEvent
 
 /** Um material com o saldo livre negativo; [orderId] é a OS da baixa mais recente dele. */
 data class StockAlert(val materialId: UUID, val name: String, val unitCode: String, val free: Quantity, val orderId: UUID?)

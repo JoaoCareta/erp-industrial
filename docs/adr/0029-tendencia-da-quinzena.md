@@ -32,7 +32,7 @@ O usuário decidiu em 21/12/2026 que a necessidade vem da ficha, em cascata: a v
 - Limites conhecidos: o kit perdido no roteiro não entra no em produção; a peça movida à mão não entra no uso da peça; a peça segue a última ficha dela publicada; hoje conta até agora.
 - Testes que protegem a decisão:
   - Domínio: `FortnightRulesTest#trendFollowsTheLeastSquaresPaceOfToday()`, `FortnightRulesTest#steadyInsideTheBand()`, `FortnightRulesTest#useLandsOnThePlantDayAcrossDaylightSaving()`, `CascadeRulesTest#cascadeFromBundleToMaterial()`, `CascadeRulesTest#sharedInputWaitsForEveryConsumer()`, `FortnightPlanTest#theFiveAreasFollowTheCascade()` e `FortnightPlanTest#ordersStillDeliverWhatTheyHaveNotReceived()`.
-  - Integração: `ProductionOrderTest#fortnightCascadesTheSalesTrendIntoTheSheets()` e `ProductionOrderTest#currentDashboardExplainsStagesAndFortnightSuggestions()`.
+  - Integração: `DashboardFlowTest#fortnightCascadesTheSalesTrendIntoTheSheets()` e `DashboardFlowTest#currentDashboardExplainsStagesAndFortnightSuggestions()`.
   - Tela: `planning-fortnight.test.tsx` e `domain-fortnight.test.ts`.
 
 ## Justificativa na documentação

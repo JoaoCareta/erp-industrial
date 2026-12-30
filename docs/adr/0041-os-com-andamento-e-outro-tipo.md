@@ -19,7 +19,7 @@ Quase toda conta da Produção (disponível de cada etapa, por conferir, vaga da
 - Esquecer uma das partes deixa de ser possível: o código que passa a OS sozinha para uma conta do andamento não compila.
 - Quem só precisa de uma das partes lê as quatro. São leituras por chave, uma de cada para todas as OS da requisição, e a da perda só acontece na OS com roteiro do produto.
 - Antes de qualquer trabalho na OS, o que ela precisa do estoque de peças sai só da linha (`PartNeeds.unstarted`).
-- O construtor é `internal`, o que barra os outros módulos. Dentro da Produção protegem a decisão `BoundariesTest.onlyOrderProgressBuildsTheOrderInWork` (só o `OrderProgress` e o próprio tipo a constroem) e `BoundariesTest.theOrderHasOnlyWhatItsRowKeeps` (nenhum campo da `ProductionOrder` diz que não fica gravado), com o caso errado de cada uma no `HarnessSelfTest`.
+- O construtor é `internal`, o que barra os outros módulos. Dentro da Produção protegem a decisão `BoundariesTest.onlyOrderProgressBuildsTheOrderInWork` (só o `OrderProgress` e o próprio tipo a constroem) e `BoundariesTest.theOrderHasOnlyWhatItsRowKeeps` (todo campo da `ProductionOrder` sai da linha que o repositório lê), com o caso errado de cada uma no `HarnessSelfTest`.
 
 ## Justificativa na documentação
 

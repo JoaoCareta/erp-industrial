@@ -9,13 +9,6 @@ import erp.access.api.auditSegment
 import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
-import erp.sales.api.KitStockCorrected
-import erp.sales.api.KitStockOpened
-import erp.sales.api.SaleCancelled
-import erp.sales.api.SaleConfirmed
-import erp.sales.api.SaleDispatched
-import erp.sales.api.SaleInspectionReversed
-import erp.sales.api.SaleReturned
 import erp.sales.domain.Inspection
 import erp.sales.domain.InspectionReversal
 import erp.sales.domain.ReturnKind

@@ -7,7 +7,7 @@ import erp.engineering.domain.Kind
 import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
-import erp.purchasing.api.MaterialPriceChanged
+import erp.purchasing.application.MaterialPriceChanged
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId

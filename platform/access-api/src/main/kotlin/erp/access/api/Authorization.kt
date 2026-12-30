@@ -3,7 +3,6 @@ package erp.access.api
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import java.time.LocalDate
@@ -159,6 +158,3 @@ interface PlantDirectory {
 
     fun plants(group: GroupId): List<PlantId>
 }
-
-/** Um administrador alterou pessoas, equipes ou perfis da fábrica. */
-data class AdministrationChanged(override val plant: PlantId) : PlantEvent

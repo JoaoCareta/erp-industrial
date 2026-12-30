@@ -1,6 +1,6 @@
 package erp
 
-import erp.costs.api.StageRatesChanged
+import erp.costs.application.StageRatesChanged
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals

@@ -1,7 +1,7 @@
 package erp
 
-import erp.access.api.AdministrationChanged
 import erp.access.api.Permission
+import erp.access.application.AdministrationChanged
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
 import erp.access.application.PolicyRepository

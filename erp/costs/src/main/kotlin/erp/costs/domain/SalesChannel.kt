@@ -17,8 +17,13 @@ import java.math.BigDecimal
 
 const val CHANNEL_NAME_MAX = 70
 
-/** Percentuais em pontos-base; valores monetários em centavos. Nulo indica que o vendedor não informou a taxa. */
-data class ChannelRates(val commission: Long? = null, val fixed: Long? = null, val payment: Long? = null, val tax: Long? = null)
+/** As taxas do canal, com a fixa ([fixed]) em centavos. Nulo indica que o vendedor não informou a taxa. */
+data class ChannelRates(
+    val commission: BasisPoints? = null,
+    val fixed: Long? = null,
+    val payment: BasisPoints? = null,
+    val tax: BasisPoints? = null,
+)
 
 /** Canal de venda da fábrica, com a referência de preço e a taxa fixa própria do produto consultado ([ref], [fixedOverride]). */
 data class ChannelSettings(
@@ -39,10 +44,10 @@ data class ChannelSettings(
         id,
         name,
         (ref ?: base)?.let(Money::ofCents),
-        rates.commission?.let(::BasisPoints),
+        rates.commission,
         (fixedOverride ?: rates.fixed)?.let(Money::ofCents),
-        rates.payment?.let(::BasisPoints),
-        rates.tax?.let(::BasisPoints),
+        rates.payment,
+        rates.tax,
     )
 
     /** Sem preços, oculta a referência; sem margem, oculta as taxas do canal e a taxa fixa do produto. */
@@ -67,7 +72,7 @@ data class ChannelSettings(
         val amounts = listOf(fees.commission, fees.fixed, fees.payment, fees.tax)
         val total = amounts.takeIf { null !in it }?.sumOf { it ?: 0 }
         val net = if (total == null || direct == null) null else price - direct - total
-        val margin = net?.takeIf { price > 0 }?.let { (it * BasisPoints.WHOLE).dividedToNearest(price) }
+        val margin = net?.takeIf { price > 0 }?.let { BasisPoints((it * BasisPoints.WHOLE).dividedToNearest(price)) }
         return SaleOutcome(fees, total, net, margin)
     }
 }
@@ -77,22 +82,22 @@ data class ChannelFees(val commission: Long?, val fixed: Long?, val payment: Lon
 
 /**
  * O resultado de uma unidade vendida: as taxas, o [total] delas e o líquido ([net], o preço menos o custo direto e as taxas),
- * em centavos, e a [margin] do líquido sobre o preço, em pontos-base. Sem alguma taxa, total, líquido e margem ficam
+ * em centavos, e a [margin] do líquido sobre o preço. Sem alguma taxa, total, líquido e margem ficam
  * indisponíveis; sem custo, líquido e margem; preço zero não tem margem.
  */
-data class SaleOutcome(val fees: ChannelFees, val total: Long?, val net: Long?, val margin: Long?)
+data class SaleOutcome(val fees: ChannelFees, val total: Long?, val net: Long?, val margin: BasisPoints?)
 
-/** A parte [bps] de [cents], ao centavo mais próximo. */
-private fun share(cents: Long, bps: Long?) = bps?.let { (cents * it).dividedToNearest(BasisPoints.WHOLE) }
+/** A parte [rate] de [cents], ao centavo mais próximo. */
+private fun share(cents: Long, rate: BasisPoints?) = rate?.let { (cents * it.value).dividedToNearest(BasisPoints.WHOLE) }
 
 /** Novo valor de um campo opcional: ausente no pedido (nulo aqui) conserva o atual; presente, mesmo nulo, substitui só aquele campo. */
 data class Replacement<out T>(val value: T)
 
 data class RatesChange(
-    val commission: Replacement<Long?>? = null,
+    val commission: Replacement<BasisPoints?>? = null,
     val fixed: Replacement<Long?>? = null,
-    val payment: Replacement<Long?>? = null,
-    val tax: Replacement<Long?>? = null,
+    val payment: Replacement<BasisPoints?>? = null,
+    val tax: Replacement<BasisPoints?>? = null,
 )
 
 data class ChannelChange(val name: String? = null, val active: Boolean? = null, val rates: RatesChange? = null) {
@@ -101,10 +106,10 @@ data class ChannelChange(val name: String? = null, val active: Boolean? = null, 
         "channel" to channel,
         "name" to name,
         "active" to active,
-        "commission" to rates?.commission,
+        "commission" to rates?.commission?.points(),
         "fixed" to rates?.fixed,
-        "payment" to rates?.payment,
-        "tax" to rates?.tax,
+        "payment" to rates?.payment?.points(),
+        "tax" to rates?.tax?.points(),
     )
 }
 
@@ -144,6 +149,11 @@ private fun Replacement<Long?>?.applyTo(previous: Long?, key: String, max: Long,
     value?.let { ensure(it in min..max) { "Valor inválido para $key" } }
     return value
 }
+
+private fun Replacement<BasisPoints?>?.rateOver(previous: BasisPoints?, key: String) =
+    this?.points().applyTo(previous?.value, key, BasisPoints.WHOLE)?.let(::BasisPoints)
+
+private fun Replacement<BasisPoints?>.points() = Replacement(value?.value)
 
 object SalesChannels {
     /** Opções iniciais, iguais em todas as fábricas. Um canal fica desabilitado até a própria fábrica habilitá-lo. */
@@ -216,13 +226,13 @@ object SalesChannels {
         val old = previous?.rates ?: ChannelRates()
         val rates = change.rates?.let {
             ChannelRates(
-                it.commission.applyTo(old.commission, "commission", BasisPoints.WHOLE),
+                it.commission.rateOver(old.commission, "commission"),
                 it.fixed.applyTo(old.fixed, "fixed", MAX_CENTS),
-                it.payment.applyTo(old.payment, "payment", BasisPoints.WHOLE),
-                it.tax.applyTo(old.tax, "tax", BasisPoints.WHOLE),
+                it.payment.rateOver(old.payment, "payment"),
+                it.tax.rateOver(old.tax, "tax"),
             )
         } ?: old
-        ensure(listOf(rates.commission, rates.payment, rates.tax).sumOf { it ?: 0 } <= BasisPoints.WHOLE) {
+        ensure(listOf(rates.commission, rates.payment, rates.tax).sumOf { it?.value ?: 0 } <= BasisPoints.WHOLE) {
             "Comissão, pagamento e imposto somam no máximo ${BasisPoints.WHOLE_TEXT}"
         }
         return ChannelSettings(id, name, change.active ?: previous?.active ?: false, rates)

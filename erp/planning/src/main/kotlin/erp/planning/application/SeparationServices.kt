@@ -3,8 +3,6 @@ package erp.planning.application
 import erp.access.api.OperationAudit
 import erp.access.api.PlantDirectory
 import erp.engineering.api.ProductionCatalog
-import erp.planning.api.KitsSeparated
-import erp.planning.api.SeparationCancelled
 import erp.planning.domain.AssemblyRules
 import erp.planning.domain.KitPart
 import erp.planning.domain.RestockQuery

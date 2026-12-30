@@ -126,7 +126,7 @@ O comando leva `@Transactional(isolation = Isolation.READ_COMMITTED)`. A leitura
 
 Mais de uma trava segue sempre a ordem **OS, peças, materiais, acabados**.
 
-**Onde fica o fato.** É uma classe que implementa `PlantEvent`. Se outro contexto o usa, fica no `-api`. Senão, na `application` do contexto ([ADR 0025](adr/0025-fato-sem-consumidor-fica-na-aplicacao.md)). O Painel ouve todo `PlantEvent` e não conta como consumidor. Copie `ProductionFacts.kt`, da Produção. Não copie o lugar de `MachineChanged`: ele está no `-api` e é anterior a esse ADR.
+**Onde fica o fato.** É uma classe que implementa `PlantEvent`. Se outro contexto o usa, fica no `-api`. Senão, na `application` do contexto ([ADR 0025](adr/0025-fato-sem-consumidor-fica-na-aplicacao.md)). O Painel ouve todo `PlantEvent` e não conta como consumidor. Hoje nenhum tem consumidor de fora: copie `ProductivityFacts.kt`. O fato no `-api` que ninguém de fora importa reprova em `contractsHoldOnlyWhatOthersUse`.
 
 **Auditoria.** A operação que vai para a auditoria do Acesso é um valor de um enum `AuditedOperation` do contexto, como `ProductivityOperation`.
 
@@ -186,6 +186,7 @@ A tela não pode ficar mais lenta porque a fábrica trabalhou mais. Para uma tab
 | `everyTableHasExactlyOneOwner`, `everyTableDeclaresItsGrowth` (`TableOwnershipTest`) | Tabela fora dos mapas | Ponha-a em `owners` e em `grows` ou `bounded` |
 | `eachModuleCreatesOnlyItsOwnTables` (`TableOwnershipTest`) | Migração na pasta do outro módulo | Mova o arquivo e renumere |
 | `onlyTheOwnerQueriesItsTables`, `viewsReadOtherContextsOnlyThroughPublishedViews` (`TableOwnershipTest`) | SQL sobre a tabela de outro contexto | Peça o dado pelo `-api` do dono ([Dado de outro contexto](#dado-de-outro-contexto)) |
+| `keysAndTriggersCrossOnlyWhereDeclared` (`TableOwnershipTest`) | Chave estrangeira ou gatilho que alcança a tabela de outro contexto | Se ele tem de existir, escreva o motivo na tabela do [ADR 0006](adr/0006-visoes-publicadas.md) |
 | `sqlStaysInPersistenceAdapters` | JDBC fora de `adapters/persistence` | Mova a consulta para o repositório |
 | `mappersOnlyReadColumns` | `if` ou `when` no `RowMapper` | O mapeador só lê coluna; a decisão vai para o domínio |
 | `sqlNumbersHaveNames` | Número de dois dígitos, ou de um `interval`, dentro do SQL | Passe como parâmetro ou dê nome numa constante |
@@ -429,6 +430,7 @@ Um contexto só fala com outro pelo módulo `-api` dele.
 | `declaredDependenciesAreTheImportedOnes` (`ModuleGraphTest`) | `build.gradle.kts` diferente dos `import` | Acrescente ou tire a dependência |
 | `apiModulesStayPlain`, `platformNeverDependsOnErp`, `onlyTheAppDependsOnImplementations` (`ModuleGraphTest`) | Spring no `-api`; plataforma que usa o ERP; módulo que depende da implementação de outro | Leve o código para o módulo certo |
 | `contractsHoldOnlyWhatOthersUse` (`ModuleGraphTest`) | Tipo no `-api` que nenhum outro contexto usa | Traga-o para o módulo dono |
+| `contractMethodsServeOtherContexts` (`BoundariesTest`) | Método do `-api` que só o próprio contexto chama | Tire-o da interface e deixe-o na classe ou na porta do dono |
 | `wideContractsSplitByConsumer` (`ModuleGraphTest`) | `-api` com mais de 200 linhas e mais de um consumidor | Leve os tipos que a falha lista para `erp/<contexto>-<consumidor>-api`, no pacote `erp.<contexto>.api.<consumidor>`. Acrescente o `include`, a dependência de quem importa e a linha em `CONTEXTS`, de `scripts/coverage.py`. Exemplo: `erp/stock-production-api` |
 | `decimalsTravelTypedInContracts` | `BigDecimal`, ou quantidade em `String`, no `-api` | Use `Quantity`, `UnitCost` ou `Money` |
 

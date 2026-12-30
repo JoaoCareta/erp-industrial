@@ -4,9 +4,6 @@ import erp.access.api.OperationAudit
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.costs.api.ActiveSalesChannel
-import erp.costs.api.BasePriceChanged
-import erp.costs.api.ChannelChanged
-import erp.costs.api.ListingChanged
 import erp.costs.api.SaleTerms
 import erp.costs.api.SalesChannelDirectory
 import erp.costs.domain.ChannelChange
