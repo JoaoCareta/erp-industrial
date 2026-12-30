@@ -691,23 +691,26 @@ class HarnessSelfTest {
             |/** O KDoc que cita [Balance] não é uso. */
             |fun interface Lonely { fun balance(): Balance }
             |data class Moved(val plant: PlantId) : PlantEvent
+            |fun Balance.idle() = true
+            |fun Map<UUID, List<Balance>>.total() = size
         """.trimMargin()
         file("erp/stock-api/src/main/kotlin/Api.kt", contract)
         file("erp/stock/src/main/kotlin/Own.kt", "package erp.stock\n\nimport erp.stock.api.Lonely\n")
-        file("erp/sales/src/main/kotlin/Sale.kt", "package erp.sales\n\nimport erp.stock.api.Balance\n")
+        file("erp/sales/src/main/kotlin/Sale.kt", "package erp.sales\n\nimport erp.stock.api.Balance\nimport erp.stock.api.total\n")
         file("erp/sales/src/test/kotlin/SaleTest.kt", "package erp.sales\n\nimport erp.stock.api.Lonely\n")
         assertEquals(
-            listOf(":erp:stock-api publica Lonely, que nenhum outro contexto usa"),
+            listOf("Lonely", "idle").map { ":erp:stock-api publica $it, que nenhum outro contexto usa" },
             ModuleGraphTest.contractsHoldOnlyWhatOthersUse(modules),
         )
     }
 
-    /** O contrato largo com dois consumidores reprova; o de um consumidor só e o que cabe no limite, não. */
+    /** O contrato largo com dois consumidores reprova, mesmo se um só usa um fato; o de um só e o que cabe no limite, não. */
     @Test fun wideContractsSplitByConsumer() {
         val modules = graph(
             ":erp:stock-api" to "",
             ":erp:stock-sales-api" to "",
             ":erp:costs-api" to "",
+            ":erp:purchasing-api" to "",
             ":erp:sales" to "",
             ":erp:planning" to "",
         )
@@ -716,12 +719,19 @@ class HarnessSelfTest {
         file("erp/stock-api/src/main/kotlin/Api.kt", "package erp.stock.api\n$shared")
         file("erp/stock-sales-api/src/main/kotlin/Narrow.kt", "package erp.stock.api.sales\ninterface Order {\n${body(230)}\n}\n")
         file("erp/costs-api/src/main/kotlin/Costs.kt", "package erp.costs.api\ninterface Rate {\n${body(197)}\n}\n")
-        val sales = "import erp.stock.api.Sold\nimport erp.stock.api.sales.Order\nimport erp.costs.api.Rate\n"
+        val bought = "interface Cart {\n${body(198)}\n}\ndata class Bought(val plant: PlantId) : PlantEvent\n"
+        file("erp/purchasing-api/src/main/kotlin/Purchases.kt", "package erp.purchasing.api\n$bought")
+        val sales = "import erp.stock.api.Sold\nimport erp.stock.api.sales.Order\nimport erp.costs.api.Rate\n" +
+            "import erp.purchasing.api.Cart\n"
         file("erp/sales/src/main/kotlin/Sale.kt", "package erp.sales\n\n$sales")
-        val planning = "import erp.stock.api.Balance\nimport erp.stock.api.Week\nimport erp.costs.api.Rate\n"
+        val planning = "import erp.stock.api.Balance\nimport erp.stock.api.Week\nimport erp.costs.api.Rate\n" +
+            "import erp.purchasing.api.Bought\n"
         file("erp/planning/src/main/kotlin/Plan.kt", "package erp.planning\n\n$planning")
         assertEquals(
-            listOf(":erp:stock-api tem 201 linhas; com um consumidor só: planning (Week); sales (Sold)"),
+            listOf(
+                ":erp:stock-api tem 201 linhas; com um consumidor só: planning (Week); sales (Sold)",
+                ":erp:purchasing-api tem 202 linhas; com um consumidor só: sales (Cart)",
+            ),
             ModuleGraphTest.wideContractsSplitByConsumer(modules),
         )
     }

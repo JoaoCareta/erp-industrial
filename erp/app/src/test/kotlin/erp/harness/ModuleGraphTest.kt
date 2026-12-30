@@ -121,9 +121,14 @@ class ModuleGraphTest {
             }
         }
 
-        /** O nome de uma declaração na margem do arquivo; `fun interface` é uma interface, não uma função. */
-        private val declaration =
-            Regex("""^(?:[a-z]+ )*(?:class|interface|object|typealias|fun|val) (?:<[^>]+> )?(\w+)""", RegexOption.MULTILINE)
+        /**
+         * O nome de uma declaração na margem do arquivo; `fun interface` é uma interface, não uma função, e o receptor de uma
+         * extensão (`fun OrderStatus.isOpen()`) não é o nome dela.
+         */
+        private val declaration = Regex(
+            """^(?:[a-z]+ )*(?:class|interface|object|typealias|fun|val) (?:<[^>]+> )?(?:[\w.]+(?:<[^(=]+>)?\??\.)?(\w+)""",
+            RegexOption.MULTILINE,
+        )
         private val plantEvent = Regex("""\)\s*:\s*(?:\w+,\s*)*PlantEvent\b""")
 
         /**
@@ -139,17 +144,17 @@ class ModuleGraphTest {
 
         /**
          * O contrato largo se divide por quem o usa, antes do teto (ADR 0047): o `-api` acima de [SHARED_CONTRACT_MAX] linhas
-         * que serve a mais de um contexto reprova e diz quais tipos têm um consumidor só, os candidatos a
-         * `erp/<contexto>-<consumidor>-api`.
+         * que serve a mais de um contexto, ainda que a um deles só por um fato, reprova e diz quais tipos têm um consumidor
+         * só, os candidatos a `erp/<contexto>-<consumidor>-api`. O fato não entra nessa lista: fica no contrato comum.
          */
         fun wideContractsSplitByConsumer(graph: List<Module>): List<String> = consumers(graph).entries
             .groupBy { (type, _) -> type.module }
-            .mapValues { (_, types) -> types.filterNot { (type, _) -> type.fact } }
             .filterValues { types -> types.flatMap { it.value }.toSet().size > 1 }
             .map { (module, types) -> Triple(module, mainFiles(module).sumOf { ncloc(it.readText()) }, types) }
             .filter { (_, lines) -> lines > SHARED_CONTRACT_MAX }
             .map { (module, lines, types) ->
-                val single = types.filter { it.value.size == 1 }.groupBy({ it.value.single() }, { it.key.simpleName }).toSortedMap()
+                val single = types.filter { (type, contexts) -> contexts.size == 1 && !type.fact }
+                    .groupBy({ it.value.single() }, { it.key.simpleName }).toSortedMap()
                 "${module.path} tem $lines linhas; com um consumidor só: " +
                     single.map { (context, names) -> "$context (${names.sorted().joinToString(", ")})" }.joinToString("; ")
             }
