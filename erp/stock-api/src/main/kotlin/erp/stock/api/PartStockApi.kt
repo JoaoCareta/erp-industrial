@@ -15,12 +15,7 @@ import java.util.UUID
  * guardadas, as [unbacked] já tinham saído do estoque, separadas ou montadas antes de a OS as guardar: não contam na reserva.
  * [holders] dá quantas cada OS guarda, pelo número dela, para a recusa dizer onde a peça está.
  */
-data class PartBalance(
-    val physical: Long = 0,
-    val reserved: Long = 0,
-    val unbacked: Long = 0,
-    val holders: Map<Long, Long> = emptyMap(),
-) {
+data class PartBalance(val physical: Long = 0, val reserved: Long = 0, val unbacked: Long = 0, val holders: Map<Long, Long> = emptyMap()) {
     val free: Long get() = physical - reserved
 
     /** As que as OS abertas guardam e seguem no estoque: a perda confirmada as leva quando o livre não basta. */

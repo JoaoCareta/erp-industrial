@@ -38,16 +38,11 @@ object AssemblyRules {
      * Cada peça do kit precisa, para os [kits], do saldo livre mais as que a própria OS guarda ([held]); a recusa
      * nomeia a primeira que falta e diz com qual OS, fora a que pede ([own], o número), as outras estão e o que fazer.
      */
-    fun requireFree(
-        kits: Int,
-        parts: List<KitPart>,
-        balances: Map<UUID, PartBalance>,
-        held: Map<UUID, Long>,
-        own: Long? = null,
-    ) = parts.forEach { part ->
-        val balance = balances[part.partId] ?: PartBalance()
-        ensureNoConflict(balance.free + (held[part.partId] ?: 0) >= kits.toLong() * part.perKit) {
-            "Saldo livre insuficiente para ${part.name}${balance.guidance(own)}"
+    fun requireFree(kits: Int, parts: List<KitPart>, balances: Map<UUID, PartBalance>, held: Map<UUID, Long>, own: Long? = null) =
+        parts.forEach { part ->
+            val balance = balances[part.partId] ?: PartBalance()
+            ensureNoConflict(balance.free + (held[part.partId] ?: 0) >= kits.toLong() * part.perKit) {
+                "Saldo livre insuficiente para ${part.name}${balance.guidance(own)}"
+            }
         }
-    }
 }

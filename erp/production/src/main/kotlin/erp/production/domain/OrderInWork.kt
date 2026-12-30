@@ -12,7 +12,7 @@ import java.util.UUID
  * cujos kits entram na 1ª etapa do roteiro do produto (A2-31), o que terceiros fazem nela ([partner], R1-07) e as unidades que
  * terminaram o roteiro do produto e se perderam sem conferência ([finishedLost], A1). Só `OrderProgress` a monta, com as quatro
  * partes: a conta que precisa delas pede este tipo, e a [ProductionOrder] sozinha não serve no lugar. [parts] é a peça cadastrada
- * de cada linha: na OS antiga com separação, que não a gravou, a da ficha publicada.
+ * de cada linha: na OS antiga com separação ou roteiro do produto, que não a gravou, a da ficha publicada.
  */
 class OrderInWork internal constructor(
     val order: ProductionOrder,
@@ -28,9 +28,9 @@ class OrderInWork internal constructor(
         return OrderInWork(order, changed, partner, finishedLost, parts)
     }
 
-    /** A OS como fica com as [parts] do estoque que acaba de receber ([StockParts]). */
-    fun receiving(parts: List<StockPart>) =
-        OrderInWork(order.copy(stockParts = order.stockParts + parts), separations, partner, finishedLost, parts)
+    /** A OS como fica com as peças [received] do estoque que acaba de receber ([StockParts]). */
+    fun receiving(received: List<StockPart>) =
+        OrderInWork(order.copy(stockParts = order.stockParts + received), separations, partner, finishedLost, parts)
 
     /** A OS como fica com as peças [returned] que o terceiro acaba de devolver. */
     fun returning(returned: PartnerStep) = OrderInWork(order, separations, partner.returning(returned), finishedLost, parts)

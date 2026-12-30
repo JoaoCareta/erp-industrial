@@ -41,8 +41,7 @@ internal object TakenParts {
         }
 
     /** A linha de cada peça cadastrada da OS; a repetida conta uma vez, na última linha, como na separação. */
-    private fun lines(work: OrderInWork): Map<UUID, Int> =
-        work.parts.mapIndexedNotNull { index, part -> part?.let { it to index } }.toMap()
+    private fun lines(work: OrderInWork): Map<UUID, Int> = work.parts.mapIndexedNotNull { index, part -> part?.let { it to index } }.toMap()
 
     /** As peças dos kits da [separation] que ela não gravou como da OS. */
     private fun beyond(work: OrderInWork, separation: Separation, index: Int, part: UUID): Long {
@@ -55,13 +54,7 @@ internal object TakenParts {
      * que já saíram ficam com as peças deles. As gravadas contam inteiras na vez das separações seguintes, também as da cancelada: não se
      * sabe se elas voltaram antes, e na dúvida a peça segue com a OS.
      */
-    private fun taken(
-        work: OrderInWork,
-        reports: List<StageReport>,
-        checked: (Instant) -> Long,
-        index: Int,
-        part: UUID,
-    ): Map<UUID, Long> {
+    private fun taken(work: OrderInWork, reports: List<StageReport>, checked: (Instant) -> Long, index: Int, part: UUID): Map<UUID, Long> {
         val perKit = work.order.pieces[index].perKit
         var spare = spare(work, reports, checked(Instant.MAX), index)
         var (fromReady, fromDone) = 0L to 0L
