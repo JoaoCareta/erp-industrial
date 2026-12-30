@@ -55,7 +55,7 @@ class ReleasePreview(
     /**
      * As OS abertas do produto intermediário [product] que ainda entregam, com quanto: a faixa de falta avisa delas antes de oferecer
      * outra. A em rascunho entrega o lote; a liberada, o que resta a conferir; a que não tem mais nada a conferir fica de fora. A OS de
-     * kits não abastece material e não entra.
+     * produto acabado, de kit ou não, não abastece material e não entra.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun open(plant: PlantId, product: UUID): List<OpenOrder> {

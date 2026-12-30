@@ -119,6 +119,16 @@ where a.physical <> (select coalesce(sum(m.quantity), 0) from stock_movement m
 
 Cada linha é uma conta cujo saldo não bate com os lançamentos. O razão é que vale: descubra o que gravou a diferença antes de corrigir a conta.
 
+### Conferir as OS encerradas antes de publicar
+
+A API recusa montar uma OS encerrada que nunca foi liberada, também ao ler do banco: com uma linha assim, a tela que a incluísse responderia erro 500. Nenhum comando nem migração grava essa linha, porque encerrar sempre exigiu a OS liberada, mas o banco não a impede. Antes de publicar a versão que traz essa recusa, no staging e na produção, e depois de carregar dados de fora, rode a contagem no banco do ERP. Ela só lê, e tem de dar zero:
+
+```sql
+select count(*) from production_order where closed_at is not null and released_at is null;
+```
+
+Se não der, não publique: descubra de onde a linha veio antes de corrigi-la.
+
 ### Versão anterior de volta depois da `V7` do ERP
 
 Quando a entrega falha, ou quando a versão anterior é posta de volta, ela roda sobre o banco já migrado. As telas e os saldos continuam certos. Só uma coisa muda para quem usa: na OS que a versão nova já encerrou, corrigir a conferência (recontagem) ou lançar volta ou reposição do terceiro responde erro 500. Nada é gravado, nem pela metade. Não repita a operação nem mexa no banco: espere a versão nova voltar e refaça o lançamento nela. As OS abertas, e as encerradas pela versão anterior, seguem sem mudança. [ADR 0045](adr/0045-pecas-das-os-encerradas-num-total-gravado.md)

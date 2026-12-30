@@ -169,6 +169,32 @@ class HistoryReadsTest @Autowired constructor(
         )
     }
 
+    /** A liberação sem o total, como a versão anterior da API a grava: quantos lotes ela alcançou. */
+    private fun release(lot: UUID, event: UUID) = db.update(
+        "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
+        BACK,
+        event,
+        plant.value,
+        lot,
+    )
+
+    /** Um lote que voltou inteiro e foi liberado sem passar pelo total. */
+    private fun releasedOutside(quantity: Int): UUID = dispatch(quantity).also { lot ->
+        val event = UUID.randomUUID()
+        db.update(
+            """insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer)
+            values(?,?,?,?,?,0,'Volta',?,?)""",
+            plant.value,
+            lot,
+            event,
+            BACK,
+            quantity,
+            "$account",
+            issuer,
+        )
+        assertEquals(1, release(lot, event))
+    }
+
     /**
      * As linhas que o banco leu durante [read], pelos contadores da sessão. A transação de fora prende a conexão, que é a mesma da
      * rota: o MockMvc a atende nesta thread.
@@ -306,30 +332,12 @@ class HistoryReadsTest @Autowired constructor(
      */
     @Test fun aLotReleasedOutsideTheTotalIsStillCounted() {
         val known = listOf(4, 5).map { quantity -> dispatch(quantity).also { receive(it, quantity) } }
-        val (lot, event) = dispatch(6) to UUID.randomUUID()
-        db.update(
-            """insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer)
-            values(?,?,?,?,6,0,'Volta',?,?)""",
-            plant.value,
-            lot,
-            event,
-            BACK,
-            "$account",
-            issuer,
-        )
-        fun released(id: UUID) = db.update(
-            "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
-            BACK,
-            event,
-            plant.value,
-            id,
-        )
-        assertEquals(1, released(lot))
+        val lot = releasedOutside(6)
         assertEquals(known.toSet(), settled())
         assertEveryLotCounts()
         ask(HttpMethod.PUT, "$lots/$lot/returns/${UUID.randomUUID()}", returned(1), status = 409)
         ask(HttpMethod.PUT, "$lots/$lot/supplements/${UUID.randomUUID()}", supplement, status = 409)
-        assertEquals(0, released(known.first()))
+        assertEquals(0, release(known.first(), UUID.randomUUID()))
         assertEquals(known.toSet(), settled())
         assertEveryLotCounts()
     }
@@ -430,7 +438,9 @@ class HistoryReadsTest @Autowired constructor(
         receive(legacy(10), 3)
         receive(legacy(10), 0, lost = 4)
         receive(legacy(10), 8, lost = 2)
+        val outside = releasedOutside(6)
         val every = externalLots.lots(plant)
+        assertEquals(LotState.CLOSED, every.single { it.id == outside }.state)
         val ever = LotPeriod.of("dispatch", null, null)
         fun listed(vararg states: LotState) =
             externalLots.page(plant, LotQuery(null, null, ever, states.toList()), null, null).items.map { it.id }

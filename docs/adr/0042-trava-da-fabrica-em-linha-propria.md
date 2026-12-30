@@ -27,6 +27,7 @@ A trava da fábrica (`PlantLock`) era a linha dela em `plant`, a linha-mãe de q
 - Abrir a primeira conta de um material, de uma peça ou de um acabado não espera mais por quem trava a fábrica. `CommandRacesTest.openingAMissingAccountNeverDeadlocks` corre o encerramento contra três compras, 20 vezes.
 - A criação repetida de uma OS só lê a que achou (`OrderCreationTest`): gravar de novo travaria a OS depois da fábrica, na ordem contrária à da remessa a terceiros, que trava a OS e, no gatilho do número do lote, a fábrica.
 - Resta um impasse estreito, com a mesma resposta 503, segura de repetir: a conta que ainda não existe quando o comando trava as da OS. São três transações: a primeira (o encerramento, a chegada de peças ou o apontamento, que abre a conta que falta) trava as contas que existem; a segunda abre a que falta e confirma; a terceira trava a conta recém-aberta e espera uma das que a primeira já segura. Quando a primeira vai travar a recém-aberta, as duas se esperam em círculo. Com duas transações só, a primeira apenas espera. A linha própria da fábrica não muda isso: a entrada no estoque abre conta sem travar a fábrica.
+- Pelo mesmo motivo, o apontamento e o encerramento leem sem trava o custo médio do material que ainda não tem conta na fábrica: não há linha a travar, e a primeira compra dele, feita ao mesmo tempo, pode ficar fora do custo gravado.
 - O `LockOrder` vê a trava do `PlantLock`, mas não a que o gatilho toma dentro do banco.
 
 ## Justificativa na documentação
