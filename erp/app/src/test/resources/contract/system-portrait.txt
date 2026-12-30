@@ -880,7 +880,7 @@ class|erp.engineering.api.StockMaterialUse
 class|erp.engineering.api.StockedMaterials
 class|erp.engineering.application.CatalogRepository
 class|erp.engineering.application.CatalogService
-class|erp.engineering.application.CatalogService$save$2
+class|erp.engineering.application.CatalogService$save$3
 class|erp.engineering.application.CompositionReads
 class|erp.engineering.application.ConversionService
 class|erp.engineering.application.ConvertedDrafts

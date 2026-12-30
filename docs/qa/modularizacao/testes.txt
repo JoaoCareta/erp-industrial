@@ -1,4 +1,5 @@
 architecture|erp.BoundariesTest#administrationCommandsCloseThroughTheGate
+architecture|erp.BoundariesTest#auditedKeysBelongToOneContext
 architecture|erp.BoundariesTest#balancesAreCountedInTheDomain
 architecture|erp.BoundariesTest#batchesUseInChunk
 architecture|erp.BoundariesTest#contextsHaveNoCycles
@@ -1974,7 +1975,7 @@ ui|tests/user-administration.test.tsx#a recusa 409 Login em uso. marca o campo d
 ui|tests/user-administration.test.tsx#a recusa 409 Login ou e-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
 ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de E-mail até mudar (nova@fabrica.example, Um administrador não altera o e-mail de outro administrador.)
 ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Esta é a única pessoa administradora. Dê o acesso a outra antes.)
-ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Um administrador não tira o papel de outro administrador.)
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela.)
 ui|tests/user-administration.test.tsx#a releitura do setor troca os parâmetros só enquanto ninguém os mudou, e a edição leva a revisão de quando começou
 ui|tests/user-administration.test.tsx#as abas de Permissões levam a cada cadastro e continuam à vista
 ui|tests/user-administration.test.tsx#avisa que o e-mail de um administrador é só dele

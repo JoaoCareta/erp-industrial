@@ -535,7 +535,11 @@ test("edita o e-mail de recuperação e avisa que a senha de um administrador é
 
 /** A recusa do servidor fica junto do campo que a causou, com a frase dele, até o campo mudar. */
 test.each([
-  ["Tipo de acesso", "custom", "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela."],
+  [
+    "Tipo de acesso",
+    "custom",
+    "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela.",
+  ],
   ["Tipo de acesso", "custom", "Esta é a única pessoa administradora. Dê o acesso a outra antes."],
   ["E-mail", "nova@fabrica.example", "Um administrador não altera o e-mail de outro administrador."],
 ])("a recusa sobre um administrador fica junto de %s até mudar (%s, %s)", async (label, value, reason) => {
