@@ -36,13 +36,21 @@ class TableOwnershipTest {
         assertEquals(emptyList<String>(), viewsReadOtherContextsOnlyThroughPublishedViews(migrations))
     }
 
+    @Test fun nobodyLocksThePlantRow() {
+        assertEquals(emptyList<String>(), nobodyLocksThePlantRow(RepoFiles.kotlinMain() + SQL.filterNot { it.name == REPLACED_TRIGGERS }))
+    }
+
     companion object {
+        /** A baseline não se edita (ADR 0011, M4); a V4 troca os dois gatilhos dela que travavam `plant`. */
+        private const val REPLACED_TRIGGERS = "V3__erp_baseline_triggers.sql"
+
         private val owners = mapOf(
             "access" to setOf(
                 "access_audit", "account", "assignment", "business_group", "effective_action", "effective_role", "job_role",
                 "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action", "sector",
                 "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
                 "access_profile", "access_profile_right", "account_display", "removed_record", "tenant", "team_schedule",
+                "plant_lock",
             ),
             "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price"),
             "dashboard" to setOf("management_posting", "shift_event"),
@@ -104,8 +112,8 @@ class TableOwnershipTest {
             ),
             "stock" to setOf(
                 "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "bundle_component",
-                "finished_stock", "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "piece_movement",
-                "piece_movement_author", "stock_account",
+                "finished_stock", "internal_consumption", "internal_receipt", "internal_receipt_author", "part_offer", "piece_account",
+                "piece_movement", "piece_movement_author", "stock_account",
                 "stock_movement", "stock_movement_author", "stock_reservation", "stock_reversal",
             ),
         )
@@ -133,6 +141,21 @@ class TableOwnershipTest {
             val tables = schema(files)
             return owned.groupingBy { it }.eachCount().filterValues { it > 1 }.keys.map { "$it tem mais de um dono" } +
                 (tables - owned.toSet()).map { "$it sem dono" } + (owned.toSet() - tables).map { "$it tem dono e não existe" }
+        }
+
+        /**
+         * ADR 0042: a trava da fábrica é a linha de `plant_lock`. A de `plant` é a linha-mãe de quase tudo, e quem a trava
+         * disputa com toda gravação da fábrica; mudar a linha (`update`) também a trava. A consulta entre
+         * parênteses não trava, então fica de fora.
+         */
+        fun nobodyLocksThePlantRow(files: List<File>): List<String> {
+            val rest = """[^;()"]*(?:\([^()]*\)[^;()"]*)*"""
+            val read = """(?:from|join)\s+`?plant`?\s$rest\b(?:for\s+update|lock\s+in\s+share\s+mode)"""
+            val write = """update\s+`?plant`?\s$rest\bset"""
+            val lock = Regex("""(?i)\b(?:$read|$write)\b""")
+            return files.flatMap { file ->
+                lock.findAll(file.readText()).map { "${file.name}: ${it.value.replace(Regex("\\s+"), " ")}" }
+            }
         }
 
         fun onlyTheOwnerQueriesItsTables(files: List<File>): List<String> = files.map { it to RepoFiles.packageOf(it) }
@@ -209,7 +232,7 @@ class TableOwnershipTest {
             "access_team", "access_team_member", "access_team_right", "access_profile", "access_profile_right", "account_display",
             "tenant", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price", "catalog_lock", "item",
             "item_label", "item_photo", "finished_stock", "piece_account", "stock_account", "material_price", "team_schedule",
-            "machine", "machine_plan", "production_stage_start",
+            "machine", "machine_plan", "production_stage_start", "plant_lock", "part_offer",
         )
 
         /** Toda tabela diz se cresce com o uso ou se é cadastro; tabela nova sem marcação reprova. */

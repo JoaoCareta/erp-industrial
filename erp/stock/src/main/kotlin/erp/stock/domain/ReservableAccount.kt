@@ -142,13 +142,13 @@ private fun refuseMissing(lines: List<ReservationLine>, missing: Map<UUID, BigDe
         "$verb ${Text.series(items)} para $action"
     }
 
-/** Recusa a reserva enquanto o livre de algum material das [lines] estiver negativo: "Placa (-3 PL) e Lixa (-0,1 CX)". */
+/** Recusa a reserva enquanto o livre de algum material das [lines] estiver negativo: "Placa (-3 PL), Lixa (-0,1 CX) e Cola (-3 G)". */
 private fun refuseNegative(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>) {
     val negative = lines.distinctBy { it.materialId }.mapNotNull { line ->
         val free = accounts[line.materialId]?.free?.takeIf { it.signum() < 0 } ?: return@mapNotNull null
         "${line.name} (${free.plain().replace('.', ',')} ${line.unitCode})"
     }
-    ensureNoConflict(negative.isEmpty()) { "Estoque negativo de ${negative.joinToString(" e ")}: dê entrada do material antes de reservar" }
+    ensureNoConflict(negative.isEmpty()) { "Estoque negativo de ${Text.series(negative)}: dê entrada do material antes de reservar" }
 }
 
 /** O que uma entrada de saldo livre acrescenta à reserva da OS [orderId] no material [materialId] (composição, 5.7). */

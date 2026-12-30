@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantLock
 import erp.access.application.DirectoryIdentity
 import erp.access.domain.personId
 import erp.engineering.application.CatalogService
@@ -33,10 +34,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
@@ -50,7 +53,10 @@ import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
+import java.sql.SQLException
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Volta ao 10/10, 7.1: cada comando corre contra uma repetição ou um rival e a fábrica fica coerente (ADR 0010). Cada teste
@@ -66,6 +72,7 @@ class CommandRacesTest @Autowired constructor(
     val sheets: SheetService,
     val parts: PartSheetService,
     val demand: PartDemand,
+    val plants: PlantLock,
     transactions: PlatformTransactionManager,
 ) {
     private val transaction = TransactionTemplate(transactions)
@@ -179,7 +186,8 @@ class CommandRacesTest @Autowired constructor(
         val id = catalog.save(GroupId(group), Kind.PART, ItemInput(code, "Roda"), null).id
         val path = "$unitPath/catalog/part/$id"
         val names = listOf("Roda pintada", "Roda lixada")
-        assertEquals(listOf(200, 200), race(*names.map { putting(path, mapOf("code" to code, "name" to it)) }.toTypedArray()))
+        val edits = names.map { putting(path, mapOf("code" to code, "name" to it, "revision" to 1)) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertTrue(db.one("select name from item where id=?", String::class.java, id) in names)
         assertEquals(listOf(204, 404), twice(deleting(path)))
         assertEquals(0, count("select count(*) from item where id=?", id))
@@ -206,6 +214,36 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
         assertEquals(1, count("select count(*) from publication where draft_id=?", kept))
         assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
+    }
+
+    /**
+     * O rascunho do produto, novo ou editado, contra excluir o material que ele cita: a trava do catálogo põe um antes do outro. Ou
+     * os rascunhos ficam com o material e a exclusão recusa (409), ou ele sai antes e nenhum rascunho o encontra (404).
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/products/{product}/drafts",
+        "PUT /api/units/{plant}/products/{product}/drafts/{id}",
+        "DELETE /api/units/{plant}/catalog/{kind}/{id}",
+    )
+    fun aProductDraftRacesWithARemovedMaterialWithoutCitingIt() {
+        val drafts = "$unitPath/products/$product/drafts"
+        val family = item(Kind.CATEGORY, "Madeira")
+        val pieces = listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte"))))
+        repeat(ROUNDS) { round ->
+            val board = item(Kind.MATERIAL, "Placa de MDF", family, unit)
+            val open = sheets.create(GroupId(group), product, Sheet(pieces, emptyList()))
+            val citing = Sheet(pieces, listOf(MaterialLine(board, unit, BigDecimal.ONE)))
+            val outcome = race(
+                posting(drafts, citing),
+                putting("$drafts/${open.id}", mapOf("revision" to open.revision, "sheet" to citing)),
+                deleting("$unitPath/catalog/material/$board"),
+            )
+            val kept = count("select count(*) from item where id=?", board)
+            assertEquals(if (kept == 1) listOf(200, 200, 409) else listOf(204, 404, 404), outcome, "rodada $round")
+            assertEquals(2 * kept, count("select count(*) from draft where product_id=? and body like ?", product, "%$board%"))
+        }
     }
 
     /** Composição, 2.2: a ficha do produto intermediário corre como a do produto, e a trava do catálogo barra excluir o insumo citado. */
@@ -399,6 +437,35 @@ class CommandRacesTest @Autowired constructor(
         val body = mapOf("version" to 1, "parts" to mapOf(wheel to sheet), "direct" to emptyList<UUID>())
         val outcome = race(posting("$unitPath/products/$product/conversion", body), deleting("$unitPath/catalog/material/$glue"))
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
+    }
+
+    /**
+     * O preço digitado vale por unidade do material: contra a troca da unidade, só um dos dois grava. Ou o preço entra e o cadastro
+     * recusa a troca, ou a unidade troca e o preço na anterior é recusado; nunca um preço numa unidade que o material não tem.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/purchases/prices/{materialId}", "PUT /api/units/{plant}/catalog/{kind}/{id}")
+    fun aTypedPriceAndAUnitChangeHaveOneWinner() {
+        val kilo = item(Kind.UNIT, "Quilo")
+        val category = item(Kind.CATEGORY, "Madeira")
+        repeat(5) {
+            val board = item(Kind.MATERIAL, "Placa de MDF", category, unit)
+            val swapped = mapOf(
+                "code" to board.toString(),
+                "name" to "Placa de MDF",
+                "categoryId" to category,
+                "unitId" to kilo,
+                "revision" to 1,
+            )
+            val outcome = race(
+                putting("$unitPath/purchases/prices/$board", mapOf("unitId" to unit, "unitPrice" to "7.90")),
+                putting("$unitPath/catalog/material/$board", swapped),
+            )
+            assertEquals(listOf(200, 409), outcome)
+            val priced = count("select count(*) from material_price where material_id=?", board)
+            assertEquals(priced, count("select count(*) from item where id=? and unit_id=?", board, unit))
+        }
     }
 
     @Test
@@ -926,6 +993,61 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * O encerramento trava a conta da Placa e abre a da Cola, que ainda não existe na fábrica; as compras da Placa travam a
+     * fábrica e depois a conta dela. São as mesmas travas em ordens opostas: ninguém espera em círculo, e cada comando grava.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/closure", "PUT /api/units/{plant}/purchases/{id}")
+    fun openingAMissingAccountNeverDeadlocks() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val board = item(Kind.MATERIAL, "Placa", family, unit)
+        put("$unitPath/stock/materials/$board/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "1000"))
+        val purchase = mapOf(
+            "materialId" to board,
+            "unitId" to unit,
+            "quantity" to "1",
+            "amount" to "12",
+            "date" to "2026-11-27",
+            "supplier" to "Fornecedor",
+        )
+        repeat(ROUNDS) { round ->
+            val glue = item(Kind.MATERIAL, "Cola $round", family, unit)
+            val used = listOf(board, glue).map { MaterialLine(it, unit, BigDecimal.ONE) }
+            val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), used))
+            val version = sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+            val order = "$base/${UUID.randomUUID()}"
+            put(order, mapOf("productId" to product, "version" to version, "quantity" to 1))
+            put("$order/release", mapOf("withShortage" to true))
+            val losses = listOf(board, glue).map { mapOf("materialId" to it, "quantity" to "1") }
+            val closure = putting("$order/closure", mapOf("reason" to "Fim do lote", "materials" to losses))
+            val purchases = List(3) { putting("$unitPath/purchases/${UUID.randomUUID()}", purchase) }
+            assertEquals(List(4) { 200 }, race(closure, *purchases.toTypedArray()), "rodada $round")
+            assertEquals("-1", get("$unitPath/stock/materials/$glue")["physical"].stringValue(), "rodada $round")
+        }
+        assertEquals("${1000 + ROUNDS * 2}", get("$unitPath/stock/materials/$board")["physical"].stringValue())
+    }
+
+    /**
+     * Na troca de versão, a anterior ainda trava a linha de `plant`. As duas travas se excluem, com a linha de `plant_lock` nova
+     * (1ª volta) ou já gravada (2ª), porque a chave estrangeira confere `plant` antes (ADR 0042).
+     */
+    @Test
+    fun thePlantLockExcludesTheVersionThatLocksThePlantRow() {
+        val previous = "select id from plant where id=? for update nowait"
+        repeat(2) { round ->
+            transaction.executeWithoutResult {
+                plants.lock(PlantId(plant))
+                val refused = CompletableFuture.supplyAsync {
+                    assertThrows<DataAccessException> { transaction.execute { db.queryForList(previous, String::class.java, plant) } }
+                }.get(20, TimeUnit.SECONDS)
+                assertEquals(LOCKED_ROW, (refused.rootCause as SQLException).errorCode, "volta $round")
+            }
+        }
+        assertEquals(listOf(plant), db.queryForList(previous, String::class.java, plant))
+    }
+
+    /**
      * A Roda pronta que chega completa o kit de uma OS: baixa a caixa e poupa a placa. Ao mesmo tempo, outras OS com os dois
      * materiais encerram. A corrida só exercita o caminho: quem prova a ordem das travas dele é o `LockOrder`, ao fim da classe,
      * porque a reserva da peça roda depois do commit da entrada e quase nunca encontra os encerramentos. Como a entrada responde
@@ -1062,7 +1184,10 @@ class CommandRacesTest @Autowired constructor(
         val created = listOf("Acabamento", "acabamento").map { posting("$administration/sectors", mapOf("name" to it)) }
         assertEquals(listOf(200, 409), race(*created.toTypedArray()))
         val sector = "$administration/sectors/acabamento"
-        assertEquals(listOf(200, 200), twice(putting(sector, mapOf("productionStep" to false))))
+        assertEquals(listOf(200, 200), twice(putting(sector, mapOf("productionStep" to false, "revision" to 1))))
+        val fields = listOf(mapOf("kind" to "info", "name" to "Cor"))
+        val edits = listOf(mapOf("productionStep" to true), mapOf("parameters" to fields)).map { putting(sector, it + ("revision" to 2)) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertEquals(listOf(204, 404), twice(deleting(sector)))
         assertEquals(0, count("select count(*) from sector where plant_id=?", plant))
     }
@@ -1179,3 +1304,6 @@ class CommandRacesTest @Autowired constructor(
 
 /** Quantas vezes a corrida que só às vezes se encontra é repetida. */
 private const val ROUNDS = 20
+
+/** O erro do MariaDB para a linha que outra transação trava (`ER_LOCK_WAIT_TIMEOUT`). */
+private const val LOCKED_ROW = 1205

@@ -82,7 +82,7 @@ interface AccountReader {
     fun plants(group: GroupId): List<PlantId>
 }
 
-/** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]). */
+/** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]): a linha de `plant_lock`, criada no 1º uso. */
 fun interface PlantLockRepository {
     fun lockPlant(plant: PlantId)
 }
@@ -170,7 +170,7 @@ interface TeamRepository {
     /** A chave do pedido que criou o setor; nula no setor antigo ou criado sem chave. */
     fun sectorKey(plant: PlantId, id: String): UUID?
 
-    /** Grava as marcas e os parâmetros do setor. */
+    /** Grava as marcas, os parâmetros e a revisão do setor. */
     fun updateSector(plant: PlantId, sector: PlantSector)
 
     /** O uso de cada setor que equipes, regras pessoais ou vínculos antigos ainda apontam, numa consulta só. */

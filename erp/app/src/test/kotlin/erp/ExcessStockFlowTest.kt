@@ -142,7 +142,7 @@ class ExcessStockFlowTest @Autowired constructor(
             mapOf("name" to "Pintura", "parameters" to listOf(time("Pintura", 1))),
         )
         publish(product, steps, output)
-        send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "1"))
+        send("$units/purchases/prices/${paint.id}", mapOf("unitId" to paint.value.unitId, "unitPrice" to "1"))
         send("$units/costs/stage-rates", mapOf("Corte" to "60", "Pintura" to "30"))
         paintStock ?: return
         send("$units/stock/materials/${paint.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to paintStock))
@@ -324,7 +324,7 @@ class ExcessStockFlowTest @Autowired constructor(
         val pieces = mapOf("pieces" to listOf(mapOf("partId" to sheeted.id, "quantity" to 2)), "materials" to emptyList<Any>())
         val kitDraft = send("$units/products/${kit.id}/drafts", pieces, post = true)["id"].stringValue()
         send("$units/products/${kit.id}/drafts/$kitDraft/publication", mapOf("revision" to 1), post = true)
-        send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "1"))
+        send("$units/purchases/prices/${paint.id}", mapOf("unitId" to paint.value.unitId, "unitPrice" to "1"))
         send("$units/costs/stage-rates", mapOf("Corte" to "60"))
         send("$units/stock/materials/${paint.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to liter.id, "quantity" to "300"))
         val order = "$units/production-orders/${UUID.randomUUID()}"

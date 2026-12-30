@@ -31,11 +31,12 @@ test("a ficha do produto intermediário calcula o custo por unidade no rascunho 
   const painted = await material("PBP", "Placa branca pintada", plate, true);
   const step = "Pintura " + suffix;
   await stepSectors(page.request, authorization, [step]);
-  for (const [id, unitPrice] of [
-    [raw, "39.60"],
-    [paint, "30"],
+  for (const [id, unitId, unitPrice] of [
+    [raw, plate, "39.60"],
+    [paint, liter, "30"],
   ]) {
-    const price = await page.request.put("/api/units/eduk/purchases/prices/" + id, { headers, data: { unitPrice } });
+    const data = { unitId, unitPrice };
+    const price = await page.request.put("/api/units/eduk/purchases/prices/" + id, { headers, data });
     expect(price.ok(), await price.text()).toBe(true);
   }
   const rate = await page.request.put("/api/units/eduk/costs/stage-rates", { headers, data: { [step]: "30" } });
@@ -73,7 +74,7 @@ test("a ficha do produto intermediário calcula o custo por unidade no rascunho 
   // Publicada a ficha, o custo do produto intermediário é calculado: Compras recusa o preço digitado.
   const typed = await page.request.put("/api/units/eduk/purchases/prices/" + painted, {
     headers,
-    data: { unitPrice: "50" },
+    data: { unitId: plate, unitPrice: "50" },
   });
   expect(typed.status()).toBe(409);
 });

@@ -210,8 +210,11 @@ interface StockCatalog {
 
     fun find(group: GroupId, id: UUID): MaterialReference?
 
-    /** Na transação de recebimento, conserva a unidade e o estado do cadastro até o commit. */
+    /** Na transação que grava na unidade do material (a entrada ou o preço), conserva a unidade e o estado do cadastro até o commit. */
     fun lockForReceipt(group: GroupId, id: UUID): MaterialReference?
+
+    /** A unidade de referência de cada um dos [materials] do grupo, ativo ou não. */
+    fun units(group: GroupId, materials: Set<UUID>): Map<UUID, UUID>
 
     /** Materiais classificados como produto intermediário ou já publicados como saída de alguma ficha. */
     fun intermediateProducts(group: GroupId): Set<UUID>
@@ -247,4 +250,12 @@ interface CatalogLookup {
 /** Implementado pelo Estoque: o material já abriu conta de estoque em alguma fábrica, e a unidade dela fica fixa. */
 fun interface StockedMaterials {
     fun stocked(material: UUID): Boolean
+}
+
+/**
+ * Implementado por Compras: o material tem preço digitado em alguma fábrica, por unidade dele, e a unidade fica fixa. A compra não
+ * entra aqui: ela abre a conta de estoque ([StockedMaterials]).
+ */
+fun interface PricedMaterials {
+    fun priced(material: UUID): Boolean
 }

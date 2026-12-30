@@ -10,6 +10,7 @@ import erp.costs.domain.StageRate
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
@@ -31,6 +32,9 @@ class KitCostTest {
     private val paint = input("TB", "Tinta branca", "L", "0.15")
     private val carton = input("CX", "Caixa", "CX", "1")
     private val painted = ItemComposition(UUID.randomUUID(), 1, listOf(raw, paint), mapOf("Pintura" to quantity("0")))
+
+    private fun price(line: CompositionInput, text: String) =
+        line.materialId to UnitPrice(UnitCost.of(text.toBigDecimal()), checkNotNull(line.unitId))
 
     private fun quantity(text: String) = Quantity.of(text.toBigDecimal())
 
@@ -56,9 +60,9 @@ class KitCostTest {
     }
 
     private fun prices(paintPrice: String) = mapOf(
-        raw.materialId to UnitCost.of("39.60".toBigDecimal()),
-        paint.materialId to UnitCost.of(paintPrice.toBigDecimal()),
-        carton.materialId to UnitCost.of("2".toBigDecimal()),
+        price(raw, "39.60"),
+        price(paint, paintPrice),
+        price(carton, "2"),
     )
 
     /** O custo do kit como o ItemCostService o monta: o produto intermediário, as peças sobre ele e o kit sobre as peças. */
@@ -74,8 +78,7 @@ class KitCostTest {
         val (materials, minutes) = CostSimulation.routed(kit)
         val stages = Estimate("last", minutes.keys.map { StageRate(it, rate = rate) }, "0")
         val calculated = listOf(CostRollup.calculated(painted, priced, emptyMap()))
-        val purchased = priced.mapValues { it.value.amount }
-        CostSimulation.quote(materials, minutes.keys.toList(), minutes, stages, purchased, CostFields.ALL, calculated)
+        CostSimulation.quote(materials, minutes.keys.toList(), minutes, stages, priced, CostFields.ALL, calculated)
     }
 
     /** R$ 5,14 com os preços do plano e R$ 5,24 com a tinta a R$ 40,00, sem republicar nenhuma ficha; uma linha por item. */

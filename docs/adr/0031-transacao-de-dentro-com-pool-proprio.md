@@ -4,7 +4,7 @@ Data: 28/12/2026. Situação: aceita.
 
 ## Contexto
 
-Dois lugares abrem uma transação dentro de outra (`REQUIRES_NEW`): a auditoria da negativa (`DenialAudit`), que precisa ficar gravada mesmo com o comando negado desfeito, e a reserva automática de peças (`PartAutoReservation`), que roda depois do commit de quem pôs a peça no estoque, com a conexão dele ainda presa. Nos dois, a thread segura uma conexão e pede outra ao mesmo pool, que tem 10. Com o pool todo na mão de quem está de fora, ninguém recebe a segunda conexão nem devolve a primeira, e todos esperam o limite do pool (30 s).
+Dois lugares abrem uma transação dentro de outra (`REQUIRES_NEW`): a auditoria da negativa (`DenialAudit`), que precisa ficar gravada mesmo com o comando negado desfeito, e a reserva automática de peças (`PartOfferService`), que roda depois do commit de quem pôs a peça no estoque, com a conexão dele ainda presa. Nos dois, a thread segura uma conexão e pede outra ao mesmo pool, que tem 10. Com o pool todo na mão de quem está de fora, ninguém recebe a segunda conexão nem devolve a primeira, e todos esperam o limite do pool (30 s).
 
 Aumentar o pool só muda o número de pedidos que o trava. Gravar a auditoria na transação de fora a perderia no rollback.
 

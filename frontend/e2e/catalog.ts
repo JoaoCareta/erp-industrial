@@ -38,20 +38,24 @@ export async function countingUnit(request: APIRequestContext, authorization: st
   return addCatalogItem(request, authorization, "unit", { code, name, dimension: "contagem" });
 }
 
-/** Id do setor [name]: o cadastrado agora ou, se ele já existe (409), o da lista da administração. */
-async function sectorId(request: APIRequestContext, headers: { authorization: string }, name: string) {
+type StoredSector = { id: string; name: string; revision: number };
+
+/** O setor [name]: o cadastrado agora ou, se ele já existe (409), o da lista da administração. */
+async function storedSector(
+  request: APIRequestContext,
+  headers: { authorization: string },
+  name: string,
+): Promise<StoredSector> {
   const unit = "/api/units/eduk/user-administration";
   const created = await request.post(unit + "/sectors", { headers, data: { name } });
   if (created.status() !== 409) {
     expect(created.ok(), created.statusText()).toBe(true);
-    return ((await created.json()) as { id: string }).id;
+    return (await created.json()) as StoredSector;
   }
-  const { sectors } = (await (await request.get(unit, { headers })).json()) as {
-    sectors: { id: string; name: string }[];
-  };
+  const { sectors } = (await (await request.get(unit, { headers })).json()) as { sectors: StoredSector[] };
   const existing = sectors.find((s) => s.name.toLowerCase() === name.toLowerCase());
-  expect(existing, "setor " + name).toBeDefined();
-  return existing?.id ?? "";
+  if (!existing) throw new Error("Setor ausente: " + name);
+  return existing;
 }
 
 /**
@@ -69,8 +73,8 @@ export async function stepSectors(
   const headers = { authorization };
   await Promise.all(
     names.map(async (name) => {
-      const id = await sectorId(request, headers, name);
-      const updated = await request.put(path + "/" + id, { headers, data: { parameters } });
+      const { id, revision } = await storedSector(request, headers, name);
+      const updated = await request.put(path + "/" + id, { headers, data: { parameters, revision } });
       expect(updated.ok(), updated.statusText()).toBe(true);
     }),
   );

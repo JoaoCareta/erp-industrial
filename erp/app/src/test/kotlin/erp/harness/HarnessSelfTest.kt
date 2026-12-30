@@ -6,6 +6,7 @@ import erp.MigrationLayoutTest
 import erp.PermissionKeysTest
 import erp.TableOwnershipTest
 import erp.access.application.AdministrationFixture
+import erp.access.domain.AuditAction
 import erp.costs.api.CycleBackFixture
 import erp.dashboard.adapters.web.DirectReadFixture
 import erp.dashboard.application.UngatedPanelFixture
@@ -15,6 +16,10 @@ import erp.stock.application.JdbcFixture
 import erp.stock.application.LeakFixture
 import erp.stock.application.LoopFixture
 import erp.stock.application.RouteFixture
+import erp.stock.application.StockOperation
+import erp.stock.domain.LibraryFixture
+import erp.stock.domain.LooseOperationFixture
+import erp.stock.domain.OperationFixture
 import erp.stock.domain.TransactionalFixture
 import erp.stock.domain.UnkeyedFixture
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -53,12 +58,12 @@ class HarnessSelfTest {
     )
 
     /** Cada camada entra com uma classe: a regra reprova quando o `that()` de uma camada não acha nenhuma (`failOnEmptyShould`). */
-    @Test fun layersPointInward() = assertCites(
-        "TransactionalFixture",
-        BoundariesTest.layersPointInward(
-            classes(TransactionalFixture::class.java, LeakFixture::class.java, CycleBackFixture::class.java),
-        ),
-    )
+    @Test fun layersPointInward() {
+        val violations = BoundariesTest.layersPointInward(
+            classes(TransactionalFixture::class.java, LibraryFixture::class.java, LeakFixture::class.java, CycleBackFixture::class.java),
+        )
+        listOf("TransactionalFixture", "JsonInclude", "ImageIO").forEach { assertCites(it, violations) }
+    }
 
     @Test fun transactionsBelongToUseCases() =
         assertCites("TransactionalFixture", BoundariesTest.transactionsBelongToUseCases(classes(TransactionalFixture::class.java)))
@@ -74,6 +79,24 @@ class HarnessSelfTest {
     @Test fun enumsCarryAStableKey() = assertCites(
         "UnkeyedFixture",
         BoundariesTest.enumsCarryAStableKey(classes(UnkeyedFixture::class.java)),
+    )
+
+    @Test fun auditedKeysBelongToOneContext() = assertEquals(
+        setOf(
+            "production.release declarada em stock",
+            "account.create declarada em stock",
+            "erp.stock.domain.LooseOperationFixture não é enum",
+            "account.create repetida",
+            "stock.reverse repetida",
+        ),
+        BoundariesTest.auditedKeysBelongToOneContext(
+            classes(
+                OperationFixture::class.java,
+                LooseOperationFixture::class.java,
+                StockOperation::class.java,
+                AuditAction::class.java,
+            ),
+        ).toSet(),
     )
 
     @Test fun routesReceiveEnumKeysAsText() =
@@ -329,13 +352,18 @@ class HarnessSelfTest {
     @Test fun balancesAreCountedInTheDomain() {
         val text = "package erp.stock.application\n\nfun a(b: Balance) = b.physical - b.reserved\nfun c(page: Int) = page - 1\n" +
             "fun d(o: Order) = o.ordered - o.shipped\nfun e(o: Order) = o.totalReceived.minus(o.lost)\n" +
-            "fun f(o: Order) = o.lots.sumOf { it.size } - o.done\n"
+            "fun f(o: Order) = o.lots.sumOf { it.size } - o.done\n" +
+            "val g = \"stock.opening-cost.change\"\nfun h(b: Balance) = \"${'$'}{b.physical} - livre\"\n" +
+            "fun i(b: Balance) = \"${'$'}{b.physical - b.reserved}\"\n" +
+            "fun j(b: Balance) = \"${'$'}{b.names[\"a\"] ?: b.physical - b.reserved} PL\"\n"
         assertEquals(
             listOf(
                 "BalanceFixture.kt: fun a(b: Balance) = b.physical - b.reserved",
                 "BalanceFixture.kt: fun d(o: Order) = o.ordered - o.shipped",
                 "BalanceFixture.kt: fun e(o: Order) = o.totalReceived.minus(o.lost)",
                 "BalanceFixture.kt: fun f(o: Order) = o.lots.sumOf { it.size } - o.done",
+                "BalanceFixture.kt: fun i(b: Balance) = \"${'$'}{b.physical - b.reserved}\"",
+                "BalanceFixture.kt: fun j(b: Balance) = \"${'$'}{b.names[\"a\"] ?: b.physical - b.reserved} PL\"",
             ),
             BoundariesTest.balancesAreCountedInTheDomain(listOf(file("BalanceFixture.kt", text))),
         )
@@ -492,6 +520,30 @@ class HarnessSelfTest {
             listOf(file("QueryFixture.kt", "package erp.stock.adapters.persistence\n\nval sql = \"select id from item\"\n")),
         ),
     )
+
+    @Test fun nobodyLocksThePlantRow() {
+        val adapter = """
+            val a = "select id from plant where id=? for update"
+            val b = "select p.id from account a join plant p on p.id=a.plant_id where p.id in (?,?) lock in share mode"
+            val group = "select id from business_group where id=(select group_id from plant where id=?) for update"
+            val name = "select name from plant where id=?"
+            val own = "select plant_id from plant_lock where plant_id=? for update"
+            val rename = "update plant set name=? where id=?"
+            val alias = "update plant p join business_group g on g.id=p.group_id set p.name=g.name"
+            val ownWrite = "update plant_lock set plant_id=? where plant_id=?"
+        """.trimIndent()
+        val trigger = "begin\n    select id into locked from plant\n        where id = new.plant_id for update;\nend$$\n"
+        assertEquals(
+            listOf(
+                "Lock.kt: from plant where id=? for update",
+                "Lock.kt: join plant p on p.id=a.plant_id where p.id in (?,?) lock in share mode",
+                "Lock.kt: update plant set",
+                "Lock.kt: update plant p join business_group g on g.id=p.group_id set",
+                "V9__erp_lock.sql: from plant where id = new.plant_id for update",
+            ),
+            TableOwnershipTest.nobodyLocksThePlantRow(listOf(file("Lock.kt", adapter), file("V9__erp_lock.sql", trigger))),
+        )
+    }
 
     @Test fun eachModuleCreatesOnlyItsOwnTables() = assertCites(
         "cria stock_fixture",

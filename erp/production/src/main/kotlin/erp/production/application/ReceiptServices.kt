@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.production.api.FinishedBalance
 import erp.production.api.KitReceiving
@@ -154,6 +153,6 @@ class KitEntries(
         receipts.insertLoss(plant, order.id, request, lost, actor, actorName)
         lose(plant, progress.refreshed(plant, work), reported)
         val why = "OS ${order.number}: perda de $lost unidades depois do roteiro"
-        audit.record(actor, AuditedOperation.ORDER_FINISHED_LOSS, "$plant/${order.id}", why)
+        audit.record(actor, ProductionOperation.ORDER_FINISHED_LOSS, "$plant/${order.id}", why)
     }
 }

@@ -29,6 +29,10 @@ O [ADR 0014](0014-estoque-de-pecas-no-estoque.md) levou o saldo de peças para o
 
 Decisão do usuário, sem reescrever o que está acima: "as peças que outra OS concluiu no lote nunca são tomadas" vale enquanto essa OS está aberta. No encerramento, as concluídas na última etapa que os kits do roteiro dela não levaram e as prontas do estoque que ela ainda guardava entram na pronta como movimento de sistema `leftover` ("Sobra da OS", com a OS de origem), sem efeito físico e sem custo, e o oferecível de pronta passa a somá-las (movimentos de pronta − reservas automáticas + sobras, dentro do livre); a reserva automática as oferece depois do commit às OS liberadas, pela mesma regra. Isso também resolve a pronta dada a uma OS que encerra sem usá-la, que antes voltava ao livre sem voltar à oferta. Não há estorno do encerramento, e a OS encerrada antes desta nota não ganha sobra. Provas: `StockPartsRulesTest#closingLeavesWhatTheKitsDidNotTake`, `PartStageRulesTest#aClosedOrdersLeftoverIsOfferedWithoutTouchingThePhysical`, `ExcessStockFlowTest#aClosedOrdersLeftoverGoesToTheNextOrder`.
 
+## Nota de 30/12/2026: a oferta que falha
+
+O teto aceito na reserva automática foi substituído pelo [ADR 0044](0044-a-oferta-de-pecas-fica-gravada-ate-ser-feita.md): a oferta fica gravada com a entrada até ser feita, e a que falhou é refeita.
+
 ## Justificativa na documentação
 
 - [Spring: TransactionalEventListener](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/transaction/event/TransactionalEventListener.html): o ouvinte de `AFTER_COMMIT` roda com a transação já confirmada, e o que ele gravar nela não é confirmado. Por isso a reserva automática abre uma transação própria.

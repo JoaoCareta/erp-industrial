@@ -308,7 +308,8 @@
           "400": {"description": "Dados inválidos"},
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Exige administrador da unidade"},
-          "404": {"description": "Cadastro não encontrado na unidade"}
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "O setor mudou depois da revisão enviada"}
         },
         "requestBody": {
           "required": true,
@@ -323,8 +324,10 @@
                     "maxItems": 20,
                     "description": "Lista inteira dos parâmetros; nomes diferentes sem contar caixa e acento, de 1 a 80 caracteres.",
                     "items": {"$ref": "#/components/schemas/SectorParameter"}
-                  }
-                }
+                  },
+                  "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do setor. Só a troca que nada muda passa com outra."}
+                },
+                "required": ["revision"]
               }
             }
           }
@@ -1948,7 +1951,7 @@
             "description": "Registro ausente"
           },
           "409": {
-            "description": "Conflito de código ou revisão"
+            "description": "Código já cadastrado, item em uso ou cadastro alterado depois da revisão enviada"
           }
         },
         "requestBody": {
@@ -5225,7 +5228,7 @@
     "/api/units/{plant}/purchases/prices/{materialId}": {
       "put": {
         "summary": "Alterar o preço por unidade da matéria-prima",
-        "description": "Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita.",
+        "description": "Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita. A unidade do pedido precisa ser a do material: se ela mudou depois que a tela foi aberta, 409.",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
           {"name": "materialId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
@@ -5236,12 +5239,13 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["unitPrice"],
+                "required": ["unitId", "unitPrice"],
                 "properties": {
+                  "unitId": {"type": "string", "format": "uuid", "description": "Unidade em que o preço foi informado, a que a tela mostrava"},
                   "unitPrice": {
                     "type": "string",
                     "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
-                    "description": "Reais por unidade de referência do material, com até duas casas decimais"
+                    "description": "Reais por unidade do material, com até duas casas decimais"
                   }
                 }
               }
@@ -5260,7 +5264,7 @@
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de registrar compras ou sem acesso aos preços de Compras"},
           "404": {"description": "Material ausente"},
-          "409": {"description": "Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado"}
+          "409": {"description": "Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado; ou a unidade do material mudou"}
         }
       }
     },
@@ -6541,7 +6545,7 @@
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
           "404": {"description": "Máquina excluída"},
-          "409": {"description": "Nome já usado no setor"}
+          "409": {"description": "Nome já usado no setor ou cadastro alterado depois da revisão enviada"}
         }
       },
       "delete": {
@@ -6575,7 +6579,7 @@
           "401": {"description": "Identidade inválida"},
           "403": {"description": "Sem concessão no setor da máquina"},
           "404": {"description": "Máquina ou preventiva excluída"},
-          "409": {"description": "Serviço já cadastrado na máquina"}
+          "409": {"description": "Serviço já cadastrado na máquina ou cadastro alterado depois da revisão enviada"}
         }
       },
       "delete": {
@@ -8902,9 +8906,10 @@
           "id": {"type": "string"},
           "name": {"type": "string"},
           "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."},
-          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/SectorParameter"}}
+          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/SectorParameter"}},
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava."}
         },
-        "required": ["id", "name", "productionStep", "parameters"]
+        "required": ["id", "name", "productionStep", "parameters", "revision"]
       },
       "PartEntry": {
         "type": "object",
@@ -9154,9 +9159,10 @@
             "description": "Da que vence antes à que vence depois"
           },
           "canMaintain": {"type": "boolean", "description": "Quem consulta registra manutenção nela"},
-          "canEdit": {"type": "boolean", "description": "Quem consulta altera o cadastro dela"}
+          "canEdit": {"type": "boolean", "description": "Quem consulta altera o cadastro dela"},
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava."}
         },
-        "required": ["id", "name", "sectorId", "sector", "preventives", "canMaintain", "canEdit"]
+        "required": ["id", "name", "sectorId", "sector", "preventives", "canMaintain", "canEdit", "revision"]
       },
       "Preventive": {
         "type": "object",
@@ -9167,13 +9173,18 @@
           "informed": {"type": "string", "format": "date", "description": "Última vez informada no cadastro"},
           "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, pelo cadastro ou por uma manutenção não estornada"},
           "next": {"type": "string", "format": "date", "description": "Quando vence"},
-          "dueIn": {"type": "integer", "format": "int64", "description": "Dias que faltam; negativo na vencida"}
+          "dueIn": {"type": "integer", "format": "int64", "description": "Dias que faltam; negativo na vencida"},
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava."}
         },
-        "required": ["id", "service", "everyDays", "informed", "lastDone", "next", "dueIn"]
+        "required": ["id", "service", "everyDays", "informed", "lastDone", "next", "dueIn", "revision"]
       },
       "MachineInput": {
         "type": "object",
-        "properties": {"name": {"type": "string", "maxLength": 160}, "sectorId": {"type": "string"}},
+        "properties": {
+          "name": {"type": "string", "maxLength": 160},
+          "sectorId": {"type": "string"},
+          "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma."}
+        },
         "required": ["name", "sectorId"]
       },
       "PreventiveInput": {
@@ -9181,7 +9192,8 @@
         "properties": {
           "service": {"type": "string", "maxLength": 160},
           "everyDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 3650},
-          "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, até hoje"}
+          "lastDone": {"type": "string", "format": "date", "description": "Última vez feita, até hoje"},
+          "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma."}
         },
         "required": ["service", "everyDays", "lastDone"]
       },
@@ -11218,7 +11230,13 @@
       "CatalogWrite": {
         "allOf":[
           {"$ref":"#/components/schemas/ItemInput"},
-          {"type":"object","properties":{"photo":{"$ref":"#/components/schemas/ItemPhoto"}}}
+          {
+            "type": "object",
+            "properties": {
+              "photo": {"$ref":"#/components/schemas/ItemPhoto"},
+              "revision": {"type": "integer", "format": "int32", "description": "Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma."}
+            }
+          }
         ],
         "description":"Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto."
       },
@@ -11288,7 +11306,8 @@
           },
           "value": {
             "$ref": "#/components/schemas/ItemInput"
-          }
+          },
+          "revision": {"type": "integer", "format": "int32", "description": "Avança a cada alteração; a edição manda a que a tela mostrava. Ausente na cópia de uma ficha."}
         },
         "required": [
           "id",
@@ -13414,7 +13433,7 @@
           },
           "missing": {
             "type": "array",
-            "description": "O que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa",
+            "description": "O material com preço em unidade diferente da ficha e o que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa",
             "items": {
               "$ref": "#/components/schemas/MissingCost"
             }
@@ -13580,10 +13599,11 @@
             "type": "string",
             "enum": [
               "price",
+              "unit",
               "rate",
               "sheet"
             ],
-            "description": "price: matéria-prima sem preço; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada"
+            "description": "price: matéria-prima sem preço; unit: preço em unidade diferente da ficha; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada"
           },
           "name": {
             "type": "string"

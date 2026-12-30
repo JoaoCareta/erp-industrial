@@ -49,10 +49,12 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
   );
 }
 
+type MaterialUnit = Pick<PurchaseMaterial, "unitId" | "unitCode">;
+
 type SummaryProps = {
   summary: ReturnType<typeof useRead<PurchaseSummary>>;
   material: string;
-  unit: string;
+  unit: MaterialUnit;
   revision: number;
 };
 
@@ -71,7 +73,7 @@ function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) 
   return (
     <>
       <p>
-        Quantidade: {displayQuantity(s.quantity, unit)}
+        Quantidade: {displayQuantity(s.quantity, unit.unitCode)}
         {s.amount != null && (
           <>
             {" "}
@@ -88,7 +90,8 @@ function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) 
         <MaterialPrice
           key={material + ":" + revision}
           materialId={material}
-          unit={unit}
+          unitId={unit.unitId}
+          unit={unit.unitCode}
           price={s.priceInUse ?? null}
           saved={summary.refresh}
         />
@@ -115,7 +118,8 @@ const summaryPathOf = (filter: PurchaseFilter, refused: boolean) =>
   filter.material && !refused ? purchasePaths.summary(filter) : null;
 
 /** A unidade do material escolhido; vazio em Todos. */
-const unitOf = (materials: PurchaseMaterial[], id: string) => materials.find((m) => m.id === id)?.unitCode ?? "";
+const unitOf = (materials: PurchaseMaterial[], id: string): MaterialUnit =>
+  materials.find((m) => m.id === id) ?? { unitId: "", unitCode: "" };
 
 /**
  * Compras de matéria-prima com resumo de preço por material e estorno único. A compra aberta por link ([purchaseId]) vem do
@@ -158,7 +162,7 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
         filter={filter}
         materials={all}
         price={loaded(summary.value)?.priceInUse ?? null}
-        unit={unit}
+        unit={unit.unitCode}
         set={setFilter}
       />
       {summaryPath && <Summary summary={summary} material={filter.material} unit={unit} revision={revision} />}

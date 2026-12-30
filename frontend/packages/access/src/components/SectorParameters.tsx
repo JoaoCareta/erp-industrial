@@ -12,6 +12,10 @@ const NAME_MAX = 80;
 const REPEATED = "Use nomes diferentes, sem repetir o mesmo nome em maiúsculas ou sem acento.";
 
 type Row = SectorParameter & { key: number };
+const rowsOf = (sector: DirectorySector): Row[] => sector.parameters.map((p, key) => ({ ...p, key }));
+/** A lista como o servidor a guarda. */
+const listed = (rows: SectorParameter[]) => rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
+const same = (a: SectorParameter[], b: SectorParameter[]) => JSON.stringify(listed(a)) === JSON.stringify(listed(b));
 const nameKey = (name: string) =>
   name
     .trim()
@@ -30,9 +34,27 @@ function rowProblems(rows: Row[], tried: boolean) {
   );
 }
 
-/** Os campos que o cartão da etapa do setor mostra na ficha; grava a lista inteira. */
+/**
+ * Os campos que o cartão da etapa do setor mostra na ficha; grava a lista inteira. A releitura do setor troca os campos só
+ * enquanto ninguém os mudou: a edição fica, e vai com a revisão da lista sobre a qual foi feita (ADR 0043).
+ */
 export function SectorParameters({ sector, admin }: Readonly<{ sector: DirectorySector; admin: Administration }>) {
-  const [rows, setRows] = useState<Row[]>(sector.parameters.map((p, key) => ({ ...p, key })));
+  const [base, setBase] = useState(sector);
+  const [rows, setRows] = useState(() => rowsOf(sector));
+  // As linhas que o servidor tem, até onde esta tela sabe. A edição só passa à revisão relida se a lista ainda for essa, e
+  // nunca com um envio em curso: a lista igual à de antes pode ser de outra pessoa, gravada por cima da enviada.
+  const [clean, setClean] = useState(rows);
+  // Não serve o `admin.busy`: ele cai antes de `clean` receber as linhas gravadas, e a revisão avançaria nesse meio.
+  const [sending, setSending] = useState(false);
+  const untouched = rows === clean;
+  if (base !== sector && (untouched || (!sending && same(sector.parameters, clean)))) {
+    setBase(sector);
+    if (untouched) {
+      const next = rowsOf(sector);
+      setRows(next);
+      setClean(next);
+    }
+  }
   // Depois da primeira tentativa, a recusa acompanha a lista: marca os repetidos e o nome em branco, e sai quando eles somem.
   const [tried, setTried] = useState(false);
   const problems = rowProblems(rows, tried);
@@ -47,8 +69,16 @@ export function SectorParameters({ sector, admin }: Readonly<{ sector: Directory
       e.currentTarget.querySelector<HTMLInputElement>(`[name="p${refused}"]`)?.focus();
       return;
     }
-    const parameters = rows.map(({ kind, name }) => ({ kind, name: name.trim() }));
-    void admin.submit({ kind: "sectors", mode: "edit", item: { id: sector.id }, data: { parameters } });
+    const parameters = listed(rows);
+    const item = { id: base.id, revision: base.revision };
+    setSending(true);
+    void admin.submit({ kind: "sectors", mode: "edit", item, data: { parameters } }).then((saved) => {
+      setSending(false);
+      if (!saved) return;
+      // Trocadas por uma releitura durante o envio, as linhas do servidor são as dela.
+      setClean((current) => (current === clean ? rows : current));
+      setTried(false);
+    });
   }
   return (
     <form className="ua-sector-parameters" aria-label={`Parâmetros de ${stageName(sector.name)}`} onSubmit={save}>

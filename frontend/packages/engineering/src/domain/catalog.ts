@@ -28,7 +28,9 @@ export const knownDimension = (typed: string) => dimensions.find((d) => d === ty
 
 /** Foto escolhida no cadastro; `dataUrl` nula remove a foto salva. */
 export type PhotoChange = { dataUrl: string | null };
-export type Item = { id: string; kind: Kind; value: ItemValue };
+/** O que o formulário envia: a edição leva a `revision` que a tela mostrava, e o servidor recusa a que já mudou. */
+export type ItemSubmission = ItemValue & { photo?: PhotoChange; revision?: number };
+export type Item = { id: string; kind: Kind; value: ItemValue; revision?: number };
 export type Catalog = Record<Kind, Item[]>;
 
 export const blankValue = (): ItemValue => ({ code: "", name: "", active: true, dimension: "" });

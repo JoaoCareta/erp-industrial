@@ -128,7 +128,7 @@ class UsedInFlowTest @Autowired constructor(
                 it["id"].stringValue()
             },
         )
-        catalog.save(group, Kind.PART, chalet.value.copy(active = false), chalet.id)
+        catalog.edit(group, Kind.PART, chalet.value.copy(active = false), chalet.id)
         assertEquals(listOf("product" to "Vila Natalina 2"), usedIn(painted))
     }
 

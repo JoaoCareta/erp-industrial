@@ -13,6 +13,7 @@ import {
   type Catalog,
   type FormKind,
   type Item,
+  type ItemSubmission,
   type ItemValue,
   type Kind,
   type PhotoChange,
@@ -33,7 +34,7 @@ type Props = {
   all: Catalog;
   initialKind: FormKind;
   /** Grava o item; a promessa rejeitada traz a mensagem do servidor, mostrada no próprio painel. */
-  save: (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => Promise<Item>;
+  save: (kind: Kind, id: string, value: ItemSubmission) => Promise<Item>;
   /** Exclui de vez um cadastro sem uso; o servidor recusa o que já está em ficha, estoque ou outro registro. */
   remove: (kind: Kind, id: string) => Promise<void>;
   /** Depois do cadastro aceito por inteiro. Se quem abriu fechar o painel aqui, a confirmação aparece lá. */
@@ -68,6 +69,8 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
   const [kind, setKind] = useState<FormKind>(initialKind);
   const [value, setValue] = useState<ItemValue>(blankValue);
   const [id, setId] = useState("");
+  // A do momento em que a edição começou: a releitura da lista no meio não a troca (ADR 0043).
+  const [revision, setRevision] = useState<number>();
   const [query, setQuery] = useState("");
   const [photo, setPhoto] = useState<PhotoChange>();
   // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
@@ -91,6 +94,7 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
     forget();
     setValue(blankValue());
     setId("");
+    setRevision(undefined);
     setQuery("");
   };
   const removeEditing = (item: Item) =>
@@ -105,7 +109,7 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
           const classified = withClassification(kind, value);
           const done = (editing ? "Alterações salvas: " : "Cadastro salvo: ") + value.code + " · " + value.name;
           const body = photo === undefined ? classified : { ...classified, photo };
-          const recorded = price.check().then(() => save(stored, id, body));
+          const recorded = price.check().then(() => save(stored, id, { ...body, revision }));
           send(
             recorded.then(async (item) => ({ item, note: await price.save(item, reset) })),
             ({ note }) => done + note,
@@ -173,6 +177,7 @@ export function CatalogPanel({ all, initialKind, save, remove, saved, close }: R
         open={(i) => {
           forget();
           setId(i.id);
+          setRevision(i.revision);
           setValue(i.value);
           // O item clicado no fim da lista abre no formulário, que fica no alto.
           showPanel(panel.current, "input");

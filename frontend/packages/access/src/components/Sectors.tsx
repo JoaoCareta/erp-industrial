@@ -42,11 +42,16 @@ function SectorConfirmation({
   close,
 }: Readonly<{ asking: Asking; admin: Administration; close: () => void }>) {
   const { title, text, confirm, cancel } = question(asking);
-  const item = { id: asking.sector.id };
+  const { id, revision, productionStep } = asking.sector;
   const command = () =>
     asking.remove
-      ? admin.submit({ kind: "sectors", mode: "delete", item })
-      : admin.submit({ kind: "sectors", mode: "edit", item, data: { productionStep: !asking.sector.productionStep } });
+      ? admin.submit({ kind: "sectors", mode: "delete", item: { id } })
+      : admin.submit({
+          kind: "sectors",
+          mode: "edit",
+          item: { id, revision },
+          data: { productionStep: !productionStep },
+        });
   return (
     <ConfirmDialog
       danger={asking.remove}
@@ -127,9 +132,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
             ) : (
               <small>{inUse(s, directory)}</small>
             )}
-            {opened === s.id && s.productionStep && (
-              <SectorParameters key={JSON.stringify(s.parameters)} sector={s} admin={admin} />
-            )}
+            {opened === s.id && s.productionStep && <SectorParameters sector={s} admin={admin} />}
           </li>
         ))}
       </ul>

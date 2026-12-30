@@ -13,6 +13,7 @@ import erp.costs.domain.StageLabor
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
@@ -31,11 +32,13 @@ import java.util.UUID
 class CostRollupTest {
     private val raw = CompositionInput(UUID.randomUUID(), "MDF", "Placa MDF crua 2,5 mm", UUID.randomUUID(), "PL", quantity("1"))
     private val paint = CompositionInput(UUID.randomUUID(), "TB", "Tinta branca", UUID.randomUUID(), "L", quantity("0.15"))
-    private val prices = mapOf(raw.materialId to cost("39.60"), paint.materialId to cost("30.00"))
+    private val prices = mapOf(price(raw, "39.60"), price(paint, "30.00"))
 
     private fun quantity(text: String) = Quantity.of(text.toBigDecimal())
 
-    private fun cost(text: String) = UnitCost.of(text.toBigDecimal())
+    /** O preço em uso do material de [line], na unidade da ficha. */
+    private fun price(line: CompositionInput, text: String) =
+        line.materialId to UnitPrice(UnitCost.of(text.toBigDecimal()), checkNotNull(line.unitId))
 
     private fun money(text: String) = Money.of(text.toBigDecimal())
 
@@ -95,19 +98,54 @@ class CostRollupTest {
         assertEquals(all, nothing.missing)
     }
 
+    /** A tinta da ficha em KG com o preço em outra unidade (a compra antiga): sem conversão, o custo fica ausente e diz por quê. */
+    @Test fun aPriceInAnotherUnitIsNoPrice() {
+        val former = prices + (paint.materialId to UnitPrice(UnitCost.of("30".toBigDecimal()), UUID.randomUUID()))
+        for (method in PriceMethod.entries) {
+            val cost = CostRollup.of(plate(), method, former, emptyMap())
+            assertEquals(listOf(money("39.60"), null), cost.inputs.map { it.amount })
+            assertNull(cost.inputs[1].unitCost)
+            assertNull(cost.materials)
+            assertNull(cost.total)
+            assertEquals(listOf(MissingCost(CostGap.UNIT, "Tinta branca")), cost.missing)
+        }
+        // O motivo sobe para a peça que leva a placa pintada.
+        val painted = plate()
+        val chalet = CostRollup.of(part(painted, 33), PriceMethod.LAST, former, emptyMap(), listOf(nested(painted, former)))
+        assertNull(chalet.total)
+        assertEquals(listOf(MissingCost(CostGap.UNIT, "Tinta branca")), chalet.missing)
+    }
+
+    /** A simulação do kit não soma o mesmo material de fichas em unidades diferentes: só a linha na unidade do preço tem valor. */
+    @Test fun theSimulationKeepsEachUnitOfAMaterialApart() {
+        val former = paint.copy(unitId = UUID.randomUUID(), unitCode = "KG")
+        val (materials, minutes) = CostSimulation.routed(ItemComposition(UUID.randomUUID(), 1, listOf(paint, former), emptyMap()))
+        val quote = CostSimulation.quote(
+            materials,
+            emptyList(),
+            minutes,
+            Estimate("last", emptyList(), "0"),
+            prices,
+            CostFields.ALL,
+        )
+        assertEquals(listOf("L" to money("4.50"), "KG" to null), quote.materials.map { it.unit to it.amount })
+        assertNull(quote.direct)
+        assertEquals(listOf(MissingCost(CostGap.UNIT, "Tinta branca")), quote.missing)
+    }
+
     /** Cada linha mostra centavos, mas os subtotais e o total somam a precisão cheia e arredondam uma vez só (ADR 0008). */
     @Test fun theCostKeepsFullPrecisionUntilTheOutput() {
         val crumbs = (1..3).map { CompositionInput(UUID.randomUUID(), "M$it", "Miúdo $it", raw.unitId, "PL", quantity("0.001")) }
         val composition = ItemComposition(UUID.randomUUID(), 1, crumbs, mapOf("Lixa" to quantity("7"), "Pintura" to quantity("7")))
         val rates = mapOf("Lixa" to BigDecimal.TEN, "Pintura" to BigDecimal.TEN)
-        val cost = CostRollup.of(composition, PriceMethod.LAST, crumbs.associate { it.materialId to cost("5") }, rates)
+        val cost = CostRollup.of(composition, PriceMethod.LAST, crumbs.associate { price(it, "5") }, rates)
         assertEquals(List(3) { money("0.01") }, cost.inputs.map { it.amount })
         assertEquals(money("0.02"), cost.materials)
         assertEquals(List(2) { money("1.17") }, cost.stages.map { it.amount })
         assertEquals(money("2.33"), cost.labor)
         assertEquals(money("2.35"), cost.total)
         // O preço médio mostra 30,03, mas a linha usa 30,0349: 0,15 L dá 4,505235, que vira 4,51 (e não 4,50).
-        val precise = CostRollup.of(plate(), PriceMethod.AVERAGE, prices + (paint.materialId to cost("30.0349")), emptyMap())
+        val precise = CostRollup.of(plate(), PriceMethod.AVERAGE, prices + price(paint, "30.0349"), emptyMap())
         assertEquals(money("30.03"), precise.inputs[1].unitCost)
         assertEquals(money("4.51"), precise.inputs[1].amount)
         assertEquals(money("44.11"), precise.total)
@@ -119,9 +157,10 @@ class CostRollupTest {
      */
     @Test fun theKitPricesAnIntermediateProductByItsCalculatedCost() {
         val composition = plate("10")
-        val painted = RoutedMaterial(composition.itemId, "Placa branca pintada", "PL", quantity("0.5"))
-        val box = RoutedMaterial(UUID.randomUUID(), "Caixa", "CX", quantity("1"))
-        val typed = mapOf(painted.materialId to "44".toBigDecimal(), box.materialId to "2".toBigDecimal())
+        val painted = RoutedMaterial(composition.itemId, "Placa branca pintada", raw.unitId, "PL", quantity("0.5"))
+        val carton = CompositionInput(UUID.randomUUID(), "CX", "Caixa", UUID.randomUUID(), "CX", quantity("1"))
+        val box = RoutedMaterial(carton.materialId, "Caixa", carton.unitId, "CX", quantity("1"))
+        val typed = mapOf(price(raw.copy(materialId = painted.materialId), "44"), price(carton, "2"))
         fun quote(rates: Map<String, BigDecimal>) = CostSimulation.quote(
             listOf(painted, box),
             emptyList(),
@@ -156,7 +195,7 @@ class CostRollupTest {
     @Test fun aPartCostsItsShareOfTheIntermediateProductAtTheCalculatedCost() {
         val painted = plate()
         fun total(perPlate: Int, paintPrice: String): Money? {
-            val priced = prices + (paint.materialId to cost(paintPrice))
+            val priced = prices + price(paint, paintPrice)
             val calculated = listOf(nested(painted, priced))
             return CostRollup.of(part(painted, perPlate), PriceMethod.LAST, priced, emptyMap(), calculated).total
         }
@@ -177,7 +216,7 @@ class CostRollupTest {
         val cut = Quantity.of(57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128))
         val chalet = part(painted, 33, glue).copy(stageMinutes = mapOf("Corte Laser" to cut))
         val calculated = listOf(nested(painted, prices))
-        val priced = prices + (glue.materialId to cost("0.02"))
+        val priced = prices + price(glue, "0.02")
         val cost = CostRollup.of(chalet, PriceMethod.LAST, priced, mapOf("Corte Laser" to "60".toBigDecimal()), calculated)
         assertEquals(InputCost(glue.materialId, "COLA", "Cola", "G", quantity("0.5"), money("0.02"), money("0.01")), cost.inputs[1])
         assertEquals(listOf(StageLabor("Corte Laser", quantity("0.863636"), money("60.00"), money("0.86"))), cost.stages)
@@ -194,18 +233,19 @@ class CostRollupTest {
         val painted = plate("10")
         val unpriced = prices - paint.materialId
         val calculated = listOf(nested(painted, unpriced))
-        val cost = CostRollup.of(part(painted, 33, paint), PriceMethod.LAST, unpriced, emptyMap(), calculated)
+        val chalet = part(painted, 33, paint)
+        val cost = CostRollup.of(chalet, PriceMethod.LAST, unpriced, emptyMap(), calculated)
         assertEquals(listOf(null, null), cost.inputs.map { it.unitCost })
         assertNull(cost.materials)
         assertNull(cost.total)
         assertEquals(listOf(MissingCost(CostGap.PRICE, "Tinta branca"), MissingCost(CostGap.RATE, "Pintura")), cost.missing)
         // Sem ficha publicada (fora de calculated), o produto intermediário vale o preço de Compras, como a matéria-prima.
-        val typed = CostRollup.of(part(painted, 33), PriceMethod.LAST, prices + (painted.itemId to cost("33.00")), emptyMap())
+        val typed = CostRollup.of(part(painted, 33), PriceMethod.LAST, prices + price(chalet.inputs[0], "33.00"), emptyMap())
         assertEquals(money("1.00"), typed.total)
     }
 
     /** O custo calculado de [composition] para a conta do nível de cima: a peça ou o kit que leva o produto intermediário. */
-    private fun nested(composition: ItemComposition, priced: Map<UUID, UnitCost>, rates: Map<String, BigDecimal> = emptyMap()) =
+    private fun nested(composition: ItemComposition, priced: Map<UUID, UnitPrice>, rates: Map<String, BigDecimal> = emptyMap()) =
         CostRollup.calculated(composition, priced, rates)
 
     /**
@@ -214,7 +254,7 @@ class CostRollupTest {
      */
     @Test fun theIntermediateProductGoesUpWithFullPrecision() {
         val painted = plate()
-        val priced = prices + (paint.materialId to cost("30.0349"))
+        val priced = prices + price(paint, "30.0349")
         val calculated = listOf(nested(painted, priced))
         val board = CompositionInput(painted.itemId, "PBP", "Placa branca pintada", raw.unitId, "PL", quantity("10"))
         val house = ItemComposition(UUID.randomUUID(), 1, listOf(board), emptyMap())
@@ -222,7 +262,7 @@ class CostRollupTest {
         assertEquals(listOf(money("44.11")), part.inputs.map { it.unitCost })
         assertEquals(money("441.05"), part.total)
         val kit = CostSimulation.quote(
-            listOf(RoutedMaterial(painted.itemId, "Placa branca pintada", "PL", quantity("10"))),
+            listOf(RoutedMaterial(painted.itemId, "Placa branca pintada", raw.unitId, "PL", quantity("10"))),
             emptyList(),
             emptyMap(),
             Estimate("last", emptyList(), "0"),
@@ -248,7 +288,7 @@ class CostRollupTest {
     @Test fun anIntermediateProductMadeOfAnotherCostsEveryLevelBelow() {
         val white = plate("10")
         val painted = greenPlate(white)
-        val priced = prices + (green.materialId to cost("60.00"))
+        val priced = prices + price(green, "60.00")
         val rates = mapOf("Pintura" to "30.00".toBigDecimal())
         for (sheets in listOf(listOf(white, painted), listOf(painted, white))) {
             val calculated = CostRollup.calculated(sheets, priced, rates).associateBy { it.itemId }

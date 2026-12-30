@@ -85,9 +85,10 @@ class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper, pr
 
     override fun updateSector(plant: PlantId, sector: PlantSector) {
         db.update(
-            "update sector set production_step=?,parameters=? where plant_id=? and id=?",
+            "update sector set production_step=?,parameters=?,revision=? where plant_id=? and id=?",
             sector.productionStep,
             json.writeValueAsString(sector.parameters),
+            sector.revision,
             plant.value,
             sector.id,
         )

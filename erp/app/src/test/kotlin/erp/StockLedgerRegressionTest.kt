@@ -167,7 +167,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val otherUnit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("M", "Metros", "comprimento"), null).id
         val old = catalog.get(GroupId(group), material, Kind.MATERIAL)
         assertThrows(DomainError.Conflict::class.java) {
-            catalog.save(GroupId(group), Kind.MATERIAL, old.value.copy(unitId = otherUnit), material)
+            catalog.edit(GroupId(group), Kind.MATERIAL, old.value.copy(unitId = otherUnit), material)
         }
         // Dado anterior à trava do cadastro (auditoria 2.15): a unidade já tinha sido trocada com saldo.
         db.update("update item set unit_id=? where id=?", otherUnit, material)

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { AccessModule } from "../packages/access/src/domain/administration";
@@ -10,21 +10,56 @@ import {
   type HistoryNames,
 } from "../packages/access/src/domain/history";
 
-/** Chaves que o servidor grava em `access_audit.action`: as enums do Acesso com chave pontuada. */
+const root = resolve(__dirname, "../..");
+
+/**
+ * Chaves que o servidor grava em `access_audit.action`: as do Acesso, as das correções (`Correction`, em Authorization.kt) e as
+ * de todo enum que implementa `AuditedOperation`. O do contexto novo entra sozinho.
+ */
 function auditedActions() {
-  return [
+  const access = [
     "platform/access/src/main/kotlin/erp/access/domain/AuditAction.kt",
     "platform/access-api/src/main/kotlin/erp/access/api/Authorization.kt",
-  ]
-    .map((file) => readFileSync(resolve(__dirname, "../..", file), "utf8"))
-    .flatMap((kotlin) => [...kotlin.matchAll(/^\s+[A-Z_]+\("([a-z-]+(?:\.[a-z-]+)+)"\),\r?$/gm)].map((m) => m[1]));
+  ].map((file) => readFileSync(resolve(root, file), "utf8"));
+  const contexts = globSync("{erp,platform}/*/src/main/**/*.kt", { cwd: root })
+    .map((file) => readFileSync(resolve(root, file), "utf8"))
+    .filter((kotlin) => /\benum class \w+\([^)]*\)\s*:[^{]*\bAuditedOperation\b/.test(kotlin));
+  return [...access, ...contexts].flatMap((kotlin) =>
+    [...kotlin.matchAll(/^\s+[A-Z_]+\("([a-z-]+(?:\.[a-z-]+)+)"\)[,;]?\r?$/gm)].map((m) => m[1]),
+  );
 }
+
+/** As chaves dos contextos de hoje: se a busca vier curta, a que faltar aparece aqui. Chave nova não precisa entrar. */
+const CONTEXT_ACTIONS = [
+  "production.release",
+  "production.close",
+  "production.report.reverse",
+  "production.report.worked",
+  "production.recount",
+  "production.recount.replace",
+  "production.recount.resolve",
+  "production.finished.loss",
+  "planning.separation.cancel",
+  "stock.reverse",
+  "stock.opening-cost.change",
+  "purchasing.reverse",
+  "purchasing.price.change",
+  "sales.cancel",
+  "costs.channel.change",
+  "costs.listing.change",
+  "costs.stage-rate.change",
+  "costs.base-price.change",
+  "engineering.catalog.remove",
+  "engineering.sheet.remove",
+  "productivity.maintenance.reverse",
+];
 
 test("toda ação gravada no histórico de acessos tem rótulo legível, sem repetir", () => {
   const actions = auditedActions();
   expect(actions).toContain("account.password.reset");
   expect(actions).toContain("costs.estimate.correct");
   expect(actions).toContain("engineering.catalog.remove");
+  expect(CONTEXT_ACTIONS.filter((key) => !actions.includes(key))).toEqual([]);
   const labels = actions.map((action) => historyLabel(action, []));
   expect(actions.filter((action, i) => !labels[i] || labels[i] === action)).toEqual([]);
   expect(new Set(labels).size).toBe(labels.length);

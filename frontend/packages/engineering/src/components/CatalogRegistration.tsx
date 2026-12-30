@@ -3,8 +3,9 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { Loading } from "@erp/shared/ui/Loading";
 import { loadCatalog, removeItem, saveItem } from "../api";
-import type { Catalog, FormKind, Item, ItemValue, Kind, PhotoChange } from "../domain/catalog";
+import type { Catalog, FormKind, Item, ItemSubmission, Kind } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";
+import { savedAndReread } from "./useRun";
 
 type Props = {
   initialKind: FormKind;
@@ -38,11 +39,8 @@ export function CatalogRegistration({ initialKind, onSaved, onChanged, close }: 
     onChanged();
     loadCatalog(api).then(setAll, () => undefined);
   };
-  const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
-    const saved = await saveItem(api, kind, id, value);
-    reread();
-    return saved;
-  };
+  const save = (kind: Kind, id: string, value: ItemSubmission) =>
+    savedAndReread(() => saveItem(api, kind, id, value), reread);
   const remove = async (kind: Kind, id: string) => {
     await removeItem(api, kind, id);
     reread();

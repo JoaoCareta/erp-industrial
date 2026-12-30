@@ -5,14 +5,7 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { Tabs, type Tab } from "@erp/shared/ui/Tabs";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
-import {
-  emptyCatalog,
-  type Catalog,
-  type FormKind,
-  type ItemValue,
-  type Kind,
-  type PhotoChange,
-} from "../domain/catalog";
+import { emptyCatalog, type Catalog, type FormKind, type ItemSubmission, type Kind } from "../domain/catalog";
 import type { RouteSector } from "../domain/sheet";
 import { CatalogPanel, type Saved } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
@@ -20,7 +13,7 @@ import { PartSheetPage } from "./PartSheetPage";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { SheetPage } from "./SheetPage";
 import { IntermediateProductSheetPage } from "./IntermediateProductSheetPage";
-import { LOADING, useRun } from "./useRun";
+import { LOADING, savedAndReread, useRun } from "./useRun";
 
 const PANEL = "engineering-sheet-panel";
 const tabs = [
@@ -105,11 +98,11 @@ export function EngineeringPage({ sheet: asked = "product", itemId }: Readonly<P
     opener.current = null;
   }, [catalog, loading]);
   // O erro da gravação volta ao painel; a releitura do catálogo segue o aviso da página.
-  const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
-    const saved = await saveItem(api, kind, id, value);
-    await run(reload);
-    return saved;
-  };
+  const save = (kind: Kind, id: string, value: ItemSubmission) =>
+    savedAndReread(
+      () => saveItem(api, kind, id, value),
+      () => run(reload),
+    );
   const remove = async (kind: Kind, id: string) => {
     await removeItem(api, kind, id);
     await run(reload);

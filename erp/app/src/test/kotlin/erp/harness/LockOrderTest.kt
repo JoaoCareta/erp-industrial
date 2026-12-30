@@ -63,6 +63,8 @@ class LockOrderTest {
         assertEquals(setOf("item"), locked("delete from item where group_id=? and id=?"))
         assertEquals(setOf("item"), locked("select m.id from item m join item u on u.id=m.unit_id where m.id=? lock in share mode"))
         assertEquals(setOf("finished_stock"), locked(touch(low).sql))
+        val plant = "insert into plant_lock(plant_id) values(?) on duplicate key update plant_id=values(plant_id)"
+        assertEquals(setOf("plant_lock"), locked(plant))
         assertEquals(emptySet<String>(), locked("insert into product_sale(plant_id,id) values(?,?)"))
         assertEquals(emptySet<String>(), locked("select * from item where id=?"))
     }

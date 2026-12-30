@@ -2,6 +2,7 @@ import React from "react";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
+import { ApiError } from "../packages/shared/src/api/http";
 import { StockPage } from "../packages/stock/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { settled } from "./support/settled";
@@ -87,6 +88,58 @@ test("mostra o erro do servidor no painel e mantém o que foi digitado", async (
   expect(alert.textContent).toBe("Código já cadastrado.");
   expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("KG");
   expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Quilo");
+});
+
+test("o cadastro que mudou enquanto se editava mantém o digitado e vai com a revisão da tela em que a edição começou", async () => {
+  const conflict = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.";
+  const value = { code: "PIN", name: "Pinus", active: true, dimension: "", unitId: "un", categoryId: "cat" };
+  let revision = 3;
+  const units: unknown[] = [unit];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "POST") {
+      const created = { id: "kg", kind: "unit", value: body };
+      units.push(created);
+      return created;
+    }
+    if (method === "PUT") throw new ApiError(409, conflict);
+    if (path === "catalog/unit") return [...units];
+    if (path === "catalog/category") return [category];
+    return path === "catalog/material" ? [{ id: "pinus", kind: "material", value, revision }] : [];
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastros" }));
+  type("Tipo", "material");
+  fireEvent.click(screen.getByRole("button", { name: "PIN · Pinus" }));
+  type("Descrição", "Pinus claro");
+  // A unidade cadastrada no meio relê o catálogo, que já traz a alteração de outra pessoa.
+  revision = 4;
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova unidade" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Nova unidade de referência" }));
+  fireEvent.change(dialog.getByLabelText("Código"), { target: { value: "KG" } });
+  fireEvent.change(dialog.getByLabelText("Descrição"), { target: { value: "Quilograma" } });
+  await act(async () => {
+    fireEvent.click(dialog.getByRole("button", { name: "Salvar e usar" }));
+  });
+  expect(api.mock.calls.filter(([path]) => path === "catalog/material")).toHaveLength(2);
+  revision = 5;
+  // A recusa também relê a lista, sem trocar a edição aberta: reenviar repete a revisão dela.
+  for (const readings of [3, 4]) {
+    await submit("Salvar alterações");
+    expect((await screen.findByRole("alert")).textContent).toBe(conflict);
+    expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Pinus claro");
+    expect(api.mock.calls.filter(([path]) => path === "catalog/material")).toHaveLength(readings);
+  }
+  // Abrir o item de novo parte da versão atual.
+  fireEvent.click(screen.getByRole("button", { name: "PIN · Pinus" }));
+  await submit("Salvar alterações");
+  const typed = ["catalog/material/pinus", expect.objectContaining({ name: "Pinus claro", unitId: "kg", revision: 3 })];
+  expect(api.mock.calls.filter(([, method]) => method === "PUT").map(([path, , body]) => [path, body])).toEqual([
+    typed,
+    typed,
+    ["catalog/material/pinus", expect.objectContaining({ name: "Pinus", unitId: "un", revision: 5 })],
+  ]);
+  await settled();
 });
 
 test("a recusa acompanha o valor do campo: trocar o código tira a mensagem antiga, e só uma mensagem fica", async () => {
@@ -484,7 +537,7 @@ test("o preço por unidade vai para Compras na fábrica em uso, depois de salvar
   type("Preço por unidade (R$ por UN)", "12,5");
   await submit();
   expect(writes.map(([path]) => path)).toEqual(["catalog/material", "purchases/prices/pinus"]);
-  expect(writes[1][1]).toEqual({ unitPrice: "12.5" });
+  expect(writes[1][1]).toEqual({ unitId: "un", unitPrice: "12.5" });
   expect(screen.getByText("Cadastro salvo: PIN · Pinus. Preço salvo.")).toBeTruthy();
   expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
   type("Tipo", "intermediateProduct");
@@ -644,7 +697,7 @@ test("ao editar a matéria-prima, o preço mudado no campo vai para Compras", as
   type("Preço por unidade (R$ por UN)", "120");
   await submit("Salvar alterações");
   expect(writes.map(([path]) => path)).toEqual(["catalog/material/pinus", "purchases/prices/pinus"]);
-  expect(writes[1][1]).toEqual({ unitPrice: "120" });
+  expect(writes[1][1]).toEqual({ unitId: "un", unitPrice: "120" });
   await settled();
 });
 

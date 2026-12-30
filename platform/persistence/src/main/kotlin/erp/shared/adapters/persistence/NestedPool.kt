@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource
 import org.springframework.jdbc.support.JdbcTransactionManager
+import org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator
+import org.springframework.jdbc.support.SQLExceptionTranslator
 import javax.sql.DataSource
 
 /** Ligada na thread enquanto a transação de fora está suspensa: a que corre é a de dentro (`REQUIRES_NEW`). */
@@ -33,6 +35,13 @@ class NestedPool {
 
     @Bean
     fun transactionManager(dataSource: DataSource) = SuspensionMarker(dataSource)
+
+    /**
+     * Traduz a falha do banco pelo código do MariaDB: a espera de trava esgotada (1205) chega com o SQLSTATE genérico `HY000`,
+     * e só o código diz que é uma falha de trava (`PessimisticLockingFailureException`, ADR 0010). O `JdbcTemplate` o usa.
+     */
+    @Bean
+    fun sqlExceptionTranslator(): SQLExceptionTranslator = SQLErrorCodeSQLExceptionTranslator("MariaDB")
 }
 
 /** O pool principal ou, com uma transação suspensa na thread, o da transação de dentro. Fecha os dois. */

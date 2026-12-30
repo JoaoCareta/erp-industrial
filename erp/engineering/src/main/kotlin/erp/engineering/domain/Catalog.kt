@@ -1,6 +1,5 @@
 package erp.engineering.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
@@ -10,6 +9,7 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
+import erp.shared.kernel.requireUnchanged
 import java.util.UUID
 
 /** Tipos de cadastro. Os nomes em minúsculas são o valor gravado e o segmento da rota. */
@@ -47,11 +47,14 @@ data class ItemInput(
      * Produto marcado como kit (ADR 0028); nulo nos demais cadastros e, numa edição, mantém a marca gravada. Fora do corpo
      * quando nulo, para as versões publicadas antes do kit continuarem iguais.
      */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val isBundle: Boolean? = null,
+    val isBundle: Boolean? = null,
 )
 
-/** Cadastro do grupo. Uma ficha publicada guarda uma cópia deste registro. */
-data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
+/**
+ * Cadastro do grupo. Uma ficha publicada guarda uma cópia deste registro. A [revision] avança a cada alteração (ADR 0043) e só
+ * vem no cadastro lido para mostrar ou editar: a cópia da ficha não a leva, e o corpo das versões não muda.
+ */
+data class Item(val id: UUID, val kind: Kind, val value: ItemInput, val revision: Int? = null) {
     /** Só cadastros ativos entram em fichas novas e em lançamentos novos. */
     fun usable(): Item = also { ensure(value.active) { "Cadastro inativo: ${value.code}" } }
 }
@@ -108,11 +111,33 @@ object CatalogRules {
     /** O código é único no grupo, sem caixa, acento nem invisíveis; o banco barra a repetição e a recusa nasce aqui. */
     fun requireUniqueCode(written: Boolean) = ensureNoConflict(written) { "Código já cadastrado" }
 
-    /** Material com estoque lançado não troca de unidade; o cadastro novo e os demais tipos não têm essa trava. */
-    fun requireUnitKept(kind: Kind, current: Item?, input: ItemInput, stocked: (UUID) -> Boolean) {
-        if (current == null || kind != Kind.MATERIAL) return
-        ensureNoConflict(current.value.unitId == input.unitId || !stocked(current.id)) {
+    /** A edição parte da [revision] que a tela mostrava; o cadastro novo ([current] nulo) não tem com o que comparar (ADR 0043). */
+    fun requireCurrent(current: Item?, revision: Int?) {
+        if (current != null) requireUnchanged(current.revision, revision)
+    }
+
+    /** A edição repete o que já está gravado em [current]; a marca que não veio é a que ele tem (ADR 0043). */
+    fun unchanged(current: Item, input: ItemInput) = marked(normalized(input), current.value) == marked(current.value, current.value)
+
+    /** A foto enviada, já codificada de novo, é a gravada; nulas, o item não tinha foto e continua sem. */
+    fun samePhoto(stored: PhotoContent?, sent: PhotoContent?) = stored?.bytes.contentEquals(sent?.bytes)
+
+    private fun marked(input: ItemInput, stored: ItemInput) = input.copy(
+        isIntermediateProduct = (input.isIntermediateProduct ?: stored.isIntermediateProduct) == true,
+        isBundle = (input.isBundle ?: stored.isBundle) == true,
+    )
+
+    /**
+     * Material usado não troca de unidade: o saldo ([stocked]), a quantidade da ficha publicada e o preço ([used]) estão gravados
+     * nela. O cadastro novo e os demais tipos não têm essa trava.
+     */
+    fun requireUnitKept(kind: Kind, current: Item?, input: ItemInput, stocked: (UUID) -> Boolean, used: (UUID) -> Boolean) {
+        if (current == null || kind != Kind.MATERIAL || current.value.unitId == input.unitId) return
+        ensureNoConflict(!stocked(current.id)) {
             "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
+        }
+        ensureNoConflict(!used(current.id)) {
+            "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo"
         }
     }
 

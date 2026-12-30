@@ -1,4 +1,5 @@
 architecture|erp.BoundariesTest#administrationCommandsCloseThroughTheGate
+architecture|erp.BoundariesTest#auditedKeysBelongToOneContext
 architecture|erp.BoundariesTest#balancesAreCountedInTheDomain
 architecture|erp.BoundariesTest#batchesUseInChunk
 architecture|erp.BoundariesTest#contextsHaveNoCycles
@@ -41,9 +42,11 @@ architecture|erp.PermissionKeysTest#theFrontTypesListEveryKeyTheBackSends
 architecture|erp.TableOwnershipTest#eachModuleCreatesOnlyItsOwnTables
 architecture|erp.TableOwnershipTest#everyTableDeclaresItsGrowth
 architecture|erp.TableOwnershipTest#everyTableHasExactlyOneOwner
+architecture|erp.TableOwnershipTest#nobodyLocksThePlantRow
 architecture|erp.TableOwnershipTest#onlyTheOwnerQueriesItsTables
 architecture|erp.TableOwnershipTest#viewsReadOtherContextsOnlyThroughPublishedViews
 architecture|erp.harness.HarnessSelfTest#administrationCommandsCloseThroughTheGate
+architecture|erp.harness.HarnessSelfTest#auditedKeysBelongToOneContext
 architecture|erp.harness.HarnessSelfTest#balancesAreCountedInTheDomain
 architecture|erp.harness.HarnessSelfTest#batchesUseInChunk
 architecture|erp.harness.HarnessSelfTest#contextsHaveNoCycles
@@ -74,6 +77,7 @@ architecture|erp.harness.HarnessSelfTest#noNotNullAssertion
 architecture|erp.harness.HarnessSelfTest#noQueryInALoop
 architecture|erp.harness.HarnessSelfTest#noQueryInALoopInTheRepository
 architecture|erp.harness.HarnessSelfTest#noQueryPerRow
+architecture|erp.harness.HarnessSelfTest#nobodyLocksThePlantRow
 architecture|erp.harness.HarnessSelfTest#onlyOrderProgressBuildsTheOrderInWork
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
@@ -203,6 +207,7 @@ integration|erp.CommandRacesTest#aCancelRacingTheReportNeverLosesTheTime
 integration|erp.CommandRacesTest#aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses
 integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
 integration|erp.CommandRacesTest#aPendingRecountIsResolvedOnce
+integration|erp.CommandRacesTest#aProductDraftRacesWithARemovedMaterialWithoutCitingIt
 integration|erp.CommandRacesTest#aPublishedProductLeavesWholeOrStaysForTheNewOrder
 integration|erp.CommandRacesTest#aReadyPartAndClosuresOfTheSameMaterialsNeverDeadlock
 integration|erp.CommandRacesTest#aRecountAndACheckOfABundleNeverDeadlock
@@ -210,6 +215,7 @@ integration|erp.CommandRacesTest#aRepeatedPurchaseIsRecordedAndReversedOnce
 integration|erp.CommandRacesTest#aRepeatedReceiptEntersTheStockOnce
 integration|erp.CommandRacesTest#aReversalAndAStockLossNeverTakeTheSameExcess
 integration|erp.CommandRacesTest#aTeamIsRemovedOnce
+integration|erp.CommandRacesTest#aTypedPriceAndAUnitChangeHaveOneWinner
 integration|erp.CommandRacesTest#aVersionLeavesOnceAndNeverFromUnderANewOrder
 integration|erp.CommandRacesTest#anInternalOrderTakesOneEstimateAndOneEqualCorrection
 integration|erp.CommandRacesTest#anItemEditedTwiceKeepsOneWholeEditAndIsRemovedOnce
@@ -220,6 +226,7 @@ integration|erp.CommandRacesTest#draftsRaceWithoutLosingAnEditOrPublishingTwice
 integration|erp.CommandRacesTest#equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree
 integration|erp.CommandRacesTest#intermediateProductDraftsRaceWithoutLosingAnEditOrARawMaterial
 integration|erp.CommandRacesTest#kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely
+integration|erp.CommandRacesTest#openingAMissingAccountNeverDeadlocks
 integration|erp.CommandRacesTest#partDraftsRaceWithoutLosingAnEditOrAnInput
 integration|erp.CommandRacesTest#partialChannelChangesThatRaceKeepBothValues
 integration|erp.CommandRacesTest#peopleRaceToOneLoginOneRevisionAndOneRemoval
@@ -231,6 +238,7 @@ integration|erp.CommandRacesTest#rivalPartMovementsHaveOneWinnerAndASeparationIs
 integration|erp.CommandRacesTest#rivalShipmentsAndSupplementsOfOneLotHaveOneWinner
 integration|erp.CommandRacesTest#sectorsRaceToOneNameOneMarkAndOneRemoval
 integration|erp.CommandRacesTest#stockEntriesAndAReleaseAllocateEachPartOnce
+integration|erp.CommandRacesTest#thePlantLockExcludesTheVersionThatLocksThePlantRow
 integration|erp.CommandRacesTest#twoBundleSeparationsCannotTakeTheLastProductTwice
 integration|erp.CommandRacesTest#twoCorrectionsOfTheSameReportKeepTheLast
 integration|erp.CommandRacesTest#twoCreationsOfOneCodeHaveOneWinner
@@ -249,6 +257,7 @@ integration|erp.DashboardChangesTest#negativeStockAlertOpensAndClosesByItself
 integration|erp.DashboardChangesTest#negativeStockAlertWithoutAConsumptionHasNoOrderNumber
 integration|erp.EngineeringTest#aCycleThroughStepMaterialsIsRefused
 integration|erp.EngineeringTest#aDraftTakesTwoPlacesAndFourInTheMaterialQuantity
+integration|erp.EngineeringTest#aMaterialInAPublishedSheetKeepsItsUnit
 integration|erp.EngineeringTest#aStepWithoutNameIsABadRequest
 integration|erp.EngineeringTest#administratorRemovesOnlyUnusedItems
 integration|erp.EngineeringTest#catalogChangesPublishOneFactPerRecordedChange
@@ -263,6 +272,7 @@ integration|erp.EngineeringTest#rejectsInvalidCatalogsAndDrafts
 integration|erp.EngineeringTest#stockReadsRequestedVersion
 integration|erp.EngineeringTest#theGroupCatalogNeedsAuthorityInEveryPlantOfTheGroup
 integration|erp.EngineeringTest#theOpenDraftIsReadBackAndCanBeRemoved
+integration|erp.EngineeringTest#theSecondEditOfTheSameItemRevisionIsRefused
 integration|erp.EntryIntegrityTest#aSaleComesOnlyFromARegisteredAndEnabledChannel
 integration|erp.EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage
 integration|erp.EntryIntegrityTest#anOpeningOfZeroCountsAsRegisteredAndTheProductListSaysSo
@@ -324,6 +334,7 @@ integration|erp.IntermediateProductOrderFlowTest#theIntermediateProductOrderOpen
 integration|erp.IntermediateProductOrderFlowTest#theIntermediateProductSheetOpensAnOrderThatProducesTheIntermediateProduct
 integration|erp.IntermediateProductOrderFlowTest#theOpenOrdersOfAnIntermediateProductAreListedForTheShortageNotice
 integration|erp.IntermediateProductOrderFlowTest#theYieldOfTheRawMaterialReservesAndConsumesTheExactFraction
+integration|erp.IntermediateProductSheetFlowTest#aPublishedIntermediateProductAndItsInputsKeepTheirUnits
 integration|erp.IntermediateProductSheetFlowTest#aRawMaterialIsRecordedByItsYield
 integration|erp.IntermediateProductSheetFlowTest#aRawMaterialOfAPublishedIntermediateProductBecomesAnIntermediateProductWithItsOwnSheet
 integration|erp.IntermediateProductSheetFlowTest#aRawMaterialOfAnIntermediateProductSheetStaysInTheCatalog
@@ -341,12 +352,16 @@ integration|erp.IntermediateProductSheetFlowTest#theProductionCatalogReadsTheInt
 integration|erp.IntermediateProductSheetFlowTest#theStockReadingsSeeTheIntermediateProductSheetAsItsOwnOutput
 integration|erp.IntermediateProductSheetFlowTest#whatWasStoredWithTheFormerNameIsStillRead
 integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
+integration|erp.ItemCostTest#aPurchaseMadeBeforeTheUnitChangedIsNoPrice
+integration|erp.ItemCostTest#aTypedPriceDoesNotServeASheetInTheFormerUnit
 integration|erp.ItemCostTest#anIntermediateProductMadeOfAnotherCostsEveryLevelBelow
 integration|erp.ItemCostTest#anIntermediateProductWithAPublishedSheetTakesNoTypedPrice
 integration|erp.ItemCostTest#averageCostForProductionPricesTheIntermediateProductByItsCalculatedCost
 integration|erp.ItemCostTest#theKitPricesThePaintedPlateByItsCalculatedCost
 integration|erp.ItemCostTest#thePaintedPlateCostsItsRawMaterialsAndItsPainting
 integration|erp.ItemCostTest#theSavedDraftShowsItsCostBeforePublishing
+integration|erp.ItemCostTest#theSimulationSaysThePriceIsInAnotherUnit
+integration|erp.ItemPhotoTest#resendingASavedEditAnswersTheSame
 integration|erp.ItemPhotoTest#stockReadersCanViewThePhotoWithoutEngineeringAccess
 integration|erp.ItemPhotoTest#storesReplacesAndRemovesPhotosWithoutChangingPublishedOrListResponses
 integration|erp.ItemPhotoTest#validatesContentBeforeSavingAndRequiresAStockItem
@@ -382,6 +397,7 @@ integration|erp.KitSeparationFlowTest#theRecountAndItsReconciliationGoToTheAcces
 integration|erp.KitSeparationFlowTest#theSeparationPreviewKnowsWhichPartsTheOrderHolds
 integration|erp.MachineMaintenanceFlowTest#eachChangePublishesItsFactOnce
 integration|erp.MachineMaintenanceFlowTest#repeatedNamesAndKeysAreRefused
+integration|erp.MachineMaintenanceFlowTest#rivalEditsOfTheSameRevisionHaveOneWinner
 integration|erp.MachineMaintenanceFlowTest#theExclusionAndTheMaintenanceDoNotCross
 integration|erp.MachineMaintenanceFlowTest#theHistoryIsPaged
 integration|erp.MachineMaintenanceFlowTest#theHistoryKeepsWhatWasDoneEvenAfterTheMachineLeaves
@@ -389,10 +405,13 @@ integration|erp.MachineMaintenanceFlowTest#theHistoryNamesWhoRecordedForWhoSeesP
 integration|erp.MachineMaintenanceFlowTest#theMaintenanceMovesTheNextDateAndItsReversalBringsItBack
 integration|erp.MachineMaintenanceFlowTest#theRecordStaysInTheSectorTheMachineHad
 integration|erp.MachineMaintenanceFlowTest#theSameMaintenanceIsRecordedAndReversedOnce
+integration|erp.MachineMaintenanceFlowTest#theSecondEditOfTheSameRevisionIsRefused
 integration|erp.MachineMaintenanceFlowTest#twoEqualNamesAtTheSameTimeLeaveOne
 integration|erp.MachineMaintenanceFlowTest#whoHasOneSectorWorksOnlyInIt
 integration|erp.MachineMaintenanceFlowTest#whoOnlyConsultsChangesNothing
+integration|erp.MaterialPriceTest#aMaterialWithAPriceKeepsItsUnit
 integration|erp.MaterialPriceTest#aMaterialWithOnlyATypedPriceIsDeletedWithItsPrice
+integration|erp.MaterialPriceTest#aPriceInTheFormerUnitIsRefused
 integration|erp.MaterialPriceTest#aPurchaseWorthNothingIsRefusedAndOneCentIsRecorded
 integration|erp.MaterialPriceTest#aTypedPriceIsAuditedWithThePreviousValueAndARepeatChangesNothing
 integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
@@ -443,12 +462,15 @@ integration|erp.PartSheetFlowTest#theCompositionOfAPartIsItsLastPublishedSheetPe
 integration|erp.PartSheetFlowTest#thePartIsNotAProductOfTheNewOrder
 integration|erp.PartSheetFlowTest#theProductReadingsDoNotShowAPartSheet
 integration|erp.PartSheetFlowTest#theTimePerCycleAndTheYieldTravelAndRefuseWhatIsNotAWholeNumber
+integration|erp.PartStageStockTest#anEntryReversedBeforeItsOfferLeavesNothingPending
+integration|erp.PartStageStockTest#anOfferThatFailedIsMadeAgain
 integration|erp.PartStageStockTest#capacityIgnoresPartsStoppedAtOtherStages
 integration|erp.PartStageStockTest#oldMovementsWithoutStageStayReady
 integration|erp.PartStageStockTest#openingByStageShowsBalanceAndAverageCost
 integration|erp.PartStageStockTest#readerWithoutStockWriteCannotMoveParts
 integration|erp.PartStageStockTest#stageRulesAtTheRoute
 integration|erp.PartStageStockTest#stockKeeperRecordsPartMovements
+integration|erp.PartStageStockTest#theStartMakesTheOfferThatFailedOnlyOnce
 integration|erp.PartStockTest#aPartDetailSplitsProducedAdjustedAndAssembled
 integration|erp.PartStockTest#finishedKitsKeepTheirPartsWhenTheConferenceIsCorrectedDown
 integration|erp.PartStockTest#historyIsPagedAndMarksReversals
@@ -486,6 +508,7 @@ integration|erp.PortContractTest#aFactoryWithoutMovementHasAnEmptyFortnight
 integration|erp.PortContractTest#aMaterialWithoutAccountHasNothingAvailable
 integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
 integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
+integration|erp.PortContractTest#aMaterialWithoutTypedPriceIsNotPriced
 integration|erp.PortContractTest#aMovementWithoutPurchaseHasNoOrigin
 integration|erp.PortContractTest#aNewPlantHasNoNegativeStock
 integration|erp.PortContractTest#aPartWithoutMovementsHasNoStagesNorAverages
@@ -519,6 +542,7 @@ integration|erp.PortContractTest#salesChannelsRefuseUnknownChannels
 integration|erp.PortContractTest#sectorsWithoutAScheduleHaveNoHours
 integration|erp.PortContractTest#stageLocatorAnswersEmptyForUnknownReports
 integration|erp.PortContractTest#trustedIssuersIgnoreUnknownIssuers
+integration|erp.PortContractTest#unknownMaterialsHaveNoUnit
 integration|erp.PortContractTest#unknownVersionsHaveNoStageTimes
 integration|erp.ProductOfPartsFlowTest#aPartWithoutPublishedSheetOrInactiveRefusesThePublication
 integration|erp.ProductOfPartsFlowTest#costsListsTheStagesOfEverySheetInForce
@@ -660,7 +684,9 @@ integration|erp.ProductivityFlowTest#theTeamScheduleAndTheReportsGiveThePercenta
 integration|erp.ProductivityFlowTest#whoSeesOneSectorGetsOnlyItsRowAndItsDays
 integration|erp.PublicationTest#concurrentRetryAndImmutableHistory
 integration|erp.PublicationTest#publicationsOfTheSameGroupNeverRunTogether
+integration|erp.QueryLimitsTest#aWaitThatRunsOutIsALockFailureAndKeepsNothing
 integration|erp.QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds
+integration|erp.QueryLimitsTest#theWaitForALockEndsBeforeTheQueryLimit
 integration|erp.ReadinessFlowTest#aNewerMigrationThatFailedDoesNotHoldTheRollback
 integration|erp.ReadinessFlowTest#askingForReadinessOpensNoConnection
 integration|erp.ReadinessFlowTest#withTheDatabaseDownTheAnswerIsNotReadyAndQuick
@@ -770,6 +796,7 @@ integration|erp.UserAdministrationTest#theAdministratorCountAgreesWithEachAccoun
 integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
 integration|erp.UserAdministrationTest#theLastAdministratorNeverLeaves
+integration|erp.UserAdministrationTest#theSecondEditOfTheSameSectorRevisionIsRefused
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
 integration|erp.VersionRemovalFlowTest#aPublishedItemNobodyUsesIsRemovedWhole
 integration|erp.VersionRemovalFlowTest#aVersionThatWouldCloseACycleDoesNotReturn
@@ -843,6 +870,7 @@ ui|tests/catalog-feedback.test.tsx#o + ao lado da unidade cadastra a unidade nov
 ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
 ui|tests/catalog-feedback.test.tsx#o cadastro em branco diz o que falta debaixo de cada campo e leva ao primeiro
+ui|tests/catalog-feedback.test.tsx#o cadastro que mudou enquanto se editava mantém o digitado e vai com a revisão da tela em que a edição começou
 ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
 ui|tests/catalog-feedback.test.tsx#o item inativo aparece marcado como inativo em Itens cadastrados
 ui|tests/catalog-feedback.test.tsx#o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto
@@ -1053,6 +1081,7 @@ ui|tests/domain-fortnight.test.ts#textos das áreas > a contagem diz quantos ped
 ui|tests/domain-fortnight.test.ts#textos das áreas > a sugestão fala o verbo da área, com unidade só na matéria-prima e no produto intermediário
 ui|tests/domain-fortnight.test.ts#textos das áreas > a tendência diz a seta, a palavra e a variação
 ui|tests/domain-intermediate-product.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
+ui|tests/domain-intermediate-product.test.ts#custo por unidade > o preço em unidade diferente da ficha diz que falta o preço na unidade dela
 ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a conta ao lado não zera nem dobra com o rendimento grande
 ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a ficha do produto intermediário abre com duas casas, quatro na quantidade por unidade, e recusa antes de enviar o número com mais casas
 ui|tests/domain-intermediate-product.test.ts#ficha do produto intermediário no editor > a unidade do produto intermediário sai em palavras no rendimento; a de plural incerto, pelo código
@@ -1382,6 +1411,7 @@ ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam materia
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
 ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
 ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
+ui|tests/industrial.test.tsx#o material com preço em unidade diferente da ficha não se confunde com o que não tem preço
 ui|tests/industrial.test.tsx#o produto intermediário com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta
 ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
 ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a quinzena antes da ficha e da reposição
@@ -1688,7 +1718,9 @@ ui|tests/productivity-people.test.tsx#o filtro sobrevive à troca do período e 
 ui|tests/productivity-people.test.tsx#quem não vê nomes não vê título, filtro nem botão
 ui|tests/productivity-people.test.tsx#sem apontamento no período, a seção diz
 ui|tests/productivity-people.test.tsx#trocar o período mantém a pessoa, relê a lista e não move o foco; quando ela some, o bloco fecha
+ui|tests/productivity.test.tsx#a edição que ficou sem resposta é reenviada com a revisão de quando começou, mesmo depois de recarregar a página
 ui|tests/productivity.test.tsx#a edição recusada continua aberta, com o que foi digitado e o motivo
+ui|tests/productivity.test.tsx#a edição vai com a revisão da tela em que começou, mesmo depois de outra leitura da lista
 ui|tests/productivity.test.tsx#a máquina e a preventiva cadastradas se editam no lugar e se excluem depois de confirmar
 ui|tests/productivity.test.tsx#a máquina excluída em outra aba não leva embora a edição nem o motivo
 ui|tests/productivity.test.tsx#a tela abre no mês atual com a porcentagem, as preventivas e o histórico
@@ -1967,6 +1999,7 @@ ui|tests/user-administration.test.tsx#a dica da unidade inteira cita as caixas q
 ui|tests/user-administration.test.tsx#a equipe oferece só os acessos que valem num setor
 ui|tests/user-administration.test.tsx#a equipe sem setor é recusada pela tela, e a recusa sai quando o campo é preenchido
 ui|tests/user-administration.test.tsx#a exclusão da única pessoa administradora é recusada junto do botão, e a recusa não passa para a edição
+ui|tests/user-administration.test.tsx#a gravação que a trava de outra pessoa segurou diz isso, mantém o que foi marcado e passa ao salvar de novo
 ui|tests/user-administration.test.tsx#a lista de pessoas do filtro que falha oferece nova tentativa sem esconder o histórico
 ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
 ui|tests/user-administration.test.tsx#a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar
@@ -1978,12 +2011,14 @@ ui|tests/user-administration.test.tsx#a recusa 409 Login em uso. marca o campo d
 ui|tests/user-administration.test.tsx#a recusa 409 Login ou e-mail em uso. marca o campo dela, sem Recarregar cadastros, e sai quando o campo muda
 ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de E-mail até mudar (nova@fabrica.example, Um administrador não altera o e-mail de outro administrador.)
 ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Esta é a única pessoa administradora. Dê o acesso a outra antes.)
-ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Um administrador não tira o papel de outro administrador.)
+ui|tests/user-administration.test.tsx#a recusa sobre um administrador fica junto de Tipo de acesso até mudar (custom, Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela.)
+ui|tests/user-administration.test.tsx#a releitura do setor troca os parâmetros só enquanto ninguém os mudou, e a edição leva a revisão de quando começou
 ui|tests/user-administration.test.tsx#as abas de Permissões levam a cada cadastro e continuam à vista
 ui|tests/user-administration.test.tsx#avisa que o e-mail de um administrador é só dele
 ui|tests/user-administration.test.tsx#cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante
 ui|tests/user-administration.test.tsx#carrega a visão do operador do servidor e confirma exclusão com o nome histórico
 ui|tests/user-administration.test.tsx#cria e edita perfis com alcance, descrição e acessos
+ui|tests/user-administration.test.tsx#depois de salvar os parâmetros, a linha incluída abre sem recusa
 ui|tests/user-administration.test.tsx#distingue cadastro vazio de operação indisponível
 ui|tests/user-administration.test.tsx#edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente
 ui|tests/user-administration.test.tsx#edita o e-mail de recuperação e avisa que a senha de um administrador é só dele
@@ -2027,11 +2062,16 @@ ui|tests/user-administration.test.tsx#o nome longo demais em equipes fica inteir
 ui|tests/user-administration.test.tsx#o nome longo demais em perfis fica inteiro no campo, marcado, e não é enviado
 ui|tests/user-administration.test.tsx#o nome só com espaços em equipes é recusado pela tela, com a frase e o campo marcado
 ui|tests/user-administration.test.tsx#o nome só com espaços em perfis é recusado pela tela, com a frase e o campo marcado
+ui|tests/user-administration.test.tsx#o parâmetro digitado durante o envio fica na tela: a releitura chega antes da confirmação
+ui|tests/user-administration.test.tsx#o parâmetro digitado durante o envio fica na tela: a releitura chega depois da confirmação
+ui|tests/user-administration.test.tsx#o parâmetro digitado durante o envio fica na tela: outra pessoa grava no meio
+ui|tests/user-administration.test.tsx#o parâmetro digitado durante o envio fica na tela: outra pessoa volta à lista de antes
 ui|tests/user-administration.test.tsx#o parâmetro repetido marca os campos e a recusa some quando o nome muda ou a linha sai
 ui|tests/user-administration.test.tsx#o perfil em branco diz de uma vez o nome e os acessos que faltam, com o foco no nome
 ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil
 ui|tests/user-administration.test.tsx#o perfil por setor oferece só o que vale num setor e pede ao menos um acesso
 ui|tests/user-administration.test.tsx#o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê
+ui|tests/user-administration.test.tsx#o setor alterado por outra pessoa avisa, mantém os parâmetros digitados e leva a revisão da tela
 ui|tests/user-administration.test.tsx#o setor cadastra os parâmetros do cartão da etapa
 ui|tests/user-administration.test.tsx#o setor em uso diz quem o usa no lugar de Excluir
 ui|tests/user-administration.test.tsx#o setor recusado fica no campo e o reenvio leva a mesma chave
@@ -2053,6 +2093,7 @@ unit|erp.AdministrationRulesTest#aCreationReplaysTheSavedRecordAndRefusesAnIdTak
 unit|erp.AdministrationRulesTest#aNameInAnAuditTargetKeepsItsSlashEncoded
 unit|erp.AdministrationRulesTest#aNewPersonNeedsALoginAndAPasswordAndAProfileNameIsUnique
 unit|erp.AdministrationRulesTest#aSectorChangeKeepsWhatItDoesNotNameAndCleansTheParameters
+unit|erp.AdministrationRulesTest#aSectorChangeOverAnotherRevisionIsAConflict
 unit|erp.AdministrationRulesTest#aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent
 unit|erp.AdministrationRulesTest#aTeamEditRecordsWhatChanged
 unit|erp.AdministrationRulesTest#aTeamNameIsFreeOnlyForTheTeamThatHoldsIt
@@ -2122,6 +2163,7 @@ unit|erp.ConversionTest#theProposalShowsTheRoutedPartsTheOtherRoutesAndTheDirect
 unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aPartCostsItsShareOfTheIntermediateProductAtTheCalculatedCost
+unit|erp.CostRollupTest#aPriceInAnotherUnitIsNoPrice
 unit|erp.CostRollupTest#aRawMaterialOfThePartEntersAtItsPrice
 unit|erp.CostRollupTest#anIndeterminateIntermediateProductLeavesThePartIndeterminate
 unit|erp.CostRollupTest#anIntermediateProductMadeOfAnotherCostsEveryLevelBelow
@@ -2131,6 +2173,7 @@ unit|erp.CostRollupTest#theIntermediateProductGoesUpWithFullPrecision
 unit|erp.CostRollupTest#theKitPricesAnIntermediateProductByItsCalculatedCost
 unit|erp.CostRollupTest#thePaintedPlateCostsFortyFourReaisAndTenCents
 unit|erp.CostRollupTest#thePriceMethodIsTheSimulationOne
+unit|erp.CostRollupTest#theSimulationKeepsEachUnitOfAMaterialApart
 unit|erp.CostRollupTest#whatIsMissingBelowGoesUpEveryLevelOnce
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
@@ -2176,12 +2219,17 @@ unit|erp.EconomyTest#uncostedMaterialShowsQuantitiesOnly
 unit|erp.EconomyTest#withoutCostsPermissionThereIsNoMoney
 unit|erp.EngineeringRulesTest#aBundleCopiesItsProducts
 unit|erp.EngineeringRulesTest#aBundleIsPublishedOnlyWithTheSheetOfEachProduct
+unit|erp.EngineeringRulesTest#aMaterialInAPublishedSheetKeepsItsUnit
+unit|erp.EngineeringRulesTest#aMaterialWithAPriceKeepsItsUnit
 unit|erp.EngineeringRulesTest#aPublishedProductKeepsWhatItIs
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
+unit|erp.EngineeringRulesTest#aRepeatedPhotoHasTheStoredImage
 unit|erp.EngineeringRulesTest#aSheetNamesItsReferencesAndThePickChecksTheKind
 unit|erp.EngineeringRulesTest#aStepIsKnownByItsSectorOrByTheNameOfASingleSector
 unit|erp.EngineeringRulesTest#aStockedMaterialKeepsItsUnit
+unit|erp.EngineeringRulesTest#anEditThatKeepsEverythingIsARepetition
+unit|erp.EngineeringRulesTest#anItemIsEditedFromItsCurrentRevision
 unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
 unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
 unit|erp.EngineeringRulesTest#draftTravelsWithEveryPieceAndItsRoute
@@ -2196,6 +2244,7 @@ unit|erp.EngineeringRulesTest#snapshotCopiesActiveRegistrationsAndSumsStageMinut
 unit|erp.EngineeringRulesTest#snapshotSumsStepMaterialsAndProductStepMinutes
 unit|erp.EngineeringRulesTest#staleDraftRevisionConflicts
 unit|erp.EngineeringRulesTest#theRouteOffersTheProductionStepSectors
+unit|erp.EngineeringRulesTest#theUseOfAMaterialComesFromStockSheetsAndPrices
 unit|erp.ErpSchemaTest#demoOnlyWhenEnabled
 unit|erp.EstimateSuggestionTest#onlyAnOpenOrderWithoutEstimateWantsTheSuggestion
 unit|erp.EstimateSuggestionTest#theSuggestionIsTheCalculatedCostRoundedOnlyAtTheEnd
@@ -2281,6 +2330,7 @@ unit|erp.KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally
 unit|erp.KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength
 unit|erp.KernelInputsTest#theAlphabeticalOrderReadsWordByWord
 unit|erp.KernelInputsTest#theBrowserOffsetStaysWithinEighteenHoursOfUtc
+unit|erp.KernelValuesTest#anEditFromAnotherRevisionIsAConflict
 unit|erp.KernelValuesTest#decimalHelpersAndReason
 unit|erp.KernelValuesTest#eventsAndShownValuesCarryWhatTheyWereBuiltWith
 unit|erp.KernelValuesTest#guardsRaiseInvalidOrConflictWithTheGivenMessage
@@ -2309,6 +2359,7 @@ unit|erp.LegacyCutTest#theSheetsInProductionKeepTheirNumbers
 unit|erp.LegacyCutTest#theTimeGoesToTheStepTheOldRuleChose
 unit|erp.LegacyCutTest#theVillageInTheOldFormatKeepsItsMinutes
 unit|erp.MachineryTest#aMaintenanceIsReversedOnceByWhoMaintainsItsSector
+unit|erp.MachineryTest#anEditStartsFromTheRevisionTheScreenShowed
 unit|erp.MachineryTest#theAuditTellsWhichMaintenanceWasReversed
 unit|erp.MachineryTest#theMachineHasANameAndASector
 unit|erp.MachineryTest#theMachinesComeByNameWithTheMostLateFirst
@@ -2318,6 +2369,7 @@ unit|erp.MachineryTest#theNextDateFollowsTheLastOneDone
 unit|erp.MachineryTest#thePreventiveDoneIsOneOfTheMachine
 unit|erp.MachineryTest#thePreventiveHasAServiceAnIntervalAndALastDate
 unit|erp.MachineryTest#theSameKeyOnlyRepeatsTheSameMaintenance
+unit|erp.MachineryTest#theScreenReadsTheRevisions
 unit|erp.MachineryTest#theServiceIsUniqueInItsMachine
 unit|erp.MachineryTest#whoConsultsActsOnlyWhereThePermissionReaches
 unit|erp.MaterialUseTest#anOldOrderWithoutInputsKeepsTheInformedConsumption
@@ -2410,6 +2462,7 @@ unit|erp.PermissionRulesTest#workContextTravelsWithEachUnitItsMenuAndItsRevision
 unit|erp.PermissionRulesTest#writeUnitIsOnlyForFullRecordModules
 unit|erp.PermissionRulesTest#writingPurchasesAndOutsourcingNeedsOnlyTheRemainingFields
 unit|erp.PhotoContentTest#acceptsPngAndJpegMatchingTheDeclaredFormat
+unit|erp.PhotoContentTest#pixelsAreCountedFromTheHeaderBeforeDecoding
 unit|erp.PhotoContentTest#pixelsAreLimitedTo4Megapixels
 unit|erp.PhotoContentTest#sizeIsLimitedTo512KiBIncludingTheLastByte
 unit|erp.PhotoContentTest#unreadableContentIsRejected
@@ -2462,6 +2515,7 @@ unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhat
 unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
 unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
+unit|erp.PublishedBodyTest#theBodyIsWrittenWithoutTheKitFieldsOfAPlainProduct
 unit|erp.PublishedBodyTest#theBodyWithTheTimePerCycleAndTheYieldReadsTheSame
 unit|erp.PublishedBodyTest#theFormatByPartSheetsReadsTheSame
 unit|erp.PublishedBodyTest#theFormerNameOfTheIntermediateProductReadsAsTheCurrentOne
@@ -2641,6 +2695,7 @@ unit|erp.UnitProjectionGuardTest#missingAuthenticationAndUnboundPlantFailBeforeD
 unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#aLockFailureAsksToTryAgain
+unit|erp.WebErrorsTest#aLockWaitThatRunsOutAsksToTryAgain
 unit|erp.WebErrorsTest#everyRefusalEndsWithAFullStop
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
 unit|erp.WorkedPeopleTest#aDayInTwoSectorsCountsOnce
@@ -2700,6 +2755,8 @@ unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrAL
 unit|erp.dashboard.domain.DashboardRulesTest#stagesShowOnlyWhereTheDashboardAndTheBoardReach
 unit|erp.dashboard.domain.PanelWaitsTest#eachPersonKeepsAtMostTenWaitsAndTheFactoryTwoHundred
 unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWhoIsUpToDateWaitsForTheNext
+unit|erp.engineering.application.SheetLocksTest#aNewDraftLocksTheCatalogBeforeReading
+unit|erp.engineering.application.SheetLocksTest#anEditedDraftLocksTheCatalogBeforeReading
 unit|erp.harness.LockOrderTest#aCircleOfThreeCommandsIsCaught
 unit|erp.harness.LockOrderTest#keysOfATableAreLockedInOrder
 unit|erp.harness.LockOrderTest#manyRowsAreLockedInOrder
@@ -2743,6 +2800,7 @@ unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIs
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseWorthNothingIsRefusedAndOneCentIsAccepted
 unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
+unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceNamesTheUnitOfTheMaterial
 unit|erp.purchasing.domain.PurchasingRulesTest#anIntermediateProductWithAPublishedSheetHasACalculatedPriceInUse
 unit|erp.purchasing.domain.PurchasingRulesTest#anIntermediateProductWithAPublishedSheetTakesNoTypedPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#eachPurchaseKnowsItsUnitPrice
@@ -2753,6 +2811,7 @@ unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceOvertakenByAPurcha
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceTiedWithThePurchaseStoresItAgain
 unit|erp.purchasing.domain.PurchasingRulesTest#repeatingThePriceInUseChangesNothing
 unit|erp.purchasing.domain.PurchasingRulesTest#theHistoryStateIsValidOrReversed
+unit|erp.purchasing.domain.PurchasingRulesTest#thePriceComesWithTheUnitOfItsPurchases
 unit|erp.purchasing.domain.PurchasingRulesTest#thePriceInUseNamesItsSource
 unit|erp.purchasing.domain.PurchasingRulesTest#theReversalTellsTheQuantityWithItsUnit
 unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear
@@ -2783,6 +2842,10 @@ unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithTh
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
 unit|erp.stock.application.MaterialWindowQueryTest#aWindowOfOneMaterialReadsOnlyThatMaterial
 unit|erp.stock.application.MaterialWindowQueryTest#usesComeFromTheLedger
+unit|erp.stock.application.PartAutoReservationTest#aQueueThatCannotBeReadNeverStopsTheStart
+unit|erp.stock.application.PartAutoReservationTest#anEntryOffersItsPlantAndTheStartOffersEveryPlant
+unit|erp.stock.application.PartAutoReservationTest#anOfferThatAlwaysFailsStaysAndNeverHoldsTheOthers
+unit|erp.stock.application.PartAutoReservationTest#whatJustEnteredIsOfferedFirst
 unit|erp.stock.application.ReleaseLocksTest#theClosureLocksEveryAccountOfTheOrderInOneRead
 unit|erp.stock.domain.BundleStockTest#aBundleSeparationHoldsItsProductsUntilTheCheck
 unit|erp.stock.domain.BundleStockTest#aLostBundleGivesItsProductsBack

@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderView
@@ -108,7 +107,7 @@ class RecountService(
         )
         recount.requireFinished(received, receipts.finishedUnchecked(plant, work))
         recounts.insert(plant, id, key, recount, actor)
-        audit(actor, AuditedOperation.KIT_RECOUNT, plant, order, recount, request.reason.text)
+        audit(actor, ProductionOperation.KIT_RECOUNT, plant, order, recount, request.reason.text)
         stock.book(plant, work, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
         return stored(plant, id, key)
@@ -123,7 +122,7 @@ class RecountService(
         if (!stored.recount.resolves(reason.text, stock.balance(plant, order).unreserved)) return stored.view(plant, order)
         stock.settle(plant, work, stored.recount)
         recounts.resolve(plant, id, key, reason.text, actor, RecountState.APPLIED)
-        audit(actor, AuditedOperation.KIT_RECOUNT_RESOLVE, plant, order, stored.recount, reason.text)
+        audit(actor, ProductionOperation.KIT_RECOUNT_RESOLVE, plant, order, stored.recount, reason.text)
         events.publishEvent(RecountResolved(plant, id))
         return stored(plant, id, key).view(plant, order)
     }
@@ -145,7 +144,7 @@ class RecountService(
     private fun replace(plant: PlantId, order: ProductionOrder, open: StoredRecount, reason: Reason, actor: Actor) {
         stock.release(plant, order, open.recount)
         recounts.resolve(plant, order.id, open.id, reason.text, actor, RecountState.REPLACED)
-        audit(actor, AuditedOperation.KIT_RECOUNT_REPLACE, plant, order, open.recount, reason.text)
+        audit(actor, ProductionOperation.KIT_RECOUNT_REPLACE, plant, order, open.recount, reason.text)
         events.publishEvent(RecountResolved(plant, order.id))
     }
 
@@ -153,7 +152,14 @@ class RecountService(
      * A correção no Histórico de acessos (T1-18): o alvo diz a OS pelo número, a conferência (o id, que a tela não mostra) e de
      * quanto para quanto ("OS 1/12->0 unidades"); o motivo ([why]) é o da [operation].
      */
-    private fun audit(actor: Actor, operation: AuditedOperation, plant: PlantId, order: ProductionOrder, recount: KitRecount, why: String) {
+    private fun audit(
+        actor: Actor,
+        operation: ProductionOperation,
+        plant: PlantId,
+        order: ProductionOrder,
+        recount: KitRecount,
+        why: String,
+    ) {
         val change = "OS ${order.number}/${recount.prior}->${recount.counted} unidades"
         audit.record(actor, operation, "$plant/${order.id}/${recount.receiptId}/$change", why)
     }

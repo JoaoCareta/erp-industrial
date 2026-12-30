@@ -1289,10 +1289,10 @@ class ProductionOrderTest @Autowired constructor(
         val otherUnit = item(Kind.UNIT, "Par")
         val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
         val refused = assertThrows<DomainError.Conflict> {
-            catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
+            catalog.edit(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
         }
         assertTrue(refused.message.orEmpty().contains("cadastre um material novo"))
-        catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(name = "Placa renomeada"), material)
+        catalog.edit(GroupId(group), Kind.MATERIAL, saved.value.copy(name = "Placa renomeada"), material)
         assertEquals(2, get("$second/finished-receipts")["stock"].intValue())
     }
 
@@ -1304,8 +1304,8 @@ class ProductionOrderTest @Autowired constructor(
         val draft = sheets.create(GroupId(group), producer, sheet)
         val revision = sheets.publishIn(db, plant, GroupId(group), producer, draft, draft.revision, Actor("teste", "Engenharia"))
         val pair = item(Kind.UNIT, "Par")
-        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
-        catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = pair), material)
+        // Dado anterior à trava do cadastro: a unidade já tinha sido trocada depois da publicação.
+        db.update("update item set unit_id=? where id=?", pair, material)
         put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("quantity" to "1", "unitId" to pair))
         val id = UUID.randomUUID()
         val path = "$base/$id"
@@ -3975,7 +3975,7 @@ class ProductionOrderTest @Autowired constructor(
             400,
         )
         assertTrue(simulate(body, 200)["direct"].isNull)
-        put("/api/units/$plant/purchases/prices/$material", mapOf("unitPrice" to "0"))
+        put("/api/units/$plant/purchases/prices/$material", mapOf("unitId" to unit, "unitPrice" to "0"))
         assertEquals("0.50", simulate(body, 200)["direct"].stringValue())
     }
 
@@ -4484,7 +4484,7 @@ class ProductionOrderTest @Autowired constructor(
         val plates = plate()
         open(plates)
         publish(plates to "0.30")
-        put("/api/units/$plant/purchases/prices/$plates", mapOf("unitPrice" to "8"))
+        put("/api/units/$plant/purchases/prices/$plates", mapOf("unitId" to unit, "unitPrice" to "8"))
         val id = UUID.randomUUID()
         val path = "$base/$id"
         put(path, command())

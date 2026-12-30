@@ -501,6 +501,7 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
                 materialTotal: null,
                 direct: null,
                 price: null,
+                missing: [],
               },
   );
   show(<PriceSimulation />, fn);
@@ -539,6 +540,39 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   // O custo antigo sai na hora: a tela nunca mostra um valor que não bate com os campos.
   await field("Custo dos materiais", "last");
   expect(screen.queryByText("R$ 6,40", { exact: true })).toBeNull();
+  await settled();
+});
+test("o material com preço em unidade diferente da ficha não se confunde com o que não tem preço", async () => {
+  const pending = { quantity: "1", unit: "KG", unitCost: null, amount: null, calculated: false };
+  const fn = vi.fn(async (p: string) =>
+    p === "costs/products"
+      ? [product]
+      : p.endsWith("stages")
+        ? ["Corte"]
+        : {
+            channel: "",
+            materials: [
+              { name: "Placa crua", ...pending },
+              { name: "Cola", ...pending },
+            ],
+            stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
+            external: "0",
+            labor: "6.00",
+            materialTotal: null,
+            direct: null,
+            price: null,
+            missing: [{ gap: "unit", name: "Placa crua" }],
+          },
+  );
+  show(<PriceSimulation />, fn);
+  await field("Produto e versão", "toy|1");
+  await field("R$/hora em Corte", "60");
+  await send("Calcular custo");
+  await screen.findByRole("table", { name: "Como o custo foi calculado" });
+  expect(screen.getAllByRole("status").map((status) => status.textContent)).toEqual([
+    "Valor parcial, sem Cola: esses materiais não têm compra registrada nem preço digitado. Lance uma compra ou informe o preço por unidade em Compras.",
+    "Valor parcial, sem Placa crua: o preço em Compras está em unidade diferente da ficha. Confira a unidade na ficha ou cadastre um material novo.",
+  ]);
   await settled();
 });
 test("o produto intermediário com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {

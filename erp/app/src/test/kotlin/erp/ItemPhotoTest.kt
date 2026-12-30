@@ -1,9 +1,11 @@
 package erp
 
+import erp.engineering.adapters.ImageIoPhotoCodec
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
+import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,6 +16,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.ObjectMapper
@@ -25,6 +29,7 @@ import javax.imageio.ImageIO
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@RecordApplicationEvents
 class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val catalog: CatalogService, val db: JdbcTemplate) {
     private fun actor(suffix: Int) = jwt().jwt {
         it.subject("00000000-0000-4000-8000-%012d".format(suffix)).issuer(System.getenv("OIDC_ISSUER"))
@@ -67,18 +72,19 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
                     )
                 }
             }
+            var revision = 1
             fun update(extra: Map<String, Any>) = mvc.put("$base/$id") {
                 with(actor(2))
                 contentType = MediaType.APPLICATION_JSON
-                content = json.writeValueAsString(fields + extra)
+                content = json.writeValueAsString(fields + extra + ("revision" to revision++))
             }
             // O servidor grava a imagem codificada de novo, não os bytes enviados.
-            val storedPng = PhotoContent.decode(png).dataUrl()
+            val storedPng = PhotoContent.decode(png, ImageIoPhotoCodec()).dataUrl()
             read(storedPng)
             update(mapOf("name" to "Placa renomeada")).andExpect { status { isOk() } }
             read(storedPng)
             update(mapOf("photo" to mapOf("dataUrl" to jpeg))).andExpect { status { isOk() } }
-            read(PhotoContent.decode(jpeg).dataUrl())
+            read(PhotoContent.decode(jpeg, ImageIoPhotoCodec()).dataUrl())
             val listed = mvc.get(base) { with(actor(2)) }.andReturn().response.contentAsString
             assertFalse(listed.contains("data:image"))
             mvc.get(stockPhoto) { with(actor(1)) }.andExpect { status { isForbidden() } }
@@ -91,6 +97,26 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
             update(mapOf("photo" to mapOf("dataUrl" to null))).andExpect { status { isOk() } }
             read(null)
         }
+    }
+
+    /** ADR 0043: repetir a edição já gravada, com a revisão antiga, responde igual e não avisa; trocar só a foto é outra edição. */
+    @Test fun resendingASavedEditAnswersTheSame(events: ApplicationEvents) {
+        val id = catalog.save(GroupId("mundo-eduk"), Kind.PRODUCT, ItemInput("Q", "Quadro"), null).id
+        fun edit(revision: Int, photo: String? = null) = mvc.put("/api/units/eduk/catalog/product/$id") {
+            with(actor(2))
+            contentType = MediaType.APPLICATION_JSON
+            val fields = mapOf("code" to "Q", "name" to "Quadro azul", "revision" to revision)
+            content = json.writeValueAsString(if (photo == null) fields else fields + ("photo" to mapOf("dataUrl" to photo)))
+        }
+        fun saved(revision: Int, answer: ResultActionsDsl) = answer.andExpect {
+            status { isOk() }
+            jsonPath("$.revision") { value(revision) }
+        }
+        repeat(2) { saved(2, edit(1)) }
+        repeat(2) { saved(3, edit(2, photo("png"))) }
+        edit(2, photo("jpeg")).andExpect { status { isConflict() } }
+        saved(3, edit(1))
+        assertEquals(3, events.stream(CatalogChanged::class.java).count())
     }
 
     @Test fun validatesContentBeforeSavingAndRequiresAStockItem() {
@@ -123,7 +149,8 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
         mvc.put("/api/units/eduk/catalog/category/${category.id}") {
             with(actor(2))
             contentType = MediaType.APPLICATION_JSON
-            content = json.writeValueAsString(mapOf("code" to "C", "name" to "Categoria", "photo" to mapOf("dataUrl" to png)))
+            val sent = mapOf("code" to "C", "name" to "Categoria", "photo" to mapOf("dataUrl" to png), "revision" to 1)
+            content = json.writeValueAsString(sent)
         }.andExpect { status { isBadRequest() } }
     }
 

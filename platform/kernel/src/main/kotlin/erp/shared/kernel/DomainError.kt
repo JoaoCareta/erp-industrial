@@ -34,6 +34,14 @@ inline fun ensureNoConflict(condition: Boolean, message: () -> String) {
     if (!condition) throw DomainError.Conflict(message())
 }
 
+/**
+ * Quem edita um cadastro manda a revisão que a tela mostrava ([expected]); a gravada ([actual]) já avançou quando outra pessoa
+ * salvou antes. Sem revisão não dá para saber o que a tela mostrava, e a edição também é recusada (ADR 0043).
+ */
+fun requireUnchanged(actual: Int?, expected: Int?) = ensureNoConflict(expected != null && actual == expected) {
+    "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual"
+}
+
 /*
  * Inline de propósito: o `throw` fica no método de quem chama. Numa chamada comum, o JaCoCo nunca vê como executado o
  * desvio que termina numa exceção lançada dentro de outro método, e `x ?: notFound(...)` parecia sempre sem teste.

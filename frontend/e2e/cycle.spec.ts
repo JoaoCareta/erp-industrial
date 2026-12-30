@@ -44,7 +44,7 @@ test("a peça só com os campos do setor reserva por ciclo, custa a fração exa
     expect(response.ok(), await response.text()).toBe(true);
     return response;
   };
-  await put("/purchases/prices/" + board, { unitPrice: "8500" });
+  await put("/purchases/prices/" + board, { unitId, unitPrice: "8500" });
   await put("/costs/stage-rates", { [step]: "3400" });
   await put("/stock/materials/" + board + "/opening/" + randomUUID(), { unitId, quantity: "10" });
 

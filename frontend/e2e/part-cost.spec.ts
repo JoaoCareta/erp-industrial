@@ -39,12 +39,13 @@ test("a ficha da peça com produto intermediário e matéria-prima mostra o cust
   });
   const [painting, cutting, assembly] = ["Pintura", "Corte", "Montagem"].map((step) => step + " " + suffix);
   await stepSectors(page.request, authorization, [painting, cutting, assembly]);
-  for (const [id, unitPrice] of [
-    [raw, "39.60"],
-    [paint, "30"],
-    [glue, "25"],
+  for (const [id, unitId, unitPrice] of [
+    [raw, plate, "39.60"],
+    [paint, liter, "30"],
+    [glue, kilo, "25"],
   ]) {
-    const price = await page.request.put(unit + "/purchases/prices/" + id, { headers, data: { unitPrice } });
+    const data = { unitId, unitPrice };
+    const price = await page.request.put(unit + "/purchases/prices/" + id, { headers, data });
     expect(price.ok(), await price.text()).toBe(true);
   }
   const rates = { [painting]: "30", [cutting]: "60", [assembly]: "30" };

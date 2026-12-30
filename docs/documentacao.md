@@ -84,7 +84,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Java: Semaphore - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Semaphore.html> · `java.util.concurrent.Semaphore`
 - Java: Files - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/Files.html> · `java.nio.file`
 - Java: ImageIO - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageIO.html> · `javax.imageio.ImageIO`
-- Java: ImageReader - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageReader.html> · `texto:javax.imageio.ImageReader`
+- Java: ImageReader - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageReader.html> · `javax.imageio.ImageReader`
 - Java: MemoryCacheImageInputStream - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/stream/MemoryCacheImageInputStream.html> · `javax.imageio.stream`
 - Gradle: Plugins de convenção (scripts pré-compilados) - <https://docs.gradle.org/9.1.0/userguide/implementing_gradle_plugins_precompiled.html> · `texto:kotlin-dsl` `texto:erp.kotlin` `texto:erp.spring` `texto:erp.app`
 - Gradle: Composite build (includeBuild) - <https://docs.gradle.org/9.1.0/userguide/composite_builds.html> · `texto:includeBuild`
@@ -206,6 +206,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - JDBC: NamedParameterJdbcTemplate e listas no IN - <https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/parameter-handling.html> · `org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate`
 - JDBC: batchUpdate - <https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/advanced.html> · `texto:batchUpdate`
 - JDBC: RowMapper - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/RowMapper.html> · `org.springframework.jdbc.core.RowMapper`
+- JDBC: tradução pelo código do banco (SQLErrorCodeSQLExceptionTranslator) - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/support/SQLErrorCodeSQLExceptionTranslator.html> · `org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator` `org.springframework.jdbc.support.SQLExceptionTranslator`
 - DAO: tradução de exceções (@Repository) - <https://docs.spring.io/spring-framework/reference/7.0/data-access/dao.html> · `org.springframework.stereotype.Repository` `org.springframework.dao.DataIntegrityViolationException`
 - DAO: PessimisticLockingFailureException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/PessimisticLockingFailureException.html> · `org.springframework.dao.PessimisticLockingFailureException` `org.springframework.dao.CannotAcquireLockException`
 - DAO: DuplicateKeyException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/DuplicateKeyException.html> · `org.springframework.dao.DuplicateKeyException`
@@ -215,6 +216,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Container: BeanFactoryPostProcessor - <https://docs.spring.io/spring-framework/reference/7.0/core/beans/factory-extension.html> · `org.springframework.beans.factory.config.BeanFactoryPostProcessor`
 - Kotlin: classes abertas para o proxy (plugin spring) - <https://docs.spring.io/spring-framework/reference/7.0/languages/kotlin/spring-projects-in.html>
 - Boot: @SpringBootApplication e runApplication - <https://docs.spring.io/spring-boot/4.0/api/java/org/springframework/boot/autoconfigure/SpringBootApplication.html> · `org.springframework.boot.autoconfigure.SpringBootApplication` `org.springframework.boot.runApplication`
+- Boot: ApplicationRunner - <https://docs.spring.io/spring-boot/4.0/reference/features/spring-application.html> · `org.springframework.boot.ApplicationRunner` `org.springframework.boot.ApplicationArguments` `org.springframework.boot.DefaultApplicationArguments`
 - Boot: configuração externa - <https://docs.spring.io/spring-boot/4.0/reference/features/external-config.html> · `arquivo:*application.properties`
 - Boot: propriedades da versão 4.0 - <https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html> · `arquivo:*application.properties`
 - Boot: @ConditionalOnBooleanProperty - <https://docs.spring.io/spring-boot/4.0/api/java/org/springframework/boot/autoconfigure/condition/ConditionalOnBooleanProperty.html> · `org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty`
@@ -235,6 +237,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Jackson 3: EnumFeature - <https://www.javadoc.io/static/tools.jackson.core/jackson-databind/3.1.0/tools.jackson.databind/tools/jackson/databind/cfg/EnumFeature.html> · `tools.jackson.databind.cfg.EnumFeature`
 - Jackson 3: limites de leitura (StreamReadConstraints) - <https://github.com/FasterXML/jackson-core/blob/jackson-core-3.1.9/src/main/java/tools/jackson/core/StreamReadConstraints.java> · `tools.jackson.core.StreamReadConstraints` `tools.jackson.core.exc` `tools.jackson.core.json`
 - Jackson: anotações - <https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations> · `com.fasterxml.jackson.annotation`
+- Jackson: mix-ins - <https://github.com/FasterXML/jackson-docs/wiki/JacksonMixInAnnotations> · `texto:setMixInAnnotation`
 - Jackson: módulo Kotlin (readValue) - <https://github.com/FasterXML/jackson-module-kotlin> · `tools.jackson.module.kotlin`
 - Spring Boot: janela de suporte da linha 4.0 - <https://spring.io/projects/spring-boot>
 - Servlet: HttpServletRequest e HttpServletResponse - <https://jakarta.ee/specifications/servlet/6.1/apidocs/jakarta.servlet/jakarta/servlet/http/package-summary> · `jakarta.servlet`
@@ -251,8 +254,10 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: innodb_snapshot_isolation e erro 1020 - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1000-to-1099/e1020> · `texto:Isolation.REPEATABLE_READ`
 - MariaDB: SELECT ... FOR UPDATE - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update> · `texto:for update`
 - MariaDB: LOCK IN SHARE MODE - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/lock-in-share-mode> · `texto:lock in share mode`
+- MariaDB: WAIT e NOWAIT - <https://mariadb.com/docs/server/reference/sql-statements/transactions/wait-and-nowait> · `texto:for update nowait`
 - MariaDB: deadlock (erro 1213) - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1213> · `texto:for update`
 - MariaDB: espera de trava (innodb_lock_wait_timeout) - <https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables> · `texto:connection-init-sql`
+- MariaDB: espera de trava esgotada (erro 1205) - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1205> · `texto:innodb_lock_wait_timeout`
 - MariaDB: max_statement_time e erro 1969 - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1900-to-1999/e1969> · `texto:max_statement_time`
 - MariaDB: SET STATEMENT ... FOR - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/set-commands/set-statement> · `texto:set statement`
 - MariaDB: INSERT ... ON DUPLICATE KEY UPDATE e VALUES() - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/inserting-loading-data/insert-on-duplicate-key-update> · `texto:on duplicate key update`
@@ -272,6 +277,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: CHECK - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/constraint> · `texto:check (`
 - MariaDB: chaves estrangeiras - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/optimization-and-indexes/foreign-keys> · `texto:foreign key` `texto:foreign_key_checks`
 - MariaDB: gatilhos (CREATE TRIGGER) - <https://mariadb.com/docs/server/server-usage/triggers-events/triggers/create-trigger> · `texto:create trigger` `texto:create or replace trigger`
+- MariaDB: DROP TRIGGER - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/drop/drop-trigger> · `texto:drop trigger`
 - MariaDB: SIGNAL - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/signal> · `texto:signal sqlstate`
 - MariaDB: bloco BEGIN NOT ATOMIC fora de rotina - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/begin-end> · `texto:begin not atomic`
 - MariaDB: visões - <https://mariadb.com/docs/server/server-usage/views/create-view> · `texto:create view` `texto:create or replace view`

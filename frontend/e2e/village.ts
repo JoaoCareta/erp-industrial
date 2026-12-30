@@ -30,7 +30,7 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
   const wood = await item("category", "MDF", "MDF");
   const packaging = await item("category", "EMB", "Embalagem");
   const materials: { materialId: string; unitId: string; quantity: string }[] = [];
-  const stock: { materialId: string; path: string; opening: string; reserved: string }[] = [];
+  const stock: { materialId: string; unitId: string; path: string; opening: string; reserved: string }[] = [];
   const ids: Record<string, string> = {};
   // ADR 0016: a ficha digitada tem duas casas; os 0,13333 e 0,0164 da planilha entram como 0,13 e 0,02 por kit.
   const rows = [
@@ -51,7 +51,7 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     expect(response.ok()).toBe(true);
     ids[code] = materialId;
     materials.push({ materialId, unitId, quantity: perKit });
-    stock.push({ materialId, path, opening, reserved });
+    stock.push({ materialId, unitId, path, opening, reserved });
   }, Promise.resolve());
   const pieces = [];
   const cutting = ["Corte Laser", "Limpeza", "Emb. Parcial"];

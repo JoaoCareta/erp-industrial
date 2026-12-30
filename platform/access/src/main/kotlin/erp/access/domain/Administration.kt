@@ -1,11 +1,8 @@
 package erp.access.domain
 
-import erp.access.api.PlantSector
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.Limits
 import erp.shared.kernel.Login
-import erp.shared.kernel.SectorParameter
 import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
@@ -325,23 +322,6 @@ data class SectorInput(val name: String, val productionStep: Boolean = true, val
         ensureNoConflict(sectors.none { it.id == code || Text.key(it.name) == key }) { "Já existe um setor com esse nome" }
         return true
     }
-}
-
-/** Troca num setor já cadastrado: a marca de etapa da produção e os parâmetros; nulo mantém o que está. */
-data class SectorChange(val productionStep: Boolean? = null, val parameters: List<SectorParameter>? = null)
-
-/**
- * O setor com a [change], ou nulo se nada muda. Os nomes dos parâmetros chegam limpos ([Text.clean]) e não se repetem sem
- * contar caixa e acento: são o rótulo do campo no cartão da etapa e o nome do parâmetro gravado na ficha.
- */
-fun PlantSector.changed(change: SectorChange): PlantSector? {
-    val named = change.parameters?.map { it.copy(name = Text.clean(it.name)) } ?: parameters
-    ensure(
-        named.size <= Limits.STEP_PARAMETERS && named.all { it.name.length in 1..Limits.STEP_NAME } &&
-            named.distinctBy { Text.key(it.name) }.size == named.size,
-    ) { "Use até ${Limits.STEP_PARAMETERS} parâmetros no setor, com nomes diferentes de até ${Limits.STEP_NAME} caracteres" }
-    val next = copy(productionStep = change.productionStep ?: productionStep, parameters = named)
-    return next.takeIf { it != this }
 }
 
 /** Diferença entre dois conjuntos de integrantes (contas de uma equipe ou equipes de uma conta), dos dois lados da relação. */

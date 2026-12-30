@@ -81,7 +81,7 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
   const save = async (item: Item, restart: () => void): Promise<string> => {
     if (!shown || unchangedPrice(price, stored)) return "";
     try {
-      return ". " + priceSavedText(await saveMaterialPrice(api, item.id, moneyValue(price)));
+      return ". " + priceSavedText(await saveMaterialPrice(api, item, moneyValue(price)));
     } catch (error) {
       restart();
       const reason = (error as Error).message;

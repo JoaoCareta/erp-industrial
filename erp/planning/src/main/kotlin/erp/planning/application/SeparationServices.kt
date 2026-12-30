@@ -1,6 +1,5 @@
 package erp.planning.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.PlantDirectory
 import erp.engineering.api.ProductionCatalog
@@ -133,7 +132,7 @@ class SeparationService(
         if (!row.cancelled) {
             route.requireCancellable(plant, id, key)
             assembly.cancel(plant, id, key, actor)
-            audit.record(actor, AuditedOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} unidades")
+            audit.record(actor, PlanningOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} unidades")
             events.publishEvent(SeparationCancelled(plant, id))
         }
         return row.copy(cancelled = true)

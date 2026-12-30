@@ -79,13 +79,27 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
         return json.readTree(response.contentAsString.ifEmpty { "null" })
     }
 
-    private fun machine(id: UUID, name: String, sector: String, status: Int = 204, actor: RequestPostProcessor = admin) =
-        ask(HttpMethod.PUT, "/machines/$id", mapOf("name" to name, "sectorId" to sector), status, actor)
+    /** Cadastra a máquina ou, com a [revision] lida, a altera. */
+    private fun machine(
+        id: UUID,
+        name: String,
+        sector: String,
+        status: Int = 204,
+        actor: RequestPostProcessor = admin,
+        revision: Int? = null,
+    ) = ask(HttpMethod.PUT, "/machines/$id", mapOf("name" to name, "sectorId" to sector, "revision" to revision), status, actor)
 
-    private fun preventive(id: UUID, machine: UUID, service: String, status: Int = 204, actor: RequestPostProcessor = admin) = ask(
+    private fun preventive(
+        id: UUID,
+        machine: UUID,
+        service: String,
+        status: Int = 204,
+        actor: RequestPostProcessor = admin,
+        revision: Int? = null,
+    ) = ask(
         HttpMethod.PUT,
         "/machines/$machine/preventives/$id",
-        mapOf("service" to service, "everyDays" to 7, "lastDone" to today.minusDays(14)),
+        mapOf("service" to service, "everyDays" to 7, "lastDone" to today.minusDays(14), "revision" to revision),
         status,
         actor,
     )
@@ -178,8 +192,8 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
     @Test fun eachChangePublishesItsFactOnce(events: ApplicationEvents) {
         events.clear()
         val id = UUID.randomUUID()
-        repeat(2) { machine(laser, "Laser 2", "corte") }
-        repeat(2) { preventive(lenses, laser, "Limpeza") }
+        repeat(2) { machine(laser, "Laser 2", "corte", revision = 1) }
+        repeat(2) { preventive(lenses, laser, "Limpeza", revision = 1) }
         repeat(2) { ask(HttpMethod.PUT, "/maintenance/$id", done()) }
         repeat(2) { ask(HttpMethod.PUT, "/maintenance/$id/reversal") }
         repeat(2) { ask(HttpMethod.DELETE, "/machines/$laser/preventives/$lenses") }
@@ -254,14 +268,14 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
     /** A máquina muda de setor, e o que já foi registrado continua no setor antigo; o setor excluído a deixa sem setor. */
     @Test fun theRecordStaysInTheSectorTheMachineHad() {
         record(done(preventive = null))
-        machine(laser, "Laser 1", "pintura")
+        machine(laser, "Laser 1", "pintura", revision = 1)
         grantInCutting("open")
         assertEquals(1, history(actor = user(cutter))["items"].size())
         assertTrue(board(user(cutter))["machines"].isEmpty)
         db.update("delete from sector where plant_id=? and id='pintura'", plant)
         val orphan = board().machine(laser)
         assertTrue(orphan["sectorId"].isNull && orphan["sector"].isNull && orphan["canEdit"].booleanValue())
-        machine(laser, "Laser 1", "corte")
+        machine(laser, "Laser 1", "corte", revision = 2)
         assertEquals("Corte a Laser", board().machine(laser)["sector"].stringValue())
     }
 
@@ -299,6 +313,42 @@ class MachineMaintenanceFlowTest @Autowired constructor(val mvc: MockMvc, val db
         val filter = mapOf("service" to "Troca do filtro", "everyDays" to 90, "lastDone" to today)
         fun change() = putting("/machines/$laser/preventives/${UUID.randomUUID()}", filter)
         assertEquals(listOf(204, 409), mvc.race(admin, change(), change()))
+    }
+
+    /** Duas pessoas com o mesmo cadastro aberto: a segunda a salvar é avisada; repetir o que já está gravado não é conflito. */
+    @Test fun theSecondEditOfTheSameRevisionIsRefused() {
+        fun refused(path: String, body: Map<String, Any>) {
+            for (stale in listOf(body + ("revision" to 1), body)) {
+                assertEquals(
+                    "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.",
+                    ask(HttpMethod.PUT, path, stale, status = 409)["error"].stringValue(),
+                )
+            }
+        }
+        val renamed = mapOf("name" to "Laser grande", "sectorId" to "corte")
+        repeat(2) { ask(HttpMethod.PUT, "/machines/$laser", renamed + ("revision" to 1)) }
+        refused("/machines/$laser", renamed + ("name" to "Laser velho"))
+        val cleaning = mapOf("service" to "Limpeza das lentes", "everyDays" to 15, "lastDone" to today)
+        repeat(2) { ask(HttpMethod.PUT, "/machines/$laser/preventives/$lenses", cleaning + ("revision" to 1)) }
+        refused("/machines/$laser/preventives/$lenses", cleaning + ("everyDays" to 30))
+        val saved = board().machine(laser)
+        val kept = saved["preventives"].values().single()
+        assertEquals("Laser grande" to 2, saved["name"].stringValue() to saved["revision"].intValue())
+        assertEquals(15 to 2, kept["everyDays"].intValue() to kept["revision"].intValue())
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/productivity/machines/{id}",
+        "PUT /api/units/{plant}/productivity/machines/{id}/preventives/{preventive}",
+    )
+    fun rivalEditsOfTheSameRevisionHaveOneWinner() {
+        val names = listOf("Laser grande", "Laser velho").map { mapOf("name" to it, "sectorId" to "corte", "revision" to 1) }
+        assertEquals(listOf(204, 409), mvc.race(admin, *names.map { putting("/machines/$laser", it) }.toTypedArray()))
+        val cleaning = mapOf("service" to "Limpeza das lentes", "lastDone" to today, "revision" to 1)
+        val rivals = listOf(15, 30).map { putting("/machines/$laser/preventives/$lenses", cleaning + ("everyDays" to it)) }
+        assertEquals(listOf(204, 409), mvc.race(admin, *rivals.toTypedArray()))
     }
 
     @Test

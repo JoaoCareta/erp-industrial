@@ -35,7 +35,7 @@ class AdministratorRoleTest {
 
     @Test fun onlyTheHolderDropsTheRoleAndOnlyWhenAnotherStays() {
         val refusal = conflict { person(true).requireRoleKept(demotion, { false }) { error("não consulta") } }
-        assertEquals("Um administrador não tira o papel de outro administrador", refusal)
+        assertEquals("Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela", refusal)
         person(true).requireRoleKept(demotion, { true }) { mapOf(north to setOf(ana, bia)) }
         assertEquals(lastOne, conflict { person(true).requireRoleKept(demotion, { true }) { mapOf(north to setOf(ana)) } })
     }

@@ -13,6 +13,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
+import erp.stock.adapters.web.StockJson
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.OrderParts
 import erp.stock.api.PartBalance
@@ -32,7 +33,7 @@ class PartStockRulesTest {
     private fun id() = UUID.randomUUID()
     private val part = UUID.randomUUID()
     private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
-        .keyedEnums().build()
+        .addModule(StockJson().partEntries()).keyedEnums().build()
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 

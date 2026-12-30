@@ -16,6 +16,14 @@ object KotlinText {
         return lineComment.replace(blockComment.replace(noStrings, blank), "")
     }
 
+    /** O código de uma [line] sem o conteúdo dos textos, menos a conta dentro de `${…}`, que é código e fica. */
+    fun withoutText(line: String): String = quoted.replace(line) { found ->
+        template.findAll(found.value).joinToString(" ", "\"", "\"") { withoutText(it.groupValues[1]) }
+    }
+
+    private val template = Regex("""\$\{((?:[^{}"]|"(?:\\.|[^"\\])*"|\{[^{}"]*})*)}""")
+    private val quoted = Regex("""'(?:[^'\\]|\\.)'|"(?:\\.|[^"\\$]|\$(?!\{)|${template.pattern})*["]""")
+
     /** Os textos entre aspas de [text] (com as aspas), na ordem. */
     fun literals(text: String): Sequence<MatchResult> = literal.findAll(text)
 

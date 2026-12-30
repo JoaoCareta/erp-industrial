@@ -9,12 +9,15 @@ import { missingText } from "../domain/unitCost";
 const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 
 /**
- * O que falta ao total: o material sem compra nem preço digitado e o produto intermediário cuja ficha ainda não tem custo (falta preço
- * de matéria-prima ou R$/hora de etapa).
+ * O que falta ao total: o material sem compra nem preço digitado, o que tem preço em unidade diferente da ficha e o produto
+ * intermediário cuja ficha ainda não tem custo (falta preço de matéria-prima ou R$/hora de etapa).
  */
 function Missing({ quote }: Readonly<{ quote: Quote }>) {
   const pending = quote.materials.filter((m) => m.amount === null);
-  const unpriced = pending.filter((m) => !m.calculated).map((m) => m.name);
+  const direct = pending.filter((m) => !m.calculated).map((m) => m.name);
+  const inOtherUnit = new Set(quote.missing.filter((m) => m.gap === "unit").map((m) => m.name));
+  const mismatched = direct.filter((name) => inOtherUnit.has(name));
+  const unpriced = direct.filter((name) => !inOtherUnit.has(name));
   const uncalculated = pending.filter((m) => m.calculated).map((m) => m.name);
   return (
     <>
@@ -22,6 +25,12 @@ function Missing({ quote }: Readonly<{ quote: Quote }>) {
         <output>
           Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada nem preço digitado. Lance
           uma compra ou informe o preço por unidade em Compras.
+        </output>
+      )}
+      {mismatched.length > 0 && (
+        <output>
+          Valor parcial, sem {mismatched.join(", ")}: o preço em Compras está em unidade diferente da ficha. Confira a
+          unidade na ficha ou cadastre um material novo.
         </output>
       )}
       {uncalculated.length > 0 && (

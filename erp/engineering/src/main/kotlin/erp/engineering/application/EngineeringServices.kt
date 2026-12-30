@@ -2,7 +2,6 @@ package erp.engineering.application
 
 import erp.access.api.AccountName
 import erp.access.api.AccountNames
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
@@ -10,6 +9,7 @@ import erp.engineering.api.CatalogEntry
 import erp.engineering.api.CatalogLookup
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.MaterialReference
+import erp.engineering.api.PricedMaterials
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedBundleLine
@@ -26,7 +26,6 @@ import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
-import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Removal
 import erp.shared.kernel.Actor
@@ -37,16 +36,26 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
+
+/** Onde a unidade de um material já está gravada: na conta de estoque, na ficha publicada ou no preço de Compras. */
+@Component
+class MaterialUse(private val stock: StockedMaterials, private val sheets: CompositionReads, private val prices: PricedMaterials) {
+    fun stocked(material: UUID) = stock.stocked(material)
+
+    /** Citado em ficha publicada, dono de uma (o produto intermediário) ou com preço digitado. */
+    fun used(group: GroupId, material: UUID) = sheets.published(group, material) || prices.priced(material)
+}
 
 /** Cadastros do grupo: categorias, unidades, matérias-primas, produtos e peças. */
 @Service
 class CatalogService(
     private val items: CatalogRepository,
-    private val photos: ItemPhotoRepository,
-    private val stocked: StockedMaterials,
+    private val photos: ItemPhotos,
+    private val use: MaterialUse,
     private val sheets: SheetRepository,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
@@ -68,25 +77,26 @@ class CatalogService(
     fun found(group: GroupId, ids: Collection<UUID>): Map<UUID, Item> =
         if (ids.isEmpty()) emptyMap() else items.found(group, ids).associateBy { it.id }
 
-    /** Os cadastros que uma ficha cita saem numa leitura, e as categorias dos materiais entre eles, noutra. */
-    fun cited(group: GroupId, ids: Set<UUID>): Map<UUID, Item> {
-        val cited = found(group, ids)
-        return cited + found(group, cited.values.mapNotNull { it.value.categoryId }.toSet() - cited.keys)
-    }
+    /** Os cadastros que uma ficha cita, com as categorias dos materiais entre eles, numa leitura só. */
+    fun cited(group: GroupId, ids: Set<UUID>): Map<UUID, Item> = items.cited(group, ids).associateBy { it.id }
 
     /**
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
-     * conferir o estoque, então nenhuma conta abre com a unidade antiga enquanto a nova é gravada. A trava do catálogo do
-     * grupo vem antes, como na publicação: o cadastro não muda enquanto uma ficha que o cita é publicada.
+     * conferir o uso, e a entrada e o preço travam o mesmo item antes de ler a unidade: nenhum dos dois entra com a antiga
+     * enquanto a nova é gravada. A trava do catálogo do grupo vem antes, como na publicação: o cadastro não muda enquanto uma
+     * ficha que o cita é publicada. A edição que repete o que já está gravado devolve o cadastro sem gravar nem avisar,
+     * com qualquer [revision]; as demais, sobre outra que a gravada, são recusadas (ADR 0043).
      */
     @Transactional
-    fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
+    fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null, revision: Int? = null): Item {
         sheets.lockCatalog(group)
         val current = locked(group, existing, kind)
-        val content = content(kind, photo)
+        val content = photos.content(kind, photo)
+        photos.repeated(group, current, input, photo, content)?.let { return it }
+        CatalogRules.requireCurrent(current, revision)
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
         CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
-        CatalogRules.requireUnitKept(kind, current, input) { stocked.stocked(it) }
+        CatalogRules.requireUnitKept(kind, current, input, use::stocked) { use.used(group, it) }
         CatalogRules.requireBundleKept(kind, current, input) { sheets.nextVersion(it) > 1 }
         val saved = get(group, write(group, existing, kind, CatalogRules.normalized(input)), kind)
         if (photo != null) photos.replace(saved.id, content)
@@ -95,12 +105,6 @@ class CatalogService(
     }
 
     private fun locked(group: GroupId, id: UUID?, kind: Kind): Item? = id?.let { items.lock(group, it, kind) ?: CatalogRules.missing(kind) }
-
-    /** A foto enviada, já conferida e decodificada; sem `dataUrl`, nenhuma. */
-    private fun content(kind: Kind, photo: ItemPhoto?): PhotoContent? = photo?.let {
-        CatalogRules.requirePhotoAllowed(kind)
-        it.dataUrl?.let(PhotoContent::decode)
-    }
 
     private fun write(group: GroupId, existing: UUID?, kind: Kind, item: ItemInput): UUID {
         if (existing != null) {
@@ -122,7 +126,7 @@ class CatalogService(
         val item = items.lock(group, id, kind) ?: CatalogRules.missing(kind)
         CatalogRules.requireRemovable(item, sheets.mentions(group, id))
         CatalogRules.requireDeleted(item, removals.removeAll(id, actor) && items.delete(group, id, kind))
-        audit.record(actor, AuditedOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
+        audit.record(actor, EngineeringOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
         events.publishEvent(CatalogChanged(group))
     }
 
@@ -130,8 +134,7 @@ class CatalogService(
     fun photo(group: GroupId, item: UUID, kind: Kind): ItemPhoto = photoOrNull(group, item, kind) ?: notFound("Cadastro ausente")
 
     /** Foto de um material ou produto, restrita a [kind] quando informado; nula para outro cadastro. */
-    fun photoOrNull(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto? =
-        photos.find(group, item, kind)?.let { ItemPhoto(it.content?.dataUrl()) }
+    fun photoOrNull(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto? = photos.find(group, item, kind)
 }
 
 data class PublishedVersion(val record: PublicationRecord<*>, val actor: Shown?)
@@ -229,6 +232,9 @@ class MaterialReferences(private val materials: MaterialReferenceRepository, pri
     override fun find(group: GroupId, id: UUID): MaterialReference? = materials.active(group, id)
 
     override fun lockForReceipt(group: GroupId, id: UUID): MaterialReference? = materials.lockActive(group, id)
+
+    override fun units(group: GroupId, materials: Set<UUID>): Map<UUID, UUID> =
+        catalog.found(group, materials).values.mapNotNull { item -> item.value.unitId?.let { item.id to it } }.toMap()
 
     /** Uma saída publicada continua sendo produto intermediário mesmo se a ficha produtora mudar de destino. */
     override fun intermediateProducts(group: GroupId): Set<UUID> = materials.intermediateProducts(group)

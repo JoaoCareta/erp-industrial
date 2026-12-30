@@ -64,6 +64,24 @@ def unraced(root):
     return sorted(command_routes(root) - raced_routes(root))
 
 
+def body_fields(contract, schema):
+    """Os campos do corpo, com `$ref` e `allOf` resolvidos."""
+    if "$ref" in schema:
+        return body_fields(contract, contract["components"]["schemas"][schema["$ref"].rsplit("/", 1)[-1]])
+    return set(schema.get("properties", {})).union(*(body_fields(contract, part) for part in schema.get("allOf", [])))
+
+
+def unrevised(root):
+    """Todo `PUT` de edição leva no corpo a `revision` que a tela mostrava (editsCarryTheRevision, ADR 0043). Edição é o do
+    caminho que também tem `DELETE`; o que termina na chave do próprio comando (`{requestId}`) é um lançamento, que não se edita."""
+    contract = json.loads((root / OPENAPI).read_text(encoding="utf-8"))
+    edits = {path: operations["put"] for path, operations in contract["paths"].items()
+             if {"put", "delete"} <= operations.keys() and not path.endswith("/{requestId}")}
+    bodies = {path: put.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
+              for path, put in edits.items()}
+    return sorted(f"PUT {path}" for path, schema in bodies.items() if "revision" not in body_fields(contract, schema))
+
+
 def check(root):
     """(problemas, testes novos) da execução atual contra o inventário."""
     path = root / INVENTORY

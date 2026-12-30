@@ -1,9 +1,10 @@
 """Conferência do inventário de testes contra os relatórios JUnit da execução."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from inventory import ROOT, check, unraced, updated
+from inventory import ROOT, check, unraced, unrevised, updated
 
 GRADLE = """\
 <testsuite name="erp.stock.StockTest">
@@ -140,6 +141,42 @@ class CommandRaceTest(unittest.TestCase):
 
     def test_every_command_of_the_repository_races(self):
         self.assertEqual([], unraced(ROOT))
+
+
+def editing(schema):
+    return {"put": {"requestBody": {"content": {"application/json": {"schema": schema}}}}, "delete": {}}
+
+
+class EditRevisionTest(unittest.TestCase):
+    """editsCarryTheRevision: a edição de um cadastro leva a revisão que a tela mostrava."""
+
+    def unrevised(self, paths):
+        revised = {"properties": {"name": {}, "revision": {}}}
+        schemas = {"Name": {"properties": {"name": {}}}, "Revised": revised,
+                   "Whole": {"allOf": [{"$ref": "#/components/schemas/Name"}, {"$ref": "#/components/schemas/Revised"}]}}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs").mkdir()
+            (root / "docs/openapi.json").write_text(
+                json.dumps({"paths": paths, "components": {"schemas": schemas}}), encoding="utf-8")
+            return unrevised(root)
+
+    def test_edit_without_revision_fails(self):
+        paths = {"/api/teams/{id}": editing({"$ref": "#/components/schemas/Name"}), "/api/tags/{id}": {"put": {}, "delete": {}}}
+        self.assertEqual(["PUT /api/tags/{id}", "PUT /api/teams/{id}"], self.unrevised(paths))
+
+    def test_revision_counts_wherever_the_body_declares_it(self):
+        inline = {"properties": {"revision": {}}}
+        named = [{"$ref": f"#/components/schemas/{name}"} for name in ("Revised", "Whole")]
+        paths = {f"/api/{index}/{{id}}": editing(schema) for index, schema in enumerate([inline, *named])}
+        self.assertEqual([], self.unrevised(paths))
+
+    def test_entry_by_command_key_and_single_value_are_not_edits(self):
+        paths = {"/api/starts/{requestId}": editing({}), "/api/prices/{material}": {"put": {}}}
+        self.assertEqual([], self.unrevised(paths))
+
+    def test_every_edit_of_the_repository_carries_the_revision(self):
+        self.assertEqual([], unrevised(ROOT))
 
 
 if __name__ == "__main__":

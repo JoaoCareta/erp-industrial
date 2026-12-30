@@ -61,8 +61,8 @@ data class PurchaseFilter(
     fun query() = PurchaseQuery(id, materialId, Search.of(supplier), from, until, state?.let(PurchaseState::parse))
 }
 
-/** Preço em texto decimal (`35.90`); número JSON é recusado, como nos valores das compras. */
-data class MaterialPriceInput(val unitPrice: JsonNode)
+/** Preço em texto decimal (`35.90`), por [unitId]; número JSON é recusado, como nos valores das compras. */
+data class MaterialPriceInput(val unitId: UUID, val unitPrice: JsonNode)
 
 @RestController
 @RequestMapping("/api/units/{plant}/purchases")
@@ -76,12 +76,15 @@ class PurchaseController(
     private val json: ObjectMapper,
     private val calendar: PlantDirectory,
 ) {
+    /** Os membros do JSON da compra que mostram cada campo protegido de Compras. */
+    private val members = mapOf(Permission.PURCHASES_PRICES to listOf("amount", "unitPrice"))
+
     /** Sem o campo de preços, cada compra segue sem os membros `amount` e `unitPrice`. */
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.PURCHASES_OPEN)
     fun history(access: PlantAccess, filter: PurchaseFilter, @RequestParam(required = false) after: String?): Page<ObjectNode> {
-        val hidden = purchases.hiddenMembers(scope(access))
+        val hidden = purchases.hiddenFields(scope(access)).flatMap { members.getValue(it) }
         // A compra é a entrada do Estoque: o nome de quem a registrou segue o campo de pessoas de lá.
         val people = authorizer.availableScope(access.actor, Permission.STOCK_OPEN, access.plant).shows(Permission.STOCK_PEOPLE)
         return purchases.history(access.plant, filter.query(), after, people).map { page ->
@@ -122,7 +125,6 @@ class PurchaseController(
             BusinessDate.of(input.date, calendar.today(access.plant)),
             Text.clean(input.supplier),
         )
-        purchasable.requireRaw(access.group, order)
         return purchases.record(access.group, access.plant, order, access.actor)
     }
 
@@ -133,8 +135,10 @@ class PurchaseController(
     /** Sem `@ScopedProjection`: altera o preço quem vê a fábrica inteira e todos os campos de Compras, o de preços inclusive. */
     @PutMapping("/prices/{materialId}")
     @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
-    fun price(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: MaterialPriceInput): PriceInUse =
-        prices.setPrice(access.group, access.plant, materialId, input.unitPrice.decimalText(MaterialPrice.INVALID), access.actor)
+    fun price(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: MaterialPriceInput): PriceInUse {
+        val text = input.unitPrice.decimalText(MaterialPrice.INVALID)
+        return prices.setPrice(access.group, access.plant, materialId, input.unitId, text, access.actor)
+    }
 
     private fun scope(access: PlantAccess) = authorizer.unitScope(access.actor, Permission.PURCHASES_OPEN, access.plant)
 }

@@ -12,13 +12,20 @@ import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
+import java.sql.ResultSet
 import java.util.UUID
 
 @Repository
 class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
-    private val mapper = RowMapper { row, _ ->
+    /** O cadastro que uma ficha copia: sem a revisão, para o corpo das versões não mudar (ADR 0043). */
+    private val mapper = RowMapper { row, _ -> item(row) }
+
+    /** O cadastro com a revisão, para quem mostra ou edita. */
+    private val editable = RowMapper { row, _ -> item(row).copy(revision = row.getInt("revision")) }
+
+    private fun item(row: ResultSet): Item {
         val kind = stored<Kind>(row.getString("kind"))
-        Item(
+        return Item(
             row.getObject("id", UUID::class.java),
             kind,
             ItemInput(
@@ -35,10 +42,10 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     }
 
     override fun list(group: GroupId, kind: Kind): List<Item> =
-        db.query("select * from item where group_id=? and kind=? order by code", mapper, group.value, kind.key)
+        db.query("select * from item where group_id=? and kind=? order by code", editable, group.value, kind.key)
 
     override fun find(group: GroupId, id: UUID, kind: Kind): Item? =
-        db.query("select * from item where group_id=? and id=? and kind=?", mapper, group.value, id, kind.key).firstOrNull()
+        db.query("select * from item where group_id=? and id=? and kind=?", editable, group.value, id, kind.key).firstOrNull()
 
     override fun found(group: GroupId, ids: Collection<UUID>): List<Item> = ids.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
@@ -51,8 +58,23 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
         )
     }
 
+    override fun cited(group: GroupId, ids: Collection<UUID>): List<Item> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+        val marks = chunk.joinToString(",") { "?" }
+        db.query(
+            """select * from item where group_id=? and id in ($marks)
+               union
+               select category.* from item cited join item category on category.group_id=cited.group_id and category.id=cited.category_id
+               where cited.group_id=? and cited.id in ($marks)""",
+            mapper,
+            group.value,
+            *chunk.toTypedArray(),
+            group.value,
+            *chunk.toTypedArray(),
+        )
+    }
+
     override fun lock(group: GroupId, id: UUID, kind: Kind): Item? =
-        db.query("select * from item where group_id=? and id=? and kind=? for update", mapper, group.value, id, kind.key).firstOrNull()
+        db.query("select * from item where group_id=? and id=? and kind=? for update", editable, group.value, id, kind.key).firstOrNull()
 
     override fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
@@ -66,7 +88,8 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     override fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
             """update item set code=?,name=?,dimension=?,active=?,category_id=?,unit_id=?,
-            is_intermediate_product=coalesce(?,is_intermediate_product),is_bundle=coalesce(?,is_bundle) where group_id=? and id=? and kind=?""",
+            is_intermediate_product=coalesce(?,is_intermediate_product),is_bundle=coalesce(?,is_bundle),
+            revision=revision+1 where group_id=? and id=? and kind=?""",
             input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId,
             input.isIntermediateProduct, input.isBundle, group.value, id, kind.key,
         )

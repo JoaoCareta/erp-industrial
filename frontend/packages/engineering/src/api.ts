@@ -1,6 +1,6 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { SavedPrice } from "@erp/shared/domain/priceInUse";
-import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
+import { kinds, type Catalog, type Item, type ItemSubmission, type Kind } from "./domain/catalog";
 import { currentProduct } from "./domain/legacyCut";
 import { toSheet, type EditableSheet, type PublishedSheet, type RouteSector, type Snapshot } from "./domain/sheet";
 import type { conversionRequest } from "./domain/conversion";
@@ -17,7 +17,7 @@ export async function loadCatalog(api: ApiClient): Promise<Catalog> {
 }
 
 /** Sem `photo`, o servidor preserva a foto salva. */
-export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) {
+export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemSubmission) {
   return id
     ? api<Item>(urlPath("catalog", kind, id), "PUT", value)
     : api<Item>(urlPath("catalog", kind), "POST", value);
@@ -30,9 +30,12 @@ export async function removeItem(api: ApiClient, kind: Kind, id: string): Promis
 
 export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind, id, "photo");
 
-/** O preço por unidade da matéria-prima (`12.5`) vale para a fábrica em uso e é gravado em Compras. */
-export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
-  api<SavedPrice>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
+/**
+ * O preço por unidade da matéria-prima (`12.5`), na unidade do cadastro salvo, vale para a fábrica em uso e é gravado em
+ * Compras.
+ */
+export const saveMaterialPrice = (api: ApiClient, { id, value }: Item, unitPrice: string) =>
+  api<SavedPrice>(urlPath("purchases", "prices", id), "PUT", { unitId: value.unitId, unitPrice });
 
 /** O resumo de Compras da matéria-prima, que traz o preço em uso para o campo de preço do cadastro. */
 export const materialPricePath = (materialId: string) => "purchases/summary?" + new URLSearchParams({ materialId });

@@ -40,6 +40,7 @@ import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.convertValue
 import tools.jackson.module.kotlin.readValue
 import java.time.Duration
 import java.time.Instant
@@ -70,6 +71,10 @@ class EngineeringTest @Autowired constructor(
     }.andExpect { status { isOk() } }
     fun item(kind: Kind, value: ItemInput = ItemInput(kind.key, kind.key)): Item = json.readValue(post("catalog/$kind", value))
 
+    /** Salva [value] no cadastro [item], sobre a revisão em que ele foi lido. */
+    private fun update(item: Item, value: ItemInput) =
+        put("catalog/${item.kind}/${item.id}", json.convertValue<Map<String, Any?>>(value) + ("revision" to item.revision))
+
     @Test fun materialCanBeClassifiedBeforeItHasAProductionSheet() {
         val category = item(Kind.CATEGORY)
         val unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))
@@ -77,10 +82,13 @@ class EngineeringTest @Autowired constructor(
         val material = json.readTree(post("catalog/material", input))
         assertFalse(material["value"]["isIntermediateProduct"].booleanValue())
         val path = "catalog/material/${material["id"].stringValue()}"
-        put(path, input + ("isIntermediateProduct" to true)).andExpect { jsonPath("$.value.isIntermediateProduct") { value(true) } }
+        put(path, input + mapOf("isIntermediateProduct" to true, "revision" to 1))
+            .andExpect { jsonPath("$.value.isIntermediateProduct") { value(true) } }
         // Older clients update the description without sending a classification.
-        put(path, input + ("name" to "Placa pintada")).andExpect { jsonPath("$.value.isIntermediateProduct") { value(true) } }
-        put(path, input + ("isIntermediateProduct" to false)).andExpect { jsonPath("$.value.isIntermediateProduct") { value(false) } }
+        put(path, input + mapOf("name" to "Placa pintada", "revision" to 2))
+            .andExpect { jsonPath("$.value.isIntermediateProduct") { value(true) } }
+        put(path, input + mapOf("isIntermediateProduct" to false, "revision" to 3))
+            .andExpect { jsonPath("$.value.isIntermediateProduct") { value(false) } }
         mvc.post("/api/units/eduk/catalog/product") {
             with(actor)
             contentType = MediaType.APPLICATION_JSON
@@ -194,14 +202,35 @@ class EngineeringTest @Autowired constructor(
         val input = ItemInput("FIOT", "Fio de nylon", categoryId = category.id, unitId = unit.id)
         val material = item(Kind.MATERIAL, input)
         val group = GroupId("mundo-eduk")
-        assertEquals(pair.id, catalog.save(group, Kind.MATERIAL, input.copy(unitId = pair.id), material.id).value.unitId)
+        assertEquals(pair.id, catalog.edit(group, Kind.MATERIAL, input.copy(unitId = pair.id), material.id).value.unitId)
         assertThrows<DomainError.NotFound> { catalog.save(group, Kind.MATERIAL, input, UUID.randomUUID()) }
+    }
+
+    /** O material citado só num rascunho ainda troca de unidade; o de uma ficha publicada, não: a versão guarda a quantidade nela. */
+    @Test fun aMaterialInAPublishedSheetKeepsItsUnit() {
+        val (material, unit) = stocked()
+        val pair = item(Kind.UNIT, ItemInput("PRT", "Par", "contagem"))
+        val group = GroupId("mundo-eduk")
+        val product = item(Kind.PRODUCT)
+        val painting = RouteStep("Pintura", "pintura", listOf(paint(material, unit, "0.1")))
+        val sheet = Sheet(listOf(PieceLine(item(Kind.PART).id, 1, listOf(painting))), emptyList())
+        post("products/${product.id}/drafts", sheet)
+        for (other in listOf(pair, unit)) catalog.edit(group, Kind.MATERIAL, material.value.copy(unitId = other.id), material.id)
+        publishRequest(product, sheet).andExpect { status { isOk() } }
+        val refused = assertThrows<DomainError.Conflict> {
+            catalog.edit(group, Kind.MATERIAL, material.value.copy(unitId = pair.id), material.id)
+        }
+        assertEquals(
+            "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo",
+            refused.message,
+        )
+        catalog.edit(group, Kind.MATERIAL, material.value.copy(name = "Tinta fosca"), material.id)
     }
 
     /** Caracterização (0.6): salvar, publicar e excluir avisam o grupo; rascunho, recusa e repetição não avisam. */
     @Test fun catalogChangesPublishOneFactPerRecordedChange(events: ApplicationEvents) {
         val part = item(Kind.PART)
-        put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
+        update(part, part.value.copy(name = "renomeada"))
         val product = item(Kind.PRODUCT)
         val path = "products/${product.id}"
         val draft: Draft = json.readValue(
@@ -217,6 +246,28 @@ class EngineeringTest @Autowired constructor(
         val spare = item(Kind.PART, ItemInput("SOBRA-FATO", "Peça sem uso"))
         mvc.delete("/api/units/eduk/catalog/part/${spare.id}") { with(actor) }.andExpect { status { isNoContent() } }
         assertEquals(List(6) { GroupId("mundo-eduk") }, events.stream(CatalogChanged::class.java).map { it.group }.toList())
+    }
+
+    /** Duas pessoas com o mesmo cadastro aberto: a segunda a salvar é avisada e nada do que a primeira gravou se perde. */
+    @Test fun theSecondEditOfTheSameItemRevisionIsRefused() {
+        val id = item(Kind.PRODUCT).id
+        fun edit(name: String, revision: Int?) = mvc.put("/api/units/eduk/catalog/product/$id") {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf("code" to "PA", "name" to name, "revision" to revision))
+        }
+        edit("Quadro azul", 1).andExpect { status { isOk() } }
+        for (stale in listOf(1, null)) {
+            edit("Quadro verde", stale).andExpect {
+                status { isConflict() }
+                jsonPath("$.error") { value("Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.") }
+            }
+        }
+        mvc.get("/api/units/eduk/catalog/product") { with(actor) }.andExpect {
+            jsonPath("$[?(@.id=='$id')].value.name") { value("Quadro azul") }
+            jsonPath("$[?(@.id=='$id')].revision") { value(2) }
+        }
+        edit("Quadro verde", 2).andExpect { status { isOk() } }
     }
 
     /** Só o administrador do grupo exclui, e só o que nada usa: ficha, estoque ou outro cadastro barram com 409. */
@@ -281,8 +332,8 @@ class EngineeringTest @Autowired constructor(
         put("$path/drafts/${d2.id}", EditRequest(1, second))
         assertThrows<DomainError> { sheets.publishIn(db, "eduk", GroupId("mundo-eduk"), product.id, d2, 1, Actor("teste", "admin")) }
         assertEquals("2", post("$path/drafts/${d2.id}/publication", RevisionRequest(2)))
-        put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
-        put("catalog/material/${material.id}", material.value.copy(active = false))
+        update(part, part.value.copy(name = "renomeada"))
+        update(material, material.value.copy(active = false))
         mvc.get("/api/units/eduk/catalog/part") { with(actor) }.andExpect { jsonPath("$[0].value.name") { value("renomeada") } }
         // A rota aceita só a chave do contrato: nem o nome da constante Kotlin nem um tipo desconhecido.
         for (kind in listOf("PART", "peca")) {
@@ -293,6 +344,8 @@ class EngineeringTest @Autowired constructor(
             val result = mvc.get("/api/units/eduk/$path/versions/${version + 1}") { with(actor) }.andExpect {
                 status { isOk() }
                 jsonPath("$.parts[0].value.name") { value("part") }
+                // A revisão é do cadastro vivo: a cópia da versão publicada não a leva (ADR 0043).
+                jsonPath("$.parts[0].revision") { doesNotExist() }
             }.andReturn().response.contentAsString
             val actual = json.treeToValue(json.readTree(result)["sheet"], Sheet::class.java)
             assertEquals(expected.pieces, actual.pieces)
@@ -353,8 +406,8 @@ class EngineeringTest @Autowired constructor(
             )
             post("$path/drafts/${draft.id}/publication", RevisionRequest(1))
         }
-        put("catalog/material/${material.id}", material.value.copy(name = "Novo nome", active = false))
-        put("catalog/unit/${unit.id}", unit.value.copy(name = "Outra descrição"))
+        update(material, material.value.copy(name = "Novo nome", active = false))
+        update(unit, unit.value.copy(name = "Outra descrição"))
         for ((index, quantity) in quantities.withIndex()) {
             val version = index + 1
             val response = mvc.get("/api/units/eduk/$path/versions/$version") { with(actor) }
@@ -442,7 +495,7 @@ class EngineeringTest @Autowired constructor(
         for (bad in listOf(MaterialLine(m.id, id, 1.toBigDecimal()), MaterialLine(m.id, unit.id, 0.toBigDecimal()))) {
             assertThrows<DomainError> { sheets.create(GroupId("mundo-eduk"), product.id, sheet.copy(materials = listOf(bad))) }
         }
-        catalog.save(GroupId("mundo-eduk"), Kind.PART, part.value.copy(active = false), part.id)
+        catalog.edit(GroupId("mundo-eduk"), Kind.PART, part.value.copy(active = false), part.id)
         assertThrows<DomainError> { sheets.create(GroupId("mundo-eduk"), product.id, sheet) }
         assertThrows<DomainError> { catalog.get(GroupId("mundo-eduk"), id, Kind.PRODUCT) }
         assertThrows<DomainError> { sheets.version(GroupId("mundo-eduk"), product.id, 1) }

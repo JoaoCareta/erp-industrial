@@ -36,8 +36,8 @@ test("a tinta por rendimento custa e reserva a fração exata, e o rascunho reab
     expect(response.ok(), await response.text()).toBe(true);
     return response;
   };
-  await put("/purchases/prices/" + raw, { unitPrice: "10" });
-  await put("/purchases/prices/" + latex, { unitPrice: "2700" });
+  await put("/purchases/prices/" + raw, { unitId: plate, unitPrice: "10" });
+  await put("/purchases/prices/" + latex, { unitId: gallon, unitPrice: "2700" });
   await put("/costs/stage-rates", { [step]: "30" });
   await put("/stock/materials/" + raw + "/opening/" + randomUUID(), { unitId: plate, quantity: "10" });
   await put("/stock/materials/" + latex + "/opening/" + randomUUID(), { unitId: gallon, quantity: "1" });

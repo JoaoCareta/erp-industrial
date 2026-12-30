@@ -15,7 +15,9 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
+import erp.access.api.Correction
 import erp.access.api.PersonScopes
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -23,6 +25,7 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
+import erp.access.domain.AuditAction
 import erp.access.domain.PermissionCatalog
 import erp.dashboard.application.ReportGate
 import erp.harness.KotlinText
@@ -84,6 +87,11 @@ class BoundariesTest {
 
     @Test fun enumsCarryAStableKey() {
         assertEquals(emptyList<String>(), enumsCarryAStableKey(classes))
+    }
+
+    @Test fun auditedKeysBelongToOneContext() {
+        assertTrue(auditedKeys(classes).size > 20)
+        assertEquals(emptyList<String>(), auditedKeysBelongToOneContext(classes))
     }
 
     @Test fun routesReceiveEnumKeysAsText() {
@@ -183,8 +191,8 @@ class BoundariesTest {
     companion object {
         private val contexts =
             setOf(
-                "access", "costs", "dashboard", "engineering", "outsourcing", "planning", "production", "productivity", "purchasing",
-                "sales", "stock",
+                "access", "costs", "dashboard", "engineering", "outsourcing", "planning", "plant", "production", "productivity",
+                "purchasing", "sales", "stock",
             )
 
         private fun JavaClass.context() = packageName.split('.').getOrNull(1)?.takeIf { it in contexts }
@@ -218,6 +226,8 @@ class BoundariesTest {
                     "erp.*.application..",
                     "erp.*.adapters..",
                     "tools.jackson..",
+                    "com.fasterxml..",
+                    "javax.imageio..",
                     "jakarta..",
                 ),
             noClasses().that().resideInAPackage("erp.*.application..").should().dependOnClassesThat()
@@ -249,6 +259,28 @@ class BoundariesTest {
         /** Enums trafegam pela chave: o nome Kotlin em maiúsculas nunca chega ao JSON, às rotas ou ao banco (glossário). */
         fun enumsCarryAStableKey(classes: JavaClasses): List<String> =
             classes().that().areEnums().should().implement(Keyed::class.java).violations(classes)
+
+        /** Cada operação auditada, com o contexto do enum que a declara e a chave gravada na auditoria. */
+        fun auditedKeys(classes: JavaClasses): List<Pair<String?, String>> = classes.keysOf(AuditedOperation::class.java)
+
+        /**
+         * A chave da operação auditada começa pelo contexto que a declara, e nenhuma se repete, nem com as das correções
+         * ([Correction]) e as do Acesso ([AuditAction]), que vão para a mesma coluna: dois contextos nunca gravam a mesma
+         * chave. Só um enum implementa [AuditedOperation]: fora dele, a chave escaparia desta conferência.
+         */
+        fun auditedKeysBelongToOneContext(classes: JavaClasses): List<String> {
+            val operations = auditedKeys(classes)
+            val misplaced = operations.filter { (context, key) -> key.substringBefore('.') != context }
+                .map { (context, key) -> "$key declarada em $context" }
+            val loose = classes.filter { it.isAssignableTo(AuditedOperation::class.java) && !it.isEnum && !it.isInterface }
+                .map { "${it.name} não é enum" }
+            val recorded = (operations + classes.keysOf(Correction::class.java) + classes.keysOf(AuditAction::class.java))
+                .groupBy { it.second }
+            return misplaced + loose + recorded.filterValues { it.size > 1 }.keys.map { "$it repetida" }
+        }
+
+        private fun JavaClasses.keysOf(type: Class<out Keyed>) = filter { it.isEnum && it.isAssignableTo(type) }
+            .flatMap { found -> found.reflect().enumConstants.map { found.context() to (it as Keyed).key } }
 
         /** A conversão do Spring aceita também o nome da constante (`PART`): a rota recebe o texto e chama o `parse` do enum. */
         fun routesReceiveEnumKeysAsText(classes: JavaClasses): List<String> =
@@ -575,9 +607,13 @@ class BoundariesTest {
          * serviço não subtrai saldos, chama a regra com nome do domínio ou do tipo da `api` (`MaterialLedger.available`,
          * `KitBalance.unreserved`, `ReceiptPolicy.balance`, `ProductionOrder.receivable`). Vale também o nome com prefixo ou
          * sufixo (`totalReceived`, `reservedKits`), o `minus` escrito por extenso e a soma (`sumOf { }`) seguida de subtração.
+         * O hífen de um texto não é conta; a conta dentro de `${…}` é.
          */
         fun balancesAreCountedInTheDomain(files: List<File>): List<String> =
-            cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, balanceArithmetic)
+            files.filter { useCases.matches(RepoFiles.packageOf(it)) }.flatMap { file ->
+                file.readLines().filter { balanceArithmetic.containsMatchIn(KotlinText.withoutText(it)) }
+                    .map { "${file.name}: ${it.trim()}" }
+            }
 
         private val balanceArithmetic = Regex(
             """(?:physical|reserved|available|received|quantity|delivered|lost|sold|produced|consumed|held|opening|returned|""" +

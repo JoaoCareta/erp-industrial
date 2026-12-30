@@ -2,9 +2,16 @@ package erp
 
 import erp.engineering.adapters.SheetJson
 import erp.engineering.adapters.web.publishedVersion
+import erp.engineering.domain.BundleLine
 import erp.engineering.domain.IntermediateProductSnapshot
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PartVersion
+import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Sheet
 import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
@@ -16,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import tools.jackson.module.kotlin.readValue
 import java.time.LocalDateTime
+import java.util.UUID
 
 /** ADR 0004: a versão publicada sai com o corpo gravado pela release que publicou, sem reserializar pelo tipo atual. */
 @Tag("unit")
@@ -207,6 +215,31 @@ class PublishedBodyTest {
         assertEquals(
             byFields.dropLast(1) + ""","version":5,"publishedAt":"2026-12-15T09:30:00+00:00"}""",
             json.writeValueAsString(json.publishedVersion(byFields, 5, at, null)),
+        )
+    }
+
+    /**
+     * O corpo que uma publicação nova grava: a marca de kit, a revisão e os produtos do kit só entram quando existem, e todo
+     * outro campo sem valor vai escrito como nulo ou lista vazia, na ordem de sempre.
+     */
+    @Test fun theBodyIsWrittenWithoutTheKitFieldsOfAPlainProduct() {
+        val product = Item(UUID.fromString(id(5)), Kind.PRODUCT, ItemInput("VN1", "Vila"))
+        val line = PieceLine(UUID.fromString(id(1)), 2)
+        val box = MaterialLine(UUID.fromString(id(10)), UUID.fromString(id(11)), "0.1234560".toBigDecimal())
+        val written = """{"id":"${id(5)}","kind":"product","value":{"code":"VN1","name":"Vila","dimension":"","active":true,""" +
+            """"categoryId":null,"unitId":null,"isIntermediateProduct":null"""
+        assertEquals(
+            """{"product":$written}},"sheet":{"pieces":[{"partId":"${id(1)}","quantity":2,"steps":[],"stageMinutes":{}}],""" +
+                """"materials":[{"materialId":"${id(10)}","unitId":"${id(11)}","quantity":0.1234560}],"output":null,"productSteps":[]},""" +
+                """"parts":[],"materials":[],"output":null,"partSheets":[]}""",
+            domain.writeValueAsString(PublicationSnapshot(product, Sheet(listOf(line), listOf(box)), emptyList(), emptyList())),
+        )
+        val kit = product.copy(value = product.value.copy(isBundle = true), revision = 3)
+        assertEquals("""$written,"isBundle":true},"revision":3}""", domain.writeValueAsString(kit))
+        val sheet = Sheet(emptyList(), emptyList(), bundleLines = listOf(BundleLine(product.id, 4)))
+        assertEquals(
+            """{"pieces":[],"materials":[],"output":null,"productSteps":[],"bundleLines":[{"productId":"${id(5)}","quantity":4}]}""",
+            domain.writeValueAsString(sheet),
         )
     }
 

@@ -78,7 +78,9 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     await expect(role).toHaveValue("admin");
     await role.selectOption("custom");
     await saveChanges.click();
-    await expect(error).toContainText("Um administrador não tira o papel de outro administrador.");
+    await expect(error).toContainText(
+      "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela.",
+    );
     await expect(role).toHaveAttribute("aria-invalid", "true");
     // O papel sai pela mão da própria titular.
     await other.bringToFront();

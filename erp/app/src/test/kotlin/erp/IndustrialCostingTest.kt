@@ -199,8 +199,8 @@ class IndustrialCostingTest @Autowired constructor(
         buy(materials[0], "2026-11-25", "12.00")
         buy(materials[1], "2026-11-20", "20.00")
         purchases.reverse(GroupId(group), PlantId(plant), buy(materials[1], "2026-11-25", "30.00"), admin)
-        val costs = prices.unitCosts(PlantId(plant), PriceMethod.LAST, materials.toSet())
-        assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.toString() })
+        val costs = prices.unitCosts(GroupId(group), PlantId(plant), PriceMethod.LAST, materials.toSet())
+        assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.inUnit(unit).toString() })
     }
 
     /** A Produção grava o custo médio do material no apontamento: o mesmo da simulação (compras na média ou preço digitado). */
@@ -216,10 +216,13 @@ class IndustrialCostingTest @Autowired constructor(
         )
         buy("10", "20.00")
         buy("30", "120.00")
-        typedPrices.setPrice(GroupId(group), PlantId(plant), typed, "1.50", admin)
-        assertThrows<DomainError.NotFound> { typedPrices.setPrice(GroupId(group), PlantId(plant), UUID.randomUUID(), "1.50", admin) }
+        typedPrices.setPrice(GroupId(group), PlantId(plant), typed, unit, "1.50", admin)
+        assertThrows<DomainError.NotFound> {
+            typedPrices.setPrice(GroupId(group), PlantId(plant), UUID.randomUUID(), unit, "1.50", admin)
+        }
         val average = materialCosts.average(GroupId(group), PlantId(plant), setOf(bought, typed, none))
         assertEquals(mapOf(bought to "3.5", typed to "1.5"), average.mapValues { it.value.toString() })
-        assertEquals(prices.unitCosts(PlantId(plant), PriceMethod.AVERAGE, setOf(bought, typed, none)), average)
+        val simulated = prices.unitCosts(GroupId(group), PlantId(plant), PriceMethod.AVERAGE, setOf(bought, typed, none))
+        assertEquals(simulated.mapValues { it.value.inUnit(unit) }, average)
     }
 }

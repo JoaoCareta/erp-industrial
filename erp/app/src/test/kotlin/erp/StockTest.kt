@@ -505,9 +505,9 @@ class StockTest @Autowired constructor(
         // Remove the referencing material first during cleanup.
         createdItems.add(0, newUnit.id)
         assertThrows(DomainError.Conflict::class.java) {
-            catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(unitId = newUnit.id), id)
+            catalog.edit(GroupId(group), Kind.MATERIAL, original.value.copy(unitId = newUnit.id), id)
         }
-        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado"), id)
+        catalog.edit(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado"), id)
         // Dado anterior à trava do cadastro (auditoria 2.15): a unidade já tinha sido trocada com saldo.
         db.update("update item set unit_id=? where id=?", newUnit.id, id)
         put("$path/receipts/${UUID.randomUUID()}", incoming(newUnit.id), 409)
@@ -521,7 +521,7 @@ class StockTest @Autowired constructor(
         )
         assertEquals(before["unitCode"], changed["unitCode"])
         assertEquals("Renomeado", changed["name"].stringValue()) // o nome segue o cadastro; a unidade do saldo fica a histórica
-        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id, active = false), id)
+        catalog.edit(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id, active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
         put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)
         assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.99")))
@@ -529,7 +529,7 @@ class StockTest @Autowired constructor(
         assertEquals("0", put("$path/reversals/${UUID.randomUUID()}", reverse(entry))["physical"].stringValue())
         val (unused, unavailableUnit) = material()
         val stale = catalog.get(GroupId(group), unavailableUnit, Kind.UNIT)
-        catalog.save(GroupId(group), Kind.UNIT, stale.value.copy(active = false), unavailableUnit)
+        catalog.edit(GroupId(group), Kind.UNIT, stale.value.copy(active = false), unavailableUnit)
         assertTrue(get("/api/units/eduk/stock/materials").none { it["id"].stringValue() == unused.toString() })
         get(path(unused), 404)
         put("${path(unused)}/receipts/${UUID.randomUUID()}", incoming(unavailableUnit), 404)
@@ -579,7 +579,7 @@ class StockTest @Autowired constructor(
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
         assertTrue(get(path(id))["priceInUse"].isNull)
-        put("/api/units/eduk/purchases/prices/$id", mapOf("unitPrice" to "12.5"))
+        put("/api/units/eduk/purchases/prices/$id", mapOf("unitId" to unit, "unitPrice" to "12.5"))
         val member = "00000000-0000-4000-8000-000000000001"
         val ana = jwt().jwt { it.subject(member).issuer(System.getenv("OIDC_ISSUER")) }
         fun grant(key: String) = db.update(

@@ -223,6 +223,6 @@ class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {
 @Repository
 class JdbcPlantLockRepository(private val db: JdbcTemplate) : PlantLockRepository {
     override fun lockPlant(plant: PlantId) {
-        db.queryForObject("select id from plant where id=? for update", String::class.java, plant.value)
+        db.update("insert into plant_lock(plant_id) values(?) on duplicate key update plant_id=values(plant_id)", plant.value)
     }
 }

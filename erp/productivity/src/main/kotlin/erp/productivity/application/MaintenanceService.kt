@@ -1,6 +1,5 @@
 package erp.productivity.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
@@ -96,7 +95,7 @@ class MaintenanceService(
         if (recorded.reversed) return
         maintenance.reverse(plant, id, actor)
         val target = "$plant/$id/${auditSegment(recorded.machine)}"
-        audit.record(actor, AuditedOperation.MAINTENANCE_REVERSAL, target, recorded.reversalReason())
+        audit.record(actor, ProductivityOperation.MAINTENANCE_REVERSAL, target, recorded.reversalReason())
         events.publishEvent(MaintenanceReversed(plant, id, recorded.maintenance.machineId))
     }
 }

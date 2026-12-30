@@ -1,6 +1,7 @@
 package erp.purchasing.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
@@ -36,18 +37,15 @@ class PurchasingRulesTest {
     @Test fun purchasePricesUseTheNewestOrTheWeightedAverage() {
         val material = id()
         fun purchase(quantity: String, amount: String, date: String) = Purchase(
-            id(), material, id(),
+            id(), material, unit,
             Quantity.of(
                 quantity.toBigDecimal(),
             ),
             Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira", id(), id(), false,
         )
         val rows = listOf(purchase("6", "84.00", "2026-11-27"), purchase("2", "20.00", "2026-11-26"))
-        assertEquals(UnitCost.of("14".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.LAST, emptyMap(), zone).getValue(material))
-        assertEquals(
-            UnitCost.of("13".toBigDecimal()),
-            PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE, emptyMap(), zone).getValue(material),
-        )
+        assertEquals(cost("14"), PurchaseMath.unitCosts(rows, PriceMethod.LAST, emptyMap(), emptyMap(), zone).getValue(material))
+        assertEquals(cost("13"), PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE, emptyMap(), emptyMap(), zone).getValue(material))
         val summary = PurchaseMath.summary(rows)
         assertEquals("104.00", summary.amount.toString())
         assertEquals("13.00", summary.average.toString())
@@ -95,6 +93,7 @@ class PurchasingRulesTest {
 
     private val zone = ZoneId.of("America/Sao_Paulo")
     private val material = id()
+    private val unit = id()
 
     /**
      * Dia na fábrica, R1-10: o estorno da compra diz no histórico de acessos a quantidade com a unidade e o fornecedor; Terceiro
@@ -105,14 +104,17 @@ class PurchasingRulesTest {
         assertEquals("2.5 L de Madeireira, compra de 2026-11-02: 84.00", bought("2026-11-02", "2.50", "84").reversalReason("L"))
     }
 
-    private fun bought(date: String, quantity: String, amount: String) = Purchase(
-        id(), material, id(), Quantity.of(quantity.toBigDecimal()), Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira",
+    private fun bought(date: String, quantity: String, amount: String, unitId: UUID = unit) = Purchase(
+        id(), material, unitId, Quantity.of(quantity.toBigDecimal()), Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira",
         id(), id(), false,
     )
 
     /** Digitado às 12h (UTC) do dia [date]; no fuso da fábrica, o mesmo dia. */
     private fun typed(price: String, date: String) = MaterialPrice(Money.of(price.toBigDecimal()), LocalDate.parse(date).atTime(12, 0))
-    private fun cost(text: String) = UnitCost.of(text.toBigDecimal())
+    private fun cost(text: String, unitId: UUID = unit) = UnitPrice(UnitCost.of(text.toBigDecimal()), unitId)
+
+    /** A unidade do material de cada preço digitado. */
+    private val units = mapOf(material to unit)
 
     /** Duas compras: a de 05/12 a R$ 14 e a de 01/12 a R$ 10, média R$ 13. */
     private val purchases = listOf(bought("2026-12-05", "6", "84.00"), bought("2026-12-01", "2", "20.00"))
@@ -123,7 +125,7 @@ class PurchasingRulesTest {
         for (method in PriceMethod.entries) {
             assertEquals(
                 mapOf(material to cost("12.5")),
-                PurchaseMath.unitCosts(purchases, method, typed, zone),
+                PurchaseMath.unitCosts(purchases, method, typed, units, zone),
             )
         }
     }
@@ -131,26 +133,48 @@ class PurchasingRulesTest {
     /** Composição, 1.1: a compra depois do preço digitado devolve o método escolhido. */
     @Test fun aPurchaseAfterTheTypedPriceUsesTheChosenMethod() {
         val typed = mapOf(material to typed("12.50", "2026-12-04"))
-        assertEquals(mapOf(material to cost("14")), PurchaseMath.unitCosts(purchases, PriceMethod.LAST, typed, zone))
-        assertEquals(mapOf(material to cost("13")), PurchaseMath.unitCosts(purchases, PriceMethod.AVERAGE, typed, zone))
+        assertEquals(mapOf(material to cost("14")), PurchaseMath.unitCosts(purchases, PriceMethod.LAST, typed, units, zone))
+        assertEquals(mapOf(material to cost("13")), PurchaseMath.unitCosts(purchases, PriceMethod.AVERAGE, typed, units, zone))
     }
 
     /** Composição, 1.1: sem compra, vale o preço digitado; sem nenhum dos dois, o material fica fora do mapa. */
     @Test fun withoutPurchasesTheTypedPriceIsUsed() {
         val other = id()
         val typed = mapOf(other to typed("35.90", "2020-01-01"))
+        val units = mapOf(other to unit)
         val bought = mapOf(PriceMethod.LAST to cost("14"), PriceMethod.AVERAGE to cost("13"))
         for ((method, price) in bought) {
-            assertEquals(mapOf(material to price, other to cost("35.9")), PurchaseMath.unitCosts(purchases, method, typed, zone))
-            assertEquals(emptyMap<UUID, UnitCost>(), PurchaseMath.unitCosts(emptyList(), method, emptyMap(), zone))
+            assertEquals(mapOf(material to price, other to cost("35.9")), PurchaseMath.unitCosts(purchases, method, typed, units, zone))
+            assertEquals(emptyMap<UUID, UnitPrice>(), PurchaseMath.unitCosts(emptyList(), method, emptyMap(), emptyMap(), zone))
         }
+    }
+
+    /** O preço sai com a unidade em que está: a das compras ou, no digitado, a do material. */
+    @Test fun thePriceComesWithTheUnitOfItsPurchases() {
+        val former = id()
+        val old = listOf(bought("2026-11-20", "10", "900.00", former))
+        val typed = mapOf(material to typed("12.50", "2026-12-07"))
+        for (method in PriceMethod.entries) {
+            val price = PurchaseMath.unitCosts(old, method, emptyMap(), emptyMap(), zone).getValue(material)
+            assertEquals(cost("90", former), price)
+            assertEquals(listOf(null, price.cost), listOf(price.inUnit(unit), price.inUnit(former)))
+            assertNull(price.inUnit(null))
+            assertEquals(mapOf(material to cost("12.5")), PurchaseMath.unitCosts(old, method, typed, units, zone))
+        }
+    }
+
+    /** O pedido de preço diz a unidade que a tela mostrava: só a do material passa. */
+    @Test fun aTypedPriceNamesTheUnitOfTheMaterial() {
+        MaterialPrice.requireUnit(unit, unit)
+        val refused = assertThrows<DomainError.Conflict> { MaterialPrice.requireUnit(id(), unit) }
+        assertEquals("A unidade do material mudou. Atualize a tela e informe o preço de novo", refused.message)
     }
 
     /** Composição, 1.1: digitado no mesmo dia da última compra é empate, e o empate fica com a compra. */
     @Test fun onATieThePurchaseWins() {
         val typed = mapOf(material to typed("12.50", "2026-12-05"))
-        assertEquals(mapOf(material to cost("14")), PurchaseMath.unitCosts(purchases, PriceMethod.LAST, typed, zone))
-        assertEquals(mapOf(material to cost("13")), PurchaseMath.unitCosts(purchases, PriceMethod.AVERAGE, typed, zone))
+        assertEquals(mapOf(material to cost("14")), PurchaseMath.unitCosts(purchases, PriceMethod.LAST, typed, units, zone))
+        assertEquals(mapOf(material to cost("13")), PurchaseMath.unitCosts(purchases, PriceMethod.AVERAGE, typed, units, zone))
     }
 
     /** O dia do preço é o da fábrica: 01h (UTC) de 08/12 ainda é 07/12 em São Paulo, e empata com a compra de 07/12. */

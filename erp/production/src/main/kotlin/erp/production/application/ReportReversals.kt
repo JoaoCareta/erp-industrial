@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.engineering.api.ProductionCatalog
 import erp.production.api.Execution
@@ -59,7 +58,7 @@ class ReportReversals(
         val step = checkNotNull(order.route(reversed.pieceIndex)?.getOrNull(reversed.stepIndex)) { "Apontamento fora do roteiro da OS" }
         audit.record(
             actor,
-            AuditedOperation.STAGE_REPORT_REVERSAL,
+            ProductionOperation.STAGE_REPORT_REVERSAL,
             "$plant/$id",
             "Estorno do apontamento de ${reversed.quantity} em ${step.name} na OS ${order.number}",
         )

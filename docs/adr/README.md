@@ -45,6 +45,10 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0039](0039-toda-unidade-mantem-um-administrador.md) | Toda unidade mantém um administrador; numa edição, o papel só sai pela mão do próprio titular, e só ele troca a própria senha e o próprio e-mail |
 | [0040](0040-unidade-escolhida-por-aba.md) | A unidade aberta é de cada aba; o navegador lembra a última só para a aba nova |
 | [0041](0041-os-com-andamento-e-outro-tipo.md) | A OS com o andamento (separações, terceiros e perda depois do roteiro) é outro tipo, o `OrderInWork`, que só o `OrderProgress` monta |
+| [0042](0042-trava-da-fabrica-em-linha-propria.md) | A trava da fábrica é uma linha de `plant_lock`, para a qual nada aponta: gravar algo da fábrica não espera por quem a trava |
+| [0043](0043-edicao-pela-revisao-da-tela.md) | A edição de um cadastro manda a revisão que a tela mostrava; se outra pessoa salvou antes, é recusada, e a tela mantém o que foi digitado |
+| [0044](0044-a-oferta-de-pecas-fica-gravada-ate-ser-feita.md) | A oferta de peças às OS fica gravada com a entrada até ser feita: a que falhou é refeita na próxima entrada de qualquer peça ou na subida do sistema |
+| [0048](0048-dominio-sem-biblioteca-de-fora.md) | O domínio não usa biblioteca de JSON nem de imagem: o campo que some quando vazio é declarado no adaptador, por mix-in, e a foto é lida por uma porta, com as regras no domínio |
 
 ## Formato
 

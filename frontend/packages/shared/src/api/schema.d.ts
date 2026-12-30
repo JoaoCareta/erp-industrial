@@ -963,6 +963,11 @@ export interface paths {
                         productionStep?: boolean;
                         /** @description Lista inteira dos parâmetros; nomes diferentes sem contar caixa e acento, de 1 a 80 caracteres. */
                         parameters?: components["schemas"]["SectorParameter"][];
+                        /**
+                         * Format: int32
+                         * @description Revisão lida do setor. Só a troca que nada muda passa com outra.
+                         */
+                        revision: number;
                     };
                 };
             };
@@ -999,6 +1004,13 @@ export interface paths {
                 };
                 /** @description Cadastro não encontrado na unidade */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O setor mudou depois da revisão enviada */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3311,7 +3323,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Conflito de código ou revisão */
+                /** @description Código já cadastrado, item em uso ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7340,7 +7352,7 @@ export interface paths {
         get?: never;
         /**
          * Alterar o preço por unidade da matéria-prima
-         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita.
+         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O produto intermediário com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o produto intermediário ainda sem ficha publicada aceita. A unidade do pedido precisa ser a do material: se ela mudou depois que a tela foi aberta, 409.
          */
         put: {
             parameters: {
@@ -7355,7 +7367,12 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description Reais por unidade de referência do material, com até duas casas decimais */
+                        /**
+                         * Format: uuid
+                         * @description Unidade em que o preço foi informado, a que a tela mostrava
+                         */
+                        unitId: string;
+                        /** @description Reais por unidade do material, com até duas casas decimais */
                         unitPrice: string;
                     };
                 };
@@ -7400,7 +7417,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado */
+                /** @description Produto intermediário com ficha publicada: o custo é calculado e não aceita preço digitado; ou a unidade do material mudou */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9252,7 +9269,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Nome já usado no setor */
+                /** @description Nome já usado no setor ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9364,7 +9381,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Serviço já cadastrado na máquina */
+                /** @description Serviço já cadastrado na máquina ou cadastro alterado depois da revisão enviada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -11803,6 +11820,11 @@ export interface components {
             /** @description Falso: setor administrativo, fora das etapas do roteiro. */
             productionStep: boolean;
             parameters: components["schemas"]["SectorParameter"][];
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava.
+             */
+            revision: number;
         };
         PartEntry: {
             /** Format: uuid */
@@ -12065,6 +12087,11 @@ export interface components {
             canMaintain: boolean;
             /** @description Quem consulta altera o cadastro dela */
             canEdit: boolean;
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava.
+             */
+            revision: number;
         };
         Preventive: {
             /** Format: uuid */
@@ -12092,10 +12119,20 @@ export interface components {
              * @description Dias que faltam; negativo na vencida
              */
             dueIn: number;
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava.
+             */
+            revision: number;
         };
         MachineInput: {
             name: string;
             sectorId: string;
+            /**
+             * Format: int32
+             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma.
+             */
+            revision?: number;
         };
         PreventiveInput: {
             service: string;
@@ -12106,6 +12143,11 @@ export interface components {
              * @description Última vez feita, até hoje
              */
             lastDone: string;
+            /**
+             * Format: int32
+             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma.
+             */
+            revision?: number;
         };
         MaintenanceInput: {
             /** Format: uuid */
@@ -13056,6 +13098,11 @@ export interface components {
         /** @description Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto. */
         CatalogWrite: components["schemas"]["ItemInput"] & {
             photo?: components["schemas"]["ItemPhoto"];
+            /**
+             * Format: int32
+             * @description Revisão lida do cadastro, na edição; ausente só no cadastro novo. A edição que nada muda passa com qualquer uma.
+             */
+            revision?: number;
         };
         ItemInput: {
             /** @description Classificação explícita de um material como produto intermediário. Omitir o campo preserva a classificação ao editar. */
@@ -13078,6 +13125,11 @@ export interface components {
             id: string;
             kind: components["schemas"]["Kind"];
             value: components["schemas"]["ItemInput"];
+            /**
+             * Format: int32
+             * @description Avança a cada alteração; a edição manda a que a tela mostrava. Ausente na cópia de uma ficha.
+             */
+            revision?: number;
         };
         RouteSector: {
             id: string;
@@ -13854,7 +13906,7 @@ export interface components {
             labor: string | null;
             direct?: string | null;
             price?: string | null;
-            /** @description O que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
+            /** @description O material com preço em unidade diferente da ficha e o que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
             missing: components["schemas"]["MissingCost"][];
         };
         ItemCost: {
@@ -13902,10 +13954,10 @@ export interface components {
         };
         MissingCost: {
             /**
-             * @description price: matéria-prima sem preço; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada
+             * @description price: matéria-prima sem preço; unit: preço em unidade diferente da ficha; rate: etapa sem R$/hora; sheet: produto do kit sem ficha publicada
              * @enum {string}
              */
-            gap: "price" | "rate" | "sheet";
+            gap: "price" | "unit" | "rate" | "sheet";
             name: string;
         };
         ShiftEvent: {

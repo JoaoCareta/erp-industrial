@@ -61,14 +61,17 @@ class SheetService(
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.draft(product, id, lock = true) ?: notFound("Rascunho ausente")
 
+    /** Criar e editar tomam primeiro a trava do catálogo, a mesma de excluir um cadastro: o que a ficha cita não sai no meio. */
     @Transactional
     fun create(group: GroupId, product: UUID, sheet: Sheet): Draft {
+        sheets.lockCatalog(group)
         snapshot(group, product, sheet)
         return newDraft(sheet).also { sheets.insertDraft(it, product) }
     }
 
     @Transactional
     fun edit(group: GroupId, product: UUID, id: UUID, revision: Int, sheet: Sheet): Draft {
+        sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val current = lockDraft(product, id)
         val next = current.edit(revision, sheets.publishedVersion(id) != null, sheet)

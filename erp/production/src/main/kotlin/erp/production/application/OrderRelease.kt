@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderView
@@ -52,7 +51,7 @@ class OrderRelease(
             .mapValues { (_, quantities) -> quantities.reduce(Quantity::plus) }
         orders.markReleased(plant, id, actor, MaterialNeed.shortage(materials, reserved))
         stockParts.debitBox(group, plant, order, received, actor)
-        audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
+        audit.record(actor, ProductionOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))
         return orders.required(plant, id).view()
     }
