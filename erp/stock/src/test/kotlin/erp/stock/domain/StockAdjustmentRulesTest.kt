@@ -107,6 +107,32 @@ class StockAdjustmentRulesTest {
         assertEquals(cost("2.5"), (ledger + zero).adjust(back, emptyList(), 0).first.average)
     }
 
+    /**
+     * Com as concluídas em OS fora dos movimentos, o ajuste leva a soma deles abaixo de zero com peças no estoque: o lançamento
+     * seguinte sem custo mantém o médio, e o que traz custo o recalcula. A peça nunca ajustada segue a conta de sempre.
+     */
+    @Test fun afterAnAdjustmentAMoveWithoutCostKeepsTheAverage() {
+        fun move(kind: PartMoveKind, quantity: Int, unitCost: UnitCost? = null) =
+            PartMove(UUID(8, kind.ordinal.toLong()), part, kind, quantity, "Contagem", null, unitCost = unitCost)
+        val opened = parts(opening(10, null, cost("2.5")))
+        val adjusted = opened + opened.adjust(adjustment(40, 25), emptyList(), 40).first
+        for (kind in listOf(PartMoveKind.LOSS, PartMoveKind.LEFTOVER, PartMoveKind.GIVE_BACK)) {
+            assertEquals(cost("2.5"), adjusted.move(move(kind, 1), PartBalance(25)).first.average)
+        }
+        val lost = adjusted + adjusted.move(move(PartMoveKind.LOSS, 1), PartBalance(25)).first
+        assertEquals(cost("2.5"), lost.move(move(PartMoveKind.ASSEMBLY, 1), PartBalance(24)).first.average)
+        assertEquals(cost("4"), adjusted.move(move(PartMoveKind.GIVE_BACK, 1, cost("4")), PartBalance(25)).first.average)
+        val source = opening(10, null, cost("2.5")).copy(unitCost = cost("2.5"))
+        val valued = parts(source, opened.adjust(adjustment(40, 25), emptyList(), 40).first)
+        val undo = PartMove(UUID(8, 99), part, PartMoveKind.REVERSAL, 10, "Contagem", source.id)
+        assertNull(valued.move(undo, PartBalance(25)).first.average)
+
+        val given = opened + opened.move(move(PartMoveKind.LOSS, 12), PartBalance(40)).first
+        val back = given + given.move(move(PartMoveKind.GIVE_BACK, 1, cost("4")), PartBalance(28)).first
+        assertEquals(cost("4"), back.average(part, null))
+        assertNull(back.move(move(PartMoveKind.ASSEMBLY, 1), PartBalance(29)).first.average)
+    }
+
     /** Com as livres negativas, o que devolve às livres ou não mexe nelas vale; o que tira delas continua recusado. */
     @Test fun negativeFreePartsOnlyStopWhatTakesFromThem() {
         fun event(kind: PartMoveKind, quantity: Int, physical: Int, reserved: Int) =

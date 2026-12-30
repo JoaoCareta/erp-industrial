@@ -31,6 +31,8 @@ A `V12` acrescenta um tipo ao `check` do razão, uma coluna com valor padrão e 
 - Em Vendas, "Ver movimento" mostra a parcela "Ajustes do estoque" quando ela existe, e a conta fecha com o físico.
 - O produto acabado ajustado não recebe mais o inventário inicial, mesmo que os ajustes somem zero: ele já foi contado. Nas peças, os dois convivem, e o inventário lançado depois do ajuste soma.
 - Ajustar as peças prontas não muda o que cada OS guarda.
+- O custo médio que o ajuste manteve continua no lançamento seguinte sem custo, enquanto a soma dos movimentos da peça está em zero ou menos.
+- Na peça com separação anterior à guarda das OS, um ajuste para mais desfeito por outro para menos deixa o livre abaixo do que era, com o alerta, até as OS deixarem de guardar as peças. A separação não muda, porque confere o livre com o que a OS guarda.
 - O ajuste para menos de um produto intermediário não mexe na sobra gravada de cada entrada (`internal_receipt.remaining`), que pode passar do físico: o estorno de uma dessas entradas é recusado, e a baixa seguinte ainda leva o custo do lote dela.
 - Protegem a decisão `StockAdjustmentFlowTest`, `StockAdjustmentRulesTest`, `KitSeparationFlowTest#anAdjustmentBelowWhatTheOrdersKeepLeavesTheFreePartsNegative`, `CommandRacesTest#rivalAdjustmentsOfTheSameBalanceHaveOneWinner` e `RecentUpgradeTest`; na tela, `stock-adjustment.test.tsx`.
 

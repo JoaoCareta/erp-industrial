@@ -268,10 +268,14 @@ class TextLimitsTest @Autowired constructor(val db: JdbcTemplate, json: ObjectMa
     /** O teto de cada inteiro dos pedidos: a constante do domínio e os campos do contrato. */
     private val numbers = listOf<Pair<Number, Set<String>>>(
         Caps.KITS to setOf(
-            "CreateOrder.quantity", "OpeningInput.quantity", "SaleInput.quantity", "get /production-orders/materials?quantity",
+            "CreateOrder.quantity",
+            "OpeningInput.quantity",
+            "SaleInput.quantity",
+            "get /production-orders/materials?quantity",
             "put /sales/{id}/dispatches/{dispatch}/adjustments/{event}.quantity",
             "put /sales/{id}/dispatches/{dispatch}/inspections/{event}.damaged",
-            "put /sales/{id}/dispatches/{dispatch}/inspections/{event}.good", "put /sales/{id}/dispatches/{event}.quantity",
+            "put /sales/{id}/dispatches/{dispatch}/inspections/{event}.good",
+            "put /sales/{id}/dispatches/{event}.quantity",
         ),
         Caps.UNITS to setOf(
             "PartAdjustmentInput.current", "PartAdjustmentInput.target", "PartMoveInput.quantity",

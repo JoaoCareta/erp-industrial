@@ -147,6 +147,7 @@ class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageT
             reserved = before.reserved + event.reserved,
             allocated = before.allocated + event.kind.given(event.quantity),
             opened = before.opened || event.kind == PartMoveKind.OPENING,
+            writtenOff = before.writtenOff + if (event.kind == PartMoveKind.ADJUST) maxOf(0, -event.physical) else 0,
         )
         val at = PartStage(event.partId, event.stage)
         return PartLedger(keyed + event, totals - before + after, event.average?.let { averages + (at to it) } ?: (averages - at))
@@ -218,13 +219,22 @@ class PartLedger(private val keyed: List<PartEvent>, val totals: List<PartStageT
         ensureNoConflict(physical >= 0 || current.physical + physical >= 0) {
             "Estoque insuficiente: ${current.physical} em estoque, ${counted(-physical.toLong(), "pedida", "pedidas")}"
         }
-        // Na pronta, perdas e montagens podem levar peças do lote, que não estão nos movimentos: o peso nunca fica negativo.
-        val moved = maxOf(0L, total.physical)
-        val average = PartCost.after(moved, average(move.partId, move.stage), physical, move.unitCost, source)
         return PartEvent(
             move.id, move.partId, move.kind, move.quantity, physical, reserved, move.reason, move.origin,
-            move.stage, move.unitCost, move.orderId, average,
+            move.stage, move.unitCost, move.orderId, averageAfter(move, total, physical, source),
         ) to true
+    }
+
+    /**
+     * O custo médio depois do lançamento [move] de [physical] peças. Na pronta, perdas e montagens podem levar peças do lote, que
+     * não estão nos movimentos: o peso nunca fica negativo. Se um ajuste para menos já o deixou em zero, o lançamento sem custo
+     * mantém o médio, porque as peças do lote continuam no estoque.
+     */
+    private fun averageAfter(move: PartMove, total: PartStageTotal, physical: Int, source: PartEvent?): UnitCost? {
+        val before = average(move.partId, move.stage)
+        val after = PartCost.after(maxOf(0L, total.physical), before, physical, move.unitCost, source)
+        val kept = total.writtenOff > 0 && total.physical <= 0 && source?.unitCost == null
+        return if (after == null && kept) before else after
     }
 
     /**
