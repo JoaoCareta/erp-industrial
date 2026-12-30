@@ -337,13 +337,18 @@ class HarnessSelfTest {
     @Test fun balancesAreCountedInTheDomain() {
         val text = "package erp.stock.application\n\nfun a(b: Balance) = b.physical - b.reserved\nfun c(page: Int) = page - 1\n" +
             "fun d(o: Order) = o.ordered - o.shipped\nfun e(o: Order) = o.totalReceived.minus(o.lost)\n" +
-            "fun f(o: Order) = o.lots.sumOf { it.size } - o.done\n"
+            "fun f(o: Order) = o.lots.sumOf { it.size } - o.done\n" +
+            "val g = \"stock.opening-cost.change\"\nfun h(b: Balance) = \"${'$'}{b.physical} - livre\"\n" +
+            "fun i(b: Balance) = \"${'$'}{b.physical - b.reserved}\"\n" +
+            "fun j(b: Balance) = \"${'$'}{b.names[\"a\"] ?: b.physical - b.reserved} PL\"\n"
         assertEquals(
             listOf(
                 "BalanceFixture.kt: fun a(b: Balance) = b.physical - b.reserved",
                 "BalanceFixture.kt: fun d(o: Order) = o.ordered - o.shipped",
                 "BalanceFixture.kt: fun e(o: Order) = o.totalReceived.minus(o.lost)",
                 "BalanceFixture.kt: fun f(o: Order) = o.lots.sumOf { it.size } - o.done",
+                "BalanceFixture.kt: fun i(b: Balance) = \"${'$'}{b.physical - b.reserved}\"",
+                "BalanceFixture.kt: fun j(b: Balance) = \"${'$'}{b.names[\"a\"] ?: b.physical - b.reserved} PL\"",
             ),
             BoundariesTest.balancesAreCountedInTheDomain(listOf(file("BalanceFixture.kt", text))),
         )

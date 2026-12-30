@@ -184,8 +184,8 @@ class BoundariesTest {
     companion object {
         private val contexts =
             setOf(
-                "access", "costs", "dashboard", "engineering", "outsourcing", "planning", "production", "productivity", "purchasing",
-                "sales", "stock",
+                "access", "costs", "dashboard", "engineering", "outsourcing", "planning", "plant", "production", "productivity",
+                "purchasing", "sales", "stock",
             )
 
         private fun JavaClass.context() = packageName.split('.').getOrNull(1)?.takeIf { it in contexts }
@@ -596,9 +596,13 @@ class BoundariesTest {
          * serviço não subtrai saldos, chama a regra com nome do domínio ou do tipo da `api` (`MaterialLedger.available`,
          * `KitBalance.unreserved`, `ReceiptPolicy.balance`, `ProductionOrder.receivable`). Vale também o nome com prefixo ou
          * sufixo (`totalReceived`, `reservedKits`), o `minus` escrito por extenso e a soma (`sumOf { }`) seguida de subtração.
+         * O hífen de um texto não é conta; a conta dentro de `${…}` é.
          */
         fun balancesAreCountedInTheDomain(files: List<File>): List<String> =
-            cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, balanceArithmetic)
+            files.filter { useCases.matches(RepoFiles.packageOf(it)) }.flatMap { file ->
+                file.readLines().filter { balanceArithmetic.containsMatchIn(KotlinText.withoutText(it)) }
+                    .map { "${file.name}: ${it.trim()}" }
+            }
 
         private val balanceArithmetic = Regex(
             """(?:physical|reserved|available|received|quantity|delivered|lost|sold|produced|consumed|held|opening|returned|""" +
