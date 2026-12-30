@@ -34,10 +34,7 @@ import java.util.concurrent.TimeUnit
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
-class SaleFlowTest @Autowired constructor(
-    val finished: FinishedStock,
-    val transactions: TransactionTemplate,
-) : OrderScenario() {
+class SaleFlowTest @Autowired constructor(val finished: FinishedStock, val transactions: TransactionTemplate) : OrderScenario() {
     @Test fun saleReducesOnlyFinishedStockAndReplayIsSafe(events: ApplicationEvents) {
         publish()
         val order = "$base/${UUID.randomUUID()}"

@@ -128,11 +128,7 @@ class ClosureStock(
 
 /** O trabalho em andamento da OS que o encerramento confere e cancela: os kits com terceiros e os inícios do Kanban. */
 @Component
-class OpenWork(
-    private val external: ExternalKitBacklog,
-    private val reports: StageReports,
-    private val starts: StageStarts,
-) {
+class OpenWork(private val external: ExternalKitBacklog, private val reports: StageReports, private val starts: StageStarts) {
     fun outstandingKits(plant: PlantId, id: UUID): Long = external.outstandingKits(plant, id)
 
     fun requireClosable(plant: PlantId, work: OrderInWork) = SeparatedKits.requireClosable(work, reports.forOrder(plant, work.order.id))

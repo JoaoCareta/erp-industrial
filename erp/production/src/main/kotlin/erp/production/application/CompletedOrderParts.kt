@@ -23,11 +23,7 @@ import java.util.UUID
  * As OS de kits com o que as peças delas leem: o avanço e os kits que levam as peças do roteiro (com os mandados a terceiros na
  * remessa por kit).
  */
-private class Lots(
-    val orders: List<OrderInWork>,
-    val progress: Map<UUID, List<StepTotal>>,
-    val kits: Map<UUID, Long>,
-) {
+private class Lots(val orders: List<OrderInWork>, val progress: Map<UUID, List<StepTotal>>, val kits: Map<UUID, Long>) {
     /** As concluídas na última etapa ([ProductionOrder.completedParts]); a OS de intermediário não está entre as [orders]. */
     fun completed() = ProductionOrder.completedParts(orders, progress)
 
@@ -122,8 +118,7 @@ class CompletedOrderParts(
     }
 
     /** As linhas em que cada OS aberta guarda a peça [part]. */
-    fun lines(plant: PlantId, part: UUID): Map<UUID, List<HeldLine>> =
-        lots(plant, orders.released(plant)).lines(part)
+    fun lines(plant: PlantId, part: UUID): Map<UUID, List<HeldLine>> = lots(plant, orders.released(plant)).lines(part)
 
     /** As peças que a OS [id] guarda, por peça cadastrada: o estorno do apontamento dela as conta com as livres. */
     fun held(plant: PlantId, id: UUID): Map<UUID, Long> = only(plant, id).held()[id].orEmpty()

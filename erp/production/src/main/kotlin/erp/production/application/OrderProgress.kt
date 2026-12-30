@@ -67,9 +67,8 @@ class OrderProgress(
         return orders.associate { it.id to (sheets[old[it.id]] ?: it.pieces.map { piece -> piece.partId }) }
     }
 
-    private fun sheets(group: GroupId, versions: Set<SheetVersion>): Map<SheetVersion?, List<UUID?>> =
-        catalog.sheets(group, versions)
-            .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
+    private fun sheets(group: GroupId, versions: Set<SheetVersion>): Map<SheetVersion?, List<UUID?>> = catalog.sheets(group, versions)
+        .associate { sheet -> SheetVersion(sheet.product.productId, sheet.product.version) to sheet.pieces.map { it.partId } }
 
     /**
      * As OS de [work] com as concluídas que cada separação antiga tirou da própria OS ([TakenParts]); os apontamentos e as

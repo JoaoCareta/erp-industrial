@@ -127,8 +127,7 @@ class StockPartsRulesTest {
         val box = OrderPiece("Caixa", 1, emptyList(), UUID.randomUUID())
         val received = order.copy(pieces = listOf(panel, box), stockParts = listOf(stock(3, 5)))
         val progress = mapOf(received.id to listOf(StepTotal(received.id, 0, 1, 95), StepTotal(received.id, 0, 2, 90)))
-        fun assembled(on: ProductionOrder, kits: Long) =
-            ProductionOrder.assembledParts(listOf(on.inWork()), progress, mapOf(on.id to kits))
+        fun assembled(on: ProductionOrder, kits: Long) = ProductionOrder.assembledParts(listOf(on.inWork()), progress, mapOf(on.id to kits))
         assertEquals(mapOf(part to 40L), assembled(received, 40))
         assertEquals(mapOf(part to 95L), assembled(received, 100))
         assertEquals(emptyMap<UUID, Long>(), assembled(received, 0))
