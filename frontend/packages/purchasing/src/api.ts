@@ -36,6 +36,6 @@ export const registerPurchase = (api: ApiClient, id: string, body: unknown) =>
 
 export const reversePurchase = (api: ApiClient, id: string) => api(urlPath("purchases", id, "reversal"), "PUT");
 
-/** Grava o preço por unidade digitado (`12.5`), na unidade que a tela mostra, e devolve o preço em uso. */
+/** Grava o preço por unidade digitado (`12.5`), na unidade que a tela mostra, para a fábrica em uso, e devolve o preço em uso. */
 export const saveMaterialPrice = (api: ApiClient, materialId: string, unitId: string, unitPrice: string) =>
   api<SavedPrice>(urlPath("purchases", "prices", materialId), "PUT", { unitId, unitPrice });

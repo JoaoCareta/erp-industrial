@@ -12,6 +12,9 @@
       "path": "../costs"
     },
     {
+      "path": "../purchasing"
+    },
+    {
       "path": "../shared"
     }
   ]

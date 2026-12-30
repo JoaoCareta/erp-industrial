@@ -1,6 +1,5 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
-import type { SavedPrice } from "@erp/shared/domain/priceInUse";
 import { kinds, type Catalog, type Item, type ItemSubmission, type Kind } from "./domain/catalog";
 import type { RouteSector } from "./domain/sheet";
 import type { conversionRequest } from "./domain/conversion";
@@ -29,13 +28,6 @@ export async function removeItem(api: ApiClient, kind: Kind, id: string): Promis
 }
 
 export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind, id, "photo");
-
-/**
- * O preço por unidade da matéria-prima (`12.5`), na unidade do cadastro salvo, vale para a fábrica em uso e é gravado em
- * Compras.
- */
-export const saveMaterialPrice = (api: ApiClient, { id, value }: Item, unitPrice: string) =>
-  api<SavedPrice>(urlPath("purchases", "prices", id), "PUT", { unitId: value.unitId, unitPrice });
 
 /** O resumo de Compras da matéria-prima, que traz o preço em uso para o campo de preço do cadastro. */
 export const materialPricePath = (materialId: string) => "purchases/summary?" + new URLSearchParams({ materialId });

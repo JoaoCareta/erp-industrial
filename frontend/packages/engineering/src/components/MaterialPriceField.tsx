@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { saveMaterialPrice } from "@erp/purchasing";
 import type { components } from "@erp/shared/api/schema";
 import { priceField, priceSavedText } from "@erp/shared/domain/priceInUse";
 import { aboveUnitPrice, currency, minorUnits, moneyValue, UNIT_PRICE_CENTS } from "@erp/shared/format/money";
@@ -7,7 +8,7 @@ import { useRows } from "@erp/shared/reads/useRows";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { itemVersionsPath, materialPricePath, saveMaterialPrice } from "../api";
+import { itemVersionsPath, materialPricePath } from "../api";
 import type { FormKind, Item } from "../domain/catalog";
 import { Refusable } from "./Refusable";
 
@@ -82,7 +83,8 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
   const save = async (item: Item, restart: () => void): Promise<string> => {
     if (!shown || unchangedPrice(price, stored)) return "";
     try {
-      return ". " + priceSavedText(await saveMaterialPrice(api, item, moneyValue(price)));
+      const saved = await saveMaterialPrice(api, item.id, item.value.unitId ?? "", moneyValue(price));
+      return ". " + priceSavedText(saved);
     } catch (error) {
       restart();
       const reason = (error as Error).message;
