@@ -153,7 +153,7 @@ const scaled = (text: string) => {
  */
 export function cutRounding(order: Pick<Order, "pieces" | "quantity">, material: OrderMaterial): string | undefined {
   const uses = order.pieces.flatMap((piece) => piece.inputs ?? []).filter((i) => i.materialId === material.materialId);
-  const [cycle, ...others] = new Set(uses.flatMap((input) => input.platesPerCut ?? []));
+  const [cycle, ...others] = new Set<number>(uses.flatMap((input) => input.platesPerCut ?? []));
   if (!cycle || scaled(material.required) <= scaled(material.perKit) * BigInt(order.quantity)) return undefined;
   if (others.length) return "Necessário arredondado para ciclos inteiros de cada peça.";
   return `Necessário arredondado: sai de ${cycle} em ${cycle} ${material.unitCode}.`;

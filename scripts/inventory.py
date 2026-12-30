@@ -23,13 +23,13 @@ RACED = re.compile(r'@Tag\("concurrency"\)\s+@Races\(([^)]*)\)')
 ROUTE = re.compile(r'"([A-Z]+ /[^"]+)"')
 TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
 GRADLE_SUITES = {"unit", "architecture", "portrait"}
-# Os que só rodam com a variável de ambiente ligada e ficam pulados na CI: a troca de banco e a medição de um ano de ordens.
+# Os que só rodam com a variável de ambiente ao lado e ficam pulados na CI: a troca de banco e a medição de um ano de ordens.
 ON_DEMAND = {
-    "integration|erp.CutoverTest#appliesTheBaselinesUpToTheViews",  # ERP_CUTOVER=schema
-    "integration|erp.CutoverTest#completesTheBaselines",  # ERP_CUTOVER=triggers
-    "integration|erp.CutoverTest#levelsTheSourceWithTheLastVersionBeforeTheReset",  # ERP_CUTOVER=recent
-    "integration|erp.ReadsStayFlatTest#aYearOfOrdersIsMeasured",  # ERP_YEAR_VOLUME=measure
-    "integration|erp.RecentUpgradeTest#recordsTheRecentInstallation",  # ERP_RECENT_UPGRADE=install
+    "integration|erp.CutoverTest#appliesTheBaselinesUpToTheViews": "ERP_CUTOVER=schema",
+    "integration|erp.CutoverTest#completesTheBaselines": "ERP_CUTOVER=triggers",
+    "integration|erp.CutoverTest#levelsTheSourceWithTheLastVersionBeforeTheReset": "ERP_CUTOVER=recent",
+    "integration|erp.ReadsStayFlatTest#aYearOfOrdersIsMeasured": "ERP_YEAR_VOLUME=measure",
+    "integration|erp.RecentUpgradeTest#recordsTheRecentInstallation": "ERP_RECENT_UPGRADE=install",
 }
 FRONTEND = re.compile(r"\.(?:spec|test)\.tsx?$")
 
@@ -100,7 +100,7 @@ def check(root):
     found = results(root)
     problems = [f"{found.get(line, 'ausente')}: {line}"
                 for line in sorted(expected) if found.get(line) != "aprovada"]
-    outside = sorted(set(found) - expected - ON_DEMAND)
+    outside = sorted(set(found) - expected - ON_DEMAND.keys())
     return problems + [f"{'fora do inventário' if found[line] == 'aprovada' else found[line]}: {line}" for line in outside]
 
 
