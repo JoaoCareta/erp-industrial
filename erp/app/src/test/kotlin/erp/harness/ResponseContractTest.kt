@@ -75,7 +75,7 @@ class ResponseContractTest {
             writer.write(body)
             real.deviations("GET", "/api/units/$id/parts/$id/$uri", this).map { it.substringAfter("(200) ") }
         }
-        fun draft(sheet: String) = fields("draft", """{"draft":{"id":"$id","revision":1,"sheet":$sheet}}""")
+        fun draft(sheet: String) = fields("draft", """{"savedAt":null,"draft":{"id":"$id","revision":1,"sheet":$sheet}}""")
         val today = sheet("""{"name":"Corte"}""")
         val old = listOf(
             sheet("\"Corte\""),
@@ -93,7 +93,7 @@ class ResponseContractTest {
             ),
             old.flatMap(::draft),
         )
-        val item = """{"id":"$id","value":{"code":"A","name":"A","active":true}}"""
+        val item = """{"id":"$id","kind":"part","value":{"code":"A","name":"A","dimension":"","active":true}}"""
         val version = """{"kind":"part","version":1,"publishedAt":"2026-12-08T10:00:00Z","part":$item,"materials":[],"sheet":"""
         assertEquals(emptyList<String>(), (old + today).flatMap { fields("versions/1", "$version$it}") })
     }
