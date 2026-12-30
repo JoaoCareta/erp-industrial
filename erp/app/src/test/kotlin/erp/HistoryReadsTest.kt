@@ -1,0 +1,352 @@
+package erp
+
+import erp.engineering.application.CatalogService
+import erp.engineering.application.SheetService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.harness.Command
+import erp.harness.QueryLog
+import erp.harness.Races
+import erp.harness.race
+import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.PurchasePrices
+import erp.purchasing.application.PurchaseService
+import erp.purchasing.domain.PurchaseOrder
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.Limits
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessException
+import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.MvcResult
+import org.springframework.test.web.servlet.request
+import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.sql.PreparedStatement
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+/**
+ * As leituras de Terceiros, dos apontamentos por data e da média de compras não crescem com o que já passou, e mostram os mesmos
+ * números da conta inteira, refeita aqui sobre todas as linhas.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class HistoryReadsTest @Autowired constructor(
+    val mvc: MockMvc,
+    val db: JdbcTemplate,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val sheets: SheetService,
+    val purchases: PurchaseService,
+    val prices: PurchasePrices,
+    val transaction: TransactionTemplate,
+) {
+    private val account = UUID.randomUUID()
+    private val group = GroupId("history-group-$account")
+    private val plant = PlantId("history-plant-$account")
+    private val issuer: String = System.getenv("OIDC_ISSUER")
+    private val units = "/api/units/$plant"
+    private val lots = "$units/outsourcing"
+    private val admin = jwt().jwt { it.subject("$account").issuer(issuer) }
+    private val author = Actor(issuer, "$account")
+    private val order = UUID.randomUUID()
+
+    private val unit by lazy { item(Kind.UNIT, "Placa") }
+    private val family by lazy { item(Kind.CATEGORY, "Madeira") }
+    private val board by lazy { item(Kind.MATERIAL, "MDF", family, unit) }
+
+    private fun item(kind: Kind, name: String, category: UUID? = null, unit: UUID? = null): UUID =
+        catalog.save(group, kind, ItemInput("${UUID.randomUUID()}", name, "contagem", categoryId = category, unitId = unit), null).id
+
+    /** Uma OS liberada de 100 Vilas, com 4 Chassis cada: a Dobra pode ir a terceiros. */
+    @BeforeEach fun factory() {
+        db.createGroup(group.value)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant.value, group.value, plant.value)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,'Direção de teste')",
+            account,
+            group.value,
+            issuer,
+            "$account",
+        )
+        db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group.value, account)
+        val product = publish("Vila")
+        ask(HttpMethod.PUT, "$units/production-orders/$order", mapOf("productId" to product, "version" to 1, "quantity" to 100))
+        ask(HttpMethod.PUT, "$units/production-orders/$order/release")
+    }
+
+    private fun publish(name: String, vararg materials: MaterialLine): UUID = item(Kind.PRODUCT, name).also { product ->
+        val route = listOf(RouteStep("Dobra"), RouteStep("Montagem"))
+        val sheet = Sheet(listOf(PieceLine(item(Kind.PART, "Chassi $name"), 4, route)), materials.toList())
+        val draft = sheets.create(group, product, sheet)
+        sheets.publishIn(db, plant.value, group, product, draft, draft.revision, Actor("teste", "Direção"))
+    }
+
+    private fun ask(method: HttpMethod, path: String, body: Any? = null): MvcResult {
+        val result = mvc.request(method, path) {
+            with(admin)
+            if (body != null) {
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(body)
+            }
+        }.andReturn()
+        assertEquals(200, result.response.status, "$path: ${result.response.contentAsString}")
+        return result
+    }
+
+    private fun get(path: String): JsonNode = json.readTree(ask(HttpMethod.GET, path).response.contentAsString)
+
+    private fun dispatch(quantity: Int, kit: Boolean = false): UUID = UUID.randomUUID().also { lot ->
+        val service = if (kit) mapOf("contractUnit" to "kit") else mapOf("pieceIndex" to 0, "stepIndex" to 0)
+        val sent = mapOf("orderId" to order, "partner" to "Oficina", "date" to SENT, "quantity" to quantity, "unitPrice" to "2.00")
+        ask(HttpMethod.PUT, "$lots/$lot", sent + service)
+    }
+
+    private fun returned(quantity: Int, lost: Int = 0) = mapOf("date" to BACK, "returned" to quantity, "lost" to lost, "note" to "Volta")
+
+    private fun receive(lot: UUID, quantity: Int, lost: Int = 0, event: UUID = UUID.randomUUID()) {
+        ask(HttpMethod.PUT, "$lots/$lot/returns/$event", returned(quantity, lost))
+    }
+
+    private val supplement = mapOf("date" to BACK, "quantity" to 2, "note" to "Reposição")
+
+    /** O lote do contrato antigo, que paga conforme devolve e nunca é liberado. */
+    private fun legacy(quantity: Int): UUID = UUID.randomUUID().also { lot ->
+        db.update(
+            """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,
+            actor_subject,actor_issuer,contract_unit,release_on_completion) values(?,?,?,0,'Oficina',?,?,2,?,?,'piece',false)""",
+            plant.value, lot, order, SENT, quantity, "$account", issuer,
+        )
+    }
+
+    /**
+     * As linhas que o banco leu durante [read], pelos contadores da sessão. A transação de fora prende a conexão, que é a mesma da
+     * rota: o MockMvc a atende nesta thread.
+     */
+    private fun rowsRead(read: () -> Unit): Long = checkNotNull(
+        transaction.execute {
+            val start = counters()
+            read()
+            counters() - start
+        },
+    )
+
+    private fun counters(): Long = db.query(
+        """show session status where variable_name in ('Handler_read_first','Handler_read_key','Handler_read_last','Handler_read_next',
+        'Handler_read_prev','Handler_read_rnd','Handler_read_rnd_next','Handler_icp_attempts')""",
+    ) { row, _ -> row.getLong(2) }.sum()
+
+    /** Os comandos que [result] mandou ao banco sobre a [table], com os parâmetros deles. */
+    private fun selects(result: MvcResult, table: String): List<Pair<String, List<Any?>>> =
+        QueryLog.of(result.request).filter { "from $table" in it }.distinct().map { it to QueryLog.selects.getValue(it) }
+
+    private fun setting(parameters: List<Any?>) = { statement: PreparedStatement ->
+        parameters.forEachIndexed { index, value -> statement.setObject(index + 1, value) }
+    }
+
+    /** O resumo refeito sobre todos os lotes, pela visão que os soma um a um. */
+    private fun everyLot(): List<List<Any>> = db.query(
+        """select contract_unit,count(*),sum(quantity),sum(delivered),sum(pending),sum(lost) from external_lot_balance
+        where plant_id=? group by contract_unit order by contract_unit""",
+        { row, _ -> listOf<Any>(row.getString(1)) + (2..6).map { row.getLong(it) } },
+        plant.value,
+    )
+
+    private fun summary(): List<List<Any>> = get("$lots/summary").values().map { row ->
+        listOf<Any>(row["contractUnit"].stringValue()) +
+            listOf("lots", "planned", "delivered", "pending", "lost").map { row[it].longValue() }
+    }
+
+    /** Os lotes que o Painel mostra pendentes, com a quantidade. */
+    private fun pending(): Map<UUID, Long> = get("$units/dashboard/current/outsourcing")["rows"].values()
+        .flatMap { it["lots"].values() }.associate { UUID.fromString(it["shipmentId"].stringValue()) to it["pending"].longValue() }
+
+    private fun everyPending(): Map<UUID, Long> = db.query(
+        "select id,pending from external_lot_balance where plant_id=? and pending>0",
+        { row, _ -> row.getObject("id", UUID::class.java) to row.getLong("pending") },
+        plant.value,
+    ).toMap()
+
+    private fun assertEveryLotCounts() {
+        assertEquals(everyLot(), summary())
+        assertEquals(everyPending(), pending())
+    }
+
+    private fun settled(): Set<UUID> =
+        db.queryForList("select id from external_shipment where plant_id=? and settled_at is not null", UUID::class.java, plant.value)
+            .filterNotNull().toSet()
+
+    @Test fun settledLotsNeverMakeTheReadsOfPartnersHeavier() {
+        dispatch(3)
+        fun settle(times: Int) = repeat(times) { receive(dispatch(1), 1) }
+        fun measured(): List<Long> {
+            schemaOwner().execute("analyze table external_shipment,external_return,external_supplement")
+            return listOf("$lots/summary", "$units/dashboard/current/outsourcing").map { path -> rowsRead { get(path) } }
+        }
+        settle(FEW)
+        val few = measured()
+        settle(MANY - FEW)
+        val many = measured()
+        assertTrue(few.zip(many).all { (before, after) -> after - before < (MANY - FEW) / 2 }, "Linhas lidas: $few com $FEW, $many com $MANY")
+        assertEveryLotCounts()
+    }
+
+    /** Cada caminho que zera o pendente, a repetição dele e os lotes que seguem em aberto. */
+    @Test fun aLotIsSettledOnceByEveryPathThatClosesIt() {
+        val event = UUID.randomUUID()
+        val whole = dispatch(10).also { lot -> repeat(2) { receive(lot, 10, event = event) } }
+        val replaced = dispatch(10).also { lot ->
+            receive(lot, 8, lost = 2)
+            assertEveryLotCounts()
+            ask(HttpMethod.PUT, "$lots/$lot/supplements/${UUID.randomUUID()}", supplement)
+            assertEveryLotCounts()
+            receive(lot, 2)
+        }
+        val closed = dispatch(5, kit = true).also { lot ->
+            receive(lot, 4, lost = 1)
+            val closure = UUID.randomUUID()
+            repeat(2) { ask(HttpMethod.PUT, "$lots/$lot/closure/$closure") }
+        }
+        dispatch(7)
+        receive(dispatch(6), 2, lost = 1)
+        receive(legacy(10), 8, lost = 2)
+        receive(legacy(10), 3)
+        assertEveryLotCounts()
+        assertEquals(setOf(whole, replaced, closed), settled())
+    }
+
+    /** O lote somado não muda mais: o banco recusa o lançamento que mudaria o pendente dele e a volta a em aberto. */
+    @Test fun nothingReopensASettledLot() {
+        val lot = dispatch(4).also { receive(it, 4) }
+        val columns = "plant_id,shipment_id,id,note,actor_subject,actor_issuer"
+        for (late in listOf(
+            "insert into external_return($columns,received,returned,lost) values(?,?,?,'Tarde','a','b','$BACK',1,0)",
+            "insert into external_supplement($columns,supplied,quantity) values(?,?,?,'Tarde','a','b','$BACK',1)",
+        )) {
+            assertThrows<DataAccessException> { db.update(late, plant.value, lot, UUID.randomUUID()) }
+        }
+        assertThrows<DataAccessException> {
+            db.update("update external_shipment set settled_at=null where plant_id=? and id=?", plant.value, lot)
+        }
+        assertEquals(setOf(lot), settled())
+        assertEveryLotCounts()
+    }
+
+    /** A devolução e o complemento juntos: em qualquer ordem o lote segue em aberto com o que falta, e a última volta o soma uma vez. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/outsourcing/{key}/returns/{event}",
+        "PUT /api/units/{plant}/outsourcing/{key}/supplements/{event}",
+    )
+    fun aReturnAndASupplementTogetherNeverLoseAnOpenLot() {
+        val lot = dispatch(10).also { receive(it, 5, lost = 2) }
+        val other = dispatch(3)
+        fun putting(path: String, body: Any) = Command(HttpMethod.PUT, "$lots/$path/${UUID.randomUUID()}", json.writeValueAsString(body))
+        val together = arrayOf(putting("$lot/returns", returned(3)), putting("$lot/supplements", supplement))
+        assertEquals(listOf(200, 200), mvc.race(admin, *together))
+        assertEquals(mapOf(lot to 2L, other to 3L), pending())
+        assertEveryLotCounts()
+        // Dois lotes que terminam juntos somam na mesma linha do total; a última volta repetida é recusada.
+        val last = arrayOf(putting("$lot/returns", returned(2)), putting("$lot/returns", returned(2)), putting("$other/returns", returned(3)))
+        assertEquals(listOf(200, 200, 409), mvc.race(admin, *last))
+        assertEquals(setOf(lot, other), settled())
+        assertEveryLotCounts()
+    }
+
+    private fun buy(material: UUID, date: String, quantity: String, amount: String): UUID {
+        val bought = PurchaseOrder.of(UUID.randomUUID(), material, unit, quantity.toBigDecimal(), amount, LocalDate.parse(date), "Madeireira")
+        return purchases.record(group, plant, bought, author).id
+    }
+
+    /** O preço médio e o da última compra pela conta feita em memória sobre todas as compras não estornadas. */
+    private fun fromEveryPurchase(material: UUID, method: PriceMethod): BigDecimal {
+        val rows = db.query(
+            """select quantity,amount from material_purchase p where plant_id=? and material_id=? and not exists(select 1 from
+            stock_reversal r where r.plant_id=p.plant_id and r.source_id=p.movement_id) order by purchase_date desc,created_at desc,id desc""",
+            { row, _ -> row.getBigDecimal("quantity") to row.getBigDecimal("amount") },
+            plant.value,
+            material,
+        ).let { if (method == PriceMethod.LAST) it.take(1) else it }
+        val (quantity, amount) = rows.reduce { sum, row -> sum.first + row.first to sum.second + row.second }
+        return amount.divide(quantity, Limits.UNIT_COST_SCALE, RoundingMode.HALF_UP)
+    }
+
+    @Test fun theAverageReadsNoPurchaseRow() {
+        val glue = item(Kind.MATERIAL, "Cola", family, unit)
+        buy(board, "2026-11-20", "3.333333", "10.01")
+        buy(board, "2026-11-22", "7.1", "33.37")
+        buy(board, "2026-11-22", "0.000007", "0.01")
+        buy(glue, "2026-11-21", "3", "10.00")
+        for (material in listOf(board, glue)) purchases.reverse(group, plant, buy(material, "2026-11-25", "9", "900.00"), author)
+        for (method in PriceMethod.entries) {
+            val expected = listOf(board, glue).associateWith { fromEveryPurchase(it, method) }
+            val costs = prices.unitCosts(group, plant, method, setOf(board, glue, item(Kind.MATERIAL, "Sem compra", family, unit)))
+            assertEquals(expected.mapValues { it.value.toPlainString() }, costs.mapValues { it.value.cost.amount.toPlainString() })
+            assertEquals(setOf(unit), costs.values.map { it.unitId }.toSet())
+        }
+        val product = publish("Casa", MaterialLine(board, unit, BigDecimal.ONE))
+        val stages = listOf("Dobra", "Montagem").map { mapOf("name" to it, "rate" to "0") }
+        val estimate = mapOf("method" to "average", "stages" to stages, "external" to "0")
+        val simulated = ask(HttpMethod.POST, "$units/costs/products/$product/versions/1/simulation", estimate)
+        val loaded = selects(simulated, "material_purchase").sumOf { (sql, parameters) -> db.query(sql, setting(parameters)) { _, _ -> 1 }.size }
+        assertEquals(1, loaded, "Compras do MDF trazidas para a memória")
+    }
+
+    @Test fun aDayOfProductivityReadsOnlyItsReports() {
+        val today = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
+        val path = "$units/productivity?from=$today&until=$today"
+        fun old(times: Int) = schemaOwner().update(
+            """insert into production_stage_report(plant_id,order_id,request_id,piece_index,step_index,quantity,actor_name,actor_issuer,
+            actor_subject,occurred_at) select ?,?,uuid(),0,0,1,'Direção',?,?,utc_timestamp(6)-interval 60 day from seq_1_to_$times""",
+            plant.value,
+            order,
+            issuer,
+            "$account",
+        )
+        fun measured(): Long {
+            schemaOwner().execute("analyze table production_stage_report")
+            return rowsRead { get(path) }
+        }
+        old(FEW)
+        val few = measured()
+        old(REPORTS)
+        val many = measured()
+        val plans = selects(ask(HttpMethod.GET, path), "production_stage_report").flatMap { (sql, parameters) ->
+            schemaOwner().query("explain $sql", setting(parameters)) { row, _ ->
+                listOf("table", "type", "key", "rows").joinToString(" ") { "$it=${row.getString(it)}" }
+            }
+        }
+        assertTrue(many - few < REPORTS / 2, "Linhas lidas: $few e, com mais $REPORTS apontamentos antigos, $many\n" + plans.joinToString("\n"))
+    }
+
+    private companion object {
+        const val SENT = "2026-12-01"
+        const val BACK = "2026-12-03"
+        const val FEW = 5
+        const val MANY = 35
+        const val REPORTS = 500
+    }
+}
