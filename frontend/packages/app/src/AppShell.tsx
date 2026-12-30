@@ -80,12 +80,10 @@ function useAccountContext(token: () => Promise<string>) {
       document.removeEventListener("visibilitychange", visible);
     };
   }, [api, generation]);
-  const accountId = context?.accountId;
-  // Com uma unidade só não há o que lembrar: ela abre direto.
-  const several = context !== null && context.units.length > 1;
   useEffect(() => {
-    if (accountId && several && selected) keepPlant(accountId, selected);
-  }, [accountId, several, selected]);
+    // Com uma unidade só não há o que lembrar: ela abre direto.
+    if (context && context.units.length > 1) keepPlant(context.accountId, context.units, selected);
+  }, [context, selected]);
   const choose = useCallback(
     (id: string) => {
       setSelected(id);
