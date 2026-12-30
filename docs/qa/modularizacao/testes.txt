@@ -855,6 +855,7 @@ ui|tests/catalog-feedback.test.tsx#o + ao lado da unidade cadastra a unidade nov
 ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
 ui|tests/catalog-feedback.test.tsx#o cadastro em branco diz o que falta debaixo de cada campo e leva ao primeiro
+ui|tests/catalog-feedback.test.tsx#o cadastro que mudou enquanto se editava mantém o digitado e vai com a revisão da tela em que a edição começou
 ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
 ui|tests/catalog-feedback.test.tsx#o item inativo aparece marcado como inativo em Itens cadastrados
 ui|tests/catalog-feedback.test.tsx#o preço acima do teto para antes de salvar o cadastro, com o campo marcado e o aviso do teto
@@ -1699,7 +1700,9 @@ ui|tests/productivity-people.test.tsx#o filtro sobrevive à troca do período e 
 ui|tests/productivity-people.test.tsx#quem não vê nomes não vê título, filtro nem botão
 ui|tests/productivity-people.test.tsx#sem apontamento no período, a seção diz
 ui|tests/productivity-people.test.tsx#trocar o período mantém a pessoa, relê a lista e não move o foco; quando ela some, o bloco fecha
+ui|tests/productivity.test.tsx#a edição que ficou sem resposta é reenviada com a revisão de quando começou, mesmo depois de recarregar a página
 ui|tests/productivity.test.tsx#a edição recusada continua aberta, com o que foi digitado e o motivo
+ui|tests/productivity.test.tsx#a edição vai com a revisão da tela em que começou, mesmo depois de outra leitura da lista
 ui|tests/productivity.test.tsx#a máquina e a preventiva cadastradas se editam no lugar e se excluem depois de confirmar
 ui|tests/productivity.test.tsx#a máquina excluída em outra aba não leva embora a edição nem o motivo
 ui|tests/productivity.test.tsx#a tela abre no mês atual com a porcentagem, as preventivas e o histórico
@@ -2018,6 +2021,7 @@ ui|tests/user-administration.test.tsx#o perfil em branco diz de uma vez o nome e
 ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil
 ui|tests/user-administration.test.tsx#o perfil por setor oferece só o que vale num setor e pede ao menos um acesso
 ui|tests/user-administration.test.tsx#o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê
+ui|tests/user-administration.test.tsx#o setor alterado por outra pessoa avisa, mantém os parâmetros digitados e leva a revisão da tela
 ui|tests/user-administration.test.tsx#o setor cadastra os parâmetros do cartão da etapa
 ui|tests/user-administration.test.tsx#o setor em uso diz quem o usa no lugar de Excluir
 ui|tests/user-administration.test.tsx#o setor recusado fica no campo e o reenvio leva a mesma chave
