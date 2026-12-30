@@ -235,6 +235,8 @@ class ReadsStayFlatTest @Autowired constructor(
         // Lida mais tarde, com as OS já fora da janela da quinzena, que conta de propósito o que foi consumido nela.
         val later = Instant.now().plus(LATER)
         repeat(OPEN) { openOrder() }
+        // Numa tabela em que quase toda linha interessa, o banco lê a tabela em vez do índice, e a medida diria que a tela cresce.
+        repeatOrder(closedOrder(), PAST)
         repeat(FEW) { closedOrder() }
         val few = measured(later)
         repeat(MANY - FEW) { closedOrder() }
@@ -341,6 +343,9 @@ class ReadsStayFlatTest @Autowired constructor(
         /** Com 50, o histórico do detalhe da peça já enche a primeira página, que é o que a tela lê. */
         const val FEW = 50
         const val MANY = 100
+
+        /** As encerradas antes da medida, iguais nas duas leituras. */
+        const val PAST = 1000
         const val SCAN = "Varredura de propósito"
         val LATER: Duration = Duration.ofDays(90)
 
