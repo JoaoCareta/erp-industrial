@@ -263,6 +263,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 | `domain/machines.ts` | Tipos tirados do contrato (`components["schemas"]`), campos do formulário e textos. Sem React |
 | `api.ts` | Os caminhos, com `urlPath`, e uma função por comando |
 | `components/ProductivityPage.tsx`, `Machines.tsx`, `MachineForm.tsx` | A página, a leitura e o formulário |
+| `components/Registered.tsx` | O cadastro da lista, com Editar pela revisão e Excluir |
 | `index.ts` | Só o que outro pacote usa: a página |
 
 **Testes:** `frontend/tests/productivity.test.tsx` (tela, com `support/renderWithPlant`), `frontend/tests/domain-productivity.test.ts` (regras) e `frontend/e2e/productivity.spec.ts` (jornada no navegador). Nenhuma regra exige jornada para tela nova. Escreva uma quando o fluxo passa por mais de uma tela ou depende do servidor de verdade; senão, o teste da tela basta.
@@ -278,7 +279,7 @@ Sem `@ScopedProjection`, o `UnitProjectionGuard` exige que a pessoa veja a fábr
 
 - a recusa do servidor deixa o formulário aberto, com os valores e o motivo;
 - o envio que ficou sem resposta fica guardado, e a pessoa o reenvia com o mesmo id;
-- na edição, `capture` manda a `revision` de quando ela abriu o cadastro, mesmo que a lista tenha sido relida. `Registered`, em `MachineForm.tsx`, faz isso, mas não é exportado. Copie dele `opened`, `saved`, `toggle`, o botão Editar e o `EntryForm` inteiro (`capture`, `submit`, `done`). Sem exclusão, tire o `ConfirmedAction` e as propriedades `remove`, `excluded` e `children`;
+- na edição, `capture` manda a `revision` de quando ela abriu o cadastro, mesmo que a lista tenha sido relida. `Registered`, em `packages/productivity/src/components/Registered.tsx`, faz isso com o botão Editar, a exclusão e as mensagens; `MachineForm.tsx` o usa em Máquinas e em Preventivas. Use-o, não copie. Se a sua tela é de outro pacote, leve no mesmo PR o arquivo e o `ConfirmedAction` para `packages/shared/src/ui/`; sem exclusão, torne `remove`, `excluded` e `children` opcionais nele;
 - `EntryForm` não tem caixa de marcar. Para `active`, use um campo com `options` (Ativo e Inativo) e converta o texto em `api.ts`;
 - no conflito (`isConflict`), releia a lista e deixe o formulário aberto;
 - trocar de tela com algo digitado pergunta antes. Isso vale sozinho para todo `<form>`. O formulário que só calcula leva `data-calculates`.
