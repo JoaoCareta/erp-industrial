@@ -202,6 +202,15 @@ class FactRehearsal(private val events: ApplicationEventPublisher, private val d
         write()
     }
 
+    /** O `insert` que grava dado uma vez só tem a forma da trava, mas grava. */
+    @Transactional
+    fun writeOnceWithoutPublishing() {
+        db.update(
+            """insert into plant(id,group_id,name) select id,group_id,name from plant order by id limit 1
+            on duplicate key update group_id=values(group_id)""",
+        )
+    }
+
     /** A trava da linha não é gravação: a repetição que só trava não publica nem precisa. */
     @Transactional
     fun onlyLock(publishes: Boolean) {
@@ -241,6 +250,7 @@ class FactDisciplineTest @Autowired constructor(private val rehearsal: FactRehea
     @Test fun aWriteWithoutAFactIsRefused() {
         rehearsal.onlyLock(publishes = false)
         assertTrue("sem publicar" in assertThrows<IllegalStateException> { rehearsal.writeWithoutPublishing() }.message.orEmpty())
+        assertTrue("sem publicar" in assertThrows<IllegalStateException> { rehearsal.writeOnceWithoutPublishing() }.message.orEmpty())
         assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.onlyLock(publishes = true) }.message.orEmpty())
     }
 

@@ -111,6 +111,10 @@ describe("lint do front", () => {
       "const LIMIT = 500;\nexport const Name = () => <input pattern={`.{1,${LIMIT}}`} />;\n",
       "export const PIECES_PER_UNIT_MAX = 100_000;\n",
       'const LIMIT = 999;\nexport const Kits = () => <input type="number" max={LIMIT} />;\n',
+      'import { KITS_MAX } from "@erp/shared/format/quantity";\nimport { TextInput } from "./TextInput";\n' +
+        'export const Name = () => <TextInput label="Nome" max={KITS_MAX} />;\n',
+      'import { INT_MAX } from "@erp/shared/commands/intent";\nimport { TextInput } from "./TextInput";\n' +
+        'export const Name = () => <TextInput label="Nome" max={INT_MAX} />;\n',
     ];
     for (const text of wrong) expect(await rules(text, path), text).toEqual(["no-restricted-syntax"]);
     const right = [

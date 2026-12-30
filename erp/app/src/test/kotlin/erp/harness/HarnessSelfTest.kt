@@ -297,6 +297,8 @@ class HarnessSelfTest {
         assertCites("LoopFixture.participle lê MaterialAccounts.reserved num laço", violations)
         assertCites("LoopFixture.published lê StockReservations.left num laço", violations)
         assertCites("LoopFixture.service lê AccountUnits.units num laço", violations)
+        assertCites("LoopFixture.component lê OrderProgress.order num laço", violations)
+        assertCites("LoopFixture.checked lê StockInventoryService.requireStockEntry num laço", violations)
         assertTrue(violations.none { "lock" in it }, "travar em laço não é leitura: $violations")
     }
 
@@ -601,6 +603,10 @@ class HarnessSelfTest {
 
             fun column(db: JdbcTemplate) = db.update("update stock set held=held-lost where id=?", 2) == 1
 
+            fun other(db: JdbcTemplate) = db.update("update stock set held=held-lost where id=? and held>=lost_total", 2) == 1
+
+            fun clamped(db: JdbcTemplate) = db.update("update stock set held=greatest(held-?,0) where id=?", 1, 2) == 1
+
             fun right(db: JdbcTemplate) = db.update("update stock set held=held-? where id=? and held>=?", 1, 2, 1) == 1
 
             fun joined(db: JdbcTemplate) =
@@ -615,6 +621,8 @@ class HarnessSelfTest {
                 "DebitFixture.kt: \"update finished_stock set sold = sold - ? where plant_id=? and sold >= ?\"",
                 "DebitFixture.kt: \"update stock s set s.held=s.held-? where s.id=?\"",
                 "DebitFixture.kt: \"update stock set held=held-lost where id=?\"",
+                "DebitFixture.kt: \"update stock set held=held-lost where id=? and held>=lost_total\"",
+                "DebitFixture.kt: \"update stock set held=greatest(held-?,0) where id=?\"",
                 "DebitFixture.kt: shift recebe delta com sinal",
             ),
             BoundariesTest.debitsHaveACeiling(listOf(file("DebitFixture.kt", text))),
