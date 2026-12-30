@@ -1390,6 +1390,38 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf("7", "1"), listOf(balance["physical"].stringValue(), balance["movements"].size().toString()))
     }
 
+    /**
+     * Dois administradores ajustam o mesmo saldo a partir do mesmo número: um vale e o outro confere de novo. O mesmo ajuste enviado
+     * duas vezes vale uma. Nos três saldos: o do material, o da peça e o do produto.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/stock/materials/{materialId}/adjustments/{requestId}",
+        "PUT /api/units/{plant}/stock/parts/{partId}/adjustments/{key}",
+        "PUT /api/units/{plant}/stock/products/{productId}/adjustments/{key}",
+    )
+    fun rivalAdjustmentsOfTheSameBalanceHaveOneWinner() {
+        val material = plate()
+        put("$unitPath/stock/materials/$material/receipts/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "10"))
+        val opening = mapOf("kind" to "opening", "quantity" to 10, "reason" to "Contagem")
+        put("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", opening)
+        put("$unitPath/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        fun weighed(current: Int, target: Int) = mapOf("current" to "$current", "target" to "$target", "unitId" to unit)
+        fun counted(current: Int, target: Int) = mapOf("current" to current, "target" to target)
+        for ((path, body) in listOf("materials/$material" to ::weighed, "parts/$wheel" to ::counted, "products/$product" to ::counted)) {
+            val balance = "$unitPath/stock/$path"
+            fun adjustment(current: Int, target: Int) = putting("$balance/adjustments/${UUID.randomUUID()}", body(current, target))
+            fun physical() = get(balance)["physical"].asString().toInt()
+            assertEquals(listOf(204, 409), race(adjustment(10, 7), adjustment(10, 12)), path)
+            val won = physical()
+            assertTrue(won == 7 || won == 12, "$path: $won")
+            assertEquals(listOf(204, 204), twice(adjustment(won, 20)), path)
+            assertEquals(20, physical(), path)
+        }
+        assertEquals(6, audits("stock.adjust"))
+    }
+
     private val administration = "$unitPath/user-administration"
 
     @Test
