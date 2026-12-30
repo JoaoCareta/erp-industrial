@@ -9,6 +9,7 @@
 - [Requisitos industriais e vínculos às fórmulas do Excel](aderencia-requisitos-industriais.md)
 - [Escopo das três entregas, matriz de aceite e decisões em aberto](plano-fundacao-acesso-engenharia.md)
 - Registro: [plano de conformidade arquitetural](plano-arquitetura-alvo.md) e [plano da volta ao 10/10](plano-volta-ao-10.md)
+- Registro: [avaliação de arquitetura e o que mudou, 30/12/2026](qa/dez-de-dez-2026-12-30.md)
 - Registro: [entregas do piloto na fábrica toda](plano-piloto-fabrica.md)
 - [Sequência de implementação das funções da planilha após a PR #5](plano-paridade-industrial.md)
 - [Implementar as regras da fábrica e os painéis de detalhe de Terceiros e Montagem](plano-regras-e-paineis-industriais.md)
