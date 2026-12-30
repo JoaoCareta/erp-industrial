@@ -529,13 +529,50 @@ class MaterialUseFlowTest @Autowired constructor(
      */
     @Test fun theBoxLeavesWhenStockPartsCompleteWhatThePartnerReturned() {
         val order = releasedVillage()
-        val lot = "$units/outsourcing/${UUID.randomUUID()}"
-        val day = "2026-12-12"
-        val service = mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to 4, "partner" to "Corte externo", "unitPrice" to "2")
-        ok(put(lot, service + mapOf("orderId" to order.substringAfterLast('/'), "date" to day)))
-        ok(put("$lot/returns/${UUID.randomUUID()}", mapOf("date" to day, "returned" to 4, "lost" to 0, "note" to "Cortadas")))
+        returnHouses(sendHouses(order, 4), 4)
         assertEquals(listOf("100", "10", "90"), balance(carton))
         receiveReady(order, 10, 16)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /** O terceiro recebe [quantity] Casinhas da OS para cortar; devolve o endereço do lote. */
+    private fun sendHouses(order: String, quantity: Int): String {
+        val lot = "$units/outsourcing/${UUID.randomUUID()}"
+        val service = mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to quantity, "partner" to "Corte externo", "unitPrice" to "2")
+        ok(put(lot, service + mapOf("orderId" to order.substringAfterLast('/'), "date" to "2026-12-12")))
+        return lot
+    }
+
+    private fun returnHouses(lot: String, returned: Int, id: UUID = UUID.randomUUID()) =
+        ok(put("$lot/returns/$id", mapOf("date" to "2026-12-12", "returned" to returned, "lost" to 0, "note" to "Cortadas")))
+
+    /**
+     * Os 10 Chalés montados esperam as Casinhas do terceiro: cada devolução leva a caixa das unidades que completa (4 e depois
+     * 6), a repetida não leva de novo, e a OS fecha nas 10 caixas, sem reserva sobrando. O Chalé, que não levou caixa, não se
+     * estorna mais.
+     */
+    @Test fun theBoxLeavesWhenThePartnerReturnCompletesTheKit() {
+        val order = releasedVillage()
+        ok(report(order, 0, 0, 10))
+        val chalets = reported(order, 0, 1, 10)
+        val lot = sendHouses(order, 20)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        val first = UUID.randomUUID()
+        repeat(2) { returnHouses(lot, 8, first) }
+        assertEquals(listOf("96", "6", "90"), balance(carton))
+        returnHouses(lot, 12)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        refused(reversal(order, chalets), "As peças devolvidas pelo terceiro já completaram unidades com este apontamento")
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /** As Casinhas do terceiro voltam antes: quem completa as unidades é o Chalé montado, e saem as mesmas 10 caixas. */
+    @Test fun theBoxLeavesWithTheReportWhenThePartnerReturnsFirst() {
+        val order = releasedVillage()
+        returnHouses(sendHouses(order, 20), 20)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        ok(report(order, 0, 0, 10))
+        ok(report(order, 0, 1, 10))
         assertEquals(listOf("90", "0", "90"), balance(carton))
     }
 
