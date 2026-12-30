@@ -6,7 +6,11 @@
 
 A suspensão vale na hora: a API deixa de aceitar os tokens do realm do cliente e as contas dele na requisição seguinte,
 sem reiniciar. Os dados ficam no banco; a exportação vai para `~/erp-exports/<grupo>-<data>.sql.gz` (modo 600), com as
-linhas das tabelas que têm `group_id` ou `plant_id` do cliente. Apagar os dados é outro passo, decidido com o cliente.
+linhas das tabelas que têm `group_id` ou `plant_id` do cliente. O arquivo só se carrega em banco sem gatilhos, como o do corte
+(scripts/cutover.py): eles somariam de novo os totais que já vêm somados (ADR 0045), dariam número novo às OS e às remessas e
+recusariam parte da história. O próprio arquivo recusa o banco que os tenha; os gatilhos se criam depois da carga (docs/deploy.md,
+"Saída"). No fim, ele refaz o físico das contas de material pela soma do razão (ADR 0046). Apagar os dados é outro passo, decidido
+com o cliente.
 """
 import argparse
 import gzip
@@ -23,6 +27,15 @@ from rotate_secrets import API_ENV, database, read_env
 
 EXPORTS = Path.home() / "erp-exports"
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
+# A primeira instrução do arquivo; o cliente mariadb para nela, antes de gravar qualquer linha.
+REFUSES_TRIGGERS = b"""delimiter $$
+begin not atomic
+  if exists(select 1 from information_schema.triggers where trigger_schema=database()) then
+    signal sqlstate '45000' set message_text='Banco com gatilhos: carregue a sa\xc3\xadda sem eles e crie-os depois (docs/deploy.md).';
+  end if;
+end$$
+delimiter ;
+"""
 
 
 class OffboardError(Exception):
@@ -72,18 +85,23 @@ def export(group, run=subprocess.run, folder=EXPORTS, now=time.strftime, popen=s
                     "and t.table_type='BASE TABLE' and c.column_name in ('group_id','plant_id') order by 1;", run)
     by_group = sorted({table for table, column in columns if column == "group_id"})
     by_plant = sorted({table for table, column in columns if column == "plant_id"} - set(by_group))
+    in_plants = "plant_id in (%s)" % ",".join("'%s'" % p for p in plants)
     options, name, env = connection()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = folder / ("%s-%s.sql.gz" % (group, now("%Y%m%d-%H%M%S")))
     descriptor = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(descriptor, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb") as out:
-            for tables, where in ((by_group, "group_id='%s'" % group),
-                                  (by_plant, "plant_id in (%s)" % ",".join("'%s'" % p for p in plants))):
+            out.write(REFUSES_TRIGGERS)
+            for tables, where in ((by_group, "group_id='%s'" % group), (by_plant, in_plants)):
                 if not tables or (tables is by_plant and not plants):
                     continue
                 dump(["mariadb-dump", *options, "--single-transaction", "--no-create-info", "--skip-triggers",
                       "--where=" + where, name, *tables], env, out, popen)
+            if plants:
+                # A conta já vem somada; refazê-la pelo razão deixa a carga certa mesmo que a origem tivesse diferença.
+                out.write(("\nupdate stock_account a set a.physical=(select coalesce(sum(m.quantity),0) from stock_movement m "
+                           "where m.plant_id=a.plant_id and m.material_id=a.material_id) where a.%s;\n" % in_plants).encode())
     except BaseException:
         target.unlink()  # exportação pela metade passaria por completa
         raise

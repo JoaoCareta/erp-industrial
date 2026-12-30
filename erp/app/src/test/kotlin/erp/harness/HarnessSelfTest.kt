@@ -459,19 +459,23 @@ class HarnessSelfTest {
             val c = "update production_order set parts_settled_at=null where plant_id=? and id=?"
             val d = "select completed from production_settled_part where plant_id=?"
             val e = "update production_order set closed_at=utc_timestamp(6) where plant_id=? and id=?"
+            val f = "update assembly_separation set settled=true where plant_id=? and order_id=?"
+            val g = "update assembly_separation set lost=? where plant_id=? and order_id=?"
         """.trimIndent()
+        val separation = "\"update assembly_separation set settled=true where plant_id=? and order_id=?\""
         val movement = "\"update piece_movement_total set physical=physical+? where plant_id=? and part_id=?\""
         assertEquals(
             listOf(
                 "TotalFixture.kt: $movement",
                 "TotalFixture.kt: \"insert into production_settled_part(plant_id,part_id,completed,assembled) values(?,?,?,?)\"",
                 "TotalFixture.kt: \"update production_order set parts_settled_at=null where plant_id=? and id=?\"",
+                "TotalFixture.kt: $separation",
             ),
             BoundariesTest.partTotalsHaveOneWriter(listOf(file("TotalFixture.kt", text))),
         )
         // O dono grava a soma das OS, e nem ele grava a dos movimentos.
         assertEquals(
-            listOf("JdbcSettledParts.kt: $movement"),
+            listOf("JdbcSettledParts.kt: $movement", "JdbcSettledParts.kt: $separation"),
             BoundariesTest.partTotalsHaveOneWriter(listOf(file("JdbcSettledParts.kt", text))),
         )
     }

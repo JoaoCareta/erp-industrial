@@ -85,7 +85,7 @@ Todo dia às 3h15 o servidor copia o banco do ERP e o banco do login da produç�
 
 Para rodar na hora: `systemctl --user start erp-backup.service`. Para saber se está em dia: `ls -l ~/erp-runtime/backup`.
 
-**Restauração.** Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e carregue com `zcat erp-<data>.sql.gz | mariadb --binary-mode <banco>`. Os gatilhos e as visões pertencem à conta de migração (`DEFINER`), que precisa existir no servidor de destino. Compare a contagem das tabelas antes de apontar a API para ele. A cópia de 29/12/2026 foi restaurada num MariaDB 11.8.10 descartável: 72 tabelas do ERP e 90 do login com as mesmas contagens da produção, 28 visões sem erro e os 64 gatilhos ativos.
+**Restauração.** Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e carregue com `zcat erp-<data>.sql.gz | mariadb --binary-mode <banco>`. Os gatilhos e as visões pertencem à conta de migração (`DEFINER`), que precisa existir no servidor de destino. Compare a contagem das tabelas antes de apontar a API para ele. A cópia de 29/12/2026 foi restaurada num MariaDB 11.8.10 descartável: 72 tabelas do ERP e 90 do login com as mesmas contagens da produção, 28 visões sem erro e os 64 gatilhos ativos. Depois da carga, [confira o físico contra o razão](#conferir-o-físico-dos-materiais).
 
 As cópias ficam no mesmo servidor que o banco. Elas cobrem erro de operação e migração ruim, mas não a perda do servidor.
 
@@ -106,6 +106,22 @@ O MariaDB confirma cada `alter table` e `create table` na hora em que os executa
    Depois, `info` com os mesmos parâmetros não mostra mais a falha.
 6. Corrija a causa. Se foi um dado do servidor, corrija o dado e repita a entrega. Se foi o SQL, mude o próprio arquivo: ele nunca terminou no servidor, e uma migração nova viria depois dele e não seria alcançada. O banco de teste em que a versão antiga do arquivo passou precisa ser recriado, porque o checksum muda.
 7. Ensaie numa cópia dos dados do servidor e faça a nova entrega. `/api/ready` só responde pronto quando o histórico de todos os módulos termina sem falha.
+
+### Conferir o físico dos materiais
+
+O físico de cada material fica gravado na conta, somado por um gatilho a cada lançamento ([ADR 0046](adr/0046-saldo-de-material-gravado-na-conta.md)). Rode a consulta no banco do ERP depois da entrega que leva a migração `V8` (no staging antes de aprovar a produção, e na produção em seguida), depois de restaurar uma cópia e depois de carregar um arquivo de saída de cliente. Ela só lê, e tem de voltar vazia:
+
+```sql
+select a.plant_id, a.material_id, a.physical from stock_account a
+where a.physical <> (select coalesce(sum(m.quantity), 0) from stock_movement m
+                     where m.plant_id = a.plant_id and m.material_id = a.material_id);
+```
+
+Cada linha é uma conta cujo saldo não bate com os lançamentos. O razão é que vale: descubra o que gravou a diferença antes de corrigir a conta.
+
+### Versão anterior de volta depois da `V7` do ERP
+
+Quando a entrega falha, ou quando a versão anterior é posta de volta, ela roda sobre o banco já migrado. As telas e os saldos continuam certos. Só uma coisa muda para quem usa: na OS que a versão nova já encerrou, corrigir a conferência (recontagem) ou lançar volta ou reposição do terceiro responde erro 500. Nada é gravado, nem pela metade. Não repita a operação nem mexa no banco: espere a versão nova voltar e refaça o lançamento nela. As OS abertas, e as encerradas pela versão anterior, seguem sem mudança. [ADR 0045](adr/0045-pecas-das-os-encerradas-num-total-gravado.md)
 
 ## Corte das migrações (ADR 0011 e 0036)
 
@@ -167,6 +183,20 @@ Se o cliente também tem staging, instale antes o `copy-data.sh` deste repositó
 O banco recusa o que não começa por `https://`. As telas abertas recebem o item na próxima leitura do contexto, em até 10 segundos; `finance_url=null` o tira do mesmo jeito.
 
 **Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
+
+**Carregar o arquivo de saída.** Ele só se carrega num banco **sem gatilhos**, como a carga do corte: esquema, carga, gatilhos. Os totais já vêm somados no arquivo (o físico dos materiais, os movimentos de peças e as peças das OS encerradas), e com os gatilhos seriam somados de novo; as OS e as remessas ganhariam número novo, e parte da história seria recusada. A primeira instrução do arquivo confere isso e recusa o banco que tenha gatilhos, sem gravar nada. Use a conta de migração, que enxerga os gatilhos, e nunca `--force`, que passaria por cima da recusa.
+
+1. Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e aplique nele as migrações **da mesma versão que gerou o arquivo**, a de `/erp-release.json`, a partir do código dela: `ERP_CUTOVER=triggers`, com `DB_URL` no banco novo, em `./gradlew :erp:app:test --rerun --tests erp.CutoverTest`, o passo do [corte](#corte-das-migrações-adr-0011-e-0036) que completa as baselines. O `ERP_CUTOVER=schema` não serve aqui: ele para na `V2`, e as tabelas do arquivo têm as colunas das migrações seguintes.
+2. Guarde os gatilhos num arquivo, retire-os do banco, carregue os dados e crie os gatilhos de novo:
+
+   ```sh
+   mariadb-dump --no-data --no-create-info --triggers BANCO > gatilhos.sql
+   mariadb -N -e "select concat('drop trigger \`', trigger_name, '\`;') from information_schema.triggers where trigger_schema = database()" BANCO | mariadb BANCO
+   zcat acme-<data>.sql.gz | mariadb --binary-mode BANCO
+   mariadb BANCO < gatilhos.sql
+   ```
+
+3. Confira que a contagem de `information_schema.triggers` voltou a ser a de antes e [confira o físico](#conferir-o-físico-dos-materiais). Se a carga parar no meio, apague o banco e recomece: carregar de novo por cima repete linhas.
 
 ## Registro de validação em 26/11/2026
 

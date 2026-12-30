@@ -135,10 +135,10 @@ class TenantScriptsTest(unittest.TestCase):
         with self.assertRaises(offboard_tenant.OffboardError):
             offboard_tenant.set_active("ninguem", False, self.run_fake([b"0\t0\n"]))
 
-    def export(self, *programs):
+    def export(self, *programs, plants=b"acme-sp\n"):
         """Exporta o grupo acme; cada programa Python faz o papel de um mariadb-dump, num processo de verdade."""
         programs = list(programs)
-        run = self.run_fake([b"acme-sp\n", b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
+        run = self.run_fake([plants, b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
 
         def popen(command, **kwargs):
             self.calls.append((command, None, kwargs["env"]["MYSQL_PWD"]))
@@ -151,7 +151,7 @@ class TenantScriptsTest(unittest.TestCase):
             self.export("print('-- grupo')", complaint + "print('y' * 500000)\nsys.exit(2)")
         self.assertEqual([], list((self.root / "exports").iterdir()))
         with gzip.open(str(self.export("print('-- grupo')", complaint + "print('y' * 500000)"))) as exported:
-            self.assertEqual(500000, exported.read().count(b"y"))
+            self.assertIn(b"y" * 500000, exported.read())
 
     def test_the_export_takes_the_rows_of_the_group_and_of_its_plants(self):
         target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", "sys.stdout.buffer.write(b'-- fabrica\\n')")
@@ -159,7 +159,20 @@ class TenantScriptsTest(unittest.TestCase):
         self.assertEqual(["--where=group_id='acme'", "erp", "account", "plant"], dumps[0][-4:])
         self.assertEqual(["--where=plant_id in ('acme-sp')", "erp", "user_policy"], dumps[1][-3:])
         with gzip.open(str(target)) as exported:
-            self.assertEqual(b"-- grupo\n-- fabrica\n", exported.read())
+            content = exported.read()
+        # Com gatilhos, a carga somaria de novo o que já vem somado: a recusa vem antes de qualquer linha (ADR 0045).
+        self.assertTrue(content.startswith(offboard_tenant.REFUSES_TRIGGERS))
+        lines = content[len(offboard_tenant.REFUSES_TRIGGERS):].decode().split("\n", 2)
+        self.assertEqual(["-- grupo", "-- fabrica"], lines[:2])
+        # O arquivo termina refazendo o físico pelo razão (ADR 0046).
+        self.assertEqual("update stock_account a set a.physical=(select coalesce(sum(m.quantity),0) from stock_movement m "
+                         "where m.plant_id=a.plant_id and m.material_id=a.material_id) where a.plant_id in ('acme-sp');",
+                         lines[2].strip())
+
+    def test_a_group_without_plants_has_no_balance_to_rebuild(self):
+        target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", plants=b"")
+        with gzip.open(str(target)) as exported:
+            self.assertEqual(offboard_tenant.REFUSES_TRIGGERS + b"-- grupo\n", exported.read())
 
 
 if __name__ == "__main__":

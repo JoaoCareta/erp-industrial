@@ -12,31 +12,27 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.TestContext
 import org.springframework.test.context.TestExecutionListener
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * `settledPartsMatchTheHistory` (ADR 0045): ao fim de cada classe da integração, os totais gravados de peças são refeitos do zero e
  * têm de bater. O das OS encerradas é recontado pela história de cada OS somada, e o dos movimentos, pela soma deles. Um comando novo
  * que mude a história de uma OS encerrada sem passar pelo `SettledParts.revise` reprova aqui, na classe que o exercita, mesmo que
- * o teste dele não olhe o saldo das peças.
+ * o teste dele não olhe o saldo das peças. Na instalação do ensaio de upgrade, com as migrações de outra revisão
+ * (`ERP_MIGRATIONS_ROOT`), os totais ainda não existem; eles são conferidos na fase seguinte, com o banco já na versão atual.
  */
 class SettledPartsCheck : TestExecutionListener {
     override fun afterTestClass(testContext: TestContext) {
-        if (!testContext.hasApplicationContext()) return
+        if (System.getenv("ERP_MIGRATIONS_ROOT") != null || !testContext.hasApplicationContext()) return
         val context = testContext.applicationContext
         if (context.getBeanNamesForType(SettledPartTotals::class.java).isEmpty()) return
-        val violations = changedPlants(context.getBean<JdbcTemplate>()).flatMap { orders(context, it) + movements(context.getBean(), it) }
+        val db = context.getBean<JdbcTemplate>()
+        val plants = db.queryForList(
+            "select distinct plant_id from production_order where parts_settled_at is not null",
+            String::class.java,
+        ).filterNotNull()
+        val violations = plants.flatMap { orders(context, it) } + separations(db) + movements(db)
         if (violations.isNotEmpty()) throw AssertionError("Total de peças diferente da história:\n" + violations.joinToString("\n"))
     }
-
-    /** As fábricas com OS somada ou movimento de peça desde a última classe: cada estado delas é conferido uma vez só. */
-    private fun changedPlants(db: JdbcTemplate): List<String> = db.query(
-        """select plant_id,max(at) at,sum(rows_seen) rows_seen from (
-            select plant_id,max(parts_settled_at) at,count(*) rows_seen from production_order
-            where parts_settled_at is not null group by plant_id
-            union all select plant_id,max(created_at),count(*) from piece_movement group by plant_id) changes group by plant_id""",
-    ) { row, _ -> row.getString(1) to "${row.getString(2)} ${row.getLong(3)}" }
-        .filter { (plant, state) -> checked.put(plant, state) != state }.map { it.first }
 
     private fun orders(context: ApplicationContext, plant: String): List<String> {
         val id = PlantId(plant)
@@ -53,21 +49,27 @@ class SettledPartsCheck : TestExecutionListener {
         return differences("$plant, OS encerradas", context.getBean<SettledPartTotals>().totals(id), history)
     }
 
-    private fun movements(db: JdbcTemplate, plant: String): List<String> {
-        fun read(sql: String) = db.query(sql, { row, _ -> (1..4).map(row::getString) to (5..7).map(row::getLong) }, plant).toMap()
-        val stored = read("select part_id,stage,kind,reverses,physical,reserved,quantity from piece_movement_total where plant_id=?")
+    /** A separação que usou peças está no total se, e só se, a OS dela está; fora disso, elas contariam duas vezes ou nenhuma. */
+    private fun separations(db: JdbcTemplate): List<String> = db.query(
+        """select s.plant_id,s.id,s.settled from assembly_separation s
+        join assembly_separation_balance b on b.plant_id=s.plant_id and b.order_id=s.order_id and b.id=s.id
+        join production_order o on o.plant_id=s.plant_id and o.id=s.order_id
+        where b.consumed>0 and s.settled<>(o.parts_settled_at is not null)""",
+    ) { row, _ -> "${row.getString(1)}, separação ${row.getString(2)}: settled ${row.getBoolean(3)}, diferente da OS dela" }
+
+    private fun movements(db: JdbcTemplate): List<String> {
+        fun read(sql: String) = db.query(sql) { row, _ -> (1..5).map(row::getString) to (6..8).map(row::getLong) }.toMap()
+        val stored = read("select plant_id,part_id,stage,kind,reverses,physical,reserved,quantity from piece_movement_total")
         val ledger = read(
-            """select m.part_id,coalesce(m.stage,'') at_stage,m.kind,coalesce(o.kind,'') reversed,sum(m.physical_delta),
+            """select m.plant_id,m.part_id,coalesce(m.stage,'') at_stage,m.kind,coalesce(o.kind,'') reversed,sum(m.physical_delta),
             sum(m.reserved_delta),sum(m.quantity) from piece_movement m
             left join piece_movement o on o.plant_id=m.plant_id and o.id=m.origin
-            where m.plant_id=? group by m.part_id,at_stage,m.kind,reversed""",
+            group by m.plant_id,m.part_id,at_stage,m.kind,reversed""",
         )
-        return differences("$plant, movimentos", stored, ledger)
+        return differences("movimentos", stored, ledger)
     }
 
     companion object {
-        private val checked = ConcurrentHashMap<String, String>()
-
         /** O que o total [stored] diz diferente da conta refeita [counted], chave a chave; a que falta num dos dois também. */
         fun <K, V> differences(what: String, stored: Map<K, V>, counted: Map<K, V>): List<String> = (stored.keys + counted.keys)
             .filter { stored[it] != counted[it] }.map { "$what, $it: gravado ${stored[it]}, contado ${counted[it]}" }
