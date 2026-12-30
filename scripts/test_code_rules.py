@@ -153,6 +153,18 @@ class Rules(unittest.TestCase):
     def test_caps_in_messages_come_from_the_kernel(self):
         self.assertEqual([], hand_caps(ROOT))
 
+    def test_the_final_job_runs_what_the_local_verify_runs(self):
+        local = (ROOT / "scripts/verify.ps1").read_text(encoding="utf-8")
+        scripts = set(re.findall(r"python (scripts/\w+\.py)", local.split("if ($Stage -eq 'Operations') { return }")[1]))
+        workflow = (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8")
+        self.assertIn("scripts/acceptance.py", scripts)
+        self.assertEqual([], sorted(script for script in scripts if f" python {script}" not in workflow))
+
+    def test_ai_review_without_the_key_warns_on_the_pull_request(self):
+        workflow = (ROOT / ".github/workflows/ai-review.yml").read_text(encoding="utf-8")
+        self.assertIn("::warning", workflow)
+        self.assertIn("gh pr comment", workflow.split("if: env.ANTHROPIC_API_KEY != ''")[0])
+
     def test_no_build_file_fails(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(SystemExit):
             build_files(Path(folder))

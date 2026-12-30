@@ -110,6 +110,7 @@ e2e|access.spec.ts#o Financeiro abre em outra aba e a tela aberta continua
 e2e|access.spec.ts#regional escolhe e retoma a unidade
 e2e|access.spec.ts#setor e suspensão com o mesmo token
 e2e|access.spec.ts#troca de operador no mesmo posto
+e2e|accessibility.spec.ts#nenhuma tela do menu tem violação de acessibilidade séria ou crítica
 e2e|assembly.spec.ts#painel abre a ficha de montagem, simula um kit e confirma a separação pela OS
 e2e|assembly.spec.ts#simulação de reposição mantém a ação à direita do formulário
 e2e|bundle.spec.ts#a perda depois do roteiro devolve os produtos do kit e deixa a OS encerrar

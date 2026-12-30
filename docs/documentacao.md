@@ -329,12 +329,14 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Actions: saídas entre jobs - <https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/pass-job-outputs> · `texto:outputs:` `texto:GITHUB_OUTPUT`
 - Actions: reexecução de jobs - <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs> · `texto:github.run_attempt`
 - Actions: OIDC (id-token) - <https://docs.github.com/en/actions/reference/security/oidc> · `texto:id-token:`
+- Actions: comandos de workflow (anotação de aviso) - <https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands> · `texto:::warning`
 - Sonar: ação de análise - <https://github.com/SonarSource/sonarqube-scan-action> · `texto:SonarSource/sonarqube-scan-action`
 - Sonar: ação de autenticação por OIDC - <https://github.com/SonarSource/sonarqube-auth-action> · `texto:SonarSource/sonarqube-auth-action`
 - GitHub REST: artefatos e digest - <https://docs.github.com/en/rest/actions/artifacts> · `texto:artifacts/{}/zip`
 - GitHub REST: versão da API - <https://docs.github.com/en/rest/about-the-rest-api/api-versions> · `texto:X-GitHub-Api-Version`
 - GitHub GraphQL: PR que introduziu o commit - <https://docs.github.com/en/graphql/reference/commits> · `texto:associatedPullRequests`
 - GitHub CLI: gh api com páginas - <https://cli.github.com/manual/gh_api> · `texto:--slurp` `texto:--paginate`
+- GitHub CLI: comentar no PR - <https://cli.github.com/manual/gh_pr_comment> · `texto:gh pr comment`
 - download-artifact: baixar pelo ID - <https://github.com/actions/download-artifact/blob/v8/README.md> · `texto:artifact-ids`
 - Apache: mod_rewrite - <https://httpd.apache.org/docs/2.4/mod/mod_rewrite.html> · `arquivo:infra/staging/htaccess`
 - systemd: serviço oneshot - <https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html> · `texto:Type=oneshot`
@@ -562,6 +564,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Playwright: localizadores - <https://playwright.dev/docs/locators> · `@playwright/test#Locator` `@playwright/test#Page`
 - Playwright: isVisible() e all() - <https://playwright.dev/docs/api/class-locator> · `texto:.isVisible()` `texto:.all()`
 - Playwright: asserções que esperam - <https://playwright.dev/docs/test-assertions> · `@playwright/test#expect`
+- Playwright: acessibilidade com axe - <https://playwright.dev/docs/accessibility-testing> · `@axe-core/playwright`
 - Playwright: requisições de API - <https://playwright.dev/docs/api-testing> · `@playwright/test#APIRequestContext` `@playwright/test#APIResponse` `texto:page.request`
 - Playwright: toBeOK - <https://playwright.dev/docs/api/class-apiresponseassertions> · `texto:toBeOK`
 - Playwright: rede - <https://playwright.dev/docs/network> · `texto:page.route` `texto:waitForResponse` `texto:waitForRequest`
