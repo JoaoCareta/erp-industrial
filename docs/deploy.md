@@ -162,6 +162,8 @@ O cliente começa sem setores e sem perfis prontos; o administrador cria os dois
 update tenant set finance_url='https://financeiro.acme.exemplo.com.br' where group_id='acme';
 ```
 
+Se o cliente também tem staging, instale antes o `copy-data.sh` deste repositório no servidor, com modo 700: o deploy não troca essa cópia, e a anterior levaria o endereço da produção ao staging.
+
 O banco recusa o que não começa por `https://`. As telas abertas recebem o item na próxima leitura do contexto, em até 10 segundos; `finance_url=null` o tira do mesmo jeito.
 
 **Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
