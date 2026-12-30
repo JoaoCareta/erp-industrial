@@ -40,7 +40,7 @@ export const PRICE_SHOWN =
   "Fornecedor, data e preço do preço em uso; a lista mostra todas as compras até você mudar um desses campos.";
 
 /**
- * Filtros do histórico (decisão de 11/12/2026). Com o material escolhido e nenhum filtro digitado, Pesquisar fornecedor e Data
+ * Filtros do histórico. Com o material escolhido e nenhum filtro digitado, Pesquisar fornecedor e Data
  * inicial mostram o fornecedor e a data do preço em uso (a da compra; no preço digitado, a da alteração, sem fornecedor), e o
  * preço vem ao lado, só para leitura. Isso não filtra: a lista e o resumo seguem completos até a pessoa mudar um desses campos,
  * e aí o que o sistema pôs sai e vale só o que ela digitou.

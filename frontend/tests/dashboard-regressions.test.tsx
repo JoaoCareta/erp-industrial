@@ -273,8 +273,10 @@ test("os movimentos de um kit e de uma peça falam no singular", () => {
   view.unmount();
 });
 
-/** Varredura V02: o período que o servidor recusa mostra o motivo junto das datas, e o painel fica de pé. */
-/** Terceiro dia, T1-14: o período recusado marca as duas datas, como em Compras, e a Gestão diz o que espera. */
+/**
+ * O período que o servidor recusa mostra o motivo junto das datas, e o painel fica de pé (V02); as duas datas ficam marcadas,
+ * como em Compras, e a Gestão diz o que espera (T1-14).
+ */
 test("o período recusado marca as datas, e a Gestão diz que espera um período válido", async () => {
   const api = vi.fn(async (path: string) => {
     if (path === "dashboard/changes") return new Promise(() => {});

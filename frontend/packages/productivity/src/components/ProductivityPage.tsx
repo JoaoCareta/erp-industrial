@@ -35,7 +35,7 @@ function SectorResult({ period, report, reload }: Readonly<ResultProps>) {
 
 /**
  * Quanto cada setor produziu diante das horas das equipes, o total de cada pessoa (ADR 0024) e, em aba própria, a manutenção
- * das máquinas (pedido do cliente de 15/12/2026). O período, no alto, vale para as duas abas.
+ * das máquinas. O período, no alto, vale para as duas abas.
  */
 export function ProductivityPage() {
   const api = useApi();

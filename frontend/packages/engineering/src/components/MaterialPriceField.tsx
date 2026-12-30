@@ -11,13 +11,6 @@ import { itemVersionsPath, materialPricePath, saveMaterialPrice } from "../api";
 import type { FormKind, Item } from "../domain/catalog";
 import { Refusable } from "./Refusable";
 
-/**
- * Preço por unidade da matéria-prima no cadastro, opcional e só para quem registra compras na fábrica inteira e vê os
- * preços. Vale para a fábrica em uso: é gravado em Compras logo depois do cadastro; em branco ou igual ao preço em uso, que
- * o campo mostra ao editar, o preço lá não muda.
- * O produto intermediário em edição ([editing]) com ficha publicada tem o custo calculado pela ficha: no lugar do campo, um aviso, mesmo que a
- * tela o reclassifique como matéria-prima antes de salvar.
- */
 /** O produto intermediário em edição tem ficha publicada: o custo dele sai da ficha. */
 function useCalculated(editing?: Item) {
   const intermediateProduct = editing?.value.isIntermediateProduct ? editing.id : null;
@@ -45,6 +38,13 @@ function useStoredPrice(path: string | null) {
 const unchangedPrice = (price: string, stored: string) =>
   price === "" || (stored !== "" && minorUnits(moneyValue(price)) === minorUnits(moneyValue(stored)));
 
+/**
+ * Preço por unidade da matéria-prima no cadastro, opcional e só para quem registra compras na fábrica inteira e vê os
+ * preços. Vale para a fábrica em uso: é gravado em Compras logo depois do cadastro; em branco ou igual ao preço em uso, que
+ * o campo mostra ao editar, o preço lá não muda.
+ * O produto intermediário em edição ([editing]) com ficha publicada tem o custo calculado pela ficha: no lugar do
+ * campo, um aviso, mesmo que a tela o reclassifique como matéria-prima antes de salvar.
+ */
 export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, editing?: Item) {
   const api = useApi();
   const canPrice = useAllowed("purchases.write.unit", "purchases.write");

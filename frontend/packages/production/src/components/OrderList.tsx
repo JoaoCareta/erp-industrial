@@ -36,7 +36,6 @@ const noOrders: Record<OrderStatus, string> = {
   closed: "Nenhuma OS encerrada nesta unidade.",
 };
 const PANEL = "order-list-panel";
-/** O maior texto de busca que o servidor aceita. */
 
 const correctionColumns: TableColumn[] = [
   "OS",

@@ -384,8 +384,9 @@ No PR, diga o que não rodou.
 | `noNotNullAssertion` | `!!` no Kotlin | `checkNotNull(x) { "mensagem" }`, ou `one(...)` na consulta que sempre devolve valor |
 | `lintIsNeverSilenced`, `test_sonar_is_never_silenced` (`test_code_rules.py`), `noInlineConfig` (ESLint) | `@Suppress` de lint, comentário que cala o Sonar, `eslint-disable` | Corrija o código. Se a regra está errada, mude-a por ADR |
 | `test_comments_explain_the_rule_and_not_the_finding` (`test_code_rules.py`) | Comentário de produção com código de achado, como uma letra e um número, ou "decisão 3" | Escreva a regra. ADR e OS podem ser citados |
-| Revisão | Comentário com data, com quem pediu ou com o que o código fazia antes | Diga o que a regra é hoje. A história fica no git e no ADR |
-| `docsSitOnTheirDeclaration` | KDoc separado da declaração, ou colado na declaração errada | Ponha o KDoc logo acima do que ele descreve. Função nova entra depois do par KDoc e função, nunca no meio |
+| `test_comments_leave_the_date_of_the_decision_to_the_adr` (`test_code_rules.py`) | Comentário de produção com a data de uma decisão, de um pedido ou de uma validação | Escreva a regra. A data fica no ADR |
+| Revisão | Comentário com quem pediu ou com o que o código fazia antes | Diga o que a regra é hoje. A história fica no git e no ADR |
+| `docsSitOnTheirDeclaration`; no front, `test_front_docs_sit_on_their_declaration` (`test_code_rules.py`) | KDoc separado da declaração, ou colado na declaração errada | Ponha o KDoc logo acima do que ele descreve. Função nova entra depois do par KDoc e função, nunca no meio |
 | `test_constants_have_one_home_and_reuse_the_kernel`, `test_caps_in_messages_come_from_the_kernel` (`test_code_rules.py`) | Constante repetida em dois módulos, ou que copia um teto do kernel; teto escrito à mão na mensagem | Use a do kernel (`Limits`, `Caps`), ou leve a sua para lá |
 | `test_gradle_dependency_versions_live_in_the_catalog` (`test_code_rules.py`) | Versão escrita no `build.gradle.kts` | Ponha em `gradle/libs.versions.toml` |
 | detekt | Complexidade cognitiva acima de 15, mais de 7 parâmetros, mais de 15 funções por arquivo ou classe | Separe por assunto |
