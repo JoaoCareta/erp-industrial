@@ -252,7 +252,7 @@ data class ProductionOrder(
 
         /**
          * Por OS ainda aberta entre as [orders], as peças prontas do estoque que ela recebeu e as que ela concluiu na
-         * última etapa (decisão de 30/12/2026), que nem os kits do roteiro dela nem as separações dela levaram, por peça cadastrada:
+         * última etapa, que nem os kits do roteiro dela nem as separações dela levaram, por peça cadastrada:
          * ficam reservadas para a OS até o encerramento devolvê-las ao livre. A separação leva as que tirou da OS quando foi
          * feita ([SeparatedKits.held]), e as dos kits que a OS já montou não estão mais ali.
          */

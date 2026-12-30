@@ -12,6 +12,7 @@ import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.shared.kernel.Actor
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -90,7 +91,9 @@ class SalesChannelSettingsTest @Autowired constructor(
     private fun sales(unit: String = plant, actor: RequestPostProcessor = admin) =
         get("$unit/sales/channels", actor = actor).toList().map { it["id"].stringValue() }
 
-    private fun JsonNode.rates() = json.treeToValue(get("rates"), ChannelRates::class.java)
+    private fun JsonNode.rates() = get("rates").run { ChannelRates(rate("commission"), cents("fixed"), rate("payment"), rate("tax")) }
+
+    private fun JsonNode.rate(key: String) = cents(key)?.let(::BasisPoints)
 
     private fun JsonNode.cents(key: String) = get(key)?.takeUnless { it.isNull }?.longValue()
 
@@ -112,7 +115,7 @@ class SalesChannelSettingsTest @Autowired constructor(
         val created = update(custom, """{"name":"  Balcão  ","active":true}""")
         assertEquals("Balcão", created["name"].stringValue())
         assertEquals(created, update(custom, """{"name":"Balcão","active":true}"""))
-        val expected = ChannelRates(1500L, 400L, 0L, null)
+        val expected = ChannelRates(BasisPoints(1500), 400L, BasisPoints(0), null)
         update("ml", """{"active":true,"rates":{"commission":1500,"fixed":400,"payment":0}}""")
         assertEquals(expected, list(null).first { it["id"].stringValue() == "ml" }.rates())
         assertEquals(5300L, listing(p, "ml", """{"ref":5300}""").cents("ref"))
@@ -121,7 +124,7 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertEquals(0L, saved.cents("fixedOverride"))
         update("ml", """{"rates":{"tax":900,"fixed":null}}""")
         val current = list(p).first { it["id"].stringValue() == "ml" }
-        assertEquals(expected.copy(tax = 900L, fixed = null), current.rates())
+        assertEquals(expected.copy(tax = BasisPoints(900), fixed = null), current.rates())
         assertEquals(0L, current.cents("fixedOverride"))
         assertEquals(5300L, current.cents("ref"))
         assertNull(list(otherProduct).first { it["id"].stringValue() == "ml" }.cents("ref"))
@@ -196,7 +199,7 @@ class SalesChannelSettingsTest @Autowired constructor(
             val start = CountDownLatch(1)
             Executors.newFixedThreadPool(2).use { pool ->
                 val writes = listOf(
-                    ChannelChange(rates = RatesChange(commission = Replacement(1234L))),
+                    ChannelChange(rates = RatesChange(commission = Replacement(BasisPoints(1234)))),
                     ChannelChange(active = true),
                 ).map { change ->
                     pool.submit {
@@ -209,7 +212,7 @@ class SalesChannelSettingsTest @Autowired constructor(
             }
             val site = channels.list(PlantId(isolated)).first { it.id == "site" }
             assertTrue(site.active)
-            assertEquals(1234L, site.rates.commission)
+            assertEquals(BasisPoints(1234), site.rates.commission)
             assertFalse(channels.list(PlantId(plant)).first { it.id == "site" }.active)
         } finally {
             db.update("delete from sales_channel where plant_id=?", isolated)

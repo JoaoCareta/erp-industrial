@@ -6,7 +6,7 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * As peças que a separação antiga tirou da própria OS (decisão de 30/12/2026): antes de a OS guardar as concluídas nela, a
+ * As peças que a separação antiga tirou da própria OS: antes de a OS guardar as concluídas nela, a
  * separação só gravava as prontas do estoque ([Separation.held]). As concluídas que ela levou saem do que já está gravado: as que a
  * OS tinha terminado até a hora da separação ([Separation.madeAt]), menos as que os kits dela e as separações anteriores já
  * tinham levado. Na separação que gravou tudo a conta dá zero, e nada muda.
