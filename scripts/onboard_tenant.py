@@ -32,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 TEMPLATE = next(p for p in (HERE / "realm-template.json", HERE.parent / "infra" / "realm-template.json") if p.exists())
 SECRETS = Path.home() / ".config" / "erp-industrial" / "tenants"
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
+HTTPS = "https://"
 HOST = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 ACCOUNTS = uuid.UUID("6f1c3f4e-6d55-4a8f-9a53-2f0f6d7c9b10")
 
@@ -124,7 +125,7 @@ def onboard(args, root, admin_for, check, run=subprocess.run, secrets_dir=SECRET
     secrets_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     issuer = "%s/realms/%s" % (args.issuer_base or "https://%s/auth" % args.host, args.group)
     jwks = "%s/realms/%s/protocol/openid-connect/certs" % (args.server, args.group)
-    secret = ensure_realm(root, args.group, args.name, "https://" + args.host, secrets_dir / (args.group + ".secret"))
+    secret = ensure_realm(root, args.group, args.name, HTTPS + args.host, secrets_dir / (args.group + ".secret"))
     account = uuid.uuid5(ACCOUNTS, issuer + "|" + args.admin_login)
     subject = ensure_admin(admin_for(args.group), args.admin_login, args.admin_name, args.admin_email,
                            secrets_dir / (args.group + ".first-login"), account)
@@ -154,7 +155,7 @@ def main():
         parser.exit(1, "Grupo e fábrica: letras minúsculas, números e hífen; master e industrial são reservados.\n")
     if not HOST.fullmatch(args.host):
         parser.exit(1, "Endereço inválido: use só o nome, como empresa.exemplo.com.br.\n")
-    if args.finance_url and not (args.finance_url.startswith("https://") and HOST.fullmatch(args.finance_url[len("https://"):])):
+    if args.finance_url and not (args.finance_url.startswith(HTTPS) and HOST.fullmatch(args.finance_url[len(HTTPS):])):
         parser.exit(1, "Endereço do Financeiro inválido: use https:// e só o nome, como https://financeiro.exemplo.com.br.\n")
     try:
         issuer = onboard(args, Kcadm(args.kcadm, args.config, args.server, "master"),
