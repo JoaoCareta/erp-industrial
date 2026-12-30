@@ -622,6 +622,24 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(1, excessMoves())
     }
 
+    /**
+     * Dois excedentes da mesma OS, 30 e 20 Rodas, com chaves diferentes: cada um cabe no lote de 40, os dois não. A trava da OS
+     * põe um antes do outro, e o segundo já conta o primeiro.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun rivalExcessReportsStayWithinOneLot() {
+        publish()
+        val order = releasedOrder()
+        put("$order/reports/${UUID.randomUUID()}", cutStep + mapOf("quantity" to 40, TOOK))
+        val rivals = listOf(30, 20).map {
+            putting("$order/reports/${UUID.randomUUID()}", cutStep + mapOf("quantity" to 0, "excess" to it, "excessTo" to "stock", TOOK))
+        }
+        assertEquals(listOf(200, 409), race(*rivals.toTypedArray()))
+        assertEquals(1, excessMoves())
+    }
+
     /** OS de 10 kits do produto publicado, liberada, com o Corte das 40 Rodas à espera. */
     private fun releasedOrder(): String {
         val order = "$base/${UUID.randomUUID()}"
