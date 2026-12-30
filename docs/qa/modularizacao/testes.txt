@@ -22,6 +22,7 @@ architecture|erp.BoundariesTest#noNotNullAssertion
 architecture|erp.BoundariesTest#noQueryInALoop
 architecture|erp.BoundariesTest#onlyOrderProgressBuildsTheOrderInWork
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
+architecture|erp.BoundariesTest#onlyTheLedgerMovesTheBalance
 architecture|erp.BoundariesTest#panelControllersReadThroughServices
 architecture|erp.BoundariesTest#panelReadsWaitForASlot
 architecture|erp.BoundariesTest#plantTravelsAsPlantId
@@ -80,6 +81,7 @@ architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#nobodyLocksThePlantRow
 architecture|erp.harness.HarnessSelfTest#onlyOrderProgressBuildsTheOrderInWork
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
+architecture|erp.harness.HarnessSelfTest#onlyTheLedgerMovesTheBalance
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
 architecture|erp.harness.HarnessSelfTest#panelControllersReadThroughServices
 architecture|erp.harness.HarnessSelfTest#panelReadsWaitForASlot

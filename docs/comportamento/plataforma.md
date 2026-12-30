@@ -147,7 +147,7 @@ O kernel define o contrato dos fatos; quem publica cada fato concreto é o conte
 A plataforma não é dona de tabela no `TableOwnershipTest`. Ela define os históricos do Flyway, fora do mapa de donos: `flyway_history_platform`, `flyway_history_erp` e `flyway_history_demo`. Os arquivos de migração são:
 
 - `db/platform`: `V1__platform_baseline_tables.sql`, `V2__platform_baseline_views.sql`, `V3__platform_baseline_triggers.sql`, `V4__access_add_finance_url.sql`, `V5__access_create_plant_lock.sql` (tabelas do Acesso, ver [acesso](acesso.md)).
-- `db/erp`: `V1__erp_baseline_tables.sql`, `V2__erp_baseline_views.sql`, `V3__erp_baseline_triggers.sql`, `V4__erp_number_under_plant_lock.sql` (os dois gatilhos de numeração travam `plant_lock`), `V5__erp_add_revision.sql` (a revisão dos cadastros, ADR 0043), `V6__stock_create_part_offer.sql` (as ofertas de peças por fazer, ADR 0044).
+- `db/erp`: `V1__erp_baseline_tables.sql`, `V2__erp_baseline_views.sql`, `V3__erp_baseline_triggers.sql`, `V4__erp_number_under_plant_lock.sql` (os dois gatilhos de numeração travam `plant_lock`), `V5__erp_add_revision.sql` (a revisão dos cadastros, ADR 0043), `V6__stock_create_part_offer.sql` (as ofertas de peças por fazer, ADR 0044), `V8__stock_store_material_balance.sql` (o físico na conta de material e o que resta de cada reserva, ADR 0046).
 - `db/callback/beforeEachMigrate.sql` (collation).
 - `seed/demo/V1__demo.sql` (só com `ERP_DEMO=true`).
 

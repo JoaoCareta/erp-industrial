@@ -131,19 +131,18 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
     )
 
     override fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal> = db.query(
-        """select order_id,sum(quantity-consumed-relinquished) held from stock_reservation
-            where plant_id=? and material_id=? group by order_id having held<>0""",
-        { row, _ -> row.getObject("order_id", UUID::class.java) to row.getBigDecimal("held") },
+        "select order_id,remaining from stock_reservation where plant_id=? and material_id=? and remaining>0",
+        { row, _ -> row.getObject("order_id", UUID::class.java) to row.getBigDecimal("remaining") },
         plant.value,
         material,
     ).toMap()
 
-    override fun physical(plant: PlantId, material: UUID): BigDecimal = db.one(
-        "select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?",
+    override fun physical(plant: PlantId, material: UUID): BigDecimal = db.queryForList(
+        "select physical from stock_account where plant_id=? and material_id=?",
         BigDecimal::class.java,
         plant.value,
         material,
-    )
+    ).singleOrNull() ?: BigDecimal.ZERO
 
     override fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID) = db.one(
         "select exists(select 1 from stock_movement where plant_id=? and request_id=? and material_id<>?)",
@@ -162,6 +161,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         )
     }.filterNotNull().toSet()
 
+    /** O gatilho `stock_movement_physical` soma o lançamento no físico da conta, na mesma instrução (ADR 0046). */
     override fun append(movement: NewMovement) = with(movement) {
         db.update(
             """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,

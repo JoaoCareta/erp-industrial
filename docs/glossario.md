@@ -65,6 +65,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
 | OS de produto intermediário | `IntermediateProductSnapshot.production`, `ProductionSheet.output` | Engineering / Production | A OS aberta pela ficha publicada do produto intermediário: uma peça com o nome dele, os insumos da ficha, baixados do estoque, e o próprio produto intermediário como destino (intermediário). Cada nível tem a OS dele. |
 | Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |
+| Físico do material | `stock_account.physical`, `MaterialTotals.physical` | Stock | O que há do material na fábrica: a soma do extrato, gravada na conta por cada lançamento. Só o lançamento o muda. |
 | Reserva | `Reservation` | Stock | |
 | Conta reservável | `ReservableAccount`, `reservable` | Stock | A conta do material travada para a reserva da OS: unidade e saldo livre (físico menos reservado). Cada linha da reserva desconta o que as anteriores do mesmo material já tomaram. Sem saldo, recusa dizendo o que falta de cada material; com `partial`, toma o que há livre. |
 | Inventário inicial de acabados | `FinishedOpening`, `finished_stock` (front: `ProductOpening`) | Stock | Registrado e corrigido em Estoque › Produtos. Registrado uma vez, também com 0 unidades (o saldo diz `opened`); a repetição da mesma requisição é aceita. A correção só vale depois do registro e não tira unidades que as vendas reservam ou as recontagens retêm. |

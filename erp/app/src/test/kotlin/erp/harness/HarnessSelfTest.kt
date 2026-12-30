@@ -477,6 +477,25 @@ class HarnessSelfTest {
         )
     }
 
+    @Test fun onlyTheLedgerMovesTheBalance() {
+        val text = """
+            package erp.stock.adapters.persistence
+
+            /** Nunca "update stock_account set physical=?". */
+            val a = "update stock_account set physical=physical+? where plant_id=? and material_id=?"
+            val b = "insert into stock_account(plant_id,material_id,physical) values(?,?,?)"
+            val c = "insert into stock_account(plant_id,material_id) values(?,?)"
+            val d = "select physical from stock_account where plant_id=? for update"
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "BalanceFixture.kt: \"update stock_account set physical=physical+? where plant_id=? and material_id=?\"",
+                "BalanceFixture.kt: \"insert into stock_account(plant_id,material_id,physical) values(?,?,?)\"",
+            ),
+            BoundariesTest.onlyTheLedgerMovesTheBalance(listOf(file("BalanceFixture.kt", text))),
+        )
+    }
+
     /** A regra casa a anotação inteira: uma configuração de teste do Spring sem nenhum teste não é teste sem tag. */
     @Test fun springFreeTestsAreTaggedIgnoresATestConfiguration() = assertEquals(
         emptyList<String>(),

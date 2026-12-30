@@ -176,6 +176,8 @@ class BoundariesTest {
 
     @Test fun debitsHaveACeiling() = assertEquals(emptyList<String>(), debitsHaveACeiling(RepoFiles.kotlinMain()))
 
+    @Test fun onlyTheLedgerMovesTheBalance() = assertEquals(emptyList<String>(), onlyTheLedgerMovesTheBalance(RepoFiles.kotlinMain()))
+
     @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
     @Test fun kernelHelpersAreReused() = assertEquals(emptyList<String>(), kernelHelpersAreReused(RepoFiles.kotlinMain()))
@@ -716,6 +718,18 @@ class BoundariesTest {
                     }.map { "${file.name}: ${sql.value.lines().first().trim()}" }
                 }.distinct() + signedDelta.findAll(text).map { "${file.name}: ${it.groupValues[1]} recebe delta com sinal" }
             }
+
+        /**
+         * ADR 0046: o físico da conta de material (`stock_account.physical`) só muda pelo gatilho do lançamento, que soma toda linha
+         * do razão, venha de onde vier. Um comando do código que o gravasse contaria duas vezes, ou sem lançamento.
+         */
+        fun onlyTheLedgerMovesTheBalance(files: List<File>): List<String> = files.flatMap { file ->
+            KotlinText.codeLiterals(file.readText()).filter(balanceWritten::containsMatchIn)
+                .map { "${file.name}: ${it.lines().first().trim()}" }
+        }
+
+        private val balanceWritten =
+            Regex("""\b(?:insert\s+(?:ignore\s+)?into|replace\s+into|update)\s+stock_account\b[^;]*\bphysical\b""", RegexOption.IGNORE_CASE)
 
         private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")
         private val signedDelta = Regex("""fun (\w+)\([^)]*\b(?:delta|\w+Change)\s*:\s*(?:Int|Long|BigDecimal)\b""")

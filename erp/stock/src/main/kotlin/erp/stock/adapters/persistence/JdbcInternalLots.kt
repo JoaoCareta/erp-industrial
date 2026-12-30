@@ -1,6 +1,5 @@
 package erp.stock.adapters.persistence
 
-import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
@@ -44,15 +43,8 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         )
     }.toMap()
 
-    override fun available(plant: PlantId, material: UUID): BigDecimal = db.one(
-        """select (select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?)
-        - (select coalesce(sum(quantity-consumed-relinquished),0) from stock_reservation where plant_id=? and material_id=?)""",
-        BigDecimal::class.java,
-        plant.value,
-        material,
-        plant.value,
-        material,
-    )
+    override fun available(plant: PlantId, material: UUID): BigDecimal =
+        db.freeBalances(plant, listOf(material))[material] ?: BigDecimal.ZERO
 
     override fun record(plant: PlantId, receiving: InternalReceiving, movement: UUID?, actor: Actor, actorName: String, at: LocalDateTime) {
         db.update(
