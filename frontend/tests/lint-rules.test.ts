@@ -100,12 +100,19 @@ describe("lint do front", () => {
       "const NAME_MAX = 160;\nexport const long = (name: string) => name.length > NAME_MAX;\n",
       'import { isText } from "@erp/shared/commands/intent";\n' +
         "const LIMIT = 500;\nexport const reason = (raw: unknown) => isText(raw, LIMIT);\n",
+      "const LIMIT = 500;\nexport const long = (name: string) => name.trim().length > LIMIT;\n",
+      "const LIMIT = 500;\nexport const Name = () => <input pattern={`.{1,${LIMIT}}`} />;\n",
     ];
     for (const text of wrong) expect(await rules(text, path), text).toEqual(["no-restricted-syntax"]);
     const right = [
       head + 'export const field = { name: "reason", maxLength: textLimits.note };\n',
       head + "export const Name = () => <input maxLength={textLimits.name} />;\n",
       head + "export const long = (name: string) => name.length > textLimits.name;\n",
+      "export const Name = ({ maxLength }: { maxLength: number }) => <input maxLength={maxLength} />;\n",
+      "export const Name = (field: { maxLength?: number }) => <input maxLength={field.maxLength} />;\n",
+      "export const kept = ({ maxLength, ...rest }: { maxLength: number }) => ({ ...rest, maxLength });\n",
+      "export const PIECES_PER_UNIT_MAX = 100_000;\n",
+      "const ROWS = 20;\nexport const full = (rows: string[]) => rows.length >= ROWS;\n",
       'const KITS_MAX = 999;\nexport const Kits = () => <input type="number" max={KITS_MAX} />;\n',
     ];
     for (const text of right) expect(await rules(text, path), text).toEqual([]);
