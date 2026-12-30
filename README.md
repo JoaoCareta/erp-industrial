@@ -37,7 +37,7 @@ A proposta de **abas por categoria**, aprovada pelo solicitante após a compara�
 
 Na aba **Matéria-prima**, o detalhe mostra quais produtos intermediários usam o insumo. Na aba **Produtos**, o detalhe identifica os produtos intermediários da ficha vigente e consulta os saldos de produtos acabados da fábrica selecionada. O campo opcional **Foto do item** aceita arquivos JPEG e PNG de até 512 KiB e 4 megapixels. A mesma foto acompanha o item na consulta de estoque.
 
-Se a confirmação se perder durante o envio, **Reenviar lançamento** usa a mesma operação. O inventário de 100 placas deixa um único movimento. Uma entrada posterior de 12 leva o saldo a 112. Estornar essa entrada acrescenta um movimento de −12 ligado à origem e devolve o saldo a 100. As permissões `stock.read` e `stock.write` seguem o escopo de unidade da conta. A migração de demonstração concede consulta e escrita ao administrador e consulta ao regional. A definição dos responsáveis da fábrica continua com a direção.
+Se a confirmação se perder durante o envio, **Reenviar lançamento** usa a mesma operação. O inventário de 100 placas deixa um único movimento. Uma entrada posterior de 12 leva o saldo a 112. Estornar essa entrada acrescenta um movimento de −12 ligado à origem e devolve o saldo a 100. As permissões `stock.open` e `stock.write` seguem o escopo de unidade da conta. A migração de demonstração concede consulta e escrita ao administrador e consulta ao regional. A definição dos responsáveis da fábrica continua com a direção.
 
 ### Criar e liberar a OS da Vila Natalina
 
@@ -52,13 +52,13 @@ A demonstração usa a **Vila Natalina 1 – Vermelha (Montagem Interna)**. Na p
 
 1. Com a ficha publicada em Engenharia e os materiais disponíveis no Estoque da unidade, abra **Ordens de produção → Nova OS**. Selecione o produto, a versão da ficha e 150 unidades. Clique em **Criar OS**. O rascunho mostra as quantidades previstas e o roteiro de cada peça. O estoque continua integralmente disponível.
 2. Clique em **Liberar OS → Confirmar liberação**. A ordem passa a **Liberada** quando todos os materiais forem reservados. Abra **Estoque** e escolha a placa branca para conferir 100 físicas, 30 reservadas e 70 disponíveis. A OS preserva a versão da criação se Engenharia publicar outra ficha.
-3. Na demonstração, `admin` pode criar e liberar. Na fábrica, a liberação cabe à direção. As concessões `production.read`, `production.create` e `production.release` são verificadas na unidade a cada operação. Se faltar material, a confirmação mostra o que falta e oferece **Liberar mesmo assim**.
+3. Na demonstração, `admin` pode criar e liberar. Na fábrica, a liberação cabe à direção. As concessões `orders.open`, `orders.create` e `orders.release` são verificadas na unidade a cada operação. Se faltar material, a confirmação mostra o que falta e oferece **Liberar mesmo assim**.
 
 O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](erp/app/src/test/kotlin/erp/OrderFlowTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por unidade.
 
 ### Conferir os produtos acabados da OS
 
-Em **Ordens de produção**, abra a OS liberada e use **Conferência de produtos acabados → Conferir produtos**. Informe as unidades acabadas que foram conferidas e confirme a entrada. Em uma ordem de 150, a primeira entrada de 30 deixa 120 por conferir. O painel exibe a quantidade recebida nesta ordem e o estoque do produto na fábrica. Atribua a permissão `production.receive` ao conferente definido pela fábrica.
+Em **Ordens de produção**, abra a OS liberada e use **Conferência de produtos acabados → Conferir produtos**. Informe as unidades acabadas que foram conferidas e confirme a entrada. Em uma ordem de 150, a primeira entrada de 30 deixa 120 por conferir. O painel exibe a quantidade recebida nesta ordem e o estoque do produto na fábrica. Atribua a permissão `orders.receive` ao conferente definido pela fábrica.
 
 ### Acompanhar a OS no Kanban
 
@@ -74,7 +74,7 @@ No exemplo de 150 unidades da Vila Natalina, a ficha prevê duas Casinhas Branca
 | Reserva restante de placas brancas desta OS | 18 PL |
 | Placas brancas disponíveis na fábrica | 70 PL |
 
-O apontamento identifica a conta, o instante, a peça, a etapa e a quantidade. O consumo aparece no extrato do material com vínculo à OS e ao apontamento. Reenviar a mesma operação preserva os saldos e o histórico. O corte isolado mantém a quantidade de produtos acabados produzidos em zero. A consulta exige `production.read` e o apontamento exige também `production.report`. No piloto, a conta de demonstração tem essa concessão. A atribuição aos operadores reais depende da definição da fábrica.
+O apontamento identifica a conta, o instante, a peça, a etapa e a quantidade. O consumo aparece no extrato do material com vínculo à OS e ao apontamento. Reenviar a mesma operação preserva os saldos e o histórico. O corte isolado mantém a quantidade de produtos acabados produzidos em zero. A consulta exige `board.open` e o apontamento exige também `board.report`. No piloto, a conta de demonstração tem essa concessão. A atribuição aos operadores reais depende da definição da fábrica.
 
 ## Checks de merge na master
 

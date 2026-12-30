@@ -716,6 +716,24 @@ class HarnessSelfTest {
         assertEquals(emptyList<String>(), QueryLog.repeatedReads("GET /x", same))
     }
 
+    /** A leitura com limite de tempo, comentário, parêntese ou `with` conta como qualquer outra; o comando desconhecido reprova. */
+    @Test fun everyReadIsSeenWhateverComesBeforeIt() {
+        val bare = "select a from t where id = ?"
+        val written = listOf(
+            "set statement max_statement_time=10 for\n  $bare",
+            "SET STATEMENT max_statement_time=10, sort_buffer_size=1 FOR $bare",
+            "/* painel */ $bare",
+            "/* painel */ set statement max_statement_time=10 for $bare",
+        )
+        for (sql in written) assertEquals(bare, QueryLog.statement(sql))
+        for (sql in written + "with r as (select 1) select a from r where id = ?" + "($bare) union all ($bare)") {
+            val perRow = (1..3).map { QueryLog.Query(QueryLog.statement(sql), listOf(it)) }
+            assertEquals(listOf("GET /x repete ${QueryLog.statement(sql)}"), QueryLog.repeatedReads("GET /x", perRow))
+        }
+        val known = written.map(QueryLog::statement) + "insert into t values(?)" + "update t set a=?" + "delete from t"
+        assertEquals(listOf("table t", "call close_all()"), QueryLog.unrecognized(known + "table t" + "call close_all()"))
+    }
+
     /**
      * As tabelas que o [ReadPlan] acusa em [query], com o plano e o rastro como o MariaDB os escreve: [reads] traz o acesso de cada
      * apelido, [ranges], a faixa do índice de colunas [key] dele, e [equals], a coluna dele que um índice compara e com o quê. O texto

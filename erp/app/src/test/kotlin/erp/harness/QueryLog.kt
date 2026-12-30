@@ -35,11 +35,19 @@ object QueryLog {
     private val whitespace = Regex("""\s+""")
     private val ENDS = setOf("commit", "rollback")
 
+    /** O que vem antes do comando e não muda o que ele lê: o comentário e o `set statement ... for`, que limita o tempo dele. */
+    private val prefix = Regex("""^(?:/\*.*?\*/ ?|set statement .+? for )+""", RegexOption.IGNORE_CASE)
+    private val reading = Regex("""^[( ]*(?:select|with)\b""", RegexOption.IGNORE_CASE)
+    private val writing = Regex("""^(?:insert|update|delete)\b""", RegexOption.IGNORE_CASE)
+
     /** Cada `select` distinto feito numa requisição, com os parâmetros da última execução, para o `EXPLAIN`. */
     val selects = ConcurrentHashMap<String, List<Any?>>()
 
     /** "GET /rota repete select ...": a requisição que fez a mesma leitura com mais de [REPEAT_MAX] parâmetros diferentes. */
     val repeated: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Os comandos que não são leitura nem gravação conhecidas: o que a regra não reconhece reprova, em vez de passar calado. */
+    val unrecognized: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** Os comandos que [request] executou, na ordem. */
     fun of(request: HttpServletRequest): List<String> = (request.getAttribute(ATTRIBUTE) as? Queries).orEmpty().map(Query::sql)
@@ -91,7 +99,7 @@ object QueryLog {
         val attributes = RequestContextHolder.getRequestAttributes()
             ?.takeIf { it.getAttribute(DispatcherServlet.WEB_APPLICATION_CONTEXT_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) != null }
             ?: return
-        val text = sql?.trim()?.replace(whitespace, " ") ?: return
+        val text = sql?.let(::statement) ?: return
         val queries = attributes.getAttribute(ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) as? Queries ?: Queries().also { queries ->
             attributes.setAttribute(ATTRIBUTE, queries, RequestAttributes.SCOPE_REQUEST)
             attributes.registerDestructionCallback(ATTRIBUTE, { finished(attributes, queries) }, RequestAttributes.SCOPE_REQUEST)
@@ -100,7 +108,13 @@ object QueryLog {
         queries += query
         transaction?.let { queries.transactions.getOrPut(it, ::mutableListOf) += query }
         if (reads(text)) selects[text] = parameters
+        unrecognized += unrecognized(listOf(text))
     }
+
+    /** O comando de [sql] numa linha só, sem o que vem antes dele ([prefix]). */
+    fun statement(sql: String): String = sql.trim().replace(whitespace, " ").replace(prefix, "")
+
+    fun unrecognized(statements: List<String>): List<String> = statements.filterNot { reads(it) || writing.containsMatchIn(it) }
 
     private fun finished(attributes: RequestAttributes, queries: Queries) {
         val request = (attributes as? ServletRequestAttributes)?.request ?: return
@@ -118,7 +132,7 @@ object QueryLog {
         val comparable get() = parameters.map { if (it is ByteArray) it.toList() else it }
     }
 
-    private fun reads(sql: String) = sql.startsWith("select", ignoreCase = true)
+    private fun reads(sql: String) = reading.containsMatchIn(sql)
 
     private fun <T : Any> proxy(target: T, type: Class<T>, handle: (Method, Array<Any?>) -> Any?): T = type.cast(
         Proxy.newProxyInstance(QueryLog::class.java.classLoader, arrayOf(type)) { _, method, args ->

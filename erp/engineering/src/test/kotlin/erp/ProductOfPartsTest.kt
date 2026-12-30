@@ -21,6 +21,7 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.StepTarget
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -87,18 +88,21 @@ class ProductOfPartsTest {
     private fun BigDecimal.over(divisor: Int) = divide(divisor.toBigDecimal(), MathContext.DECIMAL128)
 
     /**
-     * ADR 0021: a Produtividade lê os minutos de cada etapa pelos índices da OS, por peça nas peças (pela ficha congelada ou pela
-     * linha antiga, que guarda o tempo do kit) e por kit no roteiro do produto, que vem no fim; a etapa sem tempo vem com zero.
+     * ADR 0021: a Produtividade lê os minutos de cada etapa, por peça nas peças (pela ficha congelada ou pela
+     * linha antiga, que guarda o tempo do kit) e por kit no roteiro do produto; a etapa sem tempo vem com zero.
      */
     @Test fun eachStageHasTheMinutesOfWhatIsReportedInIt() {
         fun minutes(sheet: Sheet) = PublicationSnapshot.of(product, sheet, ::lookup).freezing(published).stepMinutes()
-            .map { steps -> steps.map(Quantity::of) }
+            .mapValues { (_, time) -> Quantity.of(time) }
 
-        fun timed(vararg minutes: String) = minutes.map { Quantity.of(it.toBigDecimal()) }
+        fun timed(piece: Int, vararg minutes: String) =
+            minutes.withIndex().associate { (step, time) -> StepTarget.Piece(piece, step) to Quantity.of(time.toBigDecimal()) }
+
+        val packed = mapOf(StepTarget.Product(0) to Quantity.of("4".toBigDecimal()), StepTarget.Product(1) to Quantity.ZERO)
         val packing =
             RouteStep("Embalagem", parameters = listOf(StepParameter(ParameterKind.TIME, "Embalar", minutes = "4".toBigDecimal())))
         assertEquals(
-            listOf(timed("0.1", "2"), timed("0.1"), timed("4", "0")),
+            timed(0, "0.1", "2") + timed(1, "0.1") + packed,
             minutes(sheet.copy(productSteps = listOf(packing, RouteStep("Conferência")))),
         )
         val cut = StepParameter(ParameterKind.TIME, "Tempo de corte", minutes = "29.4".toBigDecimal(), every = 98)
@@ -108,7 +112,7 @@ class ProductOfPartsTest {
             listOf(RouteStep("Corte Laser", parameters = listOf(cut)), RouteStep("Dobra"), RouteStep("Pintura")),
             stageMinutes = mapOf("Dobra" to "6".toBigDecimal()),
         )
-        assertEquals(listOf(timed("0.1", "2"), timed("0.1", "2", "0"), timed()), minutes(sheet.copy(pieces = listOf(sheet.pieces[0], old))))
+        assertEquals(timed(0, "0.1", "2") + timed(1, "0.1", "2", "0"), minutes(sheet.copy(pieces = listOf(sheet.pieces[0], old))))
     }
 
     /**

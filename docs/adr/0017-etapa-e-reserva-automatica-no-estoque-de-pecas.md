@@ -1,6 +1,6 @@
 # 0017: o estoque de peças guarda a etapa e reserva sozinho para a OS
 
-Data: 09/12/2026. Situação: aceita.
+Data: 09/12/2026. Situação: aceita. Revista pela [0054](0054-contar-o-estoque-e-do-administrador.md) quanto a quem lança o inventário inicial e o ajuste para mais, que é só o administrador.
 
 ## Contexto
 

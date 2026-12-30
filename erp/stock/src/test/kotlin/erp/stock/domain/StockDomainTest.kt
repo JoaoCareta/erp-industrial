@@ -4,8 +4,6 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.KitBalance
-import erp.stock.api.Movement
-import erp.stock.api.MovementKind
 import erp.stock.api.PriceInUse
 import erp.stock.api.PriceSource
 import erp.stock.api.PurchaseOrigin

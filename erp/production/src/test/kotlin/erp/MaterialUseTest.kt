@@ -18,6 +18,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -267,7 +268,11 @@ class MaterialUseTest {
         return order.copy(quantity = lot, materials = materials)
     }
 
-    private fun step(piece: Int, step: Int, sent: Long, returned: Long) = PartnerStep(piece, step, sent, returned, 0, Money.ZERO)
+    /** A etapa que o terceiro faz: da peça [piece] ou, no índice depois das duas da Vila, do produto. */
+    private fun step(piece: Int, step: Int, sent: Long, returned: Long): PartnerStep {
+        val target = if (piece == order.pieces.size) StepTarget.Product(step) else StepTarget.Piece(piece, step)
+        return PartnerStep(target, sent, returned, 0, Money.ZERO)
+    }
 
     /** As caixas que cada chegada leva, na ordem: o apontamento, pelo previsto; a devolução, pelos kits que ela completa. */
     private fun boxes(work: OrderInWork, reports: List<StageReport>, arrivals: List<Arrival>): List<BigDecimal> {

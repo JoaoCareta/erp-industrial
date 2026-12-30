@@ -211,7 +211,14 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     },
   });
   expect(keeper.ok(), await keeper.text()).toBe(true);
-  const launch = async (session: Page, stage: string, quantity: string, cost?: string) => {
+  const launch = async (
+    session: Page,
+    stage: string,
+    operation: string,
+    quantity: string,
+    left: string,
+    cost?: string,
+  ) => {
     // Com só o Estoque liberado, não há menu: a estação abre direto nele.
     if (session === page) await session.getByRole("button", { name: "Estoque", exact: true }).click();
     await expect(session.getByRole("heading", { level: 1, name: "Estoque", exact: true })).toBeVisible();
@@ -219,7 +226,7 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     await session.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
     await session.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
     await session.getByLabel("Etapa", { exact: true }).selectOption({ label: stage });
-    await session.getByLabel("Operação", { exact: true }).selectOption({ label: "Inventário inicial" });
+    await session.getByLabel("Operação", { exact: true }).selectOption({ label: operation });
     await session.getByLabel("Quantidade de peças", { exact: true }).fill(quantity);
     if (cost) await session.getByLabel("Custo unitário (R$)", { exact: true }).fill(cost);
     await session.getByLabel("Motivo", { exact: true }).fill("Contagem por etapa");
@@ -229,10 +236,14 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     const row = session
       .getByRole("row")
       .filter({ has: session.getByText("Chalé A Branca · " + stage, { exact: true }) });
-    await expect(row.getByRole("cell").nth(1)).toHaveText(quantity + " peças");
+    await expect(row.getByRole("cell").nth(1)).toHaveText(left + " peças");
     return row;
   };
 
+  // O inventário inicial é do administrador (ADR 0054); o responsável lança a perda.
+  const limpeza = await launch(page, "Limpeza", "Inventário inicial", "2", "2", "1,50");
+  await expect(limpeza.getByRole("cell").nth(4)).toHaveText(/^R\$\s1,50$/);
+  await launch(page, "Corte Laser", "Inventário inicial", "4", "4");
   const other = await browser.newPage({ baseURL: process.env.WEB_ORIGIN || "http://localhost:18081" });
   try {
     await other.goto("/");
@@ -243,13 +254,11 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     await other.locator("#password-new").fill(personal);
     await other.locator("#password-confirm").fill(personal);
     await other.locator('button[type="submit"], input[type="submit"]').first().click();
-    await launch(other, "Corte Laser", "4");
+    await launch(other, "Corte Laser", "Perda confirmada", "1", "3");
   } finally {
     await other.screenshot({ path: resolve("../reports/estoque-pecas-responsavel.png"), fullPage: true });
     await other.close();
   }
-  const limpeza = await launch(page, "Limpeza", "2", "1,50");
-  await expect(limpeza.getByRole("cell").nth(4)).toHaveText(/^R\$\s1,50$/);
 });
 
 test("o material que a produção deixou negativo volta ao saldo pela devolução de apontamento", async ({ page }) => {

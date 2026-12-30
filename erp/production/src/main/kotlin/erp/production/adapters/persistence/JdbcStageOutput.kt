@@ -1,7 +1,7 @@
 package erp.production.adapters.persistence
 
-import erp.production.api.StageRef
 import erp.production.application.OrderStage
+import erp.production.application.RecordedStage
 import erp.production.application.StageOutputRepository
 import erp.production.application.StageOutputRow
 import erp.productivity.api.OrderSheet
@@ -53,19 +53,21 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         end,
     )
 
-    /** O nome e o setor saem de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa. */
-    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String?): Map<OrderStage, StageRef> = db.query(
-        """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id
-            from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id
-                from production_stage_report r where $live and r.actor_subject=coalesce(?,r.actor_subject)
-                group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
-            join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
-        { row, _ -> row.orderStage() to StageRef(row.getString("stage"), row.getString("sector_id")) },
-        plant.value,
-        start,
-        end,
-        person,
-    ).toMap()
+    /** Tudo sai de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa, e só a do produto não tem peça. */
+    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String?): Map<OrderStage, RecordedStage> =
+        db.query(
+            """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id,
+                n.piece_name is null as product
+                from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id
+                    from production_stage_report r where $live and r.actor_subject=coalesce(?,r.actor_subject)
+                    group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
+                join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
+            { row, _ -> row.orderStage() to RecordedStage(row.getString("stage"), row.getString("sector_id"), row.getBoolean("product")) },
+            plant.value,
+            start,
+            end,
+            person,
+        ).toMap()
 
     /** A visão junta a conta só no último apontamento de cada pessoa: em todos, a leitura de um ano levava o dobro do tempo. */
     override fun names(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<String, String> = db.query(

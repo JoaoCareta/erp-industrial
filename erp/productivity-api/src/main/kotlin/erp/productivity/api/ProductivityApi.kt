@@ -4,6 +4,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.StepTarget
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -13,11 +14,8 @@ import java.util.UUID
 /** Versão da ficha do produto ou do produto intermediário que uma OS seguiu. */
 data class OrderSheet(val product: UUID, val version: Int)
 
-/**
- * Etapa do roteiro de uma versão, pelos índices do apontamento: o da peça (o número de peças é o roteiro do produto inteiro) e o
- * da etapa dela.
- */
-data class StageKey(val sheet: OrderSheet, val pieceIndex: Int, val stepIndex: Int)
+/** Etapa do roteiro de uma versão: a de uma peça da ficha ou a do produto. */
+data class StageKey(val sheet: OrderSheet, val target: StepTarget)
 
 /** A conta que apontou (ADR 0024): [id] é o assunto do login, que não muda com o nome; [name], o nome mais recente dela no período. */
 data class Reporter(val id: String, val name: String)

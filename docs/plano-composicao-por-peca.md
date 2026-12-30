@@ -1,5 +1,7 @@
 # Plano: composição em camadas e custo calculado (matéria-prima → subproduto → peça → produto)
 
+> **Registro.** Este plano já foi executado ou substituído, e os nomes de classe e de arquivo são os da época. O que o ERP faz hoje está no [mapa de comportamento](comportamento/), e as decisões que valem, nos [ADRs](adr/README.md); onde este texto disser outra coisa, valem eles.
+
 > **Para quem executa:** use `superpowers:subagent-driven-development` ou `superpowers:executing-plans`, uma fase por vez. Os passos usam caixas (`- [ ]`). O cliente aprovou o modelo e as decisões tomadas em 07/12/2026. As quatro decisões que ficaram em aberto foram tomadas no mesmo dia (seção "Decisões da segunda rodada").
 
 **Objetivo:** cada coisa é cadastrada uma vez, no nível em que existe, e o custo sobe sozinho de um nível para o outro. A matéria-prima é a única coisa que se compra e a única com preço próprio. Cada nível usa o de baixo:

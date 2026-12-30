@@ -117,7 +117,7 @@ data class Authority(
     /**
      * Sufixos `.unit` do módulo, anunciados só a quem o abre na fábrica inteira. As ações das rotas sem projeção (a correção
      * da conferência e as gravações dos módulos de registro) ganham o sufixo com tudo o que exigem na unidade inteira
-     * ([PermissionOption.requires]); o inventário de acabados em Vendas, com Vendas inteira e o lançamento de estoque.
+     * ([PermissionOption.requires]); a inspeção em Vendas, com Vendas inteira e o lançamento de estoque.
      */
     private fun unitWideActions(module: PermissionModule): List<String> {
         val reading = scope(module.id + ".open")

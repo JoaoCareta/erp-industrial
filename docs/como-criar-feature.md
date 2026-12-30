@@ -359,7 +359,7 @@ fun rivalEditsOfTheSameRevisionHaveOneWinner() {
 | Regra | O que reprova | Se reprovar, faça isto |
 |---|---|---|
 | `scripts/behavior_map.py` (CI) | Rota, permissão, fato ou página fora do mapa, ou em dois arquivos; linha sem prova; prova que não passou | Acrescente a linha no arquivo do dono e cite um teste que passa |
-| `scripts/documentation.py` | API sem tópico no sumário, tópico sem anotação no PR, ADR sem justificativa, termo de dois donos fora do mapa | Faça o que a mensagem pede |
+| `scripts/documentation.py` | API sem tópico no sumário, tópico sem anotação no PR, ADR sem justificativa, termo de dois donos fora do mapa, classe do glossário que não existe | Faça o que a mensagem pede |
 | `SystemPortraitTest`, `HttpPortraitTest`, `frontend/e2e/portrait.spec.ts` | Rota, classe, permissão, resposta ou tela diferente do retrato gravado | Se a mudança é sua, atualize o retrato. Se não é, há um defeito |
 
 ### Sem Docker

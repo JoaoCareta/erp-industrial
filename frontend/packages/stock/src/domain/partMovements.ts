@@ -61,15 +61,20 @@ export const manualMoves = Object.entries(moveLabels)
 /** Fora da pronta só há inventário inicial, ajuste para mais e perda (e o estorno deles). */
 const staged = new Set(["opening", "gain", "loss"]);
 
-/** Operações da etapa escolhida; `null` é a pronta. */
-export const movesAt = (stage: string | null) =>
-  stage === null ? manualMoves : manualMoves.filter((move) => staged.has(move.value));
+/** Contar o estoque é do administrador: só ele lança e estorna estas operações (ADR 0054). */
+const counting = new Set(["opening", "gain"]);
+
+/** Operações da etapa escolhida (`null` é a pronta) que cabem à pessoa. */
+export const movesAt = (stage: string | null, administrator: boolean) =>
+  manualMoves.filter(({ value }) => (stage === null || staged.has(value)) && (administrator || !counting.has(value)));
 
 /**
  * A tela oferece "Estornar movimento" só quando o servidor diz que o estorno cabe: ele decide pela mesma regra
- * do lançamento, inclusive a peça pronta já reservada para uma OS, que a tela não vê numa página do histórico.
+ * do lançamento, inclusive a peça pronta já reservada para uma OS, que a tela não vê numa página do histórico. O inventário
+ * inicial e o ajuste para mais, só para o administrador.
  */
-export const canReverse = (move: Pick<PieceMove, "reversible">): boolean => move.reversible;
+export const canReverse = (move: Pick<PieceMove, "reversible" | "kind">, administrator: boolean): boolean =>
+  move.reversible && (administrator || !counting.has(move.kind));
 
 /** Lança e estorna peças quem lança no estoque ou é administrador (ADR 0017). */
 export const canMovePart = ({ actions, managed }: { actions: readonly string[]; managed?: boolean }) =>

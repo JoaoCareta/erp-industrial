@@ -9,12 +9,12 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
-import erp.production.api.routeAt
 import erp.shared.kernel.Caps
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -44,6 +44,16 @@ data class Closure(val reason: String, val losses: Map<UUID, Quantity>, val tota
     fun repeats(recorded: Closure) =
         reason == recorded.reason && losses == recorded.losses && (totalCost == null || totalCost == recorded.totalCost)
 }
+
+/**
+ * Roteiro de um índice de peça dos apontamentos: a peça pelo índice e, em `pieces.size`, o roteiro do produto inteiro
+ * (vazio é inexistente). Qualquer outro índice não existe.
+ */
+private fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex: Int): List<RouteStep>? =
+    if (pieceIndex == pieces.size) productSteps.takeIf { it.isNotEmpty() } else pieces.getOrNull(pieceIndex)?.steps
+
+/** O roteiro de um índice de peça dos apontamentos da OS, como em [ProductionOrder.route]. */
+internal fun OrderView.route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
 
 /**
  * Ordem de produção. Fixa o roteiro e os materiais da ficha publicada; a liberação reserva os materiais e o encerramento
@@ -107,8 +117,18 @@ data class ProductionOrder(
      */
     val producesIntermediateProduct get() = output?.materialId == productId
 
-    /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
+    /** Roteiro de um índice de peça dos apontamentos ([routeAt]). */
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
+
+    /**
+     * A peça e a etapa de [target] nos apontamentos da OS, que só a Produção lê: o roteiro do produto vem no índice depois das
+     * peças. O kit inteiro não é etapa do roteiro.
+     */
+    fun indexed(target: StepTarget): Pair<Int, Int>? = when (target) {
+        is StepTarget.Piece -> target.index to target.step
+        is StepTarget.Product -> pieces.size to target.step
+        StepTarget.WholeKit -> null
+    }
 
     /** As peças que fecham kits pelo roteiro, com o índice de cada uma: as que têm etapa e entram no kit. */
     fun routedPieces() = pieces.withIndex().filter { (_, piece) -> piece.steps.isNotEmpty() && piece.perKit > 0 }

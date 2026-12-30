@@ -8,6 +8,7 @@ import erp.productivity.domain.SectorProductivity
 import erp.productivity.domain.Stop
 import erp.productivity.domain.WorkedPeriod
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.StepTarget
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
@@ -23,9 +24,9 @@ class WorkedPeriodTest {
     private val monday = LocalDate.of(2026, 12, 7)
     private val tuesday = monday.plusDays(1)
     private val names = mapOf("laser" to "Corte a Laser", "pintura" to "Pintura", "acabamento" to "Área de acabamento")
-    private val stage = StageKey(OrderSheet(UUID(0, 1), 1), 0, 0)
+    private val stage = StageKey(OrderSheet(UUID(0, 1), 1), StepTarget.Piece(0, 0))
 
-    private fun step(index: Int) = stage.copy(stepIndex = index)
+    private fun step(index: Int) = stage.copy(target = StepTarget.Piece(0, index))
 
     /** Quem apontou e em que dia não mudam a conta do setor. */
     private fun done(stage: StageKey, sectorId: String?, good: Long, lost: Long) =

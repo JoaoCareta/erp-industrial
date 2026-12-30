@@ -2579,7 +2579,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Registrar inventário inicial
+         * Registrar inventário inicial (só administrador)
          * @description Reenviar a mesma operação com a mesma chave e os mesmos dados preserva o saldo. A chave da operação é única na unidade da fábrica.
          */
         put: {
@@ -2755,7 +2755,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Estornar um lançamento pela origem
+         * Estornar um lançamento pela origem (o inventário inicial, só administrador)
          * @description Reenviar a mesma operação com a mesma chave e os mesmos dados preserva o saldo. A chave da operação é única na unidade da fábrica.
          */
         put: {
@@ -2976,7 +2976,7 @@ export interface paths {
         get?: never;
         /**
          * Lançar movimento de peça (stock.write ou administrador)
-         * @description Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
+         * @description Inventário, ajuste para mais, reserva, liberação, montagem, perda ou estorno, na peça pronta ou (inventário, ajuste para mais, perda e estorno) numa etapa do roteiro vigente da peça. Lança quem tem stock.open e stock.write, ou o administrador (ADR 0017); o inventário inicial, o ajuste para mais e o estorno deles, só o administrador (ADR 0054). A perda de peças prontas diz de onde elas saíram: da OS que as guarda (orderId) ou, sem ela, das livres. O custo unitário só no inventário inicial e só com stock.data.costs. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
          */
         put: {
             parameters: {
@@ -6539,7 +6539,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Inventário inicial */
+        /** Inventário inicial (só administrador) */
         put: {
             parameters: {
                 query?: never;

@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
@@ -31,12 +32,13 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.request
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.ObjectMapper
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -45,7 +47,9 @@ import java.util.UUID
  * cada tela é lida com poucas OS encerradas e de novo com muitas, e a soma das linhas que o banco leu não pode crescer com elas.
  *
  * A OS passa pela aplicação, do rascunho ao encerramento: recebe do estoque as peças que a anterior cortou a mais, Corte (placa e
- * tinta) com excedente para o estoque, Dobra no terceiro, Montagem (cola), separação do Planejamento e conferência.
+ * tinta) com excedente para o estoque, Dobra no terceiro, Montagem (cola) com um apontamento estornado, separação do Planejamento e
+ * conferência. Com cada OS encerrada vêm as compras e a venda dela: uma compra que fica, outra estornada, e uma venda expedida com
+ * abatimento.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -72,11 +76,14 @@ class ReadsStayFlatTest @Autowired constructor(
         catalog.save(group, kind, ItemInput("${UUID.randomUUID()}", name, "contagem", categoryId = category, unitId = unit), null).id
 
     private val product by lazy { item(Kind.PRODUCT, "Casinha") }
+    private val unit by lazy { item(Kind.UNIT, "Unidade") }
+    private lateinit var glue: UUID
     private val wall by lazy { item(Kind.PART, "Parede") }
 
-    /** As telas medidas. Uma leitura nova é uma linha: o nome dela e o caminho dentro da fábrica. */
-    private val reads by lazy {
-        mapOf(
+    /** As telas medidas no dia [today]. Uma leitura nova é uma linha: o nome dela e o caminho dentro da fábrica. */
+    private fun reads(today: LocalDate): Map<String, String> {
+        val day = "from=$today&until=$today"
+        return mapOf(
             "Peças do estoque" to "stock/parts",
             "Detalhe de uma peça" to "stock/parts/$wall",
             "Materiais" to "stock/materials",
@@ -85,12 +92,29 @@ class ReadsStayFlatTest @Autowired constructor(
             "Painel: quinzena" to "dashboard/current/fortnight",
             "Painel: terceiros" to "dashboard/current/outsourcing",
             "Painel: alertas de estoque" to "dashboard/current/stock-alerts",
+            "Painel: movimentos do dia" to "dashboard?$day",
+            "Gestão: vendas do dia" to "dashboard/management/sales?$day",
+            "Gestão: terceiros do dia" to "dashboard/management/outsourcing?$day",
             "Kanban" to "production-orders/kanban",
             "Resumo de Terceiros" to "outsourcing/summary",
             "Lotes em aberto" to "outsourcing?state=open,partial",
             "OS liberadas" to "production-orders?status=released",
         )
     }
+
+    /** As leituras que acompanham o período pedido ou o cadastro inteiro: só têm o tamanho medido, no volume de um ano. */
+    private fun wideReads(today: LocalDate): Map<String, String> {
+        val month = "from=${today.minusDays(MONTH)}&until=$today"
+        return mapOf(
+            "Painel: movimentos de 30 dias" to "dashboard?$month",
+            "Gestão: vendas de 30 dias" to "dashboard/management/sales?$month",
+            "Vendas: texto que não existe" to "sales?q=inexistente",
+            "Compras: preço em uso de um material" to "purchases/summary?materialId=$glue&$month",
+        )
+    }
+
+    /** O dia da fábrica em [now], no fuso que toda fábrica tem ao nascer. */
+    private fun day(now: Instant) = LocalDate.ofInstant(now, ZoneId.of("America/Sao_Paulo"))
 
     @BeforeEach fun factory() {
         db.createGroup(group.value)
@@ -112,17 +136,18 @@ class ReadsStayFlatTest @Autowired constructor(
     /** A Casinha: 2 Paredes por unidade, cada uma com a placa e a tinta no Corte e a cola na Montagem, já com saldo para tudo. */
     private fun publish() {
         val author = Actor("teste", "Engenharia")
-        val unit = item(Kind.UNIT, "Unidade")
         val family = item(Kind.CATEGORY, "Insumos")
         val inputs = listOf("Placa" to CUT, "Tinta" to CUT, "Cola" to ASSEMBLY).map { (name, step) ->
             val material = item(Kind.MATERIAL, name, family, unit)
             put("stock/materials/$material/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "1000000"))
+            if (step == ASSEMBLY) glue = material
             PartInput(material, unit, "0.1".toBigDecimal(), STEPS[step])
         }
         val part = parts.create(group, wall, PartSheet(inputs, STEPS.map(::RouteStep)))
         parts.publish(group, wall, part.id, part.revision, author, plant)
         val kit = sheets.create(group, product, Sheet(listOf(PieceLine(wall, WALLS)), emptyList()))
         sheets.publish(group, product, kit.id, kit.revision, author, plant)
+        send(HttpMethod.PATCH, "costs/channels/$CHANNEL", mapOf("active" to true))
         // O excedente da OS anterior à primeira: com ele, toda OS recebe [EXTRA] peças do estoque e corta o mesmo tanto.
         put(
             "stock/parts/$wall/movements/${UUID.randomUUID()}",
@@ -130,8 +155,10 @@ class ReadsStayFlatTest @Autowired constructor(
         )
     }
 
-    private fun put(path: String, body: Any? = null) {
-        val response = mvc.put("$units/$path") {
+    private fun put(path: String, body: Any? = null) = send(HttpMethod.PUT, path, body)
+
+    private fun send(method: HttpMethod, path: String, body: Any?) {
+        val response = mvc.request(method, "$units/$path") {
             with(admin)
             if (body != null) {
                 contentType = MediaType.APPLICATION_JSON
@@ -186,11 +213,45 @@ class ReadsStayFlatTest @Autowired constructor(
             "outsourcing/$lot/returns/${UUID.randomUUID()}",
             mapOf("date" to yesterday, "returned" to PIECES, "lost" to 0, "note" to "Volta"),
         )
+        val mistake = UUID.randomUUID()
+        put("production-orders/$order/reports/$mistake", mapOf("pieceIndex" to 0, "stepIndex" to ASSEMBLY, "quantity" to 1, TOOK))
+        put("production-orders/$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to mistake))
         report(order, ASSEMBLY, PIECES, assemblies)
         put("planning/orders/$order/separations/${UUID.randomUUID()}", mapOf("quantity" to SEPARATED))
         put("production-orders/$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to KITS))
         put("production-orders/$order/closure", mapOf("reason" to "Lote encerrado"))
+        trade()
         return order
+    }
+
+    /** A cola comprada duas vezes, com uma das compras estornada, e unidades da OS vendidas, expedidas e abatidas em parte. */
+    private fun trade() {
+        val bought = mapOf(
+            "materialId" to glue,
+            "unitId" to unit,
+            "quantity" to "10",
+            "amount" to "50.00",
+            "date" to yesterday,
+            "supplier" to "Cola Forte",
+        )
+        val mistaken = UUID.randomUUID()
+        for (purchase in listOf(UUID.randomUUID(), mistaken)) put("purchases/$purchase", bought)
+        put("purchases/$mistaken/reversal")
+        val sale = UUID.randomUUID()
+        val dispatch = "sales/$sale/dispatches/${UUID.randomUUID()}"
+        put(
+            "sales/$sale",
+            mapOf(
+                "productId" to product,
+                "date" to yesterday,
+                "quantity" to SOLD,
+                "unitPrice" to "40.00",
+                "channel" to "Loja",
+                "channelId" to CHANNEL,
+            ),
+        )
+        put(dispatch, mapOf("date" to yesterday, "quantity" to SOLD))
+        put("$dispatch/adjustments/${UUID.randomUUID()}", mapOf("date" to yesterday, "quantity" to 1, "reason" to "Abatimento"))
     }
 
     /**
@@ -214,9 +275,9 @@ class ReadsStayFlatTest @Autowired constructor(
      * As linhas de cada tela lida em [now]. As estatísticas são refeitas antes, para o plano não depender da hora em que o banco
      * as refaz sozinho.
      */
-    private fun measured(now: Instant): Map<String, Long> {
+    private fun measured(now: Instant, reads: Map<String, String> = reads(day(now))): Map<String, Long> {
         val owner = schemaOwner()
-        owner.execute("analyze table " + orderTables(owner).keys.joinToString())
+        owner.execute("analyze table " + copiedTables(owner).keys.joinToString())
         clock.at(now)
         val scan = SCAN to rowsRead {
             db.one("select sum(quantity) from production_stage_report where plant_id=?", Long::class.javaObjectType, plant.value)
@@ -244,7 +305,8 @@ class ReadsStayFlatTest @Autowired constructor(
 
     /**
      * O volume de um ano, medido à mão: 2.000 OS encerradas, 150 mil apontamentos e 200 mil baixas de material. Só roda com
-     * `ERP_YEAR_VOLUME=measure`, num banco descartável; a tabela sai na saída do teste.
+     * `ERP_YEAR_VOLUME=measure`, num banco descartável; a tabela sai na saída do teste, com 2.000 vendas e 4.000 compras do mesmo
+     * material.
      */
     @Test
     @EnabledIfEnvironmentVariable(named = "ERP_YEAR_VOLUME", matches = "measure")
@@ -252,8 +314,11 @@ class ReadsStayFlatTest @Autowired constructor(
         repeat(OPEN) { openOrder() }
         repeatOrder(closedOrder(cuts = 25, assemblies = 50), YEAR - 1)
         assertEquals(YEAR + OPEN, count("production_order"))
-        assertEquals(YEAR * 75 + OPEN, count("production_stage_report"))
-        val rows = measured(Instant.now())
+        assertEquals(YEAR * 76 + OPEN, count("production_stage_report"))
+        assertEquals(YEAR, count("product_sale"))
+        val today = day(Instant.now())
+        val reads = reads(today) + wideReads(today)
+        val rows = measured(Instant.now(), reads)
         val lines = reads.map { (name, path) -> "| $name | ${rows[name]} | ${median(path)} |" }
         println("| Leitura | Linhas lidas | Mediana (ms) |\n|---|---:|---:|\n" + lines.joinToString("\n"))
     }
@@ -279,17 +344,22 @@ class ReadsStayFlatTest @Autowired constructor(
         String::class.java,
     ).filterNotNull().associateWith { "order_id=?" } + ("production_order" to "id=?")
 
+    /** As da OS e as do [trade] dela, que não têm a OS: só a primeira encerrada é repetida, e na hora só existem as linhas dela. */
+    private fun copiedTables(owner: JdbcTemplate) = orderTables(owner) +
+        listOf("material_purchase", "product_sale", "sale_dispatch", "sale_return_event").associateWith { "? is not null" } +
+        ("stock_movement" to "(order_id=? or kind in ('receipt','reversal'))")
+
     /**
-     * Repete [times] vezes, no banco, tudo que a OS encerrada [order] gravou: cada chave dela vira outra, a mesma em toda tabela,
-     * e as datas se espalham pelo ano até hoje. O total que não é por OS ([TOTALS]) é multiplicado, e só serve o que nasce todo das
-     * OS. O físico do material e o dos movimentos de peças já acompanham cada cópia, pelos gatilhos dos lançamentos.
+     * Repete [times] vezes, no banco, tudo que a OS encerrada [order] e o [trade] dela gravaram: cada chave vira outra, a mesma em
+     * toda tabela, e as datas se espalham pelo ano até hoje. O total que não é por OS ([TOTALS]) é multiplicado, e só serve o que
+     * nasce todo das OS. O físico do material e o dos movimentos de peças já acompanham cada cópia, pelos gatilhos dos lançamentos.
      */
     private fun repeatOrder(order: UUID, times: Int) = schemaOwner().execute(
         ConnectionCallback { connection ->
             val owner = JdbcTemplate(SingleConnectionDataSource(connection, true))
             // O lote e o retorno que o liberou apontam um para o outro.
             owner.execute("set foreign_key_checks=0")
-            for ((table, ofOrder) in orderTables(owner)) {
+            for ((table, ofOrder) in copiedTables(owner)) {
                 val columns = columns(owner, table, times)
                 owner.update(
                     """insert into $table(${columns.keys.joinToString()}) select ${columns.values.joinToString()}
@@ -328,6 +398,8 @@ class ReadsStayFlatTest @Autowired constructor(
         const val PIECES = KITS * WALLS
         const val EXTRA = 25
         const val SEPARATED = 10
+        const val SOLD = 2
+        const val CHANNEL = "whatsapp"
 
         const val OPEN = 3
 
@@ -343,6 +415,7 @@ class ReadsStayFlatTest @Autowired constructor(
         const val YEAR = 2000
         const val PER_DAY = 6
         const val RUNS = 5
+        const val MONTH = 30L
         val CATALOG = setOf("product_id", "part_id", "material_id", "unit_id", "material_unit")
         val TOTALS = listOf(
             "finished_stock" to "produced",

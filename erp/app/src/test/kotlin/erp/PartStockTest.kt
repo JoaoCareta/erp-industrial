@@ -12,6 +12,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.stock.application.PartMoved
+import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -32,7 +33,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
-/** O estoque de peças no Estoque: saldo com a origem do físico, histórico por peça e lançamento de quem tem `stock.write`. */
+/** O estoque de peças no Estoque: saldo com a origem do físico, histórico por peça e quem lança em cada saldo do Estoque. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
@@ -114,13 +115,75 @@ class PartStockTest @Autowired constructor(
         val path = "$parts/$chalet/movements/${UUID.randomUUID()}"
         put(path, opening, 403, person("stock.open"))
         put(path, opening, 403, person("planning.open", "planning.write"))
-        assertEquals(listOf(20L, 20L), balance(put(path, opening, actor = person("stock.open", "stock.write")), "physical", "free"))
+        assertEquals(listOf(20L, 20L), balance(put(path, opening), "physical", "free"))
         assertEquals(listOf(20L, 20L), balance(put(path, opening), "physical", "free"))
         val loss = mapOf("kind" to "loss", "quantity" to 1, "reason" to "Quebrou")
         assertEquals(listOf(19L), balance(put("$parts/$chalet/movements/${UUID.randomUUID()}", loss), "physical"))
-        assertEquals(listOf(19L), balance(get("$parts/$chalet", actor = person("stock.open")), "physical"))
+        val writer = person("stock.open", "stock.write")
+        assertEquals(listOf(18L), balance(put("$parts/$chalet/movements/${UUID.randomUUID()}", loss, actor = writer), "physical"))
+        assertEquals(listOf(18L), balance(get("$parts/$chalet", actor = person("stock.open")), "physical"))
         get("$parts/${UUID.randomUUID()}", 404)
         put("$parts/${UUID.randomUUID()}/movements/${UUID.randomUUID()}", opening, 404)
+    }
+
+    /** Quem lança no estoque e vende, com os dois módulos inteiros e sem administração: só a contagem lhe é recusada (ADR 0054). */
+    private val keeper by lazy {
+        person(
+            "stock.open",
+            "stock.write",
+            "stock.data.costs",
+            "stock.data.people",
+            "sales.open",
+            "sales.data.prices",
+            "sales.data.margin",
+            "sales.data.people",
+        )
+    }
+
+    @Test fun onlyTheAdministratorCountsAndAdjustsParts() {
+        fun send(kind: String, n: Int, origin: UUID? = null, status: Int = 200, actor: RequestPostProcessor = keeper, part: UUID = chalet) =
+            UUID.randomUUID().also { key ->
+                val body = mapOf("kind" to kind, "quantity" to n, "reason" to "Contagem", "origin" to origin)
+                put("$parts/$part/movements/$key", body, status, actor)
+            }
+        val opening = send("opening", 20, actor = admin)
+        val gain = send("gain", 2, actor = admin)
+        send("reversal", 1, send("gain", 1, actor = admin), actor = admin)
+        send("reversal", 3, send("loss", 3))
+        send("assembly", 1)
+        assertEquals(listOf(21L), balance(get("$parts/$chalet"), "physical"))
+        assertAll(
+            { send("opening", 5, status = 403, part = item(Kind.PART, "Casinha Branca")) },
+            { send("gain", 1, status = 403) },
+            { send("reversal", 2, gain, 403) },
+            { send("reversal", 20, opening, 403) },
+        )
+        send("reversal", 20, opening, actor = admin)
+    }
+
+    @Test fun onlyTheAdministratorCountsMaterials() {
+        val unit = item(Kind.UNIT, "Placa")
+        val family = item(Kind.CATEGORY, "Madeira")
+        fun material(name: String) = "/api/units/$plant/stock/materials/${item(Kind.MATERIAL, name, family, unit)}"
+        fun send(path: String, kind: String, body: Map<String, Any>, status: Int = 200, actor: RequestPostProcessor = keeper) =
+            UUID.randomUUID().also { put("$path/$kind/$it", body, status, actor) }
+        fun amount(quantity: String) = mapOf("unitId" to unit, "quantity" to quantity)
+        fun undo(source: UUID) = mapOf("sourceId" to source)
+        val board = material("Placa de MDF")
+        val opening = send(board, "opening", amount("10"), actor = admin)
+        send(board, "reversals", undo(send(board, "receipts", amount("5"))))
+        assertEquals("10", get(board)["physical"].stringValue())
+        assertAll(
+            { send(material("Placa de pinus"), "opening", amount("10"), 403) },
+            { send(board, "reversals", undo(opening), 403) },
+        )
+        send(board, "reversals", undo(opening), actor = admin)
+    }
+
+    @Test fun onlyTheAdministratorCountsFinishedProducts() {
+        val path = "/api/units/$plant/sales/products/$village/opening/${UUID.randomUUID()}"
+        put(path, mapOf("quantity" to 5), 403, keeper)
+        assertEquals(5L, put(path, mapOf("quantity" to 5))["physical"].longValue())
     }
 
     private fun publish(product: UUID, perKit: Int, output: StockOutput? = null) {
@@ -270,20 +333,21 @@ class PartStockTest @Autowired constructor(
 
     /** A2-28 (dia na fábrica): cada linha diz quando e quem lançou, e o estorno diz o que desfez; a pessoa só com `stock.data.people`. */
     @Test fun historySaysWhenWhoAndWhatAReversalUndid() {
-        val gain = UUID.randomUUID()
-        move(chalet, "gain", 3, gain)
+        val loss = UUID.randomUUID()
+        move(chalet, "opening", 5)
+        move(chalet, "loss", 3, loss)
         val (undo, done) = put(
             "$parts/$chalet/movements/${UUID.randomUUID()}",
-            mapOf("kind" to "reversal", "quantity" to 3, "reason" to "Lançado a mais", "origin" to gain),
+            mapOf("kind" to "reversal", "quantity" to 3, "reason" to "Lançado a mais", "origin" to loss),
             actor = person("stock.open", "stock.write", "stock.data.people"),
         )["history"]["items"].toList()
-        assertEquals(listOf("gain", null), listOf(undo["originKind"]?.stringValue(), done["originKind"]?.stringValue()))
+        assertEquals(listOf("loss", null), listOf(undo["originKind"]?.stringValue(), done["originKind"]?.stringValue()))
         assertEquals(listOf("Pessoa", "Direção de teste"), listOf(undo, done).map { it["actorName"].stringValue() })
         val at = java.time.Instant.parse(undo["createdAt"].stringValue())
         assertTrue(java.time.Duration.between(at, java.time.Instant.now()).abs() < java.time.Duration.ofMinutes(5), at.toString())
         val hidden = get("$parts/$chalet", actor = person("stock.open"))["history"]["items"].toList()
-        assertEquals(listOf(false, false), hidden.map { it.has("actorName") })
-        assertEquals(listOf(true, true), hidden.map { it.has("createdAt") })
+        assertEquals(listOf(false, false, false), hidden.map { it.has("actorName") })
+        assertEquals(listOf(true, true, true), hidden.map { it.has("createdAt") })
     }
 
     @Test fun replayingAMoveAnswersTheSameAndPublishesOnce(events: ApplicationEvents) {

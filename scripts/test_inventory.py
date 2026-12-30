@@ -1,9 +1,11 @@
 """Conferência do inventário de testes contra os relatórios JUnit da execução."""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
+from acceptance import suites
 from inventory import ON_DEMAND, ROOT, check, unraced, unrevised, updated
 
 GRADLE = """\
@@ -197,6 +199,13 @@ class EditRevisionTest(unittest.TestCase):
             return {"patch": {"requestBody": {"content": {"application/json": {"schema": schema}}}}}
         paths = {"/api/tools/{id}": patch(required=["name", "active"]), "/api/channels/{id}": patch(minProperties=1)}
         self.assertEqual(["PATCH /api/tools/{id}"], self.unrevised(paths))
+
+    def test_every_acceptance_scenario_is_a_test_of_the_repository(self):
+        """O cenário renomeado reprova aqui, e não só na verificação final."""
+        lines = (ROOT / "docs/qa/modularizacao/testes.txt").read_text(encoding="utf-8").splitlines()
+        names = {line.partition("#")[2] for line in lines}
+        expected = {re.sub(r"\(\w*\)$", "", name) for _, scenarios in suites.values() for name in scenarios}
+        self.assertEqual([], sorted(expected - names))
 
     def test_every_edit_of_the_repository_carries_the_revision(self):
         self.assertEqual([], unrevised(ROOT))

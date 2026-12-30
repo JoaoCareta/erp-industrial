@@ -66,7 +66,7 @@ O Painel não publica fatos. Consome todos:
 
 ## Dados
 
-- Visões próprias: `management_posting` (une `sales_management_posting` e `outsourcing_management_posting`) e `shift_event` (une `production_shift_event`, `sales_shift_event` e `purchasing_shift_event`).
+- Visões próprias: `management_posting` (une `sales_management_posting` e `outsourcing_management_posting`) e `shift_event` (une `production_shift_event`, `sales_shift_event` e `purchasing_shift_event`). Cada ramo delas tem índice pela fábrica e pela data: o período de um dia não lê a história (ADR 0053).
 - Tabelas e gatilhos próprios: nenhum.
 - Estado em memória: revisão por fábrica e esperas abertas (`FactoryChanges`), por instância.
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from documentation import (ROOT, Topic, added_lines, changed_topics, imports, missing, topic_of, topics, touched, unjustified,
-                           unmapped, unproved)
+                           unknown_classes, unmapped, unproved)
 
 TX = Topic("Spring: transação", "https://docs.spring.io/tx.html", ["org.springframework.transaction"])
 AFTER = Topic("Spring: evento após commit", "https://docs.spring.io/event.html", ["org.springframework.transaction.event"])
@@ -146,6 +146,23 @@ class Documentation(unittest.TestCase):
             root = repository(folder, {"docs/glossario.md": "| Separação | Planning / Stock |\n",
                                        "docs/adr/0050-mapa-de-contextos.md": "# Mapa\n"})
             self.assertRaises(SystemExit, unmapped, root)
+
+    def test_a_class_of_the_glossary_must_exist(self):
+        glossary = ("| Interface | Código | Contexto dono | Observação |\n|---|---|---|---|\n"
+                    "| Venda | `Sale.total`, `sale`, `@Races`, `SaleRow`, `SaleKey`, `Ports.kt`, `BOARD_OPEN` | Sales | `Old` |\n"
+                    "| Reserva | `Reservation.of`, `Page<Holding>` | Stock | |\n")
+        with tempfile.TemporaryDirectory() as folder:
+            root = repository(folder, {
+                "docs/glossario.md": glossary,
+                "erp/sales/src/Sale.kt": "data class Sale(val total: Int)\n",
+                "erp/sales/src/Ports.kt": "// Reservations\n",
+                "frontend/packages/sales/src/view.tsx": "export function SaleRow() {}\n",
+                "docs/openapi.json": '{\n  "components": {\n    "schemas": {\n      "SaleKey": {\n',
+            })
+            self.assertEqual(["Holding", "Page", "Reservation"], unknown_classes(root))
+
+    def test_every_class_of_the_glossary_exists(self):
+        self.assertEqual([], unknown_classes(ROOT))
 
     def test_every_shared_term_of_the_project_is_mapped(self):
         self.assertEqual([], unmapped(ROOT))

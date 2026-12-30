@@ -179,17 +179,26 @@ describe("movimentos de peças", () => {
   });
 
   test("fora de pronta só há inventário, ajuste para mais e perda", () => {
-    expect(movesAt(null)).toEqual(manualMoves);
-    expect(movesAt("Corte")).toEqual([
+    expect(movesAt(null, true)).toEqual(manualMoves);
+    expect(movesAt("Corte", true)).toEqual([
       { value: "opening", label: "Inventário inicial" },
       { value: "loss", label: "Perda confirmada" },
       { value: "gain", label: "Ajuste para mais" },
     ]);
   });
 
+  test("inventário inicial e ajuste para mais, lançar e estornar, só o administrador", () => {
+    const values = (stage: string | null) => movesAt(stage, false).map((move) => move.value);
+    expect(values(null)).toEqual(["reserve", "release", "assembly", "assembleReserved", "loss"]);
+    expect(values("Corte")).toEqual(["loss"]);
+    const reversible = (administrator: boolean) =>
+      ["opening", "gain", "loss"].filter((kind) => canReverse({ kind, reversible: true }, administrator));
+    expect([reversible(true), reversible(false)]).toEqual([["opening", "gain", "loss"], ["loss"]]);
+  });
+
   // Revalidação R3C: o servidor decide se o lançamento ainda se estorna (sistema, estorno, já estornado ou já dado a uma OS).
   test("o estorno de peças aparece só quando o servidor diz que o lançamento ainda se estorna", () => {
-    expect([true, false].map((reversible) => canReverse({ reversible }))).toEqual([true, false]);
+    expect([true, false].map((reversible) => canReverse({ kind: "loss", reversible }, true))).toEqual([true, false]);
   });
 
   test("lança peças quem tem stock.write ou é administrador", () => {
@@ -363,12 +372,14 @@ describe("estoque", () => {
       occurredAt: "",
     });
     const kinds = ["opening", "receipt", "reversal", "consumption", "internal"] as const;
-    expect(kinds.map((kind) => canReverseStock(movement("r1", kind)))).toEqual([true, true, false, false, false]);
-    expect(canReverseStock({ ...movement("r2", "receipt"), reversed: true })).toBe(false);
+    const reversible = (administrator: boolean) =>
+      kinds.filter((kind) => canReverseStock(movement("r1", kind), administrator));
+    expect([reversible(true), reversible(false)]).toEqual([["opening", "receipt"], ["receipt"]]);
+    expect(canReverseStock({ ...movement("r2", "receipt"), reversed: true }, true)).toBe(false);
     // Dia na fábrica, A1-23: a entrada que veio de compra se estorna em Compras.
     const purchase = { id: "p1", supplier: "Ferragens Silva", date: "2026-12-09" };
-    expect(canReverseStock({ ...movement("r3", "receipt"), purchase })).toBe(false);
-    expect(canReverseStock({ ...movement("r4", "receipt"), purchase: null })).toBe(true);
+    expect(canReverseStock({ ...movement("r3", "receipt"), purchase }, true)).toBe(false);
+    expect(canReverseStock({ ...movement("r4", "receipt"), purchase: null }, true)).toBe(true);
     expect(purchaseLabel(purchase)).toBe("Compra · Ferragens Silva · 09/12/2026");
   });
 

@@ -9,6 +9,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.util.Locale
@@ -98,16 +99,7 @@ data class OrderView(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<OrderBundleLine> = emptyList(),
     /** As unidades do lote já conferidas (no produto intermediário, aprovadas e perdidas): só na lista das OS, para quem vê a OS inteira. */
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val checked: Long? = null,
-) {
-    fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
-}
-
-/**
- * Roteiro de um índice de peça dos apontamentos: a peça pelo índice e, em `pieces.size`, o roteiro do produto inteiro
- * (vazio é inexistente). Qualquer outro índice não existe.
- */
-fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex: Int): List<RouteStep>? =
-    if (pieceIndex == pieces.size) productSteps.takeIf { it.isNotEmpty() } else pieces.getOrNull(pieceIndex)?.steps
+)
 
 data class StageCard(
     val orderId: UUID,
@@ -176,11 +168,11 @@ interface ProductionOrders {
     fun separable(group: GroupId, plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder>
 
     /**
-     * As peças do lote que esperam na etapa [stepIndex] da peça [pieceIndex] da OS [id], já sem as que estão com terceiros nela:
-     * o que a remessa por etapa ainda pode mandar. A etapa fora do roteiro da peça é recusada.
-     * Sem etapa, os kits que ainda podem ir a um terceiro: os que a 1ª etapa do roteiro do produto não tomou nem foram a ele.
+     * O que espera na etapa [target] da OS [id], já sem o que está com terceiros nela: o que a remessa por etapa ainda pode
+     * mandar. A etapa fora do roteiro é recusada. No kit inteiro, os kits que ainda podem ir a um terceiro: os que a 1ª etapa do
+     * roteiro do produto não tomou nem foram a ele.
      */
-    fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int?): Long
+    fun waitingAt(plant: PlantId, id: UUID, target: StepTarget): Long
 }
 
 /** As peças de uma OS de produto montadas numa conferência: as unidades conferidas × as peças por kit, no instante dela. */
@@ -203,23 +195,26 @@ interface SeparationRoute {
     fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)
 }
 
-/** Conferência de kits acabados, compartilhada com as entregas de terceiros. */
+/**
+ * Conferência de kits acabados nas entregas de terceiros. Todos os métodos rodam na transação do chamador, com a OS travada, e
+ * recusam fora dela.
+ */
 interface KitReceiving {
     fun balance(plant: PlantId, order: OrderView): FinishedBalance
 
-    /** Na transação do chamador. Recebe kits entregues por terceiros dentro do saldo da OS. */
+    /** Recebe kits entregues por terceiros dentro do saldo da OS. */
     fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
 
-    /** Na transação do chamador, com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
+    /** Com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
     fun loseExternal(plant: PlantId, order: UUID, lost: Int)
 
     /**
-     * Na transação do chamador, antes de ele gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
+     * Antes de o chamador gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
      * completar kits da OS, e a caixa deles sai do estoque. Nulo é a devolução sem peça de etapa: nada a fazer.
      */
     fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor)
 
-    /** Na transação do chamador, com a OS travada: a volta ou a reposição muda as peças da OS, também da encerrada (ADR 0045). */
+    /** A volta ou a reposição muda as peças da OS, também da encerrada (ADR 0045). */
     fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T
 }
 
@@ -257,11 +252,11 @@ fun interface StageTotals {
 }
 
 /**
- * A etapa [stepIndex] da peça [pieceIndex] feita por terceiros: as peças [sent] da fila dela (lotes e
+ * A etapa [target] feita por terceiros, ou o kit inteiro que eles montam: as unidades [sent] da fila dela (lotes e
  * complementos), as [returned], que contam como concluídas nela, as [lost] lá, que contam como perda dela, e o [service]
  * reconhecido dos lotes (preço unitário × devolvidas, como o lote o mostra), que entra no custo apurado do intermediário.
  */
-data class PartnerStep(val pieceIndex: Int, val stepIndex: Int, val sent: Long, val returned: Long, val lost: Long, val service: Money)
+data class PartnerStep(val target: StepTarget, val sent: Long, val returned: Long, val lost: Long, val service: Money)
 
 /** Implementado pela Terceirização: kits da OS ainda com terceiros, kits que eles já devolveram prontos e etapas que eles fazem. */
 interface ExternalKitBacklog {
@@ -275,7 +270,7 @@ interface ExternalKitBacklog {
 
     /**
      * As etapas feitas por terceiros em cada uma das [orders], numa leitura; a OS sem remessa fica fora do mapa. A remessa
-     * por kit (lotes e complementos) vem na peça -1: os kits mandados levam as peças prontas da OS, como os conferidos.
+     * por kit (lotes e complementos) vem em [StepTarget.WholeKit]: os kits mandados levam as peças prontas da OS, como os conferidos.
      */
     fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
 }

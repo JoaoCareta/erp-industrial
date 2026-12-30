@@ -2,6 +2,7 @@ package erp.production.domain
 
 import erp.production.api.OrderStatus
 import erp.production.api.PartnerStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.Separation
 import erp.stock.api.production.StockPart
@@ -62,7 +63,7 @@ class OrderInWork internal constructor(
         ensureNoConflict(externalKits <= 0) { "Há produtos desta OS aguardando entrega de terceiros" }
         val away = PartnerWork.pending(this)
         ensureNoConflict(away.isEmpty()) {
-            if (away.all { PartnerWork.inProduct(order, it) }) "Há produtos desta OS com terceiros" else "Há peças desta OS com terceiros"
+            if (away.all { it.target is StepTarget.Product }) "Há produtos desta OS com terceiros" else "Há peças desta OS com terceiros"
         }
         return true
     }
@@ -73,10 +74,10 @@ class OrderInWork internal constructor(
  * remessa por kit (lotes e complementos), que levam as prontas da OS.
  */
 class PartnerProgress(private val all: List<PartnerStep>) {
-    private val kits = all.filter(PartnerWork::wholeKit)
+    private val kits = all.filter { it.target == StepTarget.WholeKit }
 
     /** As etapas feitas por terceiros ([PartnerWork]). */
-    val steps: List<PartnerStep> = all.filterNot(PartnerWork::wholeKit)
+    val steps: List<PartnerStep> = all.filterNot { it.target == StepTarget.WholeKit }
 
     /** Os kits mandados na remessa por kit. */
     val sentKits: Long = kits.sumOf { it.sent }

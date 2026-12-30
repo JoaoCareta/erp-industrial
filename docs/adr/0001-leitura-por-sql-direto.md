@@ -9,8 +9,8 @@ As telas do ERP são listas e painéis: Kanban, histórico de apontamentos, even
 ## Decisão
 
 - **Leitura:** o adaptador de persistência consulta o banco e devolve direto o tipo de resposta, sem reconstruir o agregado. Exemplos:
-  - `JdbcStageReports.recent` devolve `StageReportEntry` (tipo da `production.api`) com OS, peça e etapa numa consulta;
-  - `JdbcEngineering.publishedProducts` devolve `PublishedProductRow`;
+  - `JdbcStageReports.recent` devolve `StageReportEntry` (tipo da aplicação da Produção) com OS, peça e etapa numa consulta;
+  - `JdbcSheetRepository.publishedProducts` devolve `PublishedProductRow`;
   - `JdbcDashboard` lê as visões `shift_event` e `management_posting` e devolve `ShiftEventRow` e `ManagementEntry`.
 - **Escrita:** todo comando carrega o agregado, aplica a regra no `domain` e grava. O serviço de aplicação abre a transação e mantém o bloqueio (por exemplo, `StageReporting.report` valida com `RoutingProgress.accepts` antes de inserir).
 - A porta de leitura fica em `application`, como qualquer outra porta. O SQL continua só em `adapters/persistence`.

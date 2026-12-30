@@ -20,6 +20,7 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.UnitCost
 import erp.stock.api.Separation
 import erp.stock.api.production.StageTarget
@@ -195,7 +196,7 @@ class StockPartsRulesTest {
      * peças de uma separação saem por ela.
      */
     @Test fun kitsSentToAPartnerTakeTheOrdersPartsLikeCheckedOnes() {
-        fun ProductionOrder.sending(kits: Long) = inWork(partner = listOf(PartnerStep(-1, 0, kits, 0, 0, Money.ZERO)))
+        fun ProductionOrder.sending(kits: Long) = inWork(partner = listOf(PartnerStep(StepTarget.WholeKit, kits, 0, 0, Money.ZERO)))
         fun routed(received: Int, returned: Long, sent: Long) = ReceiptPolicy.routed(
             listOf(order.sending(sent)),
             mapOf(order.id to received),

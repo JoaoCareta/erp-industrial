@@ -207,14 +207,14 @@ class PurchaseService(
         plants.lock(plant)
         val purchase = stored(plant, id)
         if (!purchase.reversed) {
-            val balance = stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+            val unit = stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
             // O histórico de acessos não lê o catálogo: o alvo leva o nome do material.
             val material = catalog.find(group, purchase.materialId)?.name.orEmpty()
             audit.record(
                 actor,
                 PurchasingOperation.PURCHASE_REVERSAL,
                 "$plant/$id/${auditSegment(material)}",
-                purchase.reversalReason(balance.unitCode),
+                purchase.reversalReason(unit),
             )
             events.publishEvent(PurchaseReversed(plant, id))
         }

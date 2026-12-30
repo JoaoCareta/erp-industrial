@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@erp/costs": "*",
+    "@erp/purchasing": "*",
     "@erp/shared": "*"
   }
 }
