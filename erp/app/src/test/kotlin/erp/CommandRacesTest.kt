@@ -35,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -42,7 +43,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
@@ -54,6 +57,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.sql.SQLException
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -1115,6 +1119,87 @@ class CommandRacesTest @Autowired constructor(
         assertEquals("${1000 + ROUNDS * 2}", get("$unitPath/stock/materials/$board")["physical"].stringValue())
     }
 
+    /** Espera o comando de [running] parar numa instrução com o texto [sql]; a conta da API vê as próprias sessões. */
+    private fun awaitSessionAt(sql: String, running: CompletableFuture<*>) {
+        val sessions = "select info from information_schema.processlist where info is not null and id<>connection_id()"
+        val stopped = "select count(*) from information_schema.processlist where info like ? and id<>connection_id()"
+        val report = { "ninguém parou em $sql: $running, sessões em ${db.queryForList(sessions, String::class.java)}" }
+        assertTimeoutPreemptively(Duration.ofSeconds(10), report) {
+            while (count(stopped, "%$sql%") == 0) {
+                check(!running.isDone) { "O comando terminou sem parar em $sql: ${running.get()}" }
+                Thread.sleep(POLL_MILLIS)
+            }
+        }
+    }
+
+    /**
+     * A compra em andamento já travou a conta da Placa. O apontamento e o encerramento esperam por ela e gravam o custo médio que
+     * a conta: lido antes da trava, ele seria o de antes da compra.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}",
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+    )
+    fun theAverageCostCountsThePurchaseThatHeldTheMaterial() {
+        val board = plate()
+        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), listOf(MaterialLine(board, unit, BigDecimal.ONE)))
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        fun buy(quantity: String, amount: String) = put(
+            "$unitPath/purchases/${UUID.randomUUID()}",
+            mapOf(
+                "materialId" to board,
+                "unitId" to unit,
+                "quantity" to quantity,
+                "amount" to amount,
+                "date" to "2026-11-27",
+                "supplier" to "Fornecedor",
+            ),
+        )
+        fun costBehind(command: Command, table: String, quantity: String, amount: String): String {
+            val waiting = transaction.execute {
+                buy(quantity, amount)
+                CompletableFuture.supplyAsync { race(command) }.also { awaitSessionAt("from stock_account%for update", it) }
+            }
+            assertEquals(listOf(200), checkNotNull(waiting).get(20, TimeUnit.SECONDS))
+            val cost = db.one("select unit_cost from $table where plant_id=?", BigDecimal::class.java, plant)
+            return cost.stripTrailingZeros().toPlainString()
+        }
+        buy("10", "10")
+        val order = "$base/${released(product, 2)}"
+        val used = listOf(mapOf("materialId" to board, "quantity" to "1"))
+        val report = putting("$order/reports/${UUID.randomUUID()}", cutStep + mapOf("quantity" to 1, "consumption" to used, TOOK))
+        val closure = putting("$order/closure", mapOf("reason" to "Fim do lote", "materials" to used))
+        assertEquals("2", costBehind(report, "production_report_material", "10", "30"))
+        assertEquals("4", costBehind(closure, "production_closure_material", "20", "120"))
+    }
+
+    /** A página de OS sai de um instante só: a conferência gravada depois da leitura das OS fica para a próxima. */
+    @Test fun aPageOfOrdersIsReadInOneInstant() {
+        publish()
+        val order = UUID.fromString(finishedOrder(2).substringAfterLast('/'))
+        fun checked() = get(base)["items"].values().single()["checked"].intValue()
+        val page = schemaOwner().execute(
+            ConnectionCallback { connection ->
+                val owner = JdbcTemplate(SingleConnectionDataSource(connection, true))
+                owner.execute("lock tables finished_kit_receipt write")
+                CompletableFuture.supplyAsync { checked() }.also {
+                    awaitSessionAt("from finished_kit_receipt", it)
+                    owner.update(
+                        """insert into finished_kit_receipt(plant_id,order_id,request_id,quantity,effective_quantity,actor_name,
+                        actor_subject,actor_issuer) values(?,?,uuid(),1,1,'Direção','teste','teste')""",
+                        plant,
+                        order,
+                    )
+                    owner.execute("unlock tables")
+                }
+            },
+        )
+        assertEquals(listOf(0, 1), listOf(checkNotNull(page).get(20, TimeUnit.SECONDS), checked()))
+    }
+
     /**
      * Na troca de versão, a anterior ainda trava a linha de `plant`. As duas travas se excluem, com a linha de `plant_lock` nova
      * (1ª volta) ou já gravada (2ª), porque a chave estrangeira confere `plant` antes (ADR 0042).
@@ -1391,6 +1476,9 @@ class CommandRacesTest @Autowired constructor(
 
 /** Quantas vezes a corrida que só às vezes se encontra é repetida. */
 private const val ROUNDS = 20
+
+/** O intervalo entre duas olhadas nas sessões do banco. */
+private const val POLL_MILLIS = 20L
 
 /** O erro do MariaDB para a linha que outra transação trava (`ER_LOCK_WAIT_TIMEOUT`). */
 private const val LOCKED_ROW = 1205
