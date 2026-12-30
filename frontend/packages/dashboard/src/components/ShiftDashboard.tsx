@@ -67,7 +67,7 @@ export function ShiftDashboard() {
   const crowded = useDashboardChanges(api, update, whole);
   const problem = periodProblem(period.from, period.until);
   const query = new URLSearchParams(period).toString();
-  const result = useRead<ShiftEvent[]>(api, problem || periodNotice ? null : "dashboard?" + query, refresh);
+  const result = useRead<ShiftEvent[]>(api, problem || periodNotice ? null : "dashboard?" + query, refresh, true);
   // O período que o servidor recusa (fora de 2000 a 2100) mostra o motivo junto das datas; o painel fica de pé. As datas
   // ficam marcadas e a Gestão diz que espera um período válido, em vez de sumir (Terceiro dia, T1-14).
   const notice = problem ?? result.refusal;

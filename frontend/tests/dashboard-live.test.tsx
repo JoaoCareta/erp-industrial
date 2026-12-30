@@ -65,6 +65,32 @@ test("o cursor cobre alterações entre consultas, falha temporária e saída do
   expect(api.mock.calls).toHaveLength(count);
 });
 
+test("na volta à aba, o primeiro fato depois do retorno relê", async () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const update = vi.fn();
+  let revision = "one";
+  let release: (() => void) | undefined;
+  // Como o servidor: o pedido com a revisão atual fica seguro até um fato.
+  const api = vi.fn(async (path: string) => {
+    if (path.endsWith("after=" + revision)) await new Promise<void>((resolve) => (release = resolve));
+    return { revision };
+  });
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  renderHook(() => useDashboardChanges(api as ApiClient, update));
+  await pass(250);
+  visibility.mockReturnValue("hidden");
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  visibility.mockReturnValue("visible");
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await pass(250);
+  revision = "two";
+  await act(async () => checkNotNull(release, "pedido seguro")());
+  await pass(1000);
+  expect(update).toHaveBeenCalledTimes(1);
+  visibility.mockRestore();
+});
+
 const crowded = () => new ApiError(409, "Painel aberto em telas demais; feche uma delas");
 
 test("o cursor que só chega depois de uma falha relê: os blocos já podem estar velhos", async () => {

@@ -908,6 +908,7 @@ ui|tests/dashboard-access.test.tsx#uma sessão aberta recebe e perde módulos e 
 ui|tests/dashboard-live.test.tsx#a burst of facts refreshes once
 ui|tests/dashboard-live.test.tsx#a slow read is not stacked, and the last refresh is read after it
 ui|tests/dashboard-live.test.tsx#além do limite de telas, a espera tenta de novo a cada 30 s e avisa até voltar
+ui|tests/dashboard-live.test.tsx#na volta à aba, o primeiro fato depois do retorno relê
 ui|tests/dashboard-live.test.tsx#o cursor cobre alterações entre consultas, falha temporária e saída do posto
 ui|tests/dashboard-live.test.tsx#o cursor que só chega depois de uma falha relê: os blocos já podem estar velhos
 ui|tests/dashboard-live.test.tsx#o painel além do limite de telas mostra o aviso discreto

@@ -64,6 +64,8 @@ export function useDashboardChanges(api: ApiClient, update: () => void, enabled 
     function connect() {
       stop();
       if (document.visibilityState !== "visible") return;
+      // Sem a revisão antiga o servidor responde na hora, e o fato seguinte já não conta como abertura.
+      revision = "";
       opening = true;
       controller = new AbortController();
       void poll(controller.signal);
