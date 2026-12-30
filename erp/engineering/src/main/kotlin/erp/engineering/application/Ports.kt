@@ -31,6 +31,9 @@ interface CatalogRepository {
     /** Os itens do grupo entre [ids], de qualquer tipo; o id que não existe no grupo fica de fora. */
     fun found(group: GroupId, ids: Collection<UUID>): List<Item>
 
+    /** Como [found], com a categoria de cada item junto. */
+    fun cited(group: GroupId, ids: Collection<UUID>): List<Item>
+
     /** Trava o item até o fim da transação; abrir uma conta de estoque espera (chave estrangeira para `item`). */
     fun lock(group: GroupId, id: UUID, kind: Kind): Item?
 

@@ -51,6 +51,21 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
         )
     }
 
+    override fun cited(group: GroupId, ids: Collection<UUID>): List<Item> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+        val marks = chunk.joinToString(",") { "?" }
+        db.query(
+            """select * from item where group_id=? and id in ($marks)
+               union
+               select category.* from item cited join item category on category.group_id=cited.group_id and category.id=cited.category_id
+               where cited.group_id=? and cited.id in ($marks)""",
+            mapper,
+            group.value,
+            *chunk.toTypedArray(),
+            group.value,
+            *chunk.toTypedArray(),
+        )
+    }
+
     override fun lock(group: GroupId, id: UUID, kind: Kind): Item? =
         db.query("select * from item where group_id=? and id=? and kind=? for update", mapper, group.value, id, kind.key).firstOrNull()
 

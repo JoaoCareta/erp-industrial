@@ -79,11 +79,8 @@ class CatalogService(
     fun found(group: GroupId, ids: Collection<UUID>): Map<UUID, Item> =
         if (ids.isEmpty()) emptyMap() else items.found(group, ids).associateBy { it.id }
 
-    /** Os cadastros que uma ficha cita saem numa leitura, e as categorias dos materiais entre eles, noutra. */
-    fun cited(group: GroupId, ids: Set<UUID>): Map<UUID, Item> {
-        val cited = found(group, ids)
-        return cited + found(group, cited.values.mapNotNull { it.value.categoryId }.toSet() - cited.keys)
-    }
+    /** Os cadastros que uma ficha cita, com as categorias dos materiais entre eles, numa leitura só. */
+    fun cited(group: GroupId, ids: Set<UUID>): Map<UUID, Item> = items.cited(group, ids).associateBy { it.id }
 
     /**
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
