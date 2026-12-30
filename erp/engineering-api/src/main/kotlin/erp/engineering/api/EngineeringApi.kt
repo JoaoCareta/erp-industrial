@@ -4,7 +4,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.shared.kernel.SectorParameter
 import java.util.UUID
 
 /** Linguagem publicada de Engenharia: versões imutáveis das fichas e referências de material para os demais contextos. */
@@ -60,9 +59,6 @@ data class PublishedOutput(
     val unitCode: String,
 )
 
-/** Linhas de uma ficha técnica (peças e materiais somados), publicadas para quem filtra por peças. */
-const val SHEET_LINES = 200
-
 /** Produto acabado da ficha do kit (ADR 0028): [perBundle] unidades dele em cada unidade do kit. */
 data class PublishedBundleLine(val productId: UUID, val code: String, val name: String, val perBundle: Int)
 
@@ -81,12 +77,6 @@ data class ProductionSheet(
     /** Nomes das etapas sem repetição: as das peças, na ordem em que aparecem, e depois as do roteiro do produto. */
     fun steps(): List<String> = (pieces.flatMap { it.steps } + productSteps).map { it.name }.distinct()
 }
-
-/**
- * Setor da fábrica que a Engenharia oferece como responsável por uma etapa do roteiro; [parameters] são os
- * campos que o cartão da etapa desse setor mostra.
- */
-data class RouteSector(val id: String, val name: String, val parameters: List<SectorParameter> = emptyList())
 
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)

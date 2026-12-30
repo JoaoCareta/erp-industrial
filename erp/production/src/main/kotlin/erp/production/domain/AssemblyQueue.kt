@@ -1,7 +1,5 @@
 package erp.production.domain
 
-import erp.production.api.StageReport
-
 /**
  * A fila da 1ª etapa do roteiro do produto: os kits que ela tomou, os que foram ao terceiro e os que ainda esperam nela, contados
  * das peças da OS e das separações ([SeparatedKits]).

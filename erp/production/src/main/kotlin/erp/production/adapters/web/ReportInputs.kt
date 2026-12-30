@@ -1,6 +1,6 @@
 package erp.production.adapters.web
 
-import erp.production.api.Consumption
+import erp.production.domain.Consumption
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Quantity

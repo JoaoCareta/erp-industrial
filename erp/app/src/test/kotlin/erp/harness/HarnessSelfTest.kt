@@ -676,6 +676,26 @@ class HarnessSelfTest {
         assertEquals(listOf(":erp:app declara :erp:costs-api sem importar"), violations)
     }
 
+    @Test fun contractsHoldOnlyWhatOthersUse() {
+        val modules = graph(":erp:stock-api" to "", ":erp:stock" to "", ":erp:sales" to "")
+        val contract = """
+            |package erp.stock.api
+            |data class Balance(val unit: UnitLabel)
+            |data class UnitLabel(val code: String)
+            |/** O KDoc que cita [Balance] não é uso. */
+            |fun interface Lonely { fun balance(): Balance }
+            |data class Moved(val plant: PlantId) : PlantEvent
+        """.trimMargin()
+        file("erp/stock-api/src/main/kotlin/Api.kt", contract)
+        file("erp/stock/src/main/kotlin/Own.kt", "package erp.stock\n\nimport erp.stock.api.Lonely\n")
+        file("erp/sales/src/main/kotlin/Sale.kt", "package erp.sales\n\nimport erp.stock.api.Balance\n")
+        file("erp/sales/src/test/kotlin/SaleTest.kt", "package erp.sales\n\nimport erp.stock.api.Lonely\n")
+        assertEquals(
+            listOf(":erp:stock-api publica Lonely, que nenhum outro contexto usa"),
+            ModuleGraphTest.contractsHoldOnlyWhatOthersUse(modules),
+        )
+    }
+
     @Test fun contractsAndFilesStaySmall() {
         val code = { lines: Int -> (1..lines).joinToString("\n") { "val v$it = $it" } }
         val modules = graph(":erp:sales-api" to "", ":erp:stock" to "")

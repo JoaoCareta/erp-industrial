@@ -2,7 +2,6 @@ package erp.production.domain
 
 import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
-import erp.production.api.StageReport
 import erp.production.domain.MaterialUse.Pieces
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep

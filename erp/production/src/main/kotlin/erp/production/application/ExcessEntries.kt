@@ -4,13 +4,13 @@ import erp.access.api.PlantAccess
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.ProductionCatalog
 import erp.production.api.StageHourlyRates
-import erp.production.api.StageReport
 import erp.production.domain.ExcessCost
 import erp.production.domain.ExcessLabor
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.stock.api.PartStockEntries
 import erp.stock.api.StockedParts
 import org.springframework.stereotype.Component

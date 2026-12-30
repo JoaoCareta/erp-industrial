@@ -26,6 +26,8 @@ class ModuleGraphTest {
 
     @Test fun everyModuleHoldsCodeOfItsOwnPackages() = assertEquals(emptyList<String>(), everyModuleHoldsCodeOfItsOwnPackages(graph))
 
+    @Test fun contractsHoldOnlyWhatOthersUse() = assertEquals(emptyList<String>(), contractsHoldOnlyWhatOthersUse(graph))
+
     @Test fun contractsAndFilesStaySmall() = assertEquals(emptyList<String>(), contractsAndFilesStaySmall(graph))
 
     /** Um projeto Gradle: `path` como `:erp:stock`, a pasta e os projetos que o `build.gradle.kts` dele declara. */
@@ -34,6 +36,16 @@ class ModuleGraphTest {
         val api get() = path.endsWith("-api")
         val platformBase get() = path in PLATFORM
         val implementation get() = !tool && !api && !platformBase && path != APP
+
+        /** O contexto do pacote (`erp.stock.api` é `stock`); nulo no `erp:app`, que só monta os outros. */
+        val context get() = packageOf(path)?.split('.')?.get(1)
+    }
+
+    /** Uma declaração de topo de um `-api`: o nome completo, o código (sem KDoc nem textos) e as outras do `-api` que ele cita. */
+    data class Published(val module: Module, val name: String, val code: String, val cites: Set<String>) {
+        /** O fato tem regra própria: o [FactDiscipline] e o ADR 0025. */
+        val fact get() = plantEvent.containsMatchIn(code)
+        val simpleName get() = name.substringAfterLast('.')
     }
 
     companion object {
@@ -107,6 +119,55 @@ class ModuleGraphTest {
             }
         }
 
+        /** O nome de uma declaração na margem do arquivo; `fun interface` é uma interface, não uma função. */
+        private val declaration =
+            Regex("""^(?:[a-z]+ )*(?:class|interface|object|typealias|fun|val) (?:<[^>]+> )?(\w+)""", RegexOption.MULTILINE)
+        private val plantEvent = Regex("""\)\s*:\s*(?:\w+,\s*)*PlantEvent\b""")
+
+        /**
+         * O contrato só guarda o que outro contexto usa (ADR 0047): a declaração de topo de um `-api` que nenhum outro contexto
+         * importa, nem alcança por outra que ele importa, mora no módulo dono. O `erp:app` e os testes não contam como uso.
+         */
+        fun contractsHoldOnlyWhatOthersUse(graph: List<Module>): List<String> = consumers(graph)
+            .filter { (type, contexts) -> contexts.isEmpty() && !type.fact }.keys
+            .map { "${it.module.path} publica ${it.simpleName}, que nenhum outro contexto usa" }
+
+        /** Os outros contextos que chegam a cada declaração dos `-api`: pelo `import` ou por outra declaração que a cita. */
+        private fun consumers(graph: List<Module>): Map<Published, Set<String>> {
+            val published = published(graph.filter(Module::api))
+            val imported = graph.filterNot(Module::tool).flatMap { module ->
+                mainFiles(module).flatMap { file -> import.findAll(file.readText()).mapNotNull { module.context?.to(it.groupValues[1]) } }
+            }
+            val reached = published.associate { type ->
+                val direct = imported.filter { (_, name) -> name == type.name || name.startsWith("${type.name}.") }.map { it.first }
+                type.name to (direct - setOfNotNull(type.module.context)).toMutableSet()
+            }
+            do {
+                val grew = published.flatMap { type ->
+                    type.cites.map { reached.getValue(it).addAll(reached.getValue(type.name) - setOfNotNull(type.module.context)) }
+                }.any { it }
+            } while (grew)
+            return published.associateWith { reached.getValue(it.name) }
+        }
+
+        private fun published(contracts: List<Module>): List<Published> {
+            val found = contracts.flatMap { module ->
+                mainFiles(module).flatMap { file ->
+                    val code = KotlinText.code(file.readText())
+                    val imports = import.findAll(code).map { it.groupValues[1] }.associateBy { it.substringAfterLast('.') }
+                    val starts = declaration.findAll(code).toList()
+                    starts.mapIndexed { index, match ->
+                        val body = code.substring(match.range.first, starts.getOrNull(index + 1)?.range?.first ?: code.length)
+                        val pkg = RepoFiles.packageOf(file)
+                        val cited = Regex("""\w+""").findAll(body).map { imports[it.value] ?: "$pkg.${it.value}" }.toSet()
+                        Published(module, "$pkg.${match.groupValues[1]}", body, cited)
+                    }
+                }
+            }
+            val names = found.map { it.name }.toSet()
+            return found.map { it.copy(cites = it.cites.intersect(names) - it.name) }
+        }
+
         /** Linhas de código, sem brancos nem comentários: um contrato ou arquivo maior que isso pede divisão (ADR 0013). */
         const val NCLOC_MAX = 250
 
@@ -138,6 +199,8 @@ class ModuleGraphTest {
         private fun ownerOf(name: String, graph: List<Module>): String = graph
             .mapNotNull { module -> packageOf(module.path)?.takeIf { name == it || name.startsWith("$it.") }?.let { it to module.path } }
             .maxByOrNull { it.first.length }?.second ?: APP
+
+        private fun mainFiles(module: Module) = kotlinFiles(module.dir.resolve("src/main/kotlin"))
 
         private fun sources(module: Module) = listOf("src/main/kotlin", "src/test/kotlin").flatMap { kotlinFiles(module.dir.resolve(it)) }
 

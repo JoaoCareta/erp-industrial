@@ -1,6 +1,5 @@
 package erp.production.domain
 
-import erp.production.api.StageReport
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost

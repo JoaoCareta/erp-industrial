@@ -1,7 +1,5 @@
 package erp.production.domain
 
-import erp.production.api.Consumption
-import erp.production.api.StageReport
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.conflict

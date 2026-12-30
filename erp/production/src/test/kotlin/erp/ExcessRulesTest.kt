@@ -1,19 +1,19 @@
 package erp
 
-import erp.production.api.ExcessDestination
-import erp.production.api.ExcessDestination.NEXT
-import erp.production.api.ExcessDestination.STOCK
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
 import erp.production.api.StageCard
-import erp.production.api.StageReport
+import erp.production.domain.ExcessDestination
+import erp.production.domain.ExcessDestination.NEXT
+import erp.production.domain.ExcessDestination.STOCK
 import erp.production.domain.MaterialUse
 import erp.production.domain.PlannedMaterials
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity

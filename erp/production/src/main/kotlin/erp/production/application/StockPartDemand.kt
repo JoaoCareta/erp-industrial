@@ -1,10 +1,10 @@
 package erp.production.application
 
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
+import erp.production.domain.StageReport
 import erp.production.domain.StockParts
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId

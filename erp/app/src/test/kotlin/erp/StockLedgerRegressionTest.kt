@@ -10,12 +10,12 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.planning.application.PartPlanning
-import erp.production.api.Consumption
 import erp.production.application.OrderClosing
 import erp.production.application.OrderCreation
 import erp.production.application.OrderRelease
 import erp.production.application.ReportReversals
 import erp.production.application.StageReporting
+import erp.production.domain.Consumption
 import erp.production.domain.StageCommand
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor

@@ -2,10 +2,7 @@ package erp.production.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
-import erp.production.api.Execution
-import erp.production.api.PieceProgress
 import erp.production.api.ProtectedField
-import erp.production.api.StageProgress
 import erp.production.api.StageSectors
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensureNotNull

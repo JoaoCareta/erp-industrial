@@ -1,6 +1,5 @@
 package erp.production.domain
 
-import erp.production.api.Consumption
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict

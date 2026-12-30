@@ -4,10 +4,9 @@ import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.plant.api.PlantSectors
 import erp.plant.api.SectorShifts
-import erp.production.api.Execution
 import erp.production.api.MaterialCosts
-import erp.production.api.StageReport
 import erp.production.api.StageSectors
+import erp.production.domain.Execution
 import erp.production.domain.OrderInWork
 import erp.production.domain.PlantHours
 import erp.production.domain.ProductionOrder
@@ -15,6 +14,7 @@ import erp.production.domain.ReportMaterial
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StageStart
 import erp.production.domain.StageStartRules.withStarts
 import erp.production.domain.Worked

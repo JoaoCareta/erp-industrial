@@ -2,12 +2,12 @@ package erp
 
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
-import erp.production.api.StageReport
 import erp.production.domain.ConsumptionSummary
 import erp.production.domain.Economy
 import erp.production.domain.MaterialUsage
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
+import erp.production.domain.StageReport
 import erp.production.domain.StepUsage
 import erp.production.domain.StockPartsUsage
 import erp.shared.kernel.Money

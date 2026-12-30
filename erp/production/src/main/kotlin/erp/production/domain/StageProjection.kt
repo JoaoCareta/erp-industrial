@@ -1,10 +1,8 @@
 package erp.production.domain
 
 import erp.access.api.RecordScope
-import erp.production.api.Execution
 import erp.production.api.OrderView
 import erp.production.api.ProtectedField
-import erp.production.api.StageReport
 import erp.production.api.StageSectors
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.RouteStep

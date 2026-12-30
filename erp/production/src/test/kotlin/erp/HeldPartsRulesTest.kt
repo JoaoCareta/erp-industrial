@@ -6,7 +6,6 @@ import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.SheetVersion
 import erp.production.api.OrderPiece
-import erp.production.api.StageReport
 import erp.production.application.KitReceiptRepository
 import erp.production.application.OrderProgress
 import erp.production.application.ReceivedAt
@@ -18,6 +17,7 @@ import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
+import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.production.domain.TakenParts
 import erp.shared.kernel.DomainError

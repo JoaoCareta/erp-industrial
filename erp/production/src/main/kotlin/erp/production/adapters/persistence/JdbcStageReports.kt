@@ -1,14 +1,14 @@
 package erp.production.adapters.persistence
 
 import erp.access.api.PlantAccess
-import erp.production.api.Consumption
-import erp.production.api.ExcessDestination
 import erp.production.api.StageRef
-import erp.production.api.StageReport
 import erp.production.application.StageReportEntry
 import erp.production.application.StageReports
+import erp.production.domain.Consumption
+import erp.production.domain.ExcessDestination
 import erp.production.domain.ReportMaterial
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.production.domain.Worked
 import erp.shared.kernel.Actor

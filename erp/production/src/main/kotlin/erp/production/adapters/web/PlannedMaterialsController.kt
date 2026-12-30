@@ -3,8 +3,8 @@ package erp.production.adapters.web
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
-import erp.production.api.PlannedMaterial
 import erp.production.application.ProductionVisibility
+import erp.production.domain.PlannedMaterial
 import erp.production.domain.StageCommand
 import erp.shared.kernel.PlantId
 import erp.shared.web.currentActor

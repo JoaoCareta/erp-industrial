@@ -1,12 +1,12 @@
 package erp
 
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartnerProgress
 import erp.production.domain.ProductionOrder
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.stock.api.Separation
 import java.math.BigDecimal
 import java.util.UUID

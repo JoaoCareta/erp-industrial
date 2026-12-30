@@ -1,6 +1,5 @@
 package erp.production.domain
 
-import erp.production.api.StageReport
 import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.Separation
 import java.util.UUID

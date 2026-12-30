@@ -2,7 +2,6 @@ package erp
 
 import erp.production.api.OrderPiece
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.production.domain.AssemblyQueue
 import erp.production.domain.Closure
 import erp.production.domain.KitCheck
@@ -15,6 +14,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money

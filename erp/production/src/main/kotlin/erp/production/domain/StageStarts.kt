@@ -1,7 +1,5 @@
 package erp.production.domain
 
-import erp.production.api.Execution
-import erp.production.api.StageStartView
 import erp.shared.kernel.Actor
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull

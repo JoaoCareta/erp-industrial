@@ -2,14 +2,14 @@ package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.SheetVersion
-import erp.production.api.Execution
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
+import erp.production.domain.Execution
 import erp.production.domain.OrderInWork
 import erp.production.domain.PartnerProgress
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
+import erp.production.domain.StageReport
 import erp.production.domain.TakenParts
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity

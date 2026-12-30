@@ -2,12 +2,12 @@ package erp.production.application
 
 import erp.access.api.OperationAudit
 import erp.access.api.RecordScope
-import erp.production.api.Consumption
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderView
 import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
+import erp.production.domain.Consumption
 import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial

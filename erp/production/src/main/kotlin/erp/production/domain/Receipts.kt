@@ -2,7 +2,6 @@ package erp.production.domain
 
 import erp.production.api.FinishedBalance
 import erp.production.api.OrderStatus
-import erp.production.api.StageReport
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure

@@ -5,7 +5,6 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.PartnerStep
 import erp.production.api.PieceInput
-import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.PartNeeds
 import erp.production.domain.ProductionOrder
@@ -13,6 +12,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.production.domain.StockParts
 import erp.shared.kernel.Money

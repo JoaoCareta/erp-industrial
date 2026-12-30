@@ -50,6 +50,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0044](0044-a-oferta-de-pecas-fica-gravada-ate-ser-feita.md) | A oferta de peças às OS fica gravada com a entrada até ser feita: a que falhou é refeita na próxima entrada de qualquer peça ou na subida do sistema |
 | [0045](0045-pecas-das-os-encerradas-num-total-gravado.md) | As peças da OS encerrada entram num total gravado, que a recontagem e a volta do terceiro movem junto; os movimentos de peças são somados pelo banco, e nenhuma leitura relê a história inteira |
 | [0046](0046-saldo-de-material-gravado-na-conta.md) | O físico de cada material fica gravado na conta, somado pelo próprio lançamento no banco; a leitura do saldo não soma mais o razão, e a janela de consumo começa pela data |
+| [0047](0047-contrato-por-consumidor.md) | O `-api` só guarda o que outro contexto usa; o tipo sem consumidor de fora mora no módulo dono |
 | [0048](0048-dominio-sem-biblioteca-de-fora.md) | O domínio não usa biblioteca de JSON nem de imagem: o campo que some quando vazio é declarado no adaptador, por mix-in, e a foto é lida por uma porta, com as regras no domínio |
 | [0049](0049-a-fabrica-sai-do-acesso.md) | Os setores, os parâmetros deles e o horário das equipes saem do Acesso para o módulo da Fábrica (`platform/plant`); a tela, as rotas, a autorização e a auditoria continuam no Acesso, e a autorização usa só o id do setor |
 | [0050](0050-mapa-de-contextos.md) | O conceito que cruza módulos diz quem decide, quem guarda e quem consome, num mapa que o CI confere contra o glossário |

@@ -1,16 +1,16 @@
 package erp
 
-import erp.production.api.Consumption
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
-import erp.production.api.PlannedMaterial
-import erp.production.api.StageReport
+import erp.production.domain.Consumption
+import erp.production.domain.PlannedMaterial
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
