@@ -86,7 +86,7 @@ Vale para todas as telas; o código mora em `frontend/packages/shared/src/ui` (`
 | `pageCursor`: cursor com outro número de partes ou que não converte. | 400 "Página inválida" | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()`, `UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone()` |
 | A página seguinte (`FilteredQuery.before`) limita também a primeira coluna da ordem, além da comparação da tupla: o MariaDB não usa a tupla para achar a faixa no índice. | — | `FilteredQueryTest#thePositionAfterThePreviousPageAlsoLimitsTheFirstColumn()`, `PagedReadsTest#salesWithTheSameDateAndTimeAreReadOnceAndByTheIndex()` |
 | `Search.of`: texto limpo, vazio vira nulo, até 100 caracteres; `Search.contains` escapa `%`, `_` e `\`; `Search.like` compara no banco sem caixa nem acento (`collate utf8mb4_unicode_ci`), nas buscas de Compras, Vendas, Terceiros e Pessoas (Terceiro dia, T1-08). | 400 "Busque com até 100 caracteres" | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
-| `IN_CHUNK`: listas `in (...)` em lotes de 500 parâmetros. | — | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
+| `IN_CHUNK`: listas `in (...)` em lotes de 500 valores (250 pares ou 166 trios); com 1000 o banco trocaria a lista por uma subconsulta. | — | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
 
 ### JSON (`ValueJson.kt`, `Shown.kt`)
 

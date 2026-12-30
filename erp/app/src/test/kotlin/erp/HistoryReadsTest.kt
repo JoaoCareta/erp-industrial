@@ -12,12 +12,14 @@ import erp.harness.QueryChecks
 import erp.harness.QueryLog
 import erp.harness.Races
 import erp.harness.race
+import erp.production.application.StageReports
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Limits
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
@@ -63,6 +65,7 @@ class HistoryReadsTest @Autowired constructor(
     val purchases: PurchaseService,
     val prices: PurchasePrices,
     val transaction: TransactionTemplate,
+    val stageReports: StageReports,
 ) {
     private val account = UUID.randomUUID()
     private val group = GroupId("history-group-$account")
@@ -454,6 +457,33 @@ class HistoryReadsTest @Autowired constructor(
         assertTrue(many - few < REPORTS / 2, rows + plans.joinToString("\n"))
     }
 
+    /** O nome da etapa de um lote cheio de apontamentos lê os pedidos, e não os antigos da mesma OS. */
+    @Test fun aFullChunkOfStageNamesReadsOnlyItsReports() {
+        fun report(times: Int) = schemaOwner().update(
+            """insert into production_stage_report(plant_id,order_id,request_id,piece_index,step_index,quantity,actor_name,actor_issuer,
+            actor_subject) select ?,?,uuid(),0,0,1,'Direção',?,? from seq_1_to_$times""",
+            plant.value,
+            order,
+            issuer,
+            "$account",
+        )
+        report(IN_CHUNK)
+        val wanted = db.query(
+            "select request_id from production_stage_report where plant_id=?",
+            { row, _ -> order to row.getObject("request_id", UUID::class.java) },
+            plant.value,
+        )
+        assertEquals(IN_CHUNK, wanted.size)
+        fun measured(): Long {
+            schemaOwner().execute("analyze table production_stage_report")
+            return rowsRead { assertEquals(IN_CHUNK, stageReports.stageNames(plant, wanted).size) }
+        }
+        val few = measured()
+        report(OLD_REPORTS)
+        val many = measured()
+        assertTrue(many - few < OLD_REPORTS / 2, "Linhas lidas: $few e, com mais $OLD_REPORTS apontamentos, $many")
+    }
+
     /** A regra das leituras (`QueryChecks`) no caso que a fez mudar: a quinzena sem o índice da data lê a fábrica inteira. */
     @Test fun theFortnightWithoutItsIndexIsCaught() {
         val read = selects(ask(HttpMethod.GET, "$units/dashboard/current/fortnight"), "finished_kit_receipt")
@@ -472,5 +502,6 @@ class HistoryReadsTest @Autowired constructor(
         const val FEW = 5
         const val MANY = 35
         const val REPORTS = 500
+        const val OLD_REPORTS = 10 * IN_CHUNK
     }
 }

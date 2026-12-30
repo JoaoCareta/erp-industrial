@@ -53,5 +53,8 @@ object Search {
     fun like(column: String) = "$column collate utf8mb4_unicode_ci like ?"
 }
 
-/** Ids por consulta num `in (...)` com parâmetros; não tem relação com o tamanho da página. */
+/**
+ * Valores por lista num `in (...)` com parâmetros; não tem relação com o tamanho da página. A lista de pares leva a metade, e a de
+ * trios, um terço: com 1000 valores o MariaDB troca a lista por uma subconsulta e pode ler a tabela inteira.
+ */
 const val IN_CHUNK = 500

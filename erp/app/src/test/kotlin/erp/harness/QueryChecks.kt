@@ -25,7 +25,7 @@ import javax.sql.DataSource
  * [QueryLog] no `DataSource` (`META-INF/spring.factories` do teste), e, ao fim de cada classe:
  * - `noQueryPerRow`: nenhuma requisição repete a mesma leitura mais de [QueryLog.REPEAT_MAX] vezes;
  * - `readsUseAKey`: nenhum `select` novo lê por inteiro uma tabela `GROWS` do [TableOwnershipTest], pela varredura ou por uma
- *   chave usada só até a fábrica, sem um índice que atenda mais que isso ([ReadPlan]).
+ *   chave usada só até a fábrica ou o grupo, sem um índice que atenda mais que isso ([ReadPlan]).
  */
 class QueryChecks :
     ContextCustomizerFactory,

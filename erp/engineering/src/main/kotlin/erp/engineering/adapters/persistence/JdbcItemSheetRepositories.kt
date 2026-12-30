@@ -79,7 +79,7 @@ open class JdbcItemSheetRepository<S : Any, P : Any>(
     )
 
     override fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<P>> =
-        versions.chunked(IN_CHUNK).flatMap { chunk ->
+        versions.chunked(IN_CHUNK / 2).flatMap { chunk ->
             db.query(
                 "select p.product_id,p.version,p.body $owned and (p.product_id,p.version) in (${chunk.joinToString(",") { "(?,?)" }})",
                 storedRow,
