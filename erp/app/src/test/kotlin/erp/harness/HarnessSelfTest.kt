@@ -6,6 +6,7 @@ import erp.MigrationLayoutTest
 import erp.PermissionKeysTest
 import erp.TableOwnershipTest
 import erp.access.application.AdministrationFixture
+import erp.access.domain.AuditAction
 import erp.costs.api.CycleBackFixture
 import erp.dashboard.adapters.web.DirectReadFixture
 import erp.dashboard.application.UngatedPanelFixture
@@ -17,6 +18,7 @@ import erp.stock.application.LoopFixture
 import erp.stock.application.RouteFixture
 import erp.stock.application.StockOperation
 import erp.stock.domain.LibraryFixture
+import erp.stock.domain.LooseOperationFixture
 import erp.stock.domain.OperationFixture
 import erp.stock.domain.TransactionalFixture
 import erp.stock.domain.UnkeyedFixture
@@ -80,8 +82,21 @@ class HarnessSelfTest {
     )
 
     @Test fun auditedKeysBelongToOneContext() = assertEquals(
-        listOf("production.release declarada em stock", "stock.reverse repetida"),
-        BoundariesTest.auditedKeysBelongToOneContext(classes(OperationFixture::class.java, StockOperation::class.java)),
+        setOf(
+            "production.release declarada em stock",
+            "account.create declarada em stock",
+            "erp.stock.domain.LooseOperationFixture não é enum",
+            "account.create repetida",
+            "stock.reverse repetida",
+        ),
+        BoundariesTest.auditedKeysBelongToOneContext(
+            classes(
+                OperationFixture::class.java,
+                LooseOperationFixture::class.java,
+                StockOperation::class.java,
+                AuditAction::class.java,
+            ),
+        ).toSet(),
     )
 
     @Test fun routesReceiveEnumKeysAsText() =

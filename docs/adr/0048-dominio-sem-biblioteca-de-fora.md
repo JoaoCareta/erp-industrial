@@ -18,6 +18,7 @@ O domínio já não conhecia Spring, JDBC nem o Jackson 3, mas ainda trazia duas
 ## Consequências
 
 - Nada muda no JSON, nos textos nem no que está gravado.
+- Os dois mutantes de liberação de recurso que o [ADR 0007](0007-piso-de-mutacao.md) lista em `PhotoContent.kt` saíram da conta: o código está no `ImageIoPhotoCodec.kt`, e o alvo da mutação é só o domínio.
 - Um campo novo do domínio que deva ficar fora do corpo quando vazio pede a linha no mix-in do tipo. O teste que escreve o JSON com um `JsonMapper` próprio precisa registrar o módulo do contexto.
 - `PublishedBodyTest` fixa, byte a byte, o corpo que uma publicação nova grava, com e sem os campos do kit. `PhotoContentTest` prova que a imagem grande é recusada só com o cabeçalho.
 - O nome do campo no mix-in precisa ser o do domínio: um campo renomeado só de um lado volta a ser escrito vazio, e o `PublishedBodyTest`, o `PartStockRulesTest` e o `PartStageRulesTest` reprovam.

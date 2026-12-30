@@ -25,6 +25,7 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
+import erp.access.domain.AuditAction
 import erp.access.domain.PermissionCatalog
 import erp.dashboard.application.ReportGate
 import erp.harness.KotlinText
@@ -258,14 +259,18 @@ class BoundariesTest {
 
         /**
          * A chave da operação auditada começa pelo contexto que a declara, e nenhuma se repete, nem com as das correções
-         * ([Correction]), que vão para a mesma coluna: dois contextos nunca gravam a mesma chave.
+         * ([Correction]) e as do Acesso ([AuditAction]), que vão para a mesma coluna: dois contextos nunca gravam a mesma
+         * chave. Só um enum implementa [AuditedOperation]: fora dele, a chave escaparia desta conferência.
          */
         fun auditedKeysBelongToOneContext(classes: JavaClasses): List<String> {
             val operations = auditedKeys(classes)
             val misplaced = operations.filter { (context, key) -> key.substringBefore('.') != context }
                 .map { (context, key) -> "$key declarada em $context" }
-            val recorded = (operations + classes.keysOf(Correction::class.java)).groupBy { it.second }
-            return misplaced + recorded.filterValues { it.size > 1 }.keys.map { "$it repetida" }
+            val loose = classes.filter { it.isAssignableTo(AuditedOperation::class.java) && !it.isEnum && !it.isInterface }
+                .map { "${it.name} não é enum" }
+            val recorded = (operations + classes.keysOf(Correction::class.java) + classes.keysOf(AuditAction::class.java))
+                .groupBy { it.second }
+            return misplaced + loose + recorded.filterValues { it.size > 1 }.keys.map { "$it repetida" }
         }
 
         private fun JavaClasses.keysOf(type: Class<out Keyed>) = filter { it.isEnum && it.isAssignableTo(type) }
