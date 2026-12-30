@@ -61,20 +61,30 @@ class PartAutoReservationTest {
         queue += PartOffer(at, group, part, "Corte") to UUID.randomUUID()
     }
 
+    private fun entry(part: UUID) = PartsToOffer(plant, setOf(PartOffer(plant, group, part, "Corte")))
+
     @Test fun anOfferThatAlwaysFailsStaysAndNeverHoldsTheOthers() {
         repeat(2) { entered(broken) }
         entered(roof)
-        reservation().offer(PartsToOffer(plant))
+        reservation().offer(entry(broken))
         assertEquals(listOf(broken, roof), asked)
         assertEquals(listOf(broken, broken), queue.map { it.first.partId })
-        reservation().offer(PartsToOffer(plant))
+        reservation().offer(entry(broken))
         assertEquals(listOf(broken, roof, broken), asked)
+    }
+
+    /** A peça que acabou de chegar passa à frente das que já estavam na fila, qualquer que seja a ordem da chave. */
+    @Test fun whatJustEnteredIsOfferedFirst() {
+        val wall = UUID.randomUUID()
+        listOf(wall, broken, roof).forEach { entered(it) }
+        reservation().offer(entry(roof))
+        assertEquals(listOf(roof, wall, broken), asked)
     }
 
     @Test fun anEntryOffersItsPlantAndTheStartOffersEveryPlant() {
         entered(roof)
         entered(roof, PlantId("outra"))
-        reservation().offer(PartsToOffer(plant))
+        reservation().offer(entry(roof))
         assertEquals(listOf(PlantId("outra")), queue.map { it.first.plant })
         reservation().run(DefaultApplicationArguments())
         assertEquals(emptyList<Pair<PartOffer, UUID>>(), queue)

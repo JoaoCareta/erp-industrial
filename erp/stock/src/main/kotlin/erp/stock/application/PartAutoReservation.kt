@@ -23,8 +23,8 @@ import java.util.UUID
 /** O ator de sistema que grava a reserva automática de uma entrada. */
 val AUTO_RESERVATION_ACTOR = Actor("reserva-automatica", "sistema")
 
-/** Uma transação da fábrica deixou ofertas a fazer: um aviso por transação, com qualquer número de peças. */
-data class PartsToOffer(val plant: PlantId)
+/** Uma transação da fábrica deixou as ofertas [entered] a fazer: um aviso por transação, com qualquer número de peças. */
+data class PartsToOffer(val plant: PlantId, val entered: Set<PartOffer>)
 
 /** Fecha a gravação dos movimentos de peças: deixa a oferta de cada um e publica [PartMoved] e, uma vez, [PartsToOffer]. */
 @Component
@@ -33,8 +33,9 @@ class MovedParts(private val offers: PartOffers, private val events: Application
     fun announce(group: GroupId, plant: PlantId, moved: List<PartEvent>) {
         if (moved.isEmpty()) return
         offers.add(group, plant, moved)
-        moved.map { PartMoved(plant, group, it.partId, it.stage) }.distinct().forEach(events::publishEvent)
-        events.publishEvent(PartsToOffer(plant))
+        val entered = moved.map { PartOffer(plant, group, it.partId, it.stage) }.toSet()
+        entered.forEach { events.publishEvent(PartMoved(plant, group, it.partId, it.stage)) }
+        events.publishEvent(PartsToOffer(plant, entered))
     }
 }
 
@@ -42,19 +43,23 @@ class MovedParts(private val offers: PartOffers, private val events: Application
  * A reserva automática da peça que entrou no estoque (Decisão 7 do plano do estoque de peças): depois do commit de quem a
  * pôs no estoque, faz todas as ofertas que faltam na fábrica ([PartOffers]), as da entrada e as que uma falha ou uma queda
  * deixou; ao subir, o sistema faz as de todas as fábricas. Cada peça·etapa tem a própria transação ([PartOfferService]): a que
- * falha vai ao log, continua pendente e não segura as outras. Cada passada tenta cada uma uma vez só.
+ * falha vai ao log, continua pendente e não segura as outras. Cada passada tenta cada uma uma vez só, primeiro as da entrada:
+ * a peça que acabou de chegar não espera pelas que falham.
  */
 @Component
 class PartAutoReservation(private val offers: PartOffers, private val service: PartOfferService) : ApplicationRunner {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun offer(event: PartsToOffer) = make { offers.pending(event.plant) }
+    fun offer(event: PartsToOffer) = make {
+        val (now, before) = offers.pending(event.plant).entries.partition { it.key in event.entered }
+        now + before
+    }
 
     /** Nunca impede o arranque: a falha só vai ao log, e a próxima entrada tenta de novo. */
-    override fun run(args: ApplicationArguments) = make { offers.pending() }
+    override fun run(args: ApplicationArguments) = make { offers.pending().entries }
 
-    private fun make(pending: () -> Map<PartOffer, List<UUID>>) = logged("Ofertas de peças pendentes não lidas") {
+    private fun make(pending: () -> Iterable<Map.Entry<PartOffer, List<UUID>>>) = logged("Ofertas de peças pendentes não lidas") {
         pending().forEach { (offer, movements) -> logged("Oferta que continua pendente: $offer") { service.offer(offer, movements) } }
     }
 
