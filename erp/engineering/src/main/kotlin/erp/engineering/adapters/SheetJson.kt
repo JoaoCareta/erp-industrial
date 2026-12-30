@@ -122,20 +122,24 @@ private object IntermediateProductText : ValueDeserializer<IntermediateProductSn
 
 /** A marca de kit nula não vai escrita: as versões publicadas antes do kit continuam iguais. */
 private interface ItemInputShape {
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val isBundle: Boolean?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val isBundle: Boolean?
 }
 
 /** A cópia do cadastro numa ficha não tem revisão, e o corpo das versões não a leva (ADR 0043). */
 private interface ItemShape {
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val revision: Int?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val revision: Int?
 }
 
 /** Só a ficha do kit escreve os produtos dela (ADR 0028). */
 private interface SheetShape {
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<BundleLine>
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val bundleLines: List<BundleLine>
 }
 
 /** Só a versão do kit escreve os cadastros dos produtos dela (ADR 0028). */
 private interface PublicationShape {
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundled: List<Item>
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val bundled: List<Item>
 }

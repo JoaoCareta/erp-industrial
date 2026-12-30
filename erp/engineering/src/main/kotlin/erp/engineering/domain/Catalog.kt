@@ -54,12 +54,7 @@ data class ItemInput(
  * Cadastro do grupo. Uma ficha publicada guarda uma cópia deste registro. A [revision] avança a cada alteração (ADR 0043) e só
  * vem no cadastro lido para mostrar ou editar: a cópia da ficha não a leva, e o corpo das versões não muda.
  */
-data class Item(
-    val id: UUID,
-    val kind: Kind,
-    val value: ItemInput,
-    val revision: Int? = null,
-) {
+data class Item(val id: UUID, val kind: Kind, val value: ItemInput, val revision: Int? = null) {
     /** Só cadastros ativos entram em fichas novas e em lançamentos novos. */
     fun usable(): Item = also { ensure(value.active) { "Cadastro inativo: ${value.code}" } }
 }

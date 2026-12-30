@@ -19,17 +19,24 @@ class StockJson {
 }
 
 private interface PartEntryShape {
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val stage: String?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val stage: String?
 
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val unitCost: Money?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val unitCost: Money?
 
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderId: UUID?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val orderId: UUID?
 
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderNumber: Long?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val orderNumber: Long?
 
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val createdAt: Instant?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val createdAt: Instant?
 
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val actorName: String?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val actorName: String?
 
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val originKind: PartMoveKind?
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val originKind: PartMoveKind?
 }
