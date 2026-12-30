@@ -5,8 +5,11 @@ import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 /** Cancelar o evento faz o navegador perguntar antes de recarregar, fechar a aba ou sair do sistema. */
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
-/** O ouvinte de `beforeunload` só existe enquanto [pending] diz que há algo não salvo; `check` reavalia. */
-function useLeaveWarning(pending: () => boolean) {
+/**
+ * O ouvinte de `beforeunload` só existe enquanto [pending] diz que há algo não salvo; `check` reavalia. Sem nada a perder
+ * ([clean]: a unidade saiu da tela, por exemplo), não sobra pergunta aberta para voltar depois.
+ */
+function useLeaveWarning(pending: () => boolean, clean: () => void) {
   const warning = useMemo(() => {
     // Cancelar e Fechar cadastros tiram o formulário da tela sem evento nenhum: a mudança na árvore é o aviso.
     const observer = new MutationObserver(() => check());
@@ -15,12 +18,15 @@ function useLeaveWarning(pending: () => boolean) {
       window.removeEventListener("beforeunload", warn);
     };
     function check() {
-      if (!pending()) return stop();
+      if (!pending()) {
+        clean();
+        return stop();
+      }
       window.addEventListener("beforeunload", warn);
       observer.observe(document.body, { childList: true, subtree: true });
     }
     return { check, stop };
-  }, [pending]);
+  }, [pending, clean]);
   useEffect(() => warning.stop, [warning]);
   return warning.check;
 }
@@ -42,7 +48,8 @@ export function useUnsavedEdits() {
   const sent = useRef<HTMLFormElement | null>(null);
   const [question, setQuestion] = useState<{ leaving: boolean; proceed: () => void } | null>(null);
   const pending = useCallback(() => [...edited.current].some((form) => form.isConnected), []);
-  const check = useLeaveWarning(pending);
+  const close = useCallback(() => setQuestion(null), []);
+  const check = useLeaveWarning(pending, close);
   const ask: Ask = useCallback(
     (proceed, leaving = true) => {
       const discard = () => {
@@ -70,23 +77,26 @@ export function useUnsavedEdits() {
     },
   };
   /** O cliente [api] da tela, que devolve o formulário enviado aos não salvos quando a gravação dele falha. */
-  const guarded = useCallback((api: ApiClient): ApiClient => {
-    return async (path, method, body, signal) => {
-      if (!method || method === "GET") return api(path, method, body, signal);
-      const form = sent.current;
-      sent.current = null;
-      if (form) edited.current.delete(form);
-      check();
-      try {
-        return await api(path, method, body, signal);
-      } catch (error) {
-        if (form) edited.current.add(form);
+  const guarded = useCallback(
+    (api: ApiClient): ApiClient => {
+      return async (path, method, body, signal) => {
+        if (!method || method === "GET") return api(path, method, body, signal);
+        const form = sent.current;
+        sent.current = null;
+        if (form) edited.current.delete(form);
         check();
-        throw error;
-      }
-    };
-  }, [check]);
-  const dialog = question && <UnsavedDialog {...question} close={() => setQuestion(null)} />;
+        try {
+          return await api(path, method, body, signal);
+        } catch (error) {
+          if (form) edited.current.add(form);
+          check();
+          throw error;
+        }
+      };
+    },
+    [check],
+  );
+  const dialog = question && <UnsavedDialog {...question} close={close} />;
   return { watch, guarded, pending, ask, dialog };
 }
 

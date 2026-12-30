@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EngineeringSheet, Page, Route } from "@erp/shared/navigation/routes";
 
 /**
@@ -73,6 +73,9 @@ export function fromSearch(search: string): Route {
 /** A tela aberta, a anterior e, quando o endereço pediu uma tela proibida, a que foi negada. */
 type Visit = { route: Route; previous?: Route; denied?: Route };
 
+/** A posição da entrada atual no histórico desta aba, guardada nela mesma. */
+const position = () => (window.history.state as { at?: number } | null)?.at ?? 0;
+
 /** Estado da rota sincronizado com o histórico do navegador, inclusive o botão Voltar. */
 export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => void) => void }) {
   const { pending, ask } = edits ?? {};
@@ -80,20 +83,30 @@ export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => vo
     route: fromSearch(window.location.search),
   }));
   const setRoute = useCallback((next: Route) => setVisit((now) => ({ route: next, previous: now.route })), []);
+  /** A posição da tela mostrada: com ela, o Voltar e o Avançar desfeitos voltam exatamente à entrada dela. */
+  const shown = useRef(position());
   useEffect(() => {
+    window.history.replaceState({ at: shown.current }, "");
     const restore = () => {
-      if (!pending?.()) return setRoute(fromSearch(window.location.search));
-      // O navegador já trocou o endereço: ele volta a ser o da tela mostrada, e a saída confirmada repete o Voltar.
-      window.history.pushState(null, "", toSearch(route));
-      ask?.(() => window.history.back());
+      const at = position();
+      if (!pending?.()) {
+        shown.current = at;
+        return setRoute(fromSearch(window.location.search));
+      }
+      const back = shown.current - at;
+      // Zero é o retorno à tela mostrada, pedido logo abaixo.
+      if (back === 0) return;
+      // O navegador já trocou de entrada: volta à da tela mostrada, e a saída confirmada repete o passo.
+      window.history.go(back);
+      ask?.(() => window.history.go(-back));
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [route, pending, ask, setRoute]);
+  }, [pending, ask, setRoute]);
   const navigate = useCallback(
     (next: Route) => {
       const search = toSearch(next);
-      if (search !== window.location.search) window.history.pushState(null, "", search);
+      if (search !== window.location.search) window.history.pushState({ at: ++shown.current }, "", search);
       setRoute(next);
     },
     [setRoute],
@@ -106,7 +119,7 @@ export function useRoute(edits?: { pending: () => boolean; ask: (leave: () => vo
     if (toSearch(fromSearch(window.location.search)) !== toSearch(from)) return;
     // Só a tela pedida pelo endereço merece o aviso; a entrada sem página abre a primeira liberada, sem dizer nada.
     const asked = new URLSearchParams(window.location.search).has("page");
-    window.history.replaceState(null, "", toSearch(next));
+    window.history.replaceState({ at: shown.current }, "", toSearch(next));
     setVisit({ route: next, denied: asked ? from : undefined });
   }, []);
   return { route, previous, denied, navigate, replace };

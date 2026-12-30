@@ -100,9 +100,11 @@ export function PlantWorkspace({
   /** O que há de não salvo na tela: a estação pergunta antes de descartar. */
   edits: ReturnType<typeof useUnsavedEdits>;
 }>) {
-  const { plant, api: rootApi, accountId, previous } = session;
-  const { navigate, sale } = usePreparedSale(session.navigate);
-  const { guarded } = edits;
+  const { plant, api: rootApi, accountId, previous, navigate: move } = session;
+  const { guarded, ask } = edits;
+  // Todo botão de tela que leva a outra passa por aqui: com algo não salvo, pergunta antes.
+  const asked = useCallback((next: Route) => ask(() => move(next)), [ask, move]);
+  const { navigate, sale } = usePreparedSale(asked);
   const api = useMemo(() => guarded(plantClient(rootApi, plant.id)), [guarded, rootApi, plant.id]);
   const value = useMemo(
     () => ({ plant, accountId, api, navigate, previous }),

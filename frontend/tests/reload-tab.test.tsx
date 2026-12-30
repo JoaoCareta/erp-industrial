@@ -226,17 +226,24 @@ const picker = () => screen.getByLabelText("Trocar unidade") as HTMLSelectElemen
 const pickUnit = (id: string) => act(async () => void fireEvent.change(picker(), { target: { value: id } }));
 /** O que o navegador faz ao recarregar ou fechar a aba: com o evento cancelado, ele pergunta antes. */
 const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
-const back = () =>
+const go = (delta: number) =>
   act(async () => {
     const popped = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
-    window.history.back();
+    window.history.go(delta);
     await popped;
   });
+const back = () => go(-1);
+const shows = (search: string) => waitFor(() => expect(window.location.search).toBe(search));
 
 test("trocar de unidade com algo digitado pergunta antes, e a releitura do contexto não pergunta", async () => {
-  serve([plant, other]);
+  const units = [plant, other];
+  serve(units);
   await typeInEngineering();
+  // A releitura traz algo mudado: a tela aplica sem perguntar e sem descartar.
+  units[0] = { ...plant, groupName: "Grupo renomeado", sectors: [{ id: "solda", name: "Solda" }] };
   await act(async () => void fireEvent.focus(window));
+  expect(await screen.findByText("Grupo renomeado")).toBeTruthy();
+  expect([picker().value, typed()]).toEqual([plant.id, "MP-1"]);
   expect(screen.queryByRole("dialog")).toBeNull();
   await pickUnit(other.id);
   expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
@@ -272,8 +279,56 @@ test("o Voltar do navegador com algo digitado pergunta antes, e o endereço cont
   await settled();
 });
 
+test("Avançar ou Voltar de novo com a pergunta aberta não desalinham o histórico", async () => {
+  serve();
+  await typeInEngineering();
+  await click("Equipe");
+  await click("Sair e descartar");
+  await click("Engenharia");
+  await click("Equipe");
+  await back();
+  await click("Novo produto");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-3" } });
+  const entries = window.history.length;
+  await go(1);
+  await click("Continuar editando");
+  await shows("?page=engineering");
+  expect([window.history.length, typed()]).toEqual([entries, "MP-3"]);
+  // A entrada de Avançar continua lá, e perguntar de novo prova que a tela voltou à posição dela.
+  await go(1);
+  await click("Continuar editando");
+  await shows("?page=engineering");
+  await back();
+  await shows("?page=engineering");
+  await back();
+  await shows("?page=engineering");
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  await click("Sair e descartar");
+  await shows("?page=team");
+  await go(1);
+  await shows("?page=engineering");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
+
+test("a pergunta aberta é descartada quando a unidade sai da tela", async () => {
+  const units = [plant];
+  serve(units);
+  await typeInEngineering();
+  await click("Equipe");
+  const reread = () => act(async () => void fireEvent.focus(window));
+  units.pop();
+  await reread();
+  await screen.findByText("Nenhuma unidade liberada");
+  units.push(plant);
+  await reread();
+  await screen.findByRole("button", { name: "Engenharia" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
+
 test("o aviso do navegador ao fechar a aba só existe enquanto há algo digitado", async () => {
-  serve([plant, other]);
+  serve();
   const removed = vi.spyOn(window, "removeEventListener");
   const warned = () => removed.mock.calls.filter(([type]) => type === "beforeunload").length;
   window.history.replaceState(null, "", "/?page=engineering");
