@@ -14,6 +14,7 @@ import erp.production.application.OrderClosing
 import erp.production.application.OrderCreation
 import erp.production.application.OrderRelease
 import erp.production.application.ReportReversals
+import erp.production.application.SignedRequest
 import erp.production.application.StageReporting
 import erp.production.domain.Consumption
 import erp.production.domain.StageCommand
@@ -321,7 +322,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         assertEquals("3", consumed())
         // Na mesma etapa, o estorno vai do apontamento mais novo ao mais antigo (revisão final da Economia, I1).
         for (report in listOf(old, recent)) {
-            reversals.reverse(GroupId(group), PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
+            reversals.reverse(GroupId(group), PlantId(plant), order, SignedRequest(UUID.randomUUID(), operator, "Operador"), report)
         }
         assertEquals("0", consumed())
     }
@@ -384,7 +385,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(3.toBigDecimal()))), typedMinutes = 30)
         execution.report(operating(), order, report, used)
         check("baixa do apontamento", "17.25")
-        reversals.reverse(GroupId(group), PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
+        reversals.reverse(GroupId(group), PlantId(plant), order, SignedRequest(UUID.randomUUID(), operator, "Operador"), report)
         check("devolução do apontamento", "20.25")
         val producer = producer(unit)
         put("production-orders/$producer/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4))

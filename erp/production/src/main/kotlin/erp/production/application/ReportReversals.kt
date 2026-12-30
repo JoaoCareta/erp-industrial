@@ -40,16 +40,17 @@ class ReportReversals(
      * travam depois da OS e antes dos materiais: o Estoque confere e tira as peças que o apontamento pôs nele ([ReversalGuard]).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun reverse(group: GroupId, plant: PlantId, id: UUID, request: UUID, report: UUID, actor: Actor, actorName: String): Execution {
+    fun reverse(group: GroupId, plant: PlantId, id: UUID, signed: SignedRequest, report: UUID): Execution {
+        val actor = signed.actor
         val work = progress.order(plant, id, lock = true)
         val order = work.order
         val recorded = reports.forOrder(plant, id)
-        val parts = guard.accepts(group, plant, work, recorded, reports.reversals(plant, id), request, report)
+        val parts = guard.accepts(group, plant, work, recorded, reports.reversals(plant, id), signed.key, report)
             ?: return progress.of(plant, work, recorded)
-        guard.unstock(group, plant, id, parts, request, actor)
+        guard.unstock(group, plant, id, parts, signed.key, actor)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         guard.restore(plant, id, report, actor, occurredAt)
-        reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
+        reports.reverse(plant, id, signed, report, occurredAt)
         val after = reports.forOrder(plant, id)
         // O estorno da perda grava nas separações: a resposta sai do andamento relido.
         route.lose(plant, work, after)

@@ -163,7 +163,7 @@ interface StageReports {
     /** O apontamento estornado por cada estorno da OS, pela chave do estorno. */
     fun reversals(plant: PlantId, order: UUID): Map<UUID, UUID>
 
-    fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime)
+    fun reverse(plant: PlantId, order: UUID, signed: SignedRequest, report: UUID, at: LocalDateTime)
 
     /** Grava o apontamento na unidade de [access], assinado por quem aponta, com o tempo [worked] dele. */
     fun insert(
@@ -211,7 +211,7 @@ interface KitReceiptRepository {
 
     fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int?
 
-    fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String)
+    fun insert(plant: PlantId, order: UUID, signed: SignedRequest, quantity: Int)
 
     /** As unidades perdidas depois do roteiro do produto, somadas, de cada OS de [orders] que tem perda. */
     fun finishedLost(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
@@ -219,8 +219,8 @@ interface KitReceiptRepository {
     /** A perda depois do roteiro que a chave [request] da conferência gravou, ou nulo. */
     fun lossOf(plant: PlantId, order: UUID, request: UUID): Int?
 
-    /** Grava a perda depois do roteiro da conferência [request], assinada por quem confere. */
-    fun insertLoss(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String)
+    /** Grava a perda depois do roteiro da conferência [signed]. */
+    fun insertLoss(plant: PlantId, order: UUID, signed: SignedRequest, quantity: Int)
 
     fun lines(plant: PlantId, order: UUID): List<ReceiptRevision>
 

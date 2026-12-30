@@ -39,8 +39,17 @@ class ReceiptService(
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance = query.balance(plant, order)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) =
-        receiveKits(plant, progress.order(plant, order, lock = true), request, KitCheck(quantity), actor, actorName, external = true)
+    override fun receiveExternal(
+        plant: PlantId,
+        order: UUID,
+        request: UUID,
+        quantity: Int,
+        actor: Actor,
+        actorName: String,
+    ): FinishedBalance {
+        val signed = SignedRequest(request, actor, actorName)
+        return receiveKits(plant, progress.order(plant, order, lock = true), signed, KitCheck(quantity), external = true)
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun loseExternal(plant: PlantId, order: UUID, lost: Int) {
@@ -62,16 +71,16 @@ class ReceiptService(
      * roteiro do produto, a conferência também aponta as perdidas depois dele.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): ReceiptTotals {
+    fun receive(plant: PlantId, id: UUID, signed: SignedRequest, quantity: Int, lost: Int): ReceiptTotals {
         val work = progress.order(plant, id, lock = true)
         val order = work.order
         val recorded = reports.forOrder(plant, order.id)
         val output = order.output
         if (output == null) {
             ReceiptPolicy.requireKitEntry(quantity, lost, order.finishedLossAllowed)
-            receiveKits(plant, work, request, KitCheck(quantity, lost), actor, actorName, external = false)
+            receiveKits(plant, work, signed, KitCheck(quantity, lost), external = false)
         } else {
-            intermediates.receive(plant, work, output, IntermediateEntry(request, quantity, lost), recorded, actor, actorName)
+            intermediates.receive(plant, work, output, IntermediateEntry(signed, quantity, lost), recorded)
         }
         return query.totals(plant, progress.refreshed(plant, work), recorded)
     }
@@ -80,20 +89,12 @@ class ReceiptService(
      * Entradas internas e entregas externas de kits compartilham o mesmo limite e bloqueio da OS. A repetição da chave não grava
      * ([ReceiptQuery.accepts]).
      */
-    private fun receiveKits(
-        plant: PlantId,
-        work: OrderInWork,
-        request: UUID,
-        entry: KitCheck,
-        actor: Actor,
-        actorName: String,
-        external: Boolean,
-    ): FinishedBalance {
+    private fun receiveKits(plant: PlantId, work: OrderInWork, signed: SignedRequest, entry: KitCheck, external: Boolean): FinishedBalance {
         val order = work.order
         entries.lock(plant, order)
         val reported = reports.forOrder(plant, order.id)
-        if (!query.accepts(plant, work, request, entry, reported, external)) return query.balance(plant, work, reported)
-        entries.receive(plant, work, request, entry, reported, actor, actorName)
+        if (!query.accepts(plant, work, signed.key, entry, reported, external)) return query.balance(plant, work, reported)
+        entries.receive(plant, work, signed, entry, reported)
         if (!external) events.publishEvent(KitsReceived(plant, order.id, entry.quantity, entry.lost))
         return query.balance(plant, work, reported)
     }
@@ -117,37 +118,21 @@ class KitEntries(
     fun lock(plant: PlantId, order: ProductionOrder) = finished.lock(plant, order.finishedProducts())
 
     /** A conferência [entry]: as aprovadas ([check]) e, depois, as perdidas. */
-    fun receive(
-        plant: PlantId,
-        work: OrderInWork,
-        request: UUID,
-        entry: KitCheck,
-        reported: List<StageReport>,
-        actor: Actor,
-        actorName: String,
-    ) {
-        check(plant, work, request, entry.quantity, actor, actorName, reported)
-        lose(plant, work, request, entry.lost, actor, actorName, reported)
+    fun receive(plant: PlantId, work: OrderInWork, signed: SignedRequest, entry: KitCheck, reported: List<StageReport>) {
+        check(plant, work, signed, entry.quantity, reported)
+        lose(plant, work, signed, entry.lost, reported)
     }
 
     /** Os kits que a OS perdeu saem das separações dela ([SeparatedKitRoute.lose]). */
     fun lose(plant: PlantId, work: OrderInWork, reported: List<StageReport>) = route.lose(plant, work, reported)
 
     /** As unidades conferidas entram no estoque de acabados e conferem as separações; a conferência só de perdas não grava linha. */
-    private fun check(
-        plant: PlantId,
-        work: OrderInWork,
-        request: UUID,
-        quantity: Int,
-        actor: Actor,
-        actorName: String,
-        reported: List<StageReport>,
-    ) {
+    private fun check(plant: PlantId, work: OrderInWork, signed: SignedRequest, quantity: Int, reported: List<StageReport>) {
         if (quantity == 0) return
         val order = work.order
-        receipts.insert(plant, order.id, request, quantity, actor, actorName)
+        receipts.insert(plant, order.id, signed, quantity)
         val separated = SeparatedKits.checkable(work, reported, quantity)
-        assembly.receive(plant, order.id, request, quantity, separated)
+        assembly.receive(plant, order.id, signed.key, quantity, separated)
         finished.receive(plant, order.productId, quantity)
     }
 
@@ -156,20 +141,12 @@ class KitEntries(
      * última etapa do roteiro do produto ([SeparatedKitRoute.lose]): os produtos do kit voltam ao disponível de acabados, e as
      * peças separadas contam como usadas. Não baixa material, já apontado nas etapas, e vai ao Histórico de acessos.
      */
-    private fun lose(
-        plant: PlantId,
-        work: OrderInWork,
-        request: UUID,
-        lost: Int,
-        actor: Actor,
-        actorName: String,
-        reported: List<StageReport>,
-    ) {
+    private fun lose(plant: PlantId, work: OrderInWork, signed: SignedRequest, lost: Int, reported: List<StageReport>) {
         if (lost == 0) return
         val order = work.order
-        receipts.insertLoss(plant, order.id, request, lost, actor, actorName)
+        receipts.insertLoss(plant, order.id, signed, lost)
         lose(plant, progress.refreshed(plant, work), reported)
         val why = "OS ${order.number}: perda de $lost unidades depois do roteiro"
-        audit.record(actor, ProductionOperation.ORDER_FINISHED_LOSS, "$plant/${order.id}", why)
+        audit.record(signed.actor, ProductionOperation.ORDER_FINISHED_LOSS, "$plant/${order.id}", why)
     }
 }

@@ -39,7 +39,7 @@ class ReportVisibility(
         val board = authorizer.availableScope(actor, ProductionView.BOARD.open, plant)
         val view = ProductionView.reversal(board, authorizer.availableScope(actor, ProductionView.ORDERS.open, plant), sector)
         val access = authorizer.require(actor, Permission.BOARD_REVERSE, plant, sector)
-        val result = reversals.reverse(access.group, plant, id, request, report, access.actor, access.actorName)
+        val result = reversals.reverse(access.group, plant, id, SignedRequest(request, access.actor, access.actorName), report)
         return visibility.execution(plant, visibility.viewing(actor, plant, view), view, result) ?: notFound("OS ausente nesta unidade")
     }
 }

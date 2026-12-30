@@ -2,9 +2,9 @@ package erp.production.adapters.persistence
 
 import erp.production.application.KitReceiptRepository
 import erp.production.application.ReceivedAt
+import erp.production.application.SignedRequest
 import erp.production.domain.ReceiptRevision
 import erp.shared.adapters.persistence.one
-import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
@@ -65,11 +65,11 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         request,
     ).singleOrNull()
 
-    override fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) {
+    override fun insert(plant: PlantId, order: UUID, signed: SignedRequest, quantity: Int) {
         db.update(
             """insert into finished_kit_receipt(plant_id,order_id,request_id,quantity,effective_quantity,actor_name,actor_subject,actor_issuer)
             values(?,?,?,?,?,?,?,?)""",
-            plant.value, order, request, quantity, quantity, actorName, actor.subject, actor.issuer,
+            plant.value, order, signed.key, quantity, quantity, signed.actorName, signed.actor.subject, signed.actor.issuer,
         )
     }
 
@@ -91,17 +91,17 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         request,
     ).singleOrNull()
 
-    override fun insertLoss(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) {
+    override fun insertLoss(plant: PlantId, order: UUID, signed: SignedRequest, quantity: Int) {
         db.update(
             """insert into finished_kit_loss(plant_id,order_id,request_id,quantity,actor_name,actor_subject,actor_issuer)
             values(?,?,?,?,?,?,?)""",
             plant.value,
             order,
-            request,
+            signed.key,
             quantity,
-            actorName,
-            actor.subject,
-            actor.issuer,
+            signed.actorName,
+            signed.actor.subject,
+            signed.actor.issuer,
         )
     }
 

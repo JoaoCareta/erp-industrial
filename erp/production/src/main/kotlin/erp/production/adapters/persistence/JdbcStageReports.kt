@@ -2,6 +2,7 @@ package erp.production.adapters.persistence
 
 import erp.access.api.PlantAccess
 import erp.production.api.StageRef
+import erp.production.application.SignedRequest
 import erp.production.application.StageReportEntry
 import erp.production.application.StageReports
 import erp.production.domain.Consumption
@@ -11,7 +12,6 @@ import erp.production.domain.StageCommand
 import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.production.domain.Worked
-import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
@@ -181,11 +181,12 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         order,
     ).toMap()
 
-    override fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime) {
+    override fun reverse(plant: PlantId, order: UUID, signed: SignedRequest, report: UUID, at: LocalDateTime) {
+        val actor = signed.actor
         db.update(
             """insert into production_report_reversal(plant_id, order_id, request_id, report_id, actor_name, actor_issuer, actor_subject,
             occurred_at) values(?,?,?,?,?,?,?,?)""",
-            plant.value, order, request, report, actorName, actor.issuer, actor.subject, at,
+            plant.value, order, signed.key, report, signed.actorName, actor.issuer, actor.subject, at,
         )
     }
 

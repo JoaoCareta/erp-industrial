@@ -12,7 +12,6 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageReport
-import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.stock.api.InternalProductionStock
 import erp.stock.api.InternalReceiving
@@ -20,8 +19,8 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/** Uma conferência de intermediário: a chave da requisição, as unidades aprovadas e as perdas. */
-data class IntermediateEntry(val request: UUID, val quantity: Int, val lost: Int)
+/** Uma conferência de intermediário: a chave com quem a assina, as unidades aprovadas e as perdas. */
+data class IntermediateEntry(val signed: SignedRequest, val quantity: Int, val lost: Int)
 
 /**
  * Conferência das OS de intermediário: a produção entra no razão de materiais da fábrica, com as perdas, e exige a
@@ -49,23 +48,17 @@ class IntermediateReceipts(
     }
 
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */
-    fun receive(
-        plant: PlantId,
-        work: OrderInWork,
-        output: OrderOutput,
-        entry: IntermediateEntry,
-        reports: List<StageReport>,
-        actor: Actor,
-        actorName: String,
-    ) {
+    fun receive(plant: PlantId, work: OrderInWork, output: OrderOutput, entry: IntermediateEntry, reports: List<StageReport>) {
         val order = work.order
+        val signed = entry.signed
         val entries = checks(plant, order)
         val excess = RoutingProgress.readyExcess(work, reports)
         val finished = RoutingProgress.finished(work, reports) + excess
-        if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries, finished, excess)) return
+        if (!ReceiptPolicy.acceptsIntermediate(order, signed.key, entry.quantity, entry.lost, entries, finished, excess)) return
         costs.requireEstimate(plant, order.id)
         val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)
-        internal.receive(plant, InternalReceiving(order.id, entry.request, material, entry.quantity, entry.lost), actor, actorName)
+        val receiving = InternalReceiving(order.id, signed.key, material, entry.quantity, entry.lost)
+        internal.receive(plant, receiving, signed.actor, signed.actorName)
         events.publishEvent(KitsReceived(plant, order.id, entry.quantity, entry.lost))
     }
 

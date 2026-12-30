@@ -15,6 +15,7 @@ import erp.production.application.ReceiptTotals
 import erp.production.application.RecountQuery
 import erp.production.application.RecountRequest
 import erp.production.application.RecountService
+import erp.production.application.SignedRequest
 import erp.production.domain.RecountState
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -101,11 +102,9 @@ class ReceiptController(
         receipts.receive(
             access.plant,
             id,
-            requestId,
+            SignedRequest(requestId, access.actor, access.actorName),
             input.quantity.integerAtLeast(0),
             input.lost?.integerAtLeast(0) ?: 0,
-            access.actor,
-            access.actorName,
         ),
         recountQuery.missing(access.plant, id),
     )
