@@ -18,7 +18,7 @@ import java.util.UUID
 /** Correção do tempo de um apontamento pelo administrador: lançamento só de inclusão, a mais recente vale. */
 @Service
 class WorkedCorrections(
-    private val progress: OrderProgress,
+    private val orders: OrderRepository,
     private val reports: StageReports,
     private val fixes: WorkedFixes,
     private val audit: OperationAudit,
@@ -31,7 +31,7 @@ class WorkedCorrections(
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun correct(access: PlantAccess, id: UUID, request: UUID, report: UUID, minutes: Int) {
-        val order = progress.order(access.plant, id, lock = true).order
+        val order = orders.required(access.plant, id, lock = true)
         if (WorkedTime.repeats(fixes.correction(access.plant, id, request), report, minutes)) return
         val target = reports.forOrder(access.plant, id).find { it.requestId == report }
         val fixed = WorkedTime.correction(target, minutes)

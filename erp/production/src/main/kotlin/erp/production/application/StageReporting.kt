@@ -64,9 +64,10 @@ class StageReporting(
         val materials = consumption.consume(access, work, before.reports, request, command, wholePlant, occurredAt)
         reports.insert(access, id, request, command, materials, occurredAt, worked)
         val after = reports.forOrder(plant, id)
+        // A perda grava nas separações: a resposta sai do andamento relido.
         route.lose(plant, work, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
-        return progress.of(plant, work, after).withStarts(open.filterNot { it == closed }, access.actor)
+        return progress.of(plant, progress.refreshed(plant, work), after).withStarts(open.filterNot { it == closed }, access.actor)
     }
 }
 

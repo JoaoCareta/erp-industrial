@@ -4,13 +4,17 @@ import erp.production.api.FinishedBalance
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.StageReport
+import erp.production.application.KitReceiptRepository
+import erp.production.application.OrderProgress
 import erp.production.domain.KitCheck
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.SeparatedKits
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.stock.api.AssemblyStock
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -19,6 +23,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.lang.reflect.Proxy
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
@@ -59,7 +64,7 @@ class FinishedLossTest {
         assertEquals(listOf(1, 2), listOf(0L, 1L).map { ReceiptPolicy.withMade(replaced, away = it, unchecked = 1).remaining })
     }
 
-    /** Só a OS de unidades com roteiro do produto lê a perda; sem ele, a unidade se forma na conferência. */
+    /** Só a OS de unidades com roteiro do produto tem a perda; sem ele, a unidade se forma na conferência. */
     @Test fun onlyAnOrderWithAProductRouteHasALossAfterIt() {
         assertTrue(routed.finishedLossAllowed)
         val loose = routed.copy(productSteps = emptyList())
@@ -67,6 +72,31 @@ class FinishedLossTest {
         for (order in listOf(loose, intermediate)) {
             assertFalse(order.finishedLossAllowed)
         }
+    }
+
+    private inline fun <reified T : Any> unused(): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+            error("fora do caso: ${method.name}")
+        } as T
+
+    /** Lidas juntas, só a OS de unidades com roteiro do produto chega ao repositório da perda; as outras ficam com zero. */
+    @Test fun onlyAnOrderWithAProductRouteReadsItsLoss() {
+        val asked = mutableListOf<UUID>()
+        val receipts = object : KitReceiptRepository by unused() {
+            override fun finishedLost(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> {
+                asked += orders
+                return orders.associateWith { 1L }
+            }
+        }
+        val assembly = object : AssemblyStock by unused() {
+            override fun forOrders(plant: PlantId, orders: Collection<UUID>) = emptyMap<UUID, List<Separation>>()
+        }
+        val loose = routed.copy(id = id(), productSteps = emptyList())
+        val intermediate = routed.copy(id = id(), output = OrderOutput(id(), "MDF-C", "MDF cortado", id(), "UN"))
+        val progress = OrderProgress(unused(), unused(), receipts, unused(), assembly, unused())
+        val read = progress.orders(PlantId("fabrica"), listOf(loose, routed, intermediate), emptyMap())
+        assertEquals(listOf(routed.id), asked)
+        assertEquals(listOf(0L, 1L, 0L), read.map { it.finishedLost })
     }
 
     /**

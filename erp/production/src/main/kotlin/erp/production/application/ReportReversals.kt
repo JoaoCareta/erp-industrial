@@ -52,6 +52,7 @@ class ReportReversals(
         guard.restore(plant, id, report, actor, occurredAt)
         reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
         val after = reports.forOrder(plant, id)
+        // O estorno da perda grava nas separações: a resposta sai do andamento relido.
         route.lose(plant, work, after)
         // O histórico de acessos não lê a Produção: o motivo cita a etapa, a quantidade e a OS pelo número, não o id.
         val reversed = recorded.first { it.requestId == report }
@@ -63,7 +64,7 @@ class ReportReversals(
             "Estorno do apontamento de ${reversed.quantity} em ${step.name} na OS ${order.number}",
         )
         events.publishEvent(StageReportReversed(plant, id, report))
-        return progress.of(plant, work, after)
+        return progress.of(plant, progress.refreshed(plant, work), after)
     }
 }
 

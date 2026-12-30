@@ -235,6 +235,11 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("16", "4", "12"), balance(painted))
     }
 
+    /** O previsto que o Kanban lê da OS, por material. */
+    private fun planned(order: String, query: String) = read("$order/planned-materials?$query").values().associate {
+        it["name"].stringValue() to it["quantity"].stringValue() + " " + it["unitCode"].stringValue()
+    }
+
     /**
      * Economia: o Kanban lê o previsto exato de N concluídas e M perdidas na etapa, com a mesma conta da baixa automática. Com
      * 30 Chalés já cortados (um corte de 2 PL cobre 66), mais 3 não abrem corte; mais 30 e 10 perdidos abrem o segundo.
@@ -247,14 +252,43 @@ class MaterialUseFlowTest @Autowired constructor(
         val order = create(100)
         ok(put("$order/release"))
         ok(report(order, 0, 0, 30))
-        fun planned(query: String) = read("$order/planned-materials?$query").values().associate {
-            it["name"].stringValue() to it["quantity"].stringValue() + " " + it["unitCode"].stringValue()
-        }
-        assertEquals(emptyMap<String, String>(), planned("pieceIndex=0&stepIndex=0&quantity=3"))
-        assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned("pieceIndex=0&stepIndex=0&quantity=30&lost=10"))
-        assertEquals(mapOf("Cola" to "5 G-$code"), planned("pieceIndex=0&stepIndex=1&quantity=10"))
+        assertEquals(emptyMap<String, String>(), planned(order, "pieceIndex=0&stepIndex=0&quantity=3"))
+        assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned(order, "pieceIndex=0&stepIndex=0&quantity=30&lost=10"))
+        assertEquals(mapOf("Cola" to "5 G-$code"), planned(order, "pieceIndex=0&stepIndex=1&quantity=10"))
         val outside = mvc.get("$order/planned-materials?pieceIndex=0&stepIndex=9&quantity=1") { with(admin) }.andReturn()
         assertEquals(404, outside.response.status)
+    }
+
+    /** Separa [kits] unidades para a OS [order], no Planejamento. */
+    private fun separate(order: String, kits: Int) = ok(
+        put("$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}", mapOf("quantity" to kits)),
+    )
+
+    /** As [quantity] peças [part] que o Estoque conta no inventário inicial entram livres na pronta. */
+    private fun countParts(part: Item, quantity: Int) = ok(
+        put(
+            "$units/stock/parts/${part.id}/movements/${UUID.randomUUID()}",
+            mapOf("kind" to "opening", "quantity" to quantity, "reason" to "Contagem"),
+        ),
+    )
+
+    /**
+     * A OS sem roteiro do produto separa 2 unidades: tira os 2 Chalés prontos que guarda e 4 Casinhas livres. Os Chalés da
+     * separação não fecham unidade da OS, então as 4 Casinhas apontadas não levam caixa, e os 2 Chalés montados depois levam
+     * as 2. Nos dois apontamentos o previsto lido antes é o que a baixa leva.
+     */
+    @Test fun thePlannedOfAnOrderWithASeparationIsWhatTheReportTakes() {
+        val order = releasedVillage()
+        receiveReady(order, 2, 0)
+        countParts(house, 4)
+        separate(order, 2)
+        assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned(order, "pieceIndex=1&stepIndex=0&quantity=4"))
+        ok(report(order, 1, 0, 4))
+        assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "2", "Cola" to "0"), used(order))
+        ok(report(order, 0, 0, 2))
+        assertEquals(mapOf("Cola" to "1 G-$code", "Caixa" to "2 CX-$code"), planned(order, "pieceIndex=0&stepIndex=1&quantity=2"))
+        ok(report(order, 0, 1, 2))
+        assertEquals(mapOf("Caixa" to "2", "Placa branca pintada" to "4", "Cola" to "1"), used(order))
     }
 
     /**
@@ -465,10 +499,7 @@ class MaterialUseFlowTest @Autowired constructor(
      * tinha na pronta: a pronta dada à OS segue no físico, reservada para ela (A2-26).
      */
     private fun receiveReady(order: String, chalets: Int, houses: Int) {
-        for ((part, quantity) in listOf(chalet to chalets, house to houses).filter { it.second > 0 }) {
-            val opening = mapOf("kind" to "opening", "quantity" to quantity, "reason" to "Contagem")
-            ok(put("$units/stock/parts/${part.id}/movements/${UUID.randomUUID()}", opening))
-        }
+        listOf(chalet to chalets, house to houses).filter { it.second > 0 }.forEach { (part, quantity) -> countParts(part, quantity) }
         val parts = listOf(StockPart(UUID.randomUUID(), 0, 2, chalets, null), StockPart(UUID.randomUUID(), 1, 1, houses, null))
         val id = UUID.fromString(order.substringAfterLast('/'))
         demand.receive(group, PlantId("eduk"), mapOf(id to parts.filter { it.quantity > 0 }), Actor("teste", "Estoque"))
