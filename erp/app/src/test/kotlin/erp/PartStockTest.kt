@@ -75,13 +75,14 @@ class PartStockTest @Autowired constructor(
     private val chalet by lazy { item(Kind.PART, "Chalé A Branca") }
     private val parts = "/api/units/$plant/stock/parts"
 
-    /** Conta gerenciada da fábrica com as [keys] liberadas na unidade inteira. */
-    private fun person(vararg keys: String): RequestPostProcessor {
+    /** Conta gerenciada da fábrica com as [keys] liberadas na unidade inteira; no [administrator], negadas. */
+    private fun person(vararg keys: String, administrator: Boolean = false): RequestPostProcessor {
         val id = UUID.randomUUID()
         db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)", id, group, issuer, id.toString(), "Pessoa")
-        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, id)
+        db.update("insert into user_policy(plant_id,account_id,administrator) values(?,?,?)", plant, id, administrator)
+        val decision = if (administrator) "deny" else "allow"
         for (key in keys) {
-            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,'allow')", plant, id, key)
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,?)", plant, id, key, decision)
         }
         return user(id)
     }
@@ -140,12 +141,33 @@ class PartStockTest @Autowired constructor(
         )
     }
 
+    private fun send(
+        kind: String,
+        n: Int,
+        origin: UUID? = null,
+        status: Int = 200,
+        actor: RequestPostProcessor = keeper,
+        part: UUID = chalet,
+    ) = UUID.randomUUID().also { key ->
+        val body = mapOf("kind" to kind, "quantity" to n, "reason" to "Contagem", "origin" to origin)
+        put("$parts/$part/movements/$key", body, status, actor)
+    }
+
+    private val unit by lazy { item(Kind.UNIT, "Placa") }
+    private val family by lazy { item(Kind.CATEGORY, "Madeira") }
+
+    private fun material(name: String) = "/api/units/$plant/stock/materials/${item(Kind.MATERIAL, name, family, unit)}"
+
+    private fun enter(path: String, kind: String, body: Map<String, Any>, status: Int = 200, actor: RequestPostProcessor = keeper) =
+        UUID.randomUUID().also { put("$path/$kind/$it", body, status, actor) }
+
+    private fun amount(quantity: String) = mapOf("unitId" to unit, "quantity" to quantity)
+
+    private fun undo(source: UUID) = mapOf("sourceId" to source)
+
+    private val finishedOpening get() = "/api/units/$plant/sales/products/$village/opening/${UUID.randomUUID()}"
+
     @Test fun onlyTheAdministratorCountsAndAdjustsParts() {
-        fun send(kind: String, n: Int, origin: UUID? = null, status: Int = 200, actor: RequestPostProcessor = keeper, part: UUID = chalet) =
-            UUID.randomUUID().also { key ->
-                val body = mapOf("kind" to kind, "quantity" to n, "reason" to "Contagem", "origin" to origin)
-                put("$parts/$part/movements/$key", body, status, actor)
-            }
         val opening = send("opening", 20, actor = admin)
         val gain = send("gain", 2, actor = admin)
         send("reversal", 1, send("gain", 1, actor = admin), actor = admin)
@@ -162,28 +184,44 @@ class PartStockTest @Autowired constructor(
     }
 
     @Test fun onlyTheAdministratorCountsMaterials() {
-        val unit = item(Kind.UNIT, "Placa")
-        val family = item(Kind.CATEGORY, "Madeira")
-        fun material(name: String) = "/api/units/$plant/stock/materials/${item(Kind.MATERIAL, name, family, unit)}"
-        fun send(path: String, kind: String, body: Map<String, Any>, status: Int = 200, actor: RequestPostProcessor = keeper) =
-            UUID.randomUUID().also { put("$path/$kind/$it", body, status, actor) }
-        fun amount(quantity: String) = mapOf("unitId" to unit, "quantity" to quantity)
-        fun undo(source: UUID) = mapOf("sourceId" to source)
         val board = material("Placa de MDF")
-        val opening = send(board, "opening", amount("10"), actor = admin)
-        send(board, "reversals", undo(send(board, "receipts", amount("5"))))
+        val opening = enter(board, "opening", amount("10"), actor = admin)
+        enter(board, "reversals", undo(enter(board, "receipts", amount("5"))))
         assertEquals("10", get(board)["physical"].stringValue())
         assertAll(
-            { send(material("Placa de pinus"), "opening", amount("10"), 403) },
-            { send(board, "reversals", undo(opening), 403) },
+            { enter(material("Placa de pinus"), "opening", amount("10"), 403) },
+            { enter(board, "reversals", undo(opening), 403) },
         )
-        send(board, "reversals", undo(opening), actor = admin)
+        enter(board, "reversals", undo(opening), actor = admin)
     }
 
     @Test fun onlyTheAdministratorCountsFinishedProducts() {
-        val path = "/api/units/$plant/sales/products/$village/opening/${UUID.randomUUID()}"
-        put(path, mapOf("quantity" to 5), 403, keeper)
-        assertEquals(5L, put(path, mapOf("quantity" to 5))["physical"].longValue())
+        put(finishedOpening, mapOf("quantity" to 5), 403, keeper)
+        assertEquals(5L, put(finishedOpening, mapOf("quantity" to 5))["physical"].longValue())
+    }
+
+    /** O pedido que não é estorno de um lançamento da própria conta recebe a recusa do dado, e não a de permissão. */
+    @Test fun theReversalWithoutAValidOriginIsRefusedForItsData() {
+        val opening = send("opening", 20, actor = admin)
+        val undone = send("reversal", 3, send("loss", 3))
+        val board = material("Placa de MDF")
+        enter(board, "opening", amount("10"), actor = admin)
+        val returned = enter(board, "reversals", undo(enter(board, "receipts", amount("5"))))
+        assertAll(
+            { send("reversal", 3, UUID.randomUUID(), 409) },
+            { send("reversal", 3, undone, 409) },
+            { send("reversal", 20, opening, 409, part = item(Kind.PART, "Casinha Branca")) },
+            { send("loss", 1, opening, 400) },
+            { enter(board, "reversals", undo(UUID.randomUUID()), 404) },
+            { enter(board, "reversals", undo(returned), 409) },
+        )
+    }
+
+    @Test fun theAdministratorCountsEvenWithStockAndSalesDenied() {
+        val manager = person("stock.open", "stock.write", "sales.open", "sales.stock.unit", administrator = true)
+        send("opening", 20, actor = manager)
+        enter(material("Placa de MDF"), "opening", amount("10"), actor = manager)
+        put(finishedOpening, mapOf("quantity" to 5), actor = manager)
     }
 
     private fun publish(product: UUID, perKit: Int, output: StockOutput? = null) {
@@ -233,7 +271,6 @@ class PartStockTest @Autowired constructor(
         assertEquals(listOf("Vila Natalina 1", "Vila Natalina 2"), usedIn())
         db.update("update item set active=false where id=?", old)
         assertEquals(listOf("Vila Natalina 2"), usedIn())
-        val unit = item(Kind.UNIT, "Placa")
         publish(village, 1, StockOutput(item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit), unit))
         assertEquals(emptyList<String>(), usedIn())
         assertTrue(get("$parts/$chalet")["usedIn"].isEmpty)
