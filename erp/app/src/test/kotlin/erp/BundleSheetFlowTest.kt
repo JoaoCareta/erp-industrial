@@ -75,13 +75,13 @@ class BundleSheetFlowTest @Autowired constructor(
         val created = ok(post("$units/catalog/product", mapOf("code" to "KIT-$code", "name" to "Kit Ninja", "isBundle" to true)))
         assertTrue(created["value"]["isBundle"].booleanValue())
         val path = "$units/catalog/product/${created["id"].stringValue()}"
-        assertTrue(ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2")))["value"]["isBundle"].booleanValue())
+        val renamed = mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2")
+        assertTrue(ok(put(path, renamed + ("revision" to created["revision"])))["value"]["isBundle"].booleanValue())
         val listed = read("$units/catalog/product").values().single { it["id"] == created["id"] }
         assertEquals("Kit Ninja 2", listed["value"]["name"].stringValue())
         assertTrue(listed["value"]["isBundle"].booleanValue())
-        assertFalse(
-            ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2", "isBundle" to false)))["value"]["isBundle"].booleanValue(),
-        )
+        val unmarked = renamed + mapOf("isBundle" to false, "revision" to listed["revision"])
+        assertFalse(ok(put(path, unmarked))["value"]["isBundle"].booleanValue())
         refused(
             post("$units/catalog/part", mapOf("code" to "P-$code", "name" to "Peça", "isBundle" to true)),
             400,

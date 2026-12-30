@@ -406,15 +406,13 @@ class IntermediateProductSheetFlowTest @Autowired constructor(
      */
     @Test fun anIntermediateProductReclassifiedAsRawKeepsItsSheetStoredButUnused() {
         assertEquals(1, publish())
-        val catalogPath = "/api/units/eduk/catalog/material/${painted.id}"
-        val body = with(painted.value) { mapOf("code" to code, "name" to name, "categoryId" to categoryId, "unitId" to plate.id) }
-        ok(put(catalogPath, body + ("isIntermediateProduct" to false)))
+        register(painted, false)
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(painted.id)))
         refused(mvc.get("/api/units/eduk/costs/items/${painted.id}?method=last") { with(actor) }, 404, "Ficha publicada ausente")
         val typed = mapOf("unitId" to painted.value.unitId, "unitPrice" to "50")
         val price = json.readTree(ok(put("/api/units/eduk/purchases/prices/${painted.id}", typed)))
         assertEquals("typed", price["source"].stringValue())
-        ok(put(catalogPath, body + ("isIntermediateProduct" to true)))
+        register(painted, true)
         assertEquals(setOf(painted.id), compositions.compositions(group, setOf(painted.id)).keys)
         assertEquals("[1]", read("$path/versions").toString())
     }
