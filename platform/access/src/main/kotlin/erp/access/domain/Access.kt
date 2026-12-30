@@ -1,20 +1,14 @@
 package erp.access.domain
 
 import erp.plant.api.PlantSector
-import erp.shared.kernel.Limits
+import erp.plant.api.Sector
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter
-import erp.shared.kernel.Text
-import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
-import erp.shared.kernel.requireUnchanged
 import java.util.UUID
 
 /** Fuso usado quando a fábrica ainda não tem calendário próprio. */
 const val DEFAULT_TIME_ZONE = "America/Sao_Paulo"
-
-/** Setor da unidade; o que não é etapa da produção (administrativo, comercial) fica fora do roteiro da Engenharia. */
-data class Sector(val id: String, val name: String, val productionStep: Boolean = true)
 
 /**
  * Onde um setor está em uso, que é o que impede a exclusão dele: [teams] equipes, [people] pessoas com regra própria nele e
@@ -43,31 +37,6 @@ data class AdminSector(
             AdminSector(it.id, it.name, it.productionStep, it.parameters, it.revision, usage[it.id] ?: SectorUsage.UNUSED)
         }
     }
-}
-
-/** Troca num setor já cadastrado: a marca de etapa da produção e os parâmetros; nulo mantém o que está. */
-data class SectorChange(
-    val productionStep: Boolean? = null,
-    val parameters: List<SectorParameter>? = null,
-    /** A revisão que a tela mostrava; só a troca que nada muda passa sem ela (ADR 0043). */
-    val revision: Int? = null,
-)
-
-/**
- * O setor com a [change] e a revisão seguinte, ou nulo se nada muda; a [change] feita sobre outra revisão é conflito
- * (ADR 0043). Os nomes dos parâmetros chegam limpos ([Text.clean]) e não se repetem sem contar caixa e acento: são o rótulo
- * do campo no cartão da etapa e o nome do parâmetro gravado na ficha.
- */
-fun PlantSector.changed(change: SectorChange): PlantSector? {
-    val named = change.parameters?.map { it.copy(name = Text.clean(it.name)) } ?: parameters
-    ensure(
-        named.size <= Limits.STEP_PARAMETERS && named.all { it.name.length in 1..Limits.STEP_NAME } &&
-            named.distinctBy { Text.key(it.name) }.size == named.size,
-    ) { "Use até ${Limits.STEP_PARAMETERS} parâmetros no setor, com nomes diferentes de até ${Limits.STEP_NAME} caracteres" }
-    val next = copy(productionStep = change.productionStep ?: productionStep, parameters = named)
-    if (next == this) return null
-    requireUnchanged(revision, change.revision)
-    return next.copy(revision = revision + 1)
 }
 
 fun requireSectorUnused(usage: SectorUsage?) = ensureNoConflict(usage?.inUse != true) { "Setor em uso por equipes ou regras pessoais" }

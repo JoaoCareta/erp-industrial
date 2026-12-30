@@ -5,6 +5,7 @@ dependencies {
     implementation(project(":platform:persistence"))
     implementation(project(":platform:web"))
     implementation(project(":platform:plant-api"))
+    implementation(project(":platform:plant"))
     implementation(project(":platform:access-api"))
     implementation(project(":platform:access"))
     implementation(project(":erp:engineering-api"))

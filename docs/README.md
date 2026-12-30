@@ -22,7 +22,7 @@
 - [Versões e referências oficiais](versoes.md) e a [documentação oficial por tópico](documentacao.md), consultada em cada mudança ([ADR 0030](adr/0030-documentacao-oficial-em-cada-mudanca.md))
 - [Contrato HTTP OpenAPI](openapi.json)
 
-**Fronteiras.** Acesso mantém contas, setores, concessões e auditoria. Engenharia mantém cadastros, rascunhos e publicações. Os identificadores UUID de material e unidade fazem parte do contrato com Estoque. Uma ficha publicada identifica um produto e uma versão numérica. Cada linha de peça representa quantidade por kit e contém as etapas em ordem. Cada linha de material representa consumo por produto na unidade de referência. Os registros publicados guardam cópias das descrições e unidades.
+**Fronteiras.** Acesso mantém contas, equipes, concessões e auditoria. Fábrica mantém os setores e o horário de trabalho das equipes. Engenharia mantém cadastros, rascunhos e publicações. Os identificadores UUID de material e unidade fazem parte do contrato com Estoque. Uma ficha publicada identifica um produto e uma versão numérica. Cada linha de peça representa quantidade por kit e contém as etapas em ordem. Cada linha de material representa consumo por produto na unidade de referência. Os registros publicados guardam cópias das descrições e unidades.
 
 **Homologação.** Os exemplos de Corte e Pintura e o roteiro do kit são sintéticos. As quantidades industriais, dimensões, matriz de concessões e papéis para publicação permanecem sujeitos à validação de D0 pela fábrica.
 

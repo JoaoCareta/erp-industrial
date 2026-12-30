@@ -4,7 +4,7 @@ import erp.access.domain.Authority
 import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.RevisionFacts
-import erp.access.domain.Sector
+import erp.plant.api.Sector
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.stored
@@ -23,7 +23,7 @@ import java.util.UUID
 private class Reads(
     val managed: Map<String, Boolean>,
     val legacyAdministrators: Set<String>,
-    val sectors: Map<String, List<Sector>>,
+    val sectors: Map<PlantId, List<Sector>>,
     val personal: Map<String, List<PersonRule>>,
     val inherited: Map<String, List<Pair<String, String>>>,
     val old: Map<String, List<Pair<String, String?>>>,
@@ -31,30 +31,30 @@ private class Reads(
 ) {
     fun authority(account: UUID, plant: PlantId, group: String): Authority {
         val administrator = managed[plant.value]
-        return if (administrator == null) legacy(account, plant.value, group) else managed(account, plant.value, group, administrator)
+        return if (administrator == null) legacy(account, plant, group) else managed(account, plant, group, administrator)
     }
 
-    private fun legacy(account: UUID, id: String, group: String) = Authority(
+    private fun legacy(account: UUID, plant: PlantId, group: String) = Authority(
         account,
         GroupId(group),
         false,
-        id in legacyAdministrators,
-        sectors[id].orEmpty(),
+        plant.value in legacyAdministrators,
+        sectors[plant].orEmpty(),
         emptyList(),
         emptySet(),
-        old[id].orEmpty().toSet(),
+        old[plant.value].orEmpty().toSet(),
     )
 
-    private fun managed(account: UUID, id: String, group: String, administrator: Boolean) = Authority(
+    private fun managed(account: UUID, plant: PlantId, group: String, administrator: Boolean) = Authority(
         account,
         GroupId(group),
         true,
         administrator,
-        sectors[id].orEmpty(),
-        personal[id].orEmpty(),
-        inherited[id].orEmpty().toSet(),
+        sectors[plant].orEmpty(),
+        personal[plant.value].orEmpty(),
+        inherited[plant.value].orEmpty().toSet(),
         emptySet(),
-        unitWide[id].orEmpty().toSet(),
+        unitWide[plant.value].orEmpty().toSet(),
     )
 }
 
@@ -83,12 +83,6 @@ private fun JdbcTemplate.groups(account: UUID, plants: Collection<String>): Map<
     plants,
 ) { it.getString(2) }.mapValues { it.value.first() }
 
-private fun JdbcTemplate.sectorsOf(plants: Collection<String>): Map<String, List<Sector>> = query(
-    "select plant_id,id,name,production_step from sector where plant_id in (${marks(plants)}) order by name,id",
-    { row, _ -> row.getString(1) to Sector(row.getString(2), row.getString(3), row.getBoolean(4)) },
-    *plants.toTypedArray(),
-).groupBy({ it.first }, { it.second })
-
 /** Direitos herdados das equipes e do perfil setorial, cada um com o setor da equipe. */
 private fun JdbcTemplate.inheritedRights(account: UUID, plants: Collection<String>): Map<String, List<Pair<String, String>>> =
     if (plants.isEmpty()) {
@@ -112,8 +106,12 @@ private fun JdbcTemplate.inheritedRights(account: UUID, plants: Collection<Strin
         ).groupBy({ it.first }, { it.second })
     }
 
-/** A autoridade da conta ativa em cada uma das [plants] do seu grupo; [knownSectors] dispensa ler os setores. */
-internal fun JdbcTemplate.authorities(account: UUID, plants: Collection<PlantId>, knownSectors: List<Sector>?): Map<PlantId, Authority> {
+/** A autoridade da conta ativa em cada uma das [plants] do seu grupo; os setores delas vêm da Fábrica, por [sectors]. */
+internal fun JdbcTemplate.authorities(
+    account: UUID,
+    plants: Collection<PlantId>,
+    sectors: (Collection<PlantId>) -> Map<PlantId, List<Sector>>,
+): Map<PlantId, Authority> {
     val groups = groups(account, plants.map { it.value })
     if (groups.isEmpty()) return emptyMap()
     val managed = byPlant(
@@ -132,7 +130,7 @@ internal fun JdbcTemplate.authorities(account: UUID, plants: Collection<PlantId>
             account,
             anyLegacy,
         ) { it.getString(1) }.keys,
-        if (knownSectors == null) sectorsOf(groups.keys) else groups.keys.associateWith { knownSectors },
+        sectors(groups.keys.map(::PlantId)),
         byPlant(
             """select plant_id,permission_key,sector_id,decision from person_rule where account_id=? and plant_id in (:plants)
                 order by permission_key,sector_scope""",

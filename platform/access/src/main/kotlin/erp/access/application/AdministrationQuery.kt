@@ -11,6 +11,7 @@ import erp.access.domain.PersonEntry
 import erp.access.domain.citedIds
 import erp.access.domain.citedSectors
 import erp.plant.api.PlantSectors
+import erp.plant.api.SectorNames
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -64,6 +65,7 @@ class AccessHistoryQuery(
     private val authorization: AuthorizationService,
     private val audit: AuditLog,
     private val plants: PlantDirectory,
+    private val sectors: SectorNames,
 ) {
     /**
      * Histórico de acessos e operações da fábrica (auditoria P4.7), só para o administrador, de quem fez ([person]) e do
@@ -78,9 +80,13 @@ class AccessHistoryQuery(
         val next = if (rows.size > HISTORY_PAGE) rows[HISTORY_PAGE - 1].id else null
         val ids = citedIds(entries)
         val people = accounts.names(group, ids).mapKeys { it.key.toString() }
-        val removed = audit.removedNames(plant, ids, citedSectors(entries)).mapValues { Shown.Plain(it.value) }
+        val removed = audit.removedNames(plant, ids, removedSectors(plant, citedSectors(entries))).mapValues { Shown.Plain(it.value) }
         return AuditPage(entries, next, removed + people)
     }
+
+    /** Os setores de [cited] que já não estão na fábrica; a página que não cita setor não os lê. */
+    private fun removedSectors(plant: PlantId, cited: Set<String>): Set<String> =
+        if (cited.isEmpty()) cited else cited - sectors.names(plant).map { it.id }.toSet()
 }
 
 private const val HISTORY_PAGE = 50

@@ -86,7 +86,7 @@ Repetir a mesma ação não publica outro fato.
 
 ## Integrações e configuração
 
-- Pede à Produção `StageOutput` e à Engenharia `StageTimes` (portas em `erp/productivity-api`, implementadas por elas); lê do Acesso `SectorHours`, `PlantSectors` e `PlantDirectory`.
+- Pede à Produção `StageOutput` e à Engenharia `StageTimes` (portas em `erp/productivity-api`, implementadas por elas); lê da Fábrica `SectorHours` e `PlantSectors`, e do Acesso `PlantDirectory`.
 - O estorno grava `productivity.maintenance.reverse` no histórico de acessos, com a máquina, o dia e o tempo parada.
 - Permissões usadas: `productivity.open`, `productivity.data.people`, `productivity.maintain` e `productivity.machines`.
 

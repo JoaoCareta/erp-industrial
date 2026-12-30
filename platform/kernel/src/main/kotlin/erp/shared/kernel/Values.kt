@@ -59,6 +59,9 @@ object Limits {
      */
     const val NAME = 160
 
+    /** Nome de um cadastro da administração (pessoa, perfil, equipe ou setor), VARCHAR(128). */
+    const val RECORD_NAME = 128
+
     /** Nome de uma etapa do roteiro, na ficha e na taxa por etapa dos custos, VARCHAR(80). */
     const val STEP_NAME = 80
 

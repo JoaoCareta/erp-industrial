@@ -2,8 +2,7 @@ package erp.plant.api
 
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter
-import java.time.LocalDate
-import java.time.LocalTime
+import java.util.UUID
 
 /**
  * Setor cadastrado na fábrica; [productionStep] falso marca setor que não é etapa do roteiro (administrativo, comercial);
@@ -22,22 +21,45 @@ fun interface PlantSectors {
     fun sectors(plant: PlantId): List<PlantSector>
 }
 
+/** Setor da unidade; o que não é etapa da produção (administrativo, comercial) fica fora do roteiro da Engenharia. */
+data class Sector(val id: String, val name: String, val productionStep: Boolean = true)
+
 /**
- * Minutos de trabalho de cada setor em cada dia do período, pelo horário das equipes que valia no dia (Permissões › Equipes). O
- * dia de folga vai com zero; o setor sem horário no período, ou que a fábrica já não tem, fica fora do mapa.
+ * Os setores sem os parâmetros, para o Acesso: a conta de autorização só usa o [Sector.id]; o nome e a marca de etapa são
+ * para mostrar.
  */
-fun interface SectorHours {
-    fun minutes(plant: PlantId, from: LocalDate, until: LocalDate): Map<String, Map<LocalDate, Long>>
+interface SectorNames {
+    fun names(plant: PlantId): List<Sector>
+
+    /** Como [names], para várias fábricas de uma vez; a fábrica sem setor fica fora do mapa. */
+    fun names(plants: Collection<PlantId>): Map<PlantId, List<Sector>>
 }
 
-/** Um trecho de trabalho num dia, na hora da fábrica. */
-data class WorkWindow(val start: LocalTime, val end: LocalTime)
+/**
+ * Setor novo da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. O [id] enviado é
+ * só a chave de reenvio; o setor ganha o código tirado do nome.
+ */
+data class SectorInput(val name: String, val productionStep: Boolean = true, val id: UUID? = null)
+
+/** Troca num setor já cadastrado: a marca de etapa da produção e os parâmetros; nulo mantém o que está. */
+data class SectorChange(
+    val productionStep: Boolean? = null,
+    val parameters: List<SectorParameter>? = null,
+    /** A revisão que a tela mostrava; só a troca que nada muda passa sem ela (ADR 0043). */
+    val revision: Int? = null,
+)
+
+/** O [sector] como ficou; [changed] falso é a repetição, que nada gravou e por isso não se audita nem se publica. */
+data class SavedSector(val sector: PlantSector, val changed: Boolean)
 
 /**
- * Os trechos das equipes do setor em cada dia, pelo horário que valia no dia. O dia de folga (ou com horário em vigor mas sem
- * trecho) vai com lista vazia; o dia sem horário em vigor, ou ausente, também é folga. Setor sem horário em dia nenhum do
- * período: mapa vazio.
+ * O cadastro dos setores, gravado na transação de quem administra a unidade: o Acesso trava o grupo, exige o administrador,
+ * confere que nada dele usa o setor, audita e publica.
  */
-fun interface SectorShifts {
-    fun windows(plant: PlantId, sectorId: String, from: LocalDate, until: LocalDate): Map<LocalDate, List<WorkWindow>>
+interface SectorRegistry {
+    fun create(plant: PlantId, input: SectorInput): SavedSector
+
+    fun update(plant: PlantId, id: String, change: SectorChange): SavedSector
+
+    fun remove(plant: PlantId, id: String)
 }
