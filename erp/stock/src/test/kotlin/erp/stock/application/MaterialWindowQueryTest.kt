@@ -30,7 +30,8 @@ class MaterialWindowQueryTest {
 
         override fun listed(group: GroupId, plant: PlantId, material: UUID) = paper.takeIf { it.id == material }
 
-        override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?): Balance = error("fora do caso")
+        override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?, releasesAfter: String?): Balance =
+            error("fora do caso")
 
         override fun receive(
             group: GroupId,
@@ -55,6 +56,8 @@ class MaterialWindowQueryTest {
         override fun reservedByMaterial(plant: PlantId, material: UUID?) = mapOf(paper.id to BigDecimal("2"))
 
         override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> = error("fora do caso")
+
+        override fun units(plant: PlantId, materials: Collection<UUID>): Map<UUID, UUID> = error("fora do caso")
 
         override fun current(plant: PlantId): Map<UUID, MaterialTotals> = error("fora do caso")
 

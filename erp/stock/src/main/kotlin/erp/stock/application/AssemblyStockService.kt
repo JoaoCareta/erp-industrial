@@ -1,6 +1,7 @@
 package erp.stock.application
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.AssemblyStock
@@ -15,7 +16,11 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Service
-class AssemblyStockService(private val separations: Separations, private val accounts: BundleAccounts) : AssemblyStock {
+class AssemblyStockService(
+    private val separations: Separations,
+    private val accounts: BundleAccounts,
+    private val movedParts: MovedParts,
+) : AssemblyStock {
     override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = separations.effects(plant, parts)
 
     override fun used(plant: PlantId, order: UUID): Map<UUID, Long> = separations.used(plant, order)
@@ -44,8 +49,11 @@ class AssemblyStockService(private val separations: Separations, private val acc
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) = synced(plant, order) {
-        separations.cancel(plant, order, key, actor)
+    override fun cancel(group: GroupId, plant: PlantId, order: UUID, key: UUID, actor: Actor) {
+        val parts = separations.parts(plant, order, key)
+        lockParts(plant, parts)
+        synced(plant, order) { separations.cancel(plant, order, key, actor) }
+        movedParts.freed(group, plant, parts)
     }
 
     @Transactional(propagation = MANDATORY)

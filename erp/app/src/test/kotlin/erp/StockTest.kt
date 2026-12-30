@@ -456,7 +456,7 @@ class StockTest @Autowired constructor(
         assertEquals(listOf("opening", "receipt", "reversal"), movements.map { it["kind"].stringValue() })
         assertEquals(opening.toString(), movements.last()["sourceId"].stringValue())
         // P5.1: totais no banco, marca de estorno e origem vêm prontas; o cursor é a sequência do último movimento lido.
-        assertEquals(3, after["movementCount"].intValue())
+        assertTrue(after["opened"].booleanValue())
         assertTrue(after["next"].isNull)
         assertEquals(listOf(true, false, false), movements.map { it["reversed"].booleanValue() })
         assertEquals("opening", movements.last()["sourceKind"].stringValue())
@@ -465,7 +465,7 @@ class StockTest @Autowired constructor(
         val older = get("$path?after=$newest")
         assertEquals(listOf("1.25", "100"), older["movements"].toList().map { it["quantity"].stringValue() })
         assertEquals("1.25", older["physical"].stringValue())
-        assertEquals(3, older["movementCount"].intValue())
+        assertTrue(older["opened"].booleanValue())
         get("$path?after=ontem", 400)
         assertEquals(after, put("$path/reversals/$reversal", reverse(opening)))
         assertEquals(after, put("$path/receipts/$receipt", incoming(unit, "1.25")))

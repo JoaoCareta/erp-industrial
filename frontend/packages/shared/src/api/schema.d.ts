@@ -2341,6 +2341,8 @@ export interface paths {
                 query?: {
                     /** @description Valor de next da página anterior */
                     after?: string;
+                    /** @description Valor de releasesNext da página anterior das reservas liberadas */
+                    releasesAfter?: string;
                 };
                 header?: never;
                 path: {
@@ -13074,13 +13076,12 @@ export interface components {
             reserved: components["schemas"]["StockQuantity"];
             available: components["schemas"]["StockQuantity"];
             unitCode: string;
-            /**
-             * Format: int64
-             * @description Total de movimentos do material
-             */
-            movementCount: number;
+            /** @description Já houve lançamento do material na fábrica, em qualquer página do extrato */
+            opened: boolean;
             /** @description Pede a página anterior do extrato; nulo na última */
             next: string | null;
+            /** @description Pede a página seguinte das reservas liberadas; nulo na última */
+            releasesNext?: string | null;
             /** @description Preço em uso da matéria-prima em Compras, só para leitura; nulo sem compra nem preço digitado ou para quem não vê stock.data.costs */
             priceInUse?: components["schemas"]["PriceInUse"] | null;
             /** @description Preço total: o físico ao preço em uso, em reais; nulo sem preço em uso, no custo calculado ou para quem não vê stock.data.costs */
@@ -13089,6 +13090,7 @@ export interface components {
             showsCosts?: boolean;
             /** @description Uma página do extrato, do mais recente para o mais antigo */
             movements: components["schemas"]["StockMovement"][];
+            /** @description Uma página das reservas que as OS devolveram ao livre */
             releases?: components["schemas"]["ReservationRelease"][];
         };
         ItemPhoto: {

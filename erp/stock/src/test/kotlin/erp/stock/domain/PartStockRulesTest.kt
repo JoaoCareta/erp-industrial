@@ -269,14 +269,14 @@ class PartStockRulesTest {
     }
 
     @Test fun movesApplyTheirEffectWithinFreeAndManualReserve() {
-        val empty = PartLedger(emptyList())
+        val empty = ledgerOf(emptyList())
         val (opening, created) = empty.move(move(PartMoveKind.OPENING, 10), PartBalance())
         assertTrue(created)
         assertEquals(10 to 0, opening.physical to opening.reserved)
         assertEquals(PartMoveKind.OPENING, PartMoveKind.parse("opening"))
         assertThrows<DomainError.Invalid> { PartMoveKind.parse("Opening") }
 
-        val ledger = PartLedger(listOf(opening))
+        val ledger = ledgerOf(listOf(opening))
         val balance = PartBalance(10, 0)
         assertEquals(10L, balance.free)
         assertEquals(0 to 4, ledger.move(move(PartMoveKind.RESERVE, 4), balance).first.let { it.physical to it.reserved })
@@ -291,13 +291,13 @@ class PartStockRulesTest {
         assertEquals("Saldo livre insuficiente: 1 livre, 2 pedidas", single.message)
         val one =
             conflict {
-                PartLedger(listOf(opening, event(move(PartMoveKind.RESERVE, 1), 0, 1))).move(move(PartMoveKind.RELEASE, 2), balance)
+                ledgerOf(listOf(opening, event(move(PartMoveKind.RESERVE, 1), 0, 1))).move(move(PartMoveKind.RELEASE, 2), balance)
             }
         assertEquals("Reserva manual insuficiente: 1 reservada, 2 pedidas", one.message)
         conflict { ledger.move(move(PartMoveKind.OPENING, 1), balance) }
 
         val reserve = move(PartMoveKind.RESERVE, 4)
-        val reserved = PartLedger(listOf(opening, event(reserve, 0, 4)))
+        val reserved = ledgerOf(listOf(opening, event(reserve, 0, 4)))
         assertEquals(
             -4 to -4,
             reserved.move(move(PartMoveKind.ASSEMBLE_RESERVED, 4), PartBalance(10, 4)).first.let {
@@ -310,7 +310,7 @@ class PartStockRulesTest {
 
     @Test fun replaysAndReversalsAreExact() {
         val opening = move(PartMoveKind.OPENING, 10)
-        val ledger = PartLedger(listOf(event(opening, 10, 0)))
+        val ledger = ledgerOf(listOf(event(opening, 10, 0)))
         val (same, created) = ledger.move(opening, PartBalance(10, 0))
         assertFalse(created)
         assertEquals(opening.id, same.id)
@@ -325,11 +325,11 @@ class PartStockRulesTest {
         assertThrows<DomainError.Invalid> { ledger.move(move(PartMoveKind.LOSS, 1, origin = opening.id), PartBalance(10, 0)) }
 
         val reserve = move(PartMoveKind.RESERVE, 4)
-        val reserved = PartLedger(listOf(event(opening, 10, 0), event(reserve, 0, 4)))
+        val reserved = ledgerOf(listOf(event(opening, 10, 0), event(reserve, 0, 4)))
         val unreserved = reserved.move(move(PartMoveKind.REVERSAL, 4, origin = reserve.id), PartBalance(10, 4)).first
         assertEquals(0 to -4, unreserved.physical to unreserved.reserved)
 
-        val undone = PartLedger(listOf(event(opening, 10, 0), reversal))
+        val undone = ledgerOf(listOf(event(opening, 10, 0), reversal))
         conflict { undone.move(move(PartMoveKind.REVERSAL, 10, origin = opening.id), PartBalance(0, 0)) }
         conflict { undone.move(move(PartMoveKind.REVERSAL, 10, origin = opening.id), PartBalance(20, 0)) }
         val reversalMove = move(PartMoveKind.REVERSAL, 10, origin = opening.id, id = reversal.id)
@@ -351,7 +351,7 @@ class PartStockRulesTest {
 
     @Test fun pieceMovesExplainWhichBalanceIsMissing() {
         val part = id()
-        val ledger = PartLedger(emptyList())
+        val ledger = ledgerOf(emptyList())
         val free = assertThrows<DomainError.Conflict> {
             ledger.move(PartMove(id(), part, PartMoveKind.RESERVE, 20, "Separar", null), PartBalance(physical = 12))
         }
@@ -362,7 +362,7 @@ class PartStockRulesTest {
         assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", held.message)
         val opening = PartEvent(id(), part, PartMoveKind.OPENING, 5, 5, 0, "Inventário", null)
         val repeated = assertThrows<DomainError.Conflict> {
-            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
+            ledgerOf(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
         }
         assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
     }
@@ -373,7 +373,7 @@ class PartStockRulesTest {
      */
     @Test fun aRefusalTellsWhichOrdersKeepTheParts() {
         val one = PartBalance(8, 8, holders = mapOf(12L to 8L))
-        val reserve = conflict { PartLedger(emptyList()).move(move(PartMoveKind.RESERVE, 1), one) }
+        val reserve = conflict { ledgerOf(emptyList()).move(move(PartMoveKind.RESERVE, 1), one) }
         val single = ". A OS-0012 guarda peças destas: separe os produtos dela no Planejamento ou encerre-a, e a sobra fica livre"
         assertEquals("Saldo livre insuficiente: 0 livres, 1 pedida$single", reserve.message)
         val two = one.copy(holders = mapOf(13L to 3L, 12L to 5L))
@@ -388,7 +388,7 @@ class PartStockRulesTest {
         val balance = PartBalance(12, 10, holders = mapOf(12L to 8L))
         val (order, other) = UUID(0, 12) to UUID(0, 13)
         val holders = listOf(PartHolder(order, 12, 8), PartHolder(other, 13, 1))
-        val ledger = PartLedger(emptyList())
+        val ledger = ledgerOf(emptyList())
         fun from(id: UUID?, quantity: Int) = move(PartMoveKind.LOSS, quantity).copy(orderId = id)
         fun refusal(move: PartMove) = conflict { ledger.fromOrder(move, holders) }.message
         val fitting = listOf(from(null, 3), from(order, 1), from(order, 8), from(other, 1))
@@ -399,7 +399,7 @@ class PartStockRulesTest {
         assertEquals(0, ledger.fromOrder(from(order, 9).copy(kind = PartMoveKind.LEFTOVER), holders))
         val loss = from(order, 8)
         assertEquals(-8, ledger.move(loss, balance.released(8)).first.physical)
-        assertEquals(0, PartLedger(listOf(event(loss, -8, 0))).fromOrder(loss, emptyList()))
+        assertEquals(0, ledgerOf(listOf(event(loss, -8, 0))).fromOrder(loss, emptyList()))
         val short = conflict { ledger.move(from(null, 3), balance) }
         val free = "Saldo livre insuficiente: 2 livres, 3 pedidas"
         assertEquals("$free. 8 guardadas (OS-0012): se a peça era de uma OS, escolha a OS de onde ela saiu", short.message)

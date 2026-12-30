@@ -2266,8 +2266,10 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/cancellation")
         put("$path/cancellation")
         assertEquals(listOf(5, 5), capacities())
-        // Fatos e auditoria só quando grava: a repetição da separação e do cancelamento não publica de novo.
-        assertEquals(listOf(wheel, roof), events.stream(PartMoved::class.java).map { it.partId }.toList())
+        // Fatos e auditoria só quando grava: a repetição da separação e do cancelamento não publica de novo. Cada peça aparece no
+        // inventário e outra vez no cancelamento, que a devolve ao livre.
+        val moved = events.stream(PartMoved::class.java).map { it.partId }.toList()
+        assertEquals(mapOf(wheel to 2, roof to 2), moved.groupingBy { it }.eachCount())
         assertEquals(listOf(1), events.stream(KitsSeparated::class.java).map { it.kits }.toList())
         assertEquals(listOf(id), events.stream(SeparationCancelled::class.java).map { it.orderId }.toList())
         val cancelled = db.queryForList(

@@ -135,12 +135,12 @@ class SeparationService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun cancel(plant: PlantId, id: UUID, key: UUID, actor: Actor): Separation {
+    fun cancel(group: GroupId, plant: PlantId, id: UUID, key: UUID, actor: Actor): Separation {
         orders.lock(plant, id)
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
         if (!row.cancelled) {
             route.requireCancellable(plant, id, key)
-            assembly.cancel(plant, id, key, actor)
+            assembly.cancel(group, plant, id, key, actor)
             audit.record(actor, PlanningOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} unidades")
             events.publishEvent(SeparationCancelled(plant, id))
         }

@@ -30,7 +30,10 @@ class InternalStockService(
 
     override fun settled(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = lots.settled(plant, orders)
 
-    /** Unidades aceitas entram no extrato como movimento interno; as perdas ficam só na conferência. */
+    /**
+     * Unidades aceitas entram no extrato como movimento interno; as perdas ficam só na conferência. A conta trava nos dois casos:
+     * a fila das OS com falta ([ShortageCoverage]) só vale lida sob essa trava.
+     */
     @Transactional(propagation = MANDATORY)
     override fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String) {
         val now = LocalDateTime.now(clock)
@@ -50,6 +53,7 @@ class InternalStockService(
                 )
             }
         } else {
+            accounts.lock(plant, receiving.material.id)
             null
         }
         lots.record(plant, receiving, movement, actor, actorName, now)

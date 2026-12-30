@@ -119,6 +119,20 @@ where a.physical <> (select coalesce(sum(m.quantity), 0) from stock_movement m
 
 Cada linha é uma conta cujo saldo não bate com os lançamentos. O razão é que vale: descubra o que gravou a diferença antes de corrigir a conta.
 
+### Conferir a sobra das entradas do intermediário
+
+O que as baixas usaram de cada entrada fica gravado nela, por gatilho ([ADR 0052](adr/0052-sobra-de-cada-entrada-do-intermediario-gravada.md)). Rode a consulta nas mesmas ocasiões da anterior, a partir da entrega que leva a migração `V10`. Ela só lê, e tem de voltar vazia:
+
+```sql
+select r.plant_id, r.movement_id, r.consumed from internal_receipt r
+where r.consumed <> (select coalesce(sum(c.quantity), 0) from internal_consumption c
+                     where c.plant_id = r.plant_id and c.receipt_movement = r.movement_id and not exists (
+                         select 1 from stock_movement x where x.plant_id = r.plant_id
+                             and x.material_id = r.material_id and x.source_id = c.consumption_movement));
+```
+
+Cada linha é uma entrada cuja sobra não bate com as baixas. As baixas é que valem.
+
 ### Conferir as OS encerradas antes de publicar
 
 A API recusa montar uma OS encerrada que nunca foi liberada, também ao ler do banco: com uma linha assim, a tela que a incluísse responderia erro 500. Nenhum comando nem migração grava essa linha, porque encerrar sempre exigiu a OS liberada, mas o banco não a impede. Antes de publicar a versão que traz essa recusa, no staging e na produção, e depois de carregar dados de fora, rode a contagem no banco do ERP. Ela só lê, e tem de dar zero:
@@ -194,7 +208,7 @@ O banco recusa o que não começa por `https://`. As telas abertas recebem o ite
 
 **Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). A carga dele noutro banco tem passo a passo próprio, logo abaixo. `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
 
-**Carregar o arquivo de saída.** Ele só se carrega num banco **sem gatilhos**, como a carga do corte: esquema, carga, gatilhos. Os totais já vêm somados no arquivo (o físico dos materiais, os movimentos de peças e as peças das OS encerradas), e com os gatilhos seriam somados de novo; as OS e as remessas ganhariam número novo, e parte da história seria recusada. A primeira instrução do arquivo confere isso e recusa o banco que tenha gatilhos, sem gravar nada. Use a conta de migração, que enxerga os gatilhos, e nunca `--force`, que passaria por cima da recusa.
+**Carregar o arquivo de saída.** Ele só se carrega num banco **sem gatilhos**, como a carga do corte: esquema, carga, gatilhos. Os totais já vêm somados no arquivo (o físico dos materiais, o usado de cada entrada do intermediário, os movimentos de peças e as peças das OS encerradas), e com os gatilhos seriam somados de novo; as OS e as remessas ganhariam número novo, e parte da história seria recusada. A primeira instrução do arquivo confere isso e recusa o banco que tenha gatilhos, sem gravar nada. Use a conta de migração, que enxerga os gatilhos, e nunca `--force`, que passaria por cima da recusa.
 
 1. Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e aplique nele as migrações **da mesma versão que gerou o arquivo**, a de `/erp-release.json`, a partir do código dela: `ERP_CUTOVER=triggers`, com `DB_URL` no banco novo, em `./gradlew :erp:app:test --rerun --tests erp.CutoverTest` (com as credenciais do banco, `OIDC_ISSUER` e `OIDC_JWKS`, sem as quais ele para com aviso), o passo do [corte](#corte-das-migrações-adr-0011-e-0036) que completa as baselines. O `ERP_CUTOVER=schema` não serve aqui: ele para na `V2`, e as tabelas do arquivo têm as colunas das migrações seguintes.
 2. Anote a contagem de `information_schema.triggers`, guarde os gatilhos num arquivo, retire-os do banco, carregue os dados e crie os gatilhos de novo. Rode com `set -e`: se `gatilhos.sql` sair vazio, nada pode ser retirado:

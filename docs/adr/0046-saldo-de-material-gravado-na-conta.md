@@ -29,7 +29,7 @@ Alternativa recusada: somar no repositório, num segundo comando ao lado do lan�
 ## Consequências
 
 - O peso dessas leituras acompanha as contas da fábrica, as reservas em aberto e as baixas do intervalo, não o histórico.
-- Um custo ainda cresce com o histórico: `movementCount` conta os lançamentos do material a cada entrada, estorno e abertura do extrato. É a contagem de um material só, pelo índice, e não a da fábrica.
+- Nenhuma leitura do extrato conta os lançamentos: a entrada e a tela só perguntam se já houve algum (`MaterialAccounts.moved`), e o banco para no primeiro.
 - Cada lançamento grava uma linha a mais, que a transação já tinha travado.
 - Uma correção feita à mão no razão, com os gatilhos retirados, tem de corrigir a conta junto.
 - `StockLedgerRegressionTest.theAccountBalanceMatchesTheLedger` confere a conta contra o razão depois de cada comando, e a classe inteira confere de novo ao fim de cada teste. `MaterialBalanceTest` compara as leituras com o cálculo anterior e conta as linhas que o banco lê com pouco e com muito histórico. `RecentUpgradeTest.theStoredBalanceMatchesTheLedgerAfterTheUpgrade` confere o preenchimento sobre um razão gravado pela versão anterior.

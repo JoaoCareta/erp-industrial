@@ -63,10 +63,10 @@ class OpenedMaterialAccounts(private val accounts: MaterialAccounts) : StockedMa
 
 /** A unidade gravada na conta vale sobre a do cadastro. */
 @Service
-class AccountUnits(private val catalog: StockCatalog, private val accounts: MaterialAccounts) : MaterialUnits {
+class AccountUnits(private val catalog: StockCatalog, private val windows: MaterialWindows) : MaterialUnits {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun units(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UUID> =
-        catalog.units(group, materials) + accounts.all(plant).filter { it.materialId in materials }.associate { it.materialId to it.unitId }
+        catalog.units(group, materials) + windows.units(plant, materials)
 }
 
 /** Abertura, entradas e estornos de matéria-prima, com o extrato devolvido após cada lançamento. */
@@ -88,9 +88,9 @@ class MaterialLedgerService(
         materials(listOfNotNull(catalog.find(group, material)), listOfNotNull(accounts.find(plant, material))).singleOrNull()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?): Balance {
+    override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?, releasesAfter: String?): Balance {
         val account = accounts.find(plant, material) ?: catalog.find(group, material)?.account() ?: missing()
-        return statement(plant, account, pageCursor(cursor, 1) { it[0].toLong() })
+        return statement(plant, account, pageCursor(cursor, 1) { it[0].toLong() }, pageCursor(releasesAfter, 1) { UUID.fromString(it[0]) })
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -159,7 +159,7 @@ class MaterialLedgerService(
             account,
             accounts.keyed(plant, account.materialId, posting.keys()),
             Quantity.of(accounts.physical(plant, account.materialId)),
-            accounts.movementCount(plant, account.materialId),
+            accounts.moved(plant, account.materialId),
             total(held),
             { orders.numbers(plant, held.keys).let { numbers -> held.map { (order, q) -> Holding(numbers[order], Quantity.of(q)) } } },
         ) { lots.remaining(plant, account.materialId).fold(Quantity.ZERO) { sum, lot -> sum + lot.remainder } }
@@ -167,24 +167,28 @@ class MaterialLedgerService(
 
     private fun total(held: Map<UUID, BigDecimal>) = Quantity.of(held.values.fold(BigDecimal.ZERO, BigDecimal::add))
 
-    /** Saldo somado no banco e uma página do extrato, a partir da sequência [before] (a primeira página quando nulo). */
-    private fun statement(plant: PlantId, account: StockAccount, before: Long? = null): Balance {
+    /**
+     * Saldo somado no banco, uma página do extrato, a partir da sequência [before], e uma das reservas liberadas, depois da OS
+     * [releasedAfter]; nulos, a primeira de cada uma.
+     */
+    private fun statement(plant: PlantId, account: StockAccount, before: Long? = null, releasedAfter: UUID? = null): Balance {
         val material = account.materialId
         val physical = Quantity.of(accounts.physical(plant, material))
         val reserved = total(accounts.reserved(plant, material))
         val page = Page.of(accounts.movementPage(plant, material, before, Page.SIZE + 1)) { listOf(it.first) }
-        val releases = accounts.releases(plant, material)
+        val releases = Page.of(accounts.releases(plant, material, releasedAfter, Page.SIZE + 1)) { listOf(it.orderId) }
         val movements = page.items.map { it.second }
-        val numbers = orders.numbers(plant, (releases.map { it.orderId } + movements.mapNotNull { it.orderId }).toSet())
+        val numbers = orders.numbers(plant, (releases.items.map { it.orderId } + movements.mapNotNull { it.orderId }).toSet())
         return Balance(
             physical,
             reserved,
             MaterialLedger.available(physical, reserved),
             account.unitCode,
             movements.map { it.copy(orderNumber = it.orderId?.let(numbers::get)) },
-            releases.map { it.copy(number = numbers[it.orderId]) },
-            accounts.movementCount(plant, material),
+            releases.items.map { it.copy(number = numbers[it.orderId]) },
+            accounts.moved(plant, material),
             page.next,
+            releases.next,
         )
     }
 

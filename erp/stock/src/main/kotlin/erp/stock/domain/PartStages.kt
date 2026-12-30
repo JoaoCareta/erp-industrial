@@ -150,9 +150,16 @@ object PartStages {
 
 /**
  * Soma dos movimentos de uma peça·etapa ([stage] nulo é a pronta); [allocated], as peças da reserva automática menos as que a
- * sobra das OS encerradas devolveu à oferta ([PartMoveKind.given]).
+ * sobra das OS encerradas devolveu à oferta ([PartMoveKind.given]); [opened], se o inventário inicial já foi registrado.
  */
-data class PartStageTotal(val partId: UUID, val stage: String?, val physical: Long, val reserved: Long, val allocated: Long) {
+data class PartStageTotal(
+    val partId: UUID,
+    val stage: String?,
+    val physical: Long,
+    val reserved: Long,
+    val allocated: Long,
+    val opened: Boolean = false,
+) {
     /** O que os movimentos trouxeram menos as reservas manuais e as automáticas. */
     val unreserved: Long get() = physical - reserved - allocated
 }
