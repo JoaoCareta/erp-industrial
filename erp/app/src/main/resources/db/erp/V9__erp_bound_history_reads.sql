@@ -1,9 +1,11 @@
 -- As leituras de Terceiros e da Produtividade deixam de percorrer a história.
 
 -- O lote de terceiros que já foi liberado e somado em external_settled_total: daí em diante ele não muda mais. O já liberado por
--- uma versão anterior da API fica sem a data, e a leitura segue contando as linhas dele, com o mesmo resultado.
+-- uma versão anterior da API fica sem a data, e a leitura segue contando as linhas dele, com o mesmo resultado (ADR 0051).
 alter table external_shipment add column settled_at datetime(6) default null,
-  add key ix_external_shipment_settled_at (plant_id, settled_at);
+  add key ix_external_shipment_settled_at (plant_id, settled_at),
+  add constraint ck_external_shipment_settled_released
+    check (settled_at is null or (release_date is not null and release_event is not null));
 
 create table external_settled_total (
   plant_id varchar(255) not null,

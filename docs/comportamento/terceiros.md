@@ -80,7 +80,15 @@ A interface libera os formulários com `outsourcing.write.unit` (conta gerenciad
 
 ## Lotes já somados
 
-A liberação do lote, pela última devolução ou pelo encerramento com a perda, é o único momento em que o pendente dele zera, e daí em diante nada mais o muda: a devolução e o complemento são recusados. Na mesma gravação ele recebe `external_shipment.settled_at` e entra em `external_settled_total`. O resumo e o Painel leem um a um só os lotes sem essa data. O lote do contrato antigo, que nunca é liberado, e o liberado antes da `V9` seguem sem ela: continuam contados um a um, com o mesmo resultado. O banco recusa o lançamento num lote já somado e a volta dele a em aberto (`HistoryReadsTest#nothingReopensASettledLot()`).
+A última devolução ou o encerramento com a perda libera o lote. Na mesma transação ele recebe `external_shipment.settled_at` e entra em `external_settled_total` ([ADR 0051](../adr/0051-total-dos-lotes-de-terceiros-ja-liberados.md)). O resumo e o Painel leem um a um só os lotes sem essa data. O lote do contrato antigo, que nunca é liberado, e o liberado sem passar pelo total, antes da `V9` ou pela versão anterior da API, ficam sem ela e continuam contados um a um, com o mesmo resultado (`HistoryReadsTest#aLotReleasedOutsideTheTotalIsStillCounted()`).
+
+O banco garante três coisas (`HistoryReadsTest#nothingReopensASettledLot()`):
+
+- só o lote liberado, com `release_date` e `release_event`, tem `settled_at`, e o que tem não perde nenhum dos dois (`ck_external_shipment_settled_released`);
+- `settled_at` gravado não muda nem volta a nulo;
+- o lote com `settled_at` não recebe retorno nem complemento.
+
+O banco não confere a soma. Quem garante que cada lote entra uma vez é a gravação, que o `HistoryReadsTest` confere em cada caminho, também com lotes de duas OS que terminam juntos (`HistoryReadsTest#lotsOfTwoOrdersThatEndTogetherAreBothInTheTotal()`). A consulta para conferir e o modo de refazer o total estão no ADR.
 
 ## Fatos publicados
 

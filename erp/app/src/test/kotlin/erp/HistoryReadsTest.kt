@@ -76,6 +76,7 @@ class HistoryReadsTest @Autowired constructor(
     private val unit by lazy { item(Kind.UNIT, "Placa") }
     private val family by lazy { item(Kind.CATEGORY, "Madeira") }
     private val board by lazy { item(Kind.MATERIAL, "MDF", family, unit) }
+    private val villa by lazy { publish("Vila") }
 
     private fun item(kind: Kind, name: String, category: UUID? = null, unit: UUID? = null): UUID =
         catalog.save(group, kind, ItemInput("${UUID.randomUUID()}", name, "contagem", categoryId = category, unitId = unit), null).id
@@ -92,9 +93,12 @@ class HistoryReadsTest @Autowired constructor(
             "$account",
         )
         db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group.value, account)
-        val product = publish("Vila")
-        ask(HttpMethod.PUT, "$units/production-orders/$order", mapOf("productId" to product, "version" to 1, "quantity" to 100))
-        ask(HttpMethod.PUT, "$units/production-orders/$order/release")
+        open(order)
+    }
+
+    private fun open(id: UUID) {
+        ask(HttpMethod.PUT, "$units/production-orders/$id", mapOf("productId" to villa, "version" to 1, "quantity" to 100))
+        ask(HttpMethod.PUT, "$units/production-orders/$id/release")
     }
 
     private fun publish(name: String, vararg materials: MaterialLine): UUID = item(Kind.PRODUCT, name).also { product ->
@@ -104,7 +108,7 @@ class HistoryReadsTest @Autowired constructor(
         sheets.publishIn(db, plant.value, group, product, draft, draft.revision, Actor("teste", "Direção"))
     }
 
-    private fun ask(method: HttpMethod, path: String, body: Any? = null): MvcResult {
+    private fun ask(method: HttpMethod, path: String, body: Any? = null, status: Int = 200): MvcResult {
         val result = mvc.request(method, path) {
             with(admin)
             if (body != null) {
@@ -112,15 +116,15 @@ class HistoryReadsTest @Autowired constructor(
                 content = json.writeValueAsString(body)
             }
         }.andReturn()
-        assertEquals(200, result.response.status, "$path: ${result.response.contentAsString}")
+        assertEquals(status, result.response.status, "$path: ${result.response.contentAsString}")
         return result
     }
 
     private fun get(path: String): JsonNode = json.readTree(ask(HttpMethod.GET, path).response.contentAsString)
 
-    private fun dispatch(quantity: Int, kit: Boolean = false): UUID = UUID.randomUUID().also { lot ->
+    private fun dispatch(quantity: Int, kit: Boolean = false, from: UUID = order): UUID = UUID.randomUUID().also { lot ->
         val service = if (kit) mapOf("contractUnit" to "kit") else mapOf("pieceIndex" to 0, "stepIndex" to 0)
-        val sent = mapOf("orderId" to order, "partner" to "Oficina", "date" to SENT, "quantity" to quantity, "unitPrice" to "2.00")
+        val sent = mapOf("orderId" to from, "partner" to "Oficina", "date" to SENT, "quantity" to quantity, "unitPrice" to "2.00")
         ask(HttpMethod.PUT, "$lots/$lot", sent + service)
     }
 
@@ -131,6 +135,9 @@ class HistoryReadsTest @Autowired constructor(
     }
 
     private val supplement = mapOf("date" to BACK, "quantity" to 2, "note" to "Reposição")
+
+    private fun putting(path: String, body: Any) =
+        Command(HttpMethod.PUT, "$lots/$path/${UUID.randomUUID()}", json.writeValueAsString(body))
 
     /** O lote do contrato antigo, que paga conforme devolve e nunca é liberado. */
     private fun legacy(quantity: Int): UUID = UUID.randomUUID().also { lot ->
@@ -195,9 +202,22 @@ class HistoryReadsTest @Autowired constructor(
         plant.value,
     ).toMap()
 
+    /** A conferência do ADR 0051: o que o total tem a mais ou a menos que os lotes somados, refeitos um a um. */
+    private fun apart(): List<Map<String, Any?>> = db.queryForList(
+        """select contract_unit,sum(lots) more_lots,sum(planned) more_planned,sum(delivered) more_delivered,sum(lost) more_lost
+        from (select plant_id,contract_unit,lots,planned,delivered,lost from external_settled_total
+            union all select b.plant_id,b.contract_unit,-1,-b.quantity,-b.delivered,-b.lost
+            from external_lot_balance b join external_shipment s on s.plant_id=b.plant_id and s.id=b.id
+            where s.settled_at is not null) d
+        where plant_id=? group by contract_unit
+        having more_lots<>0 or more_planned<>0 or more_delivered<>0 or more_lost<>0""",
+        plant.value,
+    )
+
     private fun assertEveryLotCounts() {
         assertEquals(everyLot(), summary())
         assertEquals(everyPending(), pending())
+        assertEquals(emptyList<Any>(), apart(), "Total diferente dos lotes somados")
     }
 
     private fun settled(): Set<UUID> =
@@ -244,7 +264,41 @@ class HistoryReadsTest @Autowired constructor(
         assertEquals(setOf(whole, replaced, closed), settled())
     }
 
-    /** O lote somado não muda mais: o banco recusa o lançamento que mudaria o pendente dele e a volta a em aberto. */
+    /**
+     * O lote liberado sem passar pelo total, como os de antes da V9 e os que a versão anterior da API libera: fica fora dele e
+     * continua contado. A liberação dela não alcança o lote já somado.
+     */
+    @Test fun aLotReleasedOutsideTheTotalIsStillCounted() {
+        val known = listOf(4, 5).map { quantity -> dispatch(quantity).also { receive(it, quantity) } }
+        val (lot, event) = dispatch(6) to UUID.randomUUID()
+        db.update(
+            """insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer)
+            values(?,?,?,?,6,0,'Volta',?,?)""",
+            plant.value,
+            lot,
+            event,
+            BACK,
+            "$account",
+            issuer,
+        )
+        fun released(id: UUID) = db.update(
+            "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
+            BACK,
+            event,
+            plant.value,
+            id,
+        )
+        assertEquals(1, released(lot))
+        assertEquals(known.toSet(), settled())
+        assertEveryLotCounts()
+        ask(HttpMethod.PUT, "$lots/$lot/returns/${UUID.randomUUID()}", returned(1), status = 409)
+        ask(HttpMethod.PUT, "$lots/$lot/supplements/${UUID.randomUUID()}", supplement, status = 409)
+        assertEquals(0, released(known.first()))
+        assertEquals(known.toSet(), settled())
+        assertEveryLotCounts()
+    }
+
+    /** O lote somado não muda mais: o banco recusa o lançamento nele e a volta a em aberto, e não soma o que não foi liberado. */
     @Test fun nothingReopensASettledLot() {
         val lot = dispatch(4).also { receive(it, 4) }
         val columns = "plant_id,shipment_id,id,note,actor_subject,actor_issuer"
@@ -254,8 +308,17 @@ class HistoryReadsTest @Autowired constructor(
         )) {
             assertThrows<DataAccessException> { db.update(late, plant.value, lot, UUID.randomUUID()) }
         }
-        assertThrows<DataAccessException> {
-            db.update("update external_shipment set settled_at=null where plant_id=? and id=?", plant.value, lot)
+        val unreleased = "ck_external_shipment_settled_released"
+        for ((id, change, refusal) in listOf(
+            Triple(lot, "settled_at=null", "volta a em aberto"),
+            Triple(lot, "release_date=null", unreleased),
+            Triple(lot, "release_event=null", unreleased),
+            Triple(dispatch(2), "settled_at=utc_timestamp(6)", unreleased),
+        )) {
+            val refused = assertThrows<DataAccessException>(change) {
+                db.update("update external_shipment set $change where plant_id=? and id=?", plant.value, id)
+            }
+            assertTrue(refusal in refused.message.orEmpty(), "$change: ${refused.message}")
         }
         assertEquals(setOf(lot), settled())
         assertEveryLotCounts()
@@ -271,16 +334,36 @@ class HistoryReadsTest @Autowired constructor(
     fun aReturnAndASupplementTogetherNeverLoseAnOpenLot() {
         val lot = dispatch(10).also { receive(it, 5, lost = 2) }
         val other = dispatch(3)
-        fun putting(path: String, body: Any) = Command(HttpMethod.PUT, "$lots/$path/${UUID.randomUUID()}", json.writeValueAsString(body))
         val together = arrayOf(putting("$lot/returns", returned(3)), putting("$lot/supplements", supplement))
         assertEquals(listOf(200, 200), mvc.race(admin, *together))
         assertEquals(mapOf(lot to 2L, other to 3L), pending())
         assertEveryLotCounts()
-        // Dois lotes que terminam juntos somam na mesma linha do total; a última volta repetida é recusada.
+        // A OS enfileira os três: os dois lotes dela terminam, e a segunda última volta do mesmo lote é recusada.
         val last = listOf(lot to 2, lot to 2, other to 3).map { (key, quantity) -> putting("$key/returns", returned(quantity)) }
         assertEquals(listOf(200, 200, 409), mvc.race(admin, *last.toTypedArray()))
         assertEquals(setOf(lot, other), settled())
         assertEveryLotCounts()
+    }
+
+    /**
+     * Lotes de OS diferentes não esperam um pelo outro até a linha do total. Terminam juntos e entram os dois: na primeira volta a
+     * linha ainda não existe, na segunda, sim.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/outsourcing/{key}/returns/{event}")
+    fun lotsOfTwoOrdersThatEndTogetherAreBothInTheTotal() {
+        val orders = listOf(order, UUID.randomUUID().also { open(it) })
+        val ended = mutableSetOf<UUID>()
+        repeat(2) { round ->
+            val total = "select count(*) from external_settled_total where plant_id=?"
+            assertEquals(round, db.queryForObject(total, Int::class.java, plant.value))
+            val ending = orders.map { dispatch(3, from = it) }
+            assertEquals(listOf(200, 200), mvc.race(admin, *ending.map { putting("$it/returns", returned(3)) }.toTypedArray()))
+            ended += ending
+            assertEquals(ended, settled())
+            assertEveryLotCounts()
+        }
     }
 
     private fun buy(material: UUID, date: String, quantity: String, amount: String): UUID {
