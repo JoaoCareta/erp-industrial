@@ -108,9 +108,8 @@ class PartStageStockTest @Autowired constructor(
     private val parts = "/api/units/$plant/stock/parts"
 
     /** A peça A em Corte, Pintura e Montagem; a Montagem é a última etapa, a da peça pronta. */
-    private fun publish() {
-        val route = listOf(RouteStep("Corte"), RouteStep("Pintura"), RouteStep("Montagem"))
-        val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(part, 1, route)), emptyList()))
+    private fun publish(vararg stages: String = arrayOf("Corte", "Pintura", "Montagem")) {
+        val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(part, 1, stages.map { RouteStep(it) })), emptyList()))
         sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
     }
 
@@ -233,6 +232,18 @@ class PartStageStockTest @Autowired constructor(
         assertEquals(listOf("Corte", "Pintura"), get("$parts/$part")["stageNames"].toList().map { it.stringValue() })
     }
 
+    /** A resposta se perdeu e a etapa saiu da ficha antes de a pessoa repetir: a repetição confirma o que já está gravado. */
+    @Test fun aRepeatedMoveIsConfirmedAfterItsStageLeavesTheSheet() {
+        publish()
+        val key = UUID.randomUUID()
+        move("opening", 10, "Pintura", key = key)
+        publish("Corte", "Montagem")
+        move("opening", 10, "Pintura", key = key)
+        assertEquals(listOf(10L, 0L, 10L), counts(stageLine(row(), "Pintura")))
+        move("opening", 9, "Pintura", key = key, status = 409)
+        move("gain", 1, "Pintura", status = 409)
+    }
+
     @Test fun stockKeeperRecordsPartMovements() {
         publish()
         val keeper = person("stock.open", "stock.write")
@@ -254,11 +265,13 @@ class PartStageStockTest @Autowired constructor(
     }
 
     /** A OS de [kits] unidades da Vila, liberada sem peça no estoque: espera [kits] peças. */
-    private fun waitingOrder(kits: Int) {
+    private fun waitingOrder(kits: Int): UUID {
         publish()
-        val order = "/api/units/$plant/production-orders/${UUID.randomUUID()}"
+        val id = UUID.randomUUID()
+        val order = "/api/units/$plant/production-orders/$id"
         put(order, mapOf("productId" to village, "version" to 1, "quantity" to kits))
         put("$order/release")
+        return id
     }
 
     /** A entrada de 5 peças no Corte é gravada, e a oferta dela falha. */
@@ -299,6 +312,33 @@ class PartStageStockTest @Autowired constructor(
         CompletableFuture.allOf(*starts.toTypedArray()).get(2 * WAIT_SECONDS, TimeUnit.SECONDS)
         assertEquals(2, allocated())
         assertEquals(0, pending())
+    }
+
+    /**
+     * A primeira OS perde as peças dela no corte e separa as do estoque; a segunda, liberada depois, espera. As que o cancelamento
+     * da separação solta vão para ela, e a oferta que falha fica gravada como a de qualquer entrada. Repetir o cancelamento não
+     * oferece de novo.
+     */
+    @Test fun aCancelledSeparationOffersItsPartsToTheOrdersThatWait() {
+        val first = waitingOrder(2)
+        val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 2, TOOK)
+        put("/api/units/$plant/production-orders/$first/reports/${UUID.randomUUID()}", lost)
+        move("opening", 2)
+        val separation = "/api/units/$plant/planning/orders/$first/separations/${UUID.randomUUID()}"
+        put(separation, mapOf("quantity" to 2))
+        waitingOrder(2)
+        assertEquals(0, allocated())
+        demand.failing += part
+        repeat(2) {
+            put("$separation/cancellation")
+            assertEquals(1, pending())
+        }
+        assertEquals(0, allocated())
+        demand.failing.clear()
+        start()
+        assertEquals(2, allocated())
+        assertEquals(0, pending())
+        assertEquals(listOf(2L, 2L, 0L), counts(row()))
     }
 
     /** ADR 0044: a entrada estornada antes da oferta não tem o que reservar, e a pendência sai. */

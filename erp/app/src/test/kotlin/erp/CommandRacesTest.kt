@@ -980,6 +980,34 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(0, get(part)["free"].intValue())
     }
 
+    /**
+     * A separação de uma OS é cancelada enquanto outra, que precisa da mesma peça, é liberada. Os dois comandos travam a conta da
+     * peça, e em qualquer ordem ela chega à segunda: ou a liberação já a encontra livre, ou a oferta do cancelamento encontra a OS.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation",
+        "PUT /api/units/{plant}/production-orders/{id}/release",
+    )
+    fun aCancelledSeparationAndAReleaseNeverLeaveThePartIdle() {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
+        val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
+        val found = mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada")
+        repeat(ROUNDS) { round ->
+            val first = released(product, 1)
+            put("$base/$first/reports/${UUID.randomUUID()}", lost)
+            put("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", found)
+            val separation = separation(first)
+            put(separation, mapOf("quantity" to 1))
+            val second = "$base/${UUID.randomUUID()}"
+            put(second, mapOf("productId" to product, "version" to 1, "quantity" to 1))
+            assertEquals(listOf(200, 200), race(putting("$separation/cancellation"), putting("$second/release")), "rodada $round")
+            assertEquals(0, get("$unitPath/stock/parts/$wheel")["free"].intValue(), "rodada $round")
+        }
+    }
+
     /** Das 8 que a OS aberta guarda, duas perdas de 5 ao mesmo tempo não levam 10: a segunda é recusada, e 3 seguem com a OS. */
     @Test
     @Tag("concurrency")
