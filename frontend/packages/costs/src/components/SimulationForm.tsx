@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { moneyText } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -48,7 +48,7 @@ type Props = {
 
 /**
  * O custo do produto a partir das etapas dele e do R$/hora da fábrica. Sem custos visíveis o servidor não devolve taxas, e
- * uma falha ao lê-las só deixa os campos vazios: a conta segue com o que a pessoa digitar.
+ * a falha ao lê-las aparece com nova tentativa: a conta segue com o que a pessoa digitar, que a releitura mantém.
  */
 export function CostForm(props: Readonly<Props>) {
   const { product, ratesRevision } = props;
@@ -58,7 +58,19 @@ export function CostForm(props: Readonly<Props>) {
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
   if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
   const rates = saved.value === null || saved.value === "error" ? NO_RATES : saved.value;
-  return <Simulation {...props} stages={stageFields(stages.value, rates)} rates={rates} />;
+  return (
+    <>
+      {/* `refresh`, e não `reload`: o formulário continua montado, com o que já foi digitado. */}
+      {saved.value === "error" && (
+        <ReadError
+          retry={saved.refresh}
+          refusal={saved.refusal}
+          message="Não foi possível carregar o R$/hora da fábrica."
+        />
+      )}
+      <Simulation {...props} stages={stageFields(stages.value, rates)} rates={rates} />
+    </>
+  );
 }
 
 /** Os valores à esquerda e o custo ao lado, sempre à vista; a memória da conta embaixo. */
@@ -94,10 +106,7 @@ function Simulation(props: Readonly<Props & { stages: StageField[]; rates: Rates
               columns={["Etapa", "R$/hora"]}
               rows={stages.map(({ names, label, rate }, i) => ({
                 id: itemAt(names, 0),
-                cells: [
-                  label,
-                  <RateInput key={rate ?? ""} index={i} stage={label} rate={rate} error={refusals["r" + i]} />,
-                ],
+                cells: [label, <RateInput key="rate" index={i} stage={label} rate={rate} error={refusals["r" + i]} />],
               }))}
             />
           )}
@@ -133,8 +142,17 @@ type RateProps = { index: number; stage: string; rate?: string; error?: string }
 
 function RateInput({ index, stage, rate, error }: Readonly<RateProps>) {
   const errorId = "rate-error-" + index;
+  const box = useRef<HTMLDivElement>(null);
+  const shown = useRef(rate);
+  // Outra taxa da fábrica troca o valor do campo; a primeira que chega não passa por cima do que já foi digitado.
+  useLayoutEffect(() => {
+    const input = box.current?.querySelector("input");
+    if (!input || shown.current === rate) return;
+    if (shown.current !== undefined || !input.value) input.value = rate ? moneyText(rate) : "";
+    shown.current = rate;
+  }, [rate]);
   return (
-    <div className="cost-rate">
+    <div className="cost-rate" ref={box}>
       <AmountInput
         name={"r" + index}
         aria-label={"R$/hora em " + stage}

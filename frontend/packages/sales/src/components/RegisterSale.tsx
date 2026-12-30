@@ -5,6 +5,7 @@ import { todayIn } from "@erp/shared/format/dates";
 import { money, moneyText } from "@erp/shared/format/money";
 import { kits } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { formText } from "@erp/shared/ui/forms";
@@ -76,9 +77,9 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
   const api = useApi();
   const timeZone = useTimeZone();
   const channels = useRead<SalesChannel[]>(api, salesPaths.channels);
-  // Sem as condições (falha de leitura) a venda segue como antes: preço digitado e sem resumo de taxas.
+  // Sem as condições (falha de leitura) a venda segue com o preço digitado, sem resumo de taxas e com o aviso.
   const read = useRead<ProductChannelTerms[]>(api, salesPaths.terms);
-  const terms = Array.isArray(read.value) ? read.value : [];
+  const { rows: terms, problem } = useRows(read, "Não foi possível carregar as taxas dos canais de venda.");
   if (channels.value === "error")
     return <ReadError message="Não foi possível carregar os canais de venda." retry={channels.reload} />;
   if (!channels.value) return <p>Consultando canais de venda…</p>;
@@ -88,6 +89,7 @@ export function RegisterSale({ products, availability, initialDraft, onDraftCons
   return (
     <>
       {!active.length && <NoChannels />}
+      {problem}
       {/* Decisão do dono (R3CN02): a venda grátis é aceita, mas só depois de confirmada. */}
       <ConfirmedEntry
         when={freeSale}

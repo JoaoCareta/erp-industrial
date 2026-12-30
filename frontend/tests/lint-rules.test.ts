@@ -72,6 +72,21 @@ describe("lint do front", () => {
     for (const text of right) expect(await rules(text), text).toEqual([]);
   });
 
+  it("reprova a falha de leitura trocada por lista vazia fora de @erp/shared", async () => {
+    const head = 'type Read = { value: string[] | "error" | null };\n';
+    const wrong = [
+      "export const rows = (read: Read) => (Array.isArray(read.value) ? read.value : []);\n",
+      "export const rows = (read: Read) => (read.value && Array.isArray(read.value) ? read.value : []);\n",
+      'export const rows = (read: Read) => (read.value === "error" ? [] : read.value);\n',
+      'export const rows = (read: Read) => (read.value !== "error" ? read.value : []);\n',
+      'export const rows = (read: Read) => (read.value !== "error" && read.value) || [];\n',
+    ];
+    for (const text of wrong) expect(await rules(head + text), text).toContain("no-restricted-syntax");
+    expect(await rules(head + wrong[0], "packages/shared/src/fixture.ts")).toEqual([]);
+    const right = "export const found = (read: Read) => (Array.isArray(read.value) ? read.value[0] : undefined);\n";
+    expect(await rules(head + right)).toEqual([]);
+  });
+
   it("reprova o ! de não nulo também em testes, e2e e operações", async () => {
     const wrong = "export const last = (lines: string[]) => lines.at(-1)!;\n";
     const right =

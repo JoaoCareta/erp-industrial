@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { priceField, priceSavedText, type PriceInUse } from "@erp/shared/domain/priceInUse";
 import { aboveUnitPrice, currency, minorUnits, moneyValue, UNIT_PRICE_CENTS } from "@erp/shared/format/money";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { itemVersionsPath, materialPricePath, saveMaterialPrice } from "../api";
 import type { FormKind, Item } from "../domain/catalog";
 import { Refusable } from "./Refusable";
@@ -22,13 +24,20 @@ function useCalculated(editing?: Item) {
     useApi(),
     intermediateProduct && itemVersionsPath("intermediate-products", intermediateProduct),
   );
-  return Array.isArray(versions.value) && versions.value.length > 0;
+  const { rows, problem } = useRows(
+    versions,
+    "Não foi possível conferir a ficha publicada deste produto intermediário.",
+  );
+  return { calculated: rows.length > 0, problem };
 }
 
 /** O preço em uso da matéria-prima em [path], como o campo o mostra (`117,10`); vazio sem caminho ou sem preço. */
 function useStoredPrice(path: string | null) {
   const current = useRead<{ priceInUse?: PriceInUse | null }>(useApi(), path);
-  return priceField(loaded(current.value)?.priceInUse);
+  const problem = current.value === "error" && (
+    <ReadError retry={current.reload} refusal={current.refusal} message="Não foi possível carregar o preço em uso." />
+  );
+  return { stored: priceField(loaded(current.value)?.priceInUse), problem };
 }
 
 /** O mesmo preço escrito de outro jeito (`117,1` e `117,10`) não muda nada; vazio também não. */
@@ -44,23 +53,27 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
     setTypedPrice(text);
     setRefused(false);
   };
-  const calculated = useCalculated(editing);
+  const { calculated, problem: sheetProblem } = useCalculated(editing);
   const shown = kind === "material" && canPrice;
-  const stored = useStoredPrice(shown && editing ? materialPricePath(editing.id) : null);
+  const { stored, problem: priceProblem } = useStoredPrice(shown && editing ? materialPricePath(editing.id) : null);
   const price = typedPrice ?? stored;
   const notice = calculated && (
     <p>O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado.</p>
   );
-  const field =
-    notice ||
-    (shown && (
-      <Refusable missing="">
-        <label>
-          Preço por unidade (R$ por {unitCode ?? "unidade"})
-          <AmountInput value={price} onValue={typed} aria-invalid={refused} />
-        </label>
-      </Refusable>
-    ));
+  const field = notice || (
+    <>
+      {sheetProblem}
+      {priceProblem}
+      {shown && (
+        <Refusable missing="">
+          <label>
+            Preço por unidade (R$ por {unitCode ?? "unidade"})
+            <AmountInput value={price} onValue={typed} aria-invalid={refused} />
+          </label>
+        </Refusable>
+      )}
+    </>
+  );
   /**
    * Devolve o que acrescentar ao aviso do cadastro: nada sem preço, ou se o preço passou a valer ou se a compra continua
    * valendo. Se Compras recusar, o cadastro já está salvo: [restart] recomeça o painel e o aviso manda informar o preço lá.

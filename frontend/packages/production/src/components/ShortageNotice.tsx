@@ -2,6 +2,7 @@ import React from "react";
 import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import {
@@ -24,8 +25,8 @@ type IntermediateProductLine = ReturnType<typeof intermediateProductOrders>[numb
 function IntermediateProductOrder({ line: m }: Readonly<{ line: IntermediateProductLine }>) {
   const navigate = useNavigate();
   const open = useRead<OpenOrder[]>(useApi(), productionPaths.open(m.materialId));
+  const { rows: orders, problem } = useRows(open, "Não foi possível conferir as OS abertas de " + m.name + ".");
   if (open.value === null) return null;
-  const orders = Array.isArray(open.value) ? open.value : [];
   const lot = stillMissing(m.lot, orders);
   return (
     <li>
@@ -35,7 +36,8 @@ function IntermediateProductOrder({ line: m }: Readonly<{ line: IntermediateProd
           {openOrderText(o, m.unitCode)}
         </button>
       ))}
-      {lot > 0 && (
+      {problem}
+      {!problem && lot > 0 && (
         <button type="button" onClick={() => navigate(routes.newOrder(m.materialId, lot))}>
           {`${orders.length ? "Criar outra OS" : "Criar OS"} de produto intermediário (${integerFormat.format(lot)} ${m.unitCode})`}
         </button>
@@ -47,8 +49,9 @@ function IntermediateProductOrder({ line: m }: Readonly<{ line: IntermediateProd
 /** Composição, 6.3: na falta de um produto intermediário com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
 function IntermediateProductOrders({ items }: Readonly<{ items: DraftShortage[] }>) {
   const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
-  const lines = Array.isArray(catalog.value) ? intermediateProductOrders(items, catalog.value) : [];
-  if (!lines.length) return null;
+  const { rows: published, problem } = useRows(catalog, "Não foi possível carregar as fichas publicadas.");
+  const lines = intermediateProductOrders(items, published);
+  if (!lines.length) return problem;
   return (
     <ul className="order-shortage-actions">
       {lines.map((m) => (

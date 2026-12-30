@@ -30,7 +30,8 @@ export function useLots(lotId: string | undefined, revision: number) {
   const q = useDebounced(filter.q.trim());
   const shipments = usePagedRead<Shipment>(useApi(), outsourcingPaths.shipments({ ...filter, q }), revision);
   const [selected, setSelected] = useState(lotId);
-  const rows = shipments.items === "error" ? [] : shipments.items;
+  // Nulo enquanto carrega e na falha, que o painel dos lotes mostra.
+  const rows = loaded(shipments.items);
   const { lot: chosen, missing } = useChosen(selected, rows, revision);
   const lot = selected === undefined ? rows?.[0] : chosen;
 

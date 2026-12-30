@@ -4,6 +4,7 @@ import { counted } from "@erp/shared/domain/plural";
 import { stageName } from "@erp/shared/navigation/routes";
 import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useNavigate, usePermission, usePlantSession, type Sector } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -37,6 +38,7 @@ export function TeamRoster() {
   const read = useMemo(() => everyTeam(api, sectors) as ApiClient, [api, sectors]);
   const path = "sectors/" + sectors.map((sector) => sector.id).join();
   const { value, reload } = useRead<SectorTeam[]>(read, path, revision);
+  const { rows: every, problem } = useRows({ value, reload }, "Não foi possível carregar a equipe.");
   const [id, setId] = useState("");
   const [search, setSearch] = useState("");
   if (!sectors.length)
@@ -45,7 +47,7 @@ export function TeamRoster() {
         <h2>Nenhum setor liberado para consulta</h2>
       </div>
     );
-  const teams = Array.isArray(value) ? value.filter(({ sector }) => !id || sector.id === id) : [];
+  const teams = every.filter(({ sector }) => !id || sector.id === id);
   const failed = teams.filter((team) => !team.members).map(({ sector }) => stageName(sector.name));
   const which = failed.length < teams.length ? ` de ${failed.join(", ")}` : "";
   return (
@@ -76,6 +78,7 @@ export function TeamRoster() {
         <ManageTeams />
       </div>
       {value === null && <Loading>Carregando equipe…</Loading>}
+      {problem}
       {failed.length > 0 && <ReadError retry={reload} message={`Não foi possível carregar a equipe${which}.`} />}
       {teams.length > failed.length && <Members teams={teams} search={search} />}
     </>

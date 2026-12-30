@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { PeriodFields } from "@erp/shared/ui/PeriodFields";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { Loading } from "@erp/shared/ui/Loading";
 import { administrationPaths, type AuditPage, type HistoryFilter } from "../api";
-import type { Directory } from "../domain/administration";
+import type { Directory, PersonEntry } from "../domain/administration";
 import { historyLabel, historyReason, historyResult, historyTarget, type HistoryNames } from "../domain/history";
 import { usePeopleSearch } from "./usePeopleSearch";
 
@@ -20,7 +21,10 @@ function PersonFilter({
   choose,
 }: Readonly<{ person: typeof anyone; choose: (person: typeof anyone) => void }>) {
   const { list } = usePeopleSearch();
-  const people = Array.isArray(list.items) ? list.items : [];
+  const { rows: people, problem } = useRows<PersonEntry>(
+    { ...list, value: list.items },
+    "Não foi possível carregar a lista de pessoas.",
+  );
   const away = person.id && !people.some((p) => p.id === person.id) ? [person] : [];
   return (
     <div className="ua-history-person">
@@ -38,11 +42,7 @@ function PersonFilter({
           ))}
         </select>
       </label>
-      {list.items === "error" ? (
-        <ReadError retry={list.reload} message="Não foi possível carregar a lista de pessoas." />
-      ) : (
-        list.nav
-      )}
+      {problem ?? list.nav}
     </div>
   );
 }

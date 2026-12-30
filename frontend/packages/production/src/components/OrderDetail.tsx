@@ -8,7 +8,7 @@ import { orderNumber, type Execution } from "../domain/execution";
 import { followOrder } from "../domain/listView";
 import type { ConsumptionSummary, Order } from "../domain/order";
 import { ClosureReview, closureRows } from "./ClosureReview";
-import { BackToOrders, Unopened } from "./common";
+import { BackToOrders, ProductionError, Unopened } from "./common";
 import { ConsumptionBadge } from "./ConsumptionBadge";
 import { OrderConsumption } from "./OrderConsumption";
 import { OrderMaterials } from "./OrderMaterials";
@@ -65,14 +65,24 @@ function OrderReports({
   progress,
   reversed,
   closed,
-}: Readonly<{ progress: Execution | "error" | null; reversed: () => void; closed: boolean }>) {
+  retry,
+}: Readonly<{ progress: Execution | "error" | null; reversed: () => void; closed: boolean; retry: () => void }>) {
   const [notice, setNotice] = useState("");
-  if (!progress || progress === "error") return null;
+  if (progress === "error") return <ProductionError retry={retry} part="os apontamentos da OS" />;
+  if (!progress) return null;
   const done = () => {
     setNotice("Apontamento estornado.");
     reversed();
   };
   return <StageHistory work={progress} reversed={done} notice={notice} started={() => setNotice("")} locked={closed} />;
+}
+
+/** Quem encerra lê por que o botão não apareceu: a conferência depende do consumo. */
+function ClosureUnread({
+  summary,
+  retry,
+}: Readonly<{ summary: ConsumptionSummary | "error" | null; retry: () => void }>) {
+  return summary === "error" && <ProductionError retry={retry} part="o consumo da OS para o encerramento" />;
 }
 
 /** O encerramento, aberto pelo botão do alto; [available]: a pessoa encerra e a conferência dos materiais já chegou. */
@@ -128,7 +138,8 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   const shortages = useShortages(order);
   const summary = consumption.value;
   const closure = closureRows(summary, progress.value);
-  const canClose = usePermission("production.close") && !order.partial && order.status === "released" && !!closure;
+  const closes = usePermission("production.close") && !order.partial && order.status === "released";
+  const canClose = closes && !!closure;
   useOpenedOrder(order);
   const showsClosure = closing && tab === "order";
   const closed = () => {
@@ -150,7 +161,9 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
         }}
       />
       <OrderSummary order={order} />
-      <ShortageNotice items={shortages.items} actions />
+      {shortages.problem}
+      <ShortageNotice items={shortages.items} actions={!shortages.problem} />
+      {closes && <ClosureUnread summary={summary} retry={consumption.reload} />}
       {summary && summary !== "error" && <ConsumptionBadge summary={summary} open={() => setTab("consumption")} />}
       <OrderPanel
         tracked={tracked}
@@ -176,7 +189,12 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
             </>
           )}
           <OrderPieces order={order} />
-          <OrderReports progress={progress.value} reversed={reversed} closed={order.status === "closed"} />
+          <OrderReports
+            progress={progress.value}
+            reversed={reversed}
+            closed={order.status === "closed"}
+            retry={progress.reload}
+          />
         </div>
       </OrderPanel>
     </div>

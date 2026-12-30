@@ -1480,6 +1480,7 @@ ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > o minuto antigo
 ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > o parâmetro do cliente com o mesmo nome fica e o traduzido ganha (laser)
 ui|tests/legacy-cut.test.ts#o corte a laser das fichas antigas > só os minutos ou só as peças por placa ficam guardados como Número
 ui|tests/lint-rules.test.ts#lint do front > não deixa comentário calar uma regra
+ui|tests/lint-rules.test.ts#lint do front > reprova a falha de leitura trocada por lista vazia fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova moeda e porcentagem formatadas fora de @erp/shared
 ui|tests/lint-rules.test.ts#lint do front > reprova número solto e aceita 0, 1, -1 e 100
@@ -1726,6 +1727,19 @@ ui|tests/purchases.test.tsx#o histórico de compras diz quem registrou cada uma
 ui|tests/purchases.test.tsx#o histórico filtrado sem resultado diz que nenhuma compra foi encontrada
 ui|tests/purchases.test.tsx#sem nenhuma compra, a tela diz por onde a primeira entra a quem pode registrar
 ui|tests/purchases.test.tsx#só a confirmação da última ação fica na tela: a compra registrada e cada estorno tiram a anterior
+ui|tests/read-failures.test.tsx#OS > a conferência avisa o custo e o estoque que não vieram, sem apagar o digitado
+ui|tests/read-failures.test.tsx#OS > no rascunho, sem ler o disponível, avisa em vez de dizer que nada falta
+ui|tests/read-failures.test.tsx#OS > sem ler o andamento, a OS sem material também avisa
+ui|tests/read-failures.test.tsx#OS > sem ler o consumo, o encerramento não abre com previsto zero
+ui|tests/read-failures.test.tsx#cadastro e ficha > o preço em uso e a ficha que não vieram avisam, e o digitado fica
+ui|tests/read-failures.test.tsx#cadastro e ficha > os produtos desatualizados que não vieram aparecem como falha
+ui|tests/read-failures.test.tsx#custo por unidade > sem o R$/hora da fábrica, avisa e a nova tentativa não apaga o digitado
+ui|tests/read-failures.test.tsx#faixa de falta > sem ler as OS abertas, avisa e não oferece OS nova
+ui|tests/read-failures.test.tsx#faixa de falta > sem ler as fichas publicadas, avisa
+ui|tests/read-failures.test.tsx#negociação > a falha ao calcular o preço não se confunde com a margem recusada
+ui|tests/read-failures.test.tsx#negociação > sem as taxas do servidor, avisa e tenta de novo
+ui|tests/read-failures.test.tsx#terceiros > a remessa avisa quando a lista de terceiros não veio
+ui|tests/read-failures.test.tsx#venda > sem as taxas, avisa, não calcula o resumo e mantém o digitado ao tentar de novo
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação
 ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação

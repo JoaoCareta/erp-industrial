@@ -11,6 +11,17 @@ import tseslint from "typescript-eslint";
 const MONEY_NAME = "/cents|price|amount|cost|bps|fee|rate|reference|total|commission|payment|tax|margin/i";
 const MONEY_MESSAGE = "Conta de dinheiro só nos helpers de @erp/shared.";
 const MONEY_TEXT = "Dinheiro se formata com @erp/shared.";
+// Falha de leitura trocada por lista vazia: a tela diria "não há nada" sem ter lido.
+const SILENT_READ = "A falha de leitura não vira lista vazia: use useRows, de @erp/shared.";
+const NO_ROWS = "[alternate.type='ArrayExpression'][alternate.elements.length=0]";
+const IS_ARRAY = "[callee.object.name='Array'][callee.property.name='isArray']";
+const SILENT_READS = [
+  `ConditionalExpression${NO_ROWS} > CallExpression.test${IS_ARRAY}`,
+  `ConditionalExpression${NO_ROWS} > LogicalExpression.test > CallExpression${IS_ARRAY}`,
+  "ConditionalExpression[test.operator='==='][test.right.value='error'][consequent.elements.length=0]",
+  `ConditionalExpression[test.operator='!=='][test.right.value='error']${NO_ROWS}`,
+  "LogicalExpression[right.type='ArrayExpression'][right.elements.length=0] BinaryExpression[operator='!=='][right.value='error']",
+].map((selector) => ({ selector, message: SILENT_READ }));
 // Conta entre dois valores; um texto de um lado faz da expressão uma concatenação.
 const ARITHMETIC = "BinaryExpression[operator=/^[-+*/%]$/][left.type!='Literal'][right.type!='Literal']";
 
@@ -97,7 +108,8 @@ export default defineConfig(
     },
   },
   {
-    // Dinheiro e percentual se formatam e se calculam só em @erp/shared (ADR 0008).
+    // Dinheiro e percentual se formatam e se calculam só em @erp/shared (ADR 0008), e a falha de leitura só ali vira lista
+    // vazia, junto do aviso.
     files: ["packages/*/src/**/*.{ts,tsx}"],
     ignores: ["packages/shared/src/**"],
     rules: {
@@ -126,6 +138,7 @@ export default defineConfig(
           selector: "MemberExpression[property.name='toLocaleString'] > BinaryExpression:has(Literal[value=100])",
           message: "Percentual se formata com @erp/shared.",
         },
+        ...SILENT_READS,
       ],
     },
   },

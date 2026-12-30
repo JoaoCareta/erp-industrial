@@ -24,6 +24,7 @@
     "./reads/useLiveRefresh": "./src/reads/useLiveRefresh.ts",
     "./reads/usePagedRead": "./src/reads/usePagedRead.tsx",
     "./reads/useRead": "./src/reads/useRead.ts",
+    "./reads/useRows": "./src/reads/useRows.tsx",
     "./session/PlantSession": "./src/session/PlantSession.tsx",
     "./ui/AmountInput": "./src/ui/AmountInput.tsx",
     "./ui/ConfirmDialog": "./src/ui/ConfirmDialog.tsx",

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { outdatedProductsPath, republishProduct, type OutdatedProduct } from "../api";
 import type { Run } from "./useRun";
@@ -16,7 +17,7 @@ export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Ru
   const read = useRead<OutdatedProduct[]>(api, outdatedProductsPath(part));
   // A confirmação da última republicação fica mesmo quando a lista se esvazia.
   const [done, setDone] = useState("");
-  const products = (read.value !== "error" && read.value) || [];
+  const { rows: products, problem } = useRows(read, "Não foi possível conferir os produtos desatualizados.");
   const republish = (product: OutdatedProduct) =>
     void run(async () => {
       const version = await republishProduct(api, product);
@@ -25,6 +26,7 @@ export function OutdatedProducts({ part, run }: Readonly<{ part: string; run: Ru
     });
   return (
     <>
+      {problem}
       {products.length > 0 && (
         <section className="outdated-products" aria-labelledby="outdated-products-title">
           <h3 id="outdated-products-title">Produtos desatualizados</h3>
