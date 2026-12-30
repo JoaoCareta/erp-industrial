@@ -19,7 +19,7 @@ data class KitStockCorrected(override val plant: PlantId, val productId: UUID, v
 /** Uma venda foi cancelada. */
 data class SaleCancelled(override val plant: PlantId, val saleId: UUID) : PlantEvent
 
-/** Kits de uma venda despachada voltaram. */
+/** Kits de uma venda despachada voltaram e foram inspecionados: [quantity] soma os aproveitáveis e os avariados. */
 data class SaleReturned(override val plant: PlantId, val saleId: UUID, val quantity: Int) : PlantEvent
 
 /** Uma inspeção da devolução foi estornada: os [quantity] kits dela deixam de contar como inspecionados. */

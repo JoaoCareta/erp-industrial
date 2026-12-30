@@ -2,13 +2,13 @@ package erp.production.application
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
-import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.MaterialCosts
 import erp.production.api.StageHourlyRates
 import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureEstimate
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.shared.kernel.GroupId
@@ -25,7 +25,7 @@ import java.util.UUID
 @Service
 class ClosureCosts(
     private val orders: OrderRepository,
-    private val external: ExternalKitBacklog,
+    private val progress: OrderProgress,
     private val reports: StageReports,
     private val materials: MaterialCosts,
     private val rates: StageHourlyRates,
@@ -38,11 +38,11 @@ class ClosureCosts(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun estimate(plant: PlantId, id: UUID, reading: RecordScope): ClosureEstimate {
         if (!reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
-        val order = orders.required(plant, id)
+        val work = progress.order(plant, id)
+        val order = work.order
         if (!order.producesIntermediate) notFound("A OS não abastece um intermediário")
         val prices = materials.average(reading.group, plant, order.materials.map { it.materialId }.toSet())
-        val routed = external.routed(plant, order)
-        return ClosureEstimate(calculated(plant, routed, emptyList()), prices, ClosureCost.service(routed))
+        return ClosureEstimate(calculated(plant, work, emptyList()), prices, ClosureCost.service(work))
     }
 
     /** O que o encerramento da OS gravou, para a repetição se comparar com ele; nulo na OS aberta. */
@@ -51,8 +51,8 @@ class ClosureCosts(
     }
 
     /** Grava em Custos o custo final do intermediário: o informado ([typed]) ou, sem ele, o calculado com a perda do encerramento. */
-    fun settle(plant: PlantId, order: ProductionOrder, typed: Money?, lost: List<ReportMaterial>) {
-        if (order.producesIntermediate) gate.finalize(plant, order.id, typed ?: calculated(plant, order, lost))
+    fun settle(plant: PlantId, work: OrderInWork, typed: Money?, lost: List<ReportMaterial>) {
+        if (work.order.producesIntermediate) gate.finalize(plant, work.order.id, typed ?: calculated(plant, work, lost))
     }
 
     /** A perda do encerramento com o custo médio daquele momento. */
@@ -62,8 +62,8 @@ class ClosureCosts(
         return lost.map { it.copy(unitCost = prices[it.materialId]) }
     }
 
-    private fun calculated(plant: PlantId, order: ProductionOrder, lost: List<ReportMaterial>): Money {
-        val rows = reports.materials(plant, order.id)
-        return ClosureCost.of(order, reports.forOrder(plant, order.id, rows), rows, lost, rates.rates(plant))
+    private fun calculated(plant: PlantId, work: OrderInWork, lost: List<ReportMaterial>): Money {
+        val rows = reports.materials(plant, work.order.id)
+        return ClosureCost.of(work, reports.forOrder(plant, work.order.id, rows), rows, lost, rates.rates(plant))
     }
 }

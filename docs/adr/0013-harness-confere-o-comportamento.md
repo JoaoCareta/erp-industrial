@@ -15,6 +15,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 1 | Cada contexto declara as operações que audita, num enum que implementa `AuditedOperation`: a chave gravada começa pelo nome do contexto, e nenhuma se repete, nem com as das correções (`Correction`) e as do Acesso (`AuditAction`) | `BoundariesTest.auditedKeysBelongToOneContext` |
 | 2 | Recusa (`ensure`, `ensureNoConflict`, `throw DomainError`) só no `domain`, nunca em `application`, `api` ou `adapters`; a forma da entrada JSON fica nos conversores de `platform/web` | `BoundariesTest.refusalsAreBornInTheDomain` |
 | 2 | Em `application`, nenhuma conta de saldo (físico − reservado, encomendado − recebido, também com prefixo ou sufixo no nome, `minus` por extenso ou soma seguida de subtração): a conta tem nome no domínio ou no tipo da `api` | `BoundariesTest.balancesAreCountedInTheDomain` |
+| 2 | Só o `OrderProgress` monta a OS com o andamento (`OrderInWork`), e nenhum campo da `ProductionOrder` diz que não fica gravado ([ADR 0041](0041-os-com-andamento-e-outro-tipo.md)) | `BoundariesTest.onlyOrderProgressBuildsTheOrderInWork`, `BoundariesTest.theOrderHasOnlyWhatItsRowKeeps` |
 | 2 | Fora do domínio, método com complexidade até 3 e condição com até 2 termos | `detekt-layers.yml` (`detektLayers`) |
 | 2 | `RowMapper` sem `when` nem `if`, salvo o `if` de coluna nula | `BoundariesTest.mappersOnlyReadColumns` |
 | 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |

@@ -182,6 +182,12 @@ class BoundariesTest {
 
     @Test fun balancesAreCountedInTheDomain() = assertEquals(emptyList<String>(), balancesAreCountedInTheDomain(RepoFiles.kotlinMain()))
 
+    /** Os dois arquivos exatos: se o tipo mudar de nome, a regra acusa em vez de passar calada. */
+    @Test fun onlyOrderProgressBuildsTheOrderInWork() =
+        assertEquals(listOf("OrderInWork.kt", "OrderProgress.kt"), buildersOfTheOrderInWork(RepoFiles.kotlinMain()))
+
+    @Test fun theOrderHasOnlyWhatItsRowKeeps() = assertEquals(emptyList<String>(), theOrderHasOnlyWhatItsRowKeeps(RepoFiles.kotlinMain()))
+
     companion object {
         private val contexts =
             setOf(
@@ -614,6 +620,31 @@ class BoundariesTest {
                 """ordered|remaining|shipped|pending)\w*\)?\s*(?:-\s*[\w(]|\.minus\()|\bsumOf\s*\{[^{}]*}\s*-\s*[\w(]""",
             RegexOption.IGNORE_CASE,
         )
+
+        /**
+         * ADR 0041: a OS com o andamento (`OrderInWork`) tem um leitor só, o `OrderProgress`, que lê as quatro partes dela.
+         * Devolve os arquivos que a constroem: ele e o do próprio tipo, que devolve a OS alterada (`with`, `receiving`).
+         */
+        fun buildersOfTheOrderInWork(files: List<File>): List<String> =
+            files.filter { orderInWorkBuilt.containsMatchIn(KotlinText.code(it.readText())) }.map { it.name }.sorted()
+
+        private val orderInWorkBuilt = Regex("""\bOrderInWork\s*\(|::OrderInWork\b""")
+
+        /**
+         * ADR 0041: a `ProductionOrder` só tem o que a linha dela guarda. Um campo cujo comentário diz que ele não fica gravado
+         * depende de quem carrega a OS, e a conta que o lê sai errada quando ninguém o preenche: o lugar dele é o `OrderInWork`.
+         */
+        fun theOrderHasOnlyWhatItsRowKeeps(files: List<File>): List<String> = files.map { it to it.readText() }
+            .filter { (_, text) -> "class ProductionOrder(" in text }
+            .flatMap { (file, text) ->
+                documentedField.findAll(text.replace("\r\n", "\n"))
+                    .filter { notKept.containsMatchIn(it.groupValues[1].replace(docMargin, " ")) }
+                    .map { "${file.name}: ${it.groupValues[2]} não fica gravado na OS" }
+            }
+
+        private val documentedField = Regex("""/\*\*((?:(?!\*/)[\s\S])*)\*/\s*va[lr] (\w+)""")
+        private val docMargin = Regex("""\s*\n\s*\*\s*""")
+        private val notKept = Regex("""não ficam? (?:gravad[oa]s?|na linha)\b""", RegexOption.IGNORE_CASE)
 
         private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
 

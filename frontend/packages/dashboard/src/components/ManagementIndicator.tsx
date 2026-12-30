@@ -76,6 +76,7 @@ export function ManagementIndicator({ metric, query, refresh }: Readonly<Props>)
     api,
     "dashboard/management/" + metric + "?" + query,
     refresh,
+    true,
   );
   const sales = metric === "sales";
   const title = sales ? "Valor das vendas expedidas" : "Valor liberado a terceiros";

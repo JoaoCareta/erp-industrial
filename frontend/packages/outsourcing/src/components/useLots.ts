@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { useLatest } from "@erp/shared/reads/useLatest";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -18,8 +19,7 @@ function useChosen(id: string | undefined, rows: Shipment[] | null, revision: nu
   const outside = rows && !listed ? id : undefined;
   const single = useRead<Shipment>(useApi(), outside ? outsourcingPaths.shipment(outside) : null, revision);
   const found = listed ?? loaded(single.value);
-  const [last, setLast] = useState<Shipment | null>(null);
-  if (found && found !== last) setLast(found);
+  const last = useLatest(found);
   const lot = found ?? sameLot(last, id);
   return { lot, missing: !lot && single.value === "error" ? single : null };
 }
@@ -30,7 +30,8 @@ export function useLots(lotId: string | undefined, revision: number) {
   const q = useDebounced(filter.q.trim());
   const shipments = usePagedRead<Shipment>(useApi(), outsourcingPaths.shipments({ ...filter, q }), revision);
   const [selected, setSelected] = useState(lotId);
-  const rows = shipments.items === "error" ? [] : shipments.items;
+  // Nulo enquanto carrega e na falha, que o painel dos lotes mostra.
+  const rows = loaded(shipments.items);
   const { lot: chosen, missing } = useChosen(selected, rows, revision);
   const lot = selected === undefined ? rows?.[0] : chosen;
 

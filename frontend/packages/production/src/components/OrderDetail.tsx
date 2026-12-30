@@ -2,13 +2,12 @@ import React, { useEffect, useState } from "react";
 import { IntermediateCost } from "@erp/costs";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
-import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
 import { followOrder } from "../domain/listView";
 import type { ConsumptionSummary, Order } from "../domain/order";
-import { ClosureReview, closureRows } from "./ClosureReview";
-import { BackToOrders, Unopened } from "./common";
+import { ClosureArea, ClosureUnread, useClosure } from "./ClosureArea";
+import { BackToOrders, ProductionError, Unopened } from "./common";
 import { ConsumptionBadge } from "./ConsumptionBadge";
 import { OrderConsumption } from "./OrderConsumption";
 import { OrderMaterials } from "./OrderMaterials";
@@ -64,46 +63,20 @@ function ExecutionSections({ order }: Readonly<{ order: Order }>) {
 function OrderReports({
   progress,
   reversed,
-  closed,
-}: Readonly<{ progress: Execution | "error" | null; reversed: () => void; closed: boolean }>) {
+  order,
+  retry,
+}: Readonly<{ progress: Execution | "error" | null; reversed: () => void; order: Order; retry: () => void }>) {
   const [notice, setNotice] = useState("");
-  if (!progress || progress === "error") return null;
+  // Com material, a mesma falha já aparece em "Materiais da ordem".
+  const toldAbove = !order.partial && order.materials.length > 0;
+  if (progress === "error") return toldAbove ? null : <ProductionError retry={retry} part="os apontamentos da OS" />;
+  if (!progress) return null;
   const done = () => {
     setNotice("Apontamento estornado.");
     reversed();
   };
-  return <StageHistory work={progress} reversed={done} notice={notice} started={() => setNotice("")} locked={closed} />;
-}
-
-/** O encerramento, aberto pelo botão do alto; [available]: a pessoa encerra e a conferência dos materiais já chegou. */
-function ClosureArea({
-  order,
-  available,
-  closure,
-  hidden,
-  done,
-}: Readonly<{
-  order: Order;
-  available: boolean;
-  closure: ReturnType<typeof closureRows>;
-  hidden: boolean;
-  done: () => void;
-}>) {
-  const costs = useCostsShown(order);
-  return (
-    <EntryArea open={available}>
-      {closure && (
-        <ClosureReview
-          key={closure.map((row) => row.materialId + row.leftover).join()}
-          order={order}
-          defaults={closure}
-          costs={costs}
-          hidden={hidden}
-          done={done}
-        />
-      )}
-    </EntryArea>
-  );
+  const locked = order.status === "closed";
+  return <StageHistory work={progress} reversed={done} notice={notice} started={() => setNotice("")} locked={locked} />;
 }
 
 /** O título da janela é o número da OS (ao sair, a casca repõe o da tela), e a lista volta na aba em que ela está. */
@@ -127,8 +100,7 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   const [closing, setClosing] = useState(false);
   const shortages = useShortages(order);
   const summary = consumption.value;
-  const closure = closureRows(summary, progress.value);
-  const canClose = usePermission("production.close") && !order.partial && order.status === "released" && !!closure;
+  const closure = useClosure(order, summary, progress.value);
   useOpenedOrder(order);
   const showsClosure = closing && tab === "order";
   const closed = () => {
@@ -143,14 +115,16 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   return (
     <div className="order-detail">
       <OrderActions
-        closing={canClose ? showsClosure : null}
+        closing={closure.canClose ? showsClosure : null}
         close={() => {
           setClosing(!showsClosure);
           setTab("order");
         }}
       />
       <OrderSummary order={order} />
-      <ShortageNotice items={shortages.items} actions />
+      {shortages.problem}
+      <ShortageNotice items={shortages.items} actions={!shortages.problem} />
+      {closure.closes && <ClosureUnread summary={summary} retry={consumption.reload} />}
       {summary && summary !== "error" && <ConsumptionBadge summary={summary} open={() => setTab("consumption")} />}
       <OrderPanel
         tracked={tracked}
@@ -159,7 +133,7 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
         consumption={<OrderConsumption summary={summary} retry={consumption.reload} />}
       >
         <div hidden={tab !== "order"}>
-          <ClosureArea order={order} available={canClose} closure={closure} hidden={!closing} done={closed} />
+          <ClosureArea order={order} closure={closure} closing={closing} done={closed} />
         </div>
         <div className="order-columns" hidden={tab !== "order"}>
           <OrderRelease
@@ -176,7 +150,7 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
             </>
           )}
           <OrderPieces order={order} />
-          <OrderReports progress={progress.value} reversed={reversed} closed={order.status === "closed"} />
+          <OrderReports progress={progress.value} reversed={reversed} order={order} retry={progress.reload} />
         </div>
       </OrderPanel>
     </div>

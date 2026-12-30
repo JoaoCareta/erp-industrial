@@ -41,12 +41,6 @@ data class KitCheck(val quantity: Int, val lost: Int = 0) {
     }
 }
 
-/**
- * A OS com a perda depois do roteiro ([ProductionOrder.finishedLost], A1) que [read] traz; a OS que não a tem
- * ([ProductionOrder.finishedLossAllowed]) não lê nada.
- */
-fun ProductionOrder.withFinishedLoss(read: () -> Long) = if (finishedLossAllowed) copy(finishedLost = read()) else this
-
 /** Os kits do lote que ainda não foram recebidos, também os perdidos; o excedente conferido não deixa negativo. */
 fun ProductionOrder.toReceive(received: Int): Int = maxOf(0, quantity - received)
 
@@ -74,15 +68,15 @@ object ReceiptPolicy {
         reports.filter { !it.reversed && it.pieceIndex == order.pieces.size }.sumOf { it.lost }
 
     /** Kits que se perderam no terceiro, que fez todas as etapas do produto ou uma delas (achado 8 do manual). */
-    fun partnerLost(order: ProductionOrder): Long = order.partnerLostKits + PartnerWork.lost(order, order.pieces.size)
+    fun partnerLost(work: OrderInWork): Long = work.partner.lostKits + PartnerWork.lost(work, work.order.pieces.size)
 
     /**
-     * Kits perdidos no roteiro do produto ([routeLost]), depois dele sem conferência ([ProductionOrder.finishedLost], A1) e no
+     * Kits perdidos no roteiro do produto ([routeLost]), depois dele sem conferência ([OrderInWork.finishedLost], A1) e no
      * terceiro que montou o produto ([partnerLost]): a perda depois do roteiro conta como uma perda na última
      * etapa dele.
      */
-    fun lostKits(order: ProductionOrder, reports: List<StageReport>): Long =
-        routeLost(order, reports) + order.finishedLost + partnerLost(order)
+    fun lostKits(work: OrderInWork, reports: List<StageReport>): Long =
+        routeLost(work.order, reports) + work.finishedLost + partnerLost(work)
 
     /**
      * Sem intermediário na ficha, a conferência registra kits aprovados a partir de 1. Com o roteiro do produto ([lossAllowed]),
@@ -95,16 +89,17 @@ object ReceiptPolicy {
 
     /**
      * Kits que o roteiro interno terminou ([finished]) e ainda não foram conferidos internamente: do conferido ([received]) saem
-     * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as separações da [order] montaram com
-     * peças do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([ProductionOrder.sentKits]), que levaram as prontas e
+     * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as separações da OS montaram com
+     * peças do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([PartnerProgress.sentKits]), que levaram as prontas e
      * os separados (T2-09: o perdido lá não volta a ser kit); com ele, os separados passam pelo roteiro e só contam embalados (A2-31), e os
-     * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]). A perda depois do roteiro ([ProductionOrder.finishedLost],
-     * A1) também sai. As separações são as que a [order] já traz, as mesmas do [finished]: a peça separada conta uma vez só.
+     * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]). A perda depois do roteiro ([OrderInWork.finishedLost],
+     * A1) também sai. As separações são as que a [work] já traz, as mesmas do [finished]: a peça separada conta uma vez só.
      */
-    fun unchecked(order: ProductionOrder, received: Int, returned: Long, finished: Long): Long {
-        val formed = if (order.productSteps.isEmpty()) finished + SeparatedKits.of(order.separations) else finished
-        val sent = if (order.productSteps.isEmpty()) minOf(order.sentKits, formed) else 0
-        return formed - sent - (received - returned) - order.finishedLost
+    fun unchecked(work: OrderInWork, received: Int, returned: Long, finished: Long): Long {
+        val routeless = work.order.productSteps.isEmpty()
+        val formed = if (routeless) finished + SeparatedKits.of(work.separations) else finished
+        val sent = if (routeless) minOf(work.partner.sentKits, formed) else 0
+        return formed - sent - (received - returned) - work.finishedLost
     }
 
     /**
@@ -134,36 +129,36 @@ object ReceiptPolicy {
      * que levam as peças junto (R2-03), e os que o terceiro recebeu para fazê-la (os devolvidos já vêm no apontado, pelo
      * [PartnerWork.progress]); sem roteiro do produto, nenhum: o kit se forma na conferência.
      */
-    fun taken(order: ProductionOrder, progress: List<StepTotal>): Long = progress
-        .filter { order.productSteps.isNotEmpty() && it.piece == order.pieces.size && it.step == 0 }.sumOf { it.amount + it.lost } +
-        PartnerWork.firstStep(order).sumOf { it.sent - it.returned }
+    fun taken(work: OrderInWork, progress: List<StepTotal>): Long = progress
+        .filter { work.order.productSteps.isNotEmpty() && it.piece == work.order.pieces.size && it.step == 0 }
+        .sumOf { it.amount + it.lost } +
+        PartnerWork.firstStep(work).sumOf { it.sent - it.returned }
 
     /**
      * Kits que saíram da fila da 1ª etapa do roteiro do produto: os que ela tomou ([taken]) e os que o terceiro levou; sem roteiro
      * do produto, nenhum.
      */
-    fun out(order: ProductionOrder, progress: List<StepTotal>): Long =
-        if (order.productSteps.isEmpty()) 0 else taken(order, progress) + order.sentKits
+    fun out(work: OrderInWork, progress: List<StepTotal>): Long =
+        if (work.order.productSteps.isEmpty()) 0 else taken(work, progress) + work.partner.sentKits
 
     /**
-     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), os kits mandados a terceiros
-     * ([sent]), as [separations] e o apontado em cada etapa ([progress]) dela; a OS que falta num mapa conta zero nele.
+     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]) e o apontado em cada etapa
+     * ([progress]) dela; a OS que falta num mapa conta zero nele.
      */
     fun routed(
-        orders: List<ProductionOrder>,
+        orders: List<OrderInWork>,
         received: Map<UUID, Int>,
         returned: Map<UUID, Long>,
-        sent: Map<UUID, Long>,
-        separations: Map<UUID, List<Separation>>,
         progress: Map<UUID, List<StepTotal>>,
-    ): Map<UUID, Long> = orders.associate { order ->
-        order.id to routed(
-            received.getOrDefault(order.id, 0),
-            returned.getOrDefault(order.id, 0L),
-            separations.getOrDefault(order.id, emptyList()),
-            taken(order, progress.getOrDefault(order.id, emptyList())),
-            sent.getOrDefault(order.id, 0L),
-            route = order.productSteps.isNotEmpty(),
+    ): Map<UUID, Long> = orders.associate { work ->
+        val id = work.order.id
+        id to routed(
+            received.getOrDefault(id, 0),
+            returned.getOrDefault(id, 0L),
+            work.separations,
+            taken(work, progress.getOrDefault(id, emptyList())),
+            work.partner.sentKits,
+            route = work.order.productSteps.isNotEmpty(),
         )
     }
 
@@ -177,7 +172,7 @@ object ReceiptPolicy {
      * do estoque e ainda não foram conferidos (auditoria N1); com perda, a recusa diz o "Por conferir" (A1).
      */
     fun acceptsKits(
-        order: ProductionOrder,
+        work: OrderInWork,
         entry: KitCheck,
         previous: KitCheck?,
         remaining: Int,
@@ -185,6 +180,7 @@ object ReceiptPolicy {
         external: Boolean,
         unchecked: () -> Long = { Long.MAX_VALUE },
     ): Boolean {
+        val order = work.order
         val checked = entry.quantity + entry.lost
         ensureNoConflict(!order.producesIntermediate && entry.quantity >= 0 && checked >= 1) { RECEIPT_CONFLICT }
         if (previous != null) {
@@ -199,7 +195,7 @@ object ReceiptPolicy {
             val left = unchecked()
             ensureNoConflict(entry.lost == 0 || checked <= minOf(room, left)) { "$LOSS_BEYOND: ${toCheck(minOf(room, left))}" }
             ensureNoConflict(checked <= room) { RECEIPT_CONFLICT }
-            ensureNoConflict(checked <= left) { unfinished(left, order.sentKits > 0) }
+            ensureNoConflict(checked <= left) { unfinished(left, work.partner.sentKits > 0) }
         }
         ensureNoConflict(checked <= remaining) { RECEIPT_CONFLICT }
         return true

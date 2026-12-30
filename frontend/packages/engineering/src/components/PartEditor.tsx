@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { ItemSearch } from "./ItemSearch";
 import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Kind } from "../domain/catalog";
 import { consumedAt, inputsAt, withInput, withPartRoute, type EditablePart, type PartLine } from "../domain/part";

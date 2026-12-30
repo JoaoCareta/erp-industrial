@@ -125,25 +125,25 @@ object MaterialUse {
         (keys + other.keys).associateWith { (this[it] ?: BigDecimal.ZERO) + (other[it] ?: BigDecimal.ZERO) }
 
     /** O consumo automático de cada material da OS em todos os [reports]: o das peças em cada etapa e o dos kits terminados. */
-    fun automatic(order: ProductionOrder, reports: List<StageReport>): Map<UUID, BigDecimal> =
-        reports.groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, work) ->
-            automatic(order, at.first, at.second, Pieces(0), work.pieces()).entries
+    fun automatic(work: OrderInWork, reports: List<StageReport>): Map<UUID, BigDecimal> =
+        reports.groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, reported) ->
+            automatic(work.order, at.first, at.second, Pieces(0), reported.pieces()).entries
         }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
-            .plus(direct(order, RoutingProgress.finished(order, emptyList()), RoutingProgress.finished(order, reports)))
+            .plus(direct(work.order, RoutingProgress.finished(work, emptyList()), RoutingProgress.finished(work, reports)))
 
     /**
      * O previsto de um apontamento ([command]) sobre os já gravados ([reports]): o que a baixa automática leva de cada material
      * (os insumos das peças, o material da etapa e o item direto dos kits que ele termina), nas seis casas do razão. O consumo
      * real sai da lista do operador ([ReportMaterials]).
      */
-    fun planned(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): Map<UUID, BigDecimal> {
+    fun planned(work: OrderInWork, reports: List<StageReport>, command: StageCommand): Map<UUID, BigDecimal> {
         val before = reports.filter { !it.reversed && it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }
             .pieces()
         val reported =
             StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
         val units = Pieces(command.quantity.toLong() + command.lost, command.excess.toLong() + command.excessLost)
-        return automatic(order, command.pieceIndex, command.stepIndex, before, units)
-            .plus(direct(order, RoutingProgress.finished(order, reports), RoutingProgress.finished(order, reports + reported)))
+        return automatic(work.order, command.pieceIndex, command.stepIndex, before, units)
+            .plus(direct(work.order, RoutingProgress.finished(work, reports), RoutingProgress.finished(work, reports + reported)))
     }
 }
 
@@ -155,7 +155,7 @@ object PlannedMaterials {
      * disponível inteiro, é o previsto exato do servidor.
      */
     fun plan(
-        order: ProductionOrder,
+        work: OrderInWork,
         reports: List<StageReport>,
         pieceIndex: Int,
         stepIndex: Int,
@@ -165,7 +165,7 @@ object PlannedMaterials {
         if (available <= 0 && excess <= 0) return emptyList()
         fun capped(count: Long) = minOf(count, Int.MAX_VALUE.toLong()).toInt()
         val command = StageCommand(pieceIndex, stepIndex, capped(available), excess = capped(excess))
-        return named(order, MaterialUse.planned(order, reports, command))
+        return named(work.order, MaterialUse.planned(work, reports, command))
     }
 
     /** O previsto ([planned]) de cada material que consome algo, com nome e unidade, na ordem dos materiais da OS. */

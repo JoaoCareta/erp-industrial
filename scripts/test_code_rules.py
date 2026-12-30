@@ -101,6 +101,15 @@ def hand_caps(root):
             for source in sorted(main.rglob("*.kt")) for match in HAND_CAP.findall(source.read_text(encoding="utf-8"))]
 
 
+def missing_in_final_job(local, workflow):
+    """Comandos soltos do fim do verify.ps1 que o job final não roda, com os mesmos argumentos. Os test_*.py ficam com o
+    laço do job de scripts."""
+    tail = local.split("if ($Stage -eq 'Operations') { return }")[1]
+    job = workflow.split("\n  verify:\n")[1].split("\n  merged-release:\n")[0]
+    commands = re.findall(r"^\s*(python scripts/(?!test_)\S+(?: --\S+)*)\s*$", tail, re.MULTILINE)
+    return [command for command in commands if f"- run: {command}\n" not in job]
+
+
 class Rules(unittest.TestCase):
     def test_rules_catch_the_old_code(self):
         self.assertEqual([1], generator_builders('props = dict(l.split("=", 1) for l in lines if "=" in l)'))
@@ -152,6 +161,21 @@ class Rules(unittest.TestCase):
 
     def test_caps_in_messages_come_from_the_kernel(self):
         self.assertEqual([], hand_caps(ROOT))
+
+    def test_the_final_job_runs_what_the_local_verify_runs(self):
+        local = (ROOT / "scripts/verify.ps1").read_text(encoding="utf-8")
+        scripts = set(re.findall(r"python (scripts/\w+\.py)", local.split("if ($Stage -eq 'Operations') { return }")[1]))
+        workflow = (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8")
+        self.assertIn("scripts/acceptance.py", scripts)
+        self.assertEqual([], sorted(script for script in scripts if f" python {script}" not in workflow))
+        self.assertEqual([], missing_in_final_job(local, workflow))
+        without_check = workflow.replace("inventory.py --check", "inventory.py")
+        self.assertEqual(["python scripts/inventory.py --check"], missing_in_final_job(local, without_check))
+
+    def test_ai_review_without_the_key_warns_on_the_pull_request(self):
+        workflow = (ROOT / ".github/workflows/ai-review.yml").read_text(encoding="utf-8")
+        self.assertIn("::warning", workflow)
+        self.assertIn("gh pr comment", workflow.split("if: env.ANTHROPIC_API_KEY != ''")[0])
 
     def test_no_build_file_fails(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(SystemExit):

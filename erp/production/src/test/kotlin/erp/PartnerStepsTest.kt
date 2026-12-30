@@ -7,6 +7,8 @@ import erp.production.domain.AssemblyQueue
 import erp.production.domain.Closure
 import erp.production.domain.KitCheck
 import erp.production.domain.LotYield
+import erp.production.domain.OrderInWork
+import erp.production.domain.PartnerProgress
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -48,9 +50,9 @@ class PartnerStepsTest {
 
     /** A OS com o terceiro na Pintura: [sent] mandadas (lote e complementos), [returned] devolvidas e [lost] perdidas lá. */
     private fun painting(sent: Long, returned: Long = 0, lost: Long = 0) =
-        order.withPartners(listOf(PartnerStep(0, 1, sent, returned, lost, Money.ZERO)))
+        order.inWork(partner = listOf(PartnerStep(0, 1, sent, returned, lost, Money.ZERO)))
 
-    private fun step(on: ProductionOrder, reports: List<StageReport>, piece: Int = 0) = RoutingProgress.of(on, reports).pieces[piece].steps
+    private fun step(on: OrderInWork, reports: List<StageReport>, piece: Int = 0) = RoutingProgress.of(on, reports).pieces[piece].steps
 
     private fun q(count: Int) = Quantity.of(count.toBigDecimal())
 
@@ -67,9 +69,9 @@ class PartnerStepsTest {
             assertThrows<DomainError.Conflict> { RoutingProgress.accepts(sent, before, UUID.randomUUID(), StageCommand(0, 1, 17)) }
         assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (16)", refusal.message)
         assertTrue(RoutingProgress.accepts(sent, before, UUID.randomUUID(), StageCommand(0, 1, 16)))
-        assertEquals(20, PartnerWork.waiting(order, emptyList(), 0, 0))
-        assertEquals(0, PartnerWork.waiting(order, listOf(cut), 0, 0))
-        assertThrows<DomainError> { PartnerWork.waiting(order, listOf(cut), 0, 2) }
+        assertEquals(20, PartnerWork.waiting(order.inWork(), emptyList(), 0, 0))
+        assertEquals(0, PartnerWork.waiting(order.inWork(), listOf(cut), 0, 0))
+        assertThrows<DomainError> { PartnerWork.waiting(order.inWork(), listOf(cut), 0, 2) }
     }
 
     @Test fun theRouteOfTheFindingEndsWithTheLotAndNeverAboveIt() {
@@ -95,7 +97,7 @@ class PartnerStepsTest {
             RoutingProgress.acceptsReversal(sent, listOf(corte), emptyMap(), UUID.randomUUID(), corte.requestId) { it }
         }
         assertEquals("As peças deste apontamento já seguiram no roteiro", refusal.message)
-        assertTrue(RoutingProgress.acceptsReversal(order, listOf(corte), emptyMap(), UUID.randomUUID(), corte.requestId) { it })
+        assertTrue(RoutingProgress.acceptsReversal(order.inWork(), listOf(corte), emptyMap(), UUID.randomUUID(), corte.requestId) { it })
     }
 
     /**
@@ -103,16 +105,16 @@ class PartnerStepsTest {
      * roteiro ou sem quantidade por kit (não limitam o lote) e OS sem peça com roteiro (o lote inteiro).
      */
     @Test fun thePartnerReadsAndTheLotYieldCoverEveryPiece() {
-        assertThrows<DomainError> { PartnerWork.waiting(order, listOf(cut), 3, 0) }
-        val two = order.withPartners(listOf(PartnerStep(0, 1, 4, 0, 1, Money.ZERO), PartnerStep(1, 0, 2, 0, 2, Money.ZERO)))
+        assertThrows<DomainError> { PartnerWork.waiting(order.inWork(), listOf(cut), 3, 0) }
+        val two = order.inWork(partner = listOf(PartnerStep(0, 1, 4, 0, 1, Money.ZERO), PartnerStep(1, 0, 2, 0, 2, Money.ZERO)))
         assertEquals(1, PartnerWork.lost(two, 0))
         val id = UUID.randomUUID()
         val partner = mapOf(id to listOf(PartnerStep(0, 1, 4, 3, 0, Money.ZERO), PartnerStep(0, 0, 2, 0, 0, Money.ZERO)))
         assertEquals(listOf(StepTotal(id, 0, 1, 3)), PartnerWork.progress(partner))
         val extras = listOf(OrderPiece("Adesivo", 1, emptyList()), OrderPiece("Brinde", 0, listOf(RouteStep("Corte"))))
-        assertEquals(20, LotYield.attainable(order, emptyList()))
-        assertEquals(18, LotYield.attainable(order.copy(pieces = order.pieces + extras), listOf(report(0, 18, lost = 2))))
-        assertEquals(20, LotYield.attainable(order.copy(pieces = extras), emptyList()))
+        assertEquals(20, LotYield.attainable(order.inWork(), emptyList()))
+        assertEquals(18, LotYield.attainable(order.copy(pieces = order.pieces + extras).inWork(), listOf(report(0, 18, lost = 2))))
+        assertEquals(20, LotYield.attainable(order.copy(pieces = extras).inWork(), emptyList()))
     }
 
     /**
@@ -124,12 +126,13 @@ class PartnerStepsTest {
         val painted = listOf(cut, report(1, 20))
         // 3 kits mandados (2 no lote e 1 de complemento): 2 devolvidos e 1 perdido lá.
         val kit = PartnerStep(-1, 0, 3, 2, 1, Money.ZERO)
-        val sent = order.withPartners(listOf(kit, PartnerStep(0, 1, 4, 0, 0, Money.ZERO)))
-        assertEquals(listOf(3L, 1L), listOf(sent.sentKits, sent.partnerSteps.size.toLong()))
+        val partners = listOf(kit, PartnerStep(0, 1, 4, 0, 0, Money.ZERO))
+        val sent = order.inWork(partner = partners)
+        assertEquals(listOf(3L, 1L), listOf(sent.partner.sentKits, sent.partner.steps.size.toLong()))
         assertEquals(q(17), step(sent, painted, piece = 1)[0].available)
-        assertEquals(q(20), step(order, painted, piece = 1)[0].available)
+        assertEquals(q(20), step(order.inWork(), painted, piece = 1)[0].available)
         // A OS-0004 do terceiro dia: 5 kits sem roteiro do produto, as peças de todos prontas e 2 devolvidos conferidos de fora.
-        val loose = sent.copy(quantity = 5, productSteps = emptyList())
+        val loose = order.copy(quantity = 5, productSteps = emptyList()).inWork(partner = partners)
         assertEquals(2L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, finished = 5))
         assertEquals(0L, ReceiptPolicy.unchecked(loose, received = 2, returned = 2, finished = 0))
         val third = assertThrows<DomainError.Conflict> { ReceiptPolicy.acceptsKits(loose, KitCheck(3), null, 3, { 0 }, false) { 2 } }
@@ -137,7 +140,9 @@ class PartnerStepsTest {
         assertEquals(kept, third.message)
         val id = UUID.randomUUID()
         assertEquals(emptyList<StepTotal>(), PartnerWork.progress(mapOf(id to listOf(kit))))
-        assertEquals(mapOf(id to 3L), PartnerWork.sentKits(mapOf(id to listOf(kit, PartnerStep(0, 1, 4, 0, 0, Money.ZERO)))))
+        assertEquals(3L, PartnerProgress(partners).sentKits)
+        val away = PartnerProgress(partners + PartnerStep(-1, 0, 5, 1, 2, Money.ZERO))
+        assertEquals(listOf(8L, 3L, 2L), listOf(away.sentKits, away.lostKits, away.awayKits))
     }
 
     /**
@@ -147,18 +152,18 @@ class PartnerStepsTest {
     @Test fun separatedKitsSentToThePartnerLeaveTheAssembly() {
         val two = Separation(UUID.randomUUID(), 2, 0, cancelled = false)
         fun kits(sent: Long, returned: Long = 0, lost: Long = 0) = listOf(PartnerStep(-1, 0, sent, returned, lost, Money.ZERO))
-        val three = order.copy(quantity = 3).withSeparations(listOf(two))
-        val away = three.withPartners(kits(sent = 2))
+        val three = order.copy(quantity = 3)
+        val away = three.inWork(listOf(two), kits(sent = 2))
         val assembly = step(away, emptyList(), piece = 1)[0]
         assertEquals(listOf(q(0), q(0)), listOf(assembly.available, assembly.fromStock))
         assertEquals(2, SeparatedKits.checkable(away, emptyList(), 2))
         val refusal = assertThrows<DomainError.Conflict> { SeparatedKits.requireCancellable(away, emptyList(), two.id) }
         assertEquals("As unidades desta separação já foram ao terceiro: ela sai com a devolução ou a perda delas", refusal.message)
         // Voltou 1 e 1 se perdeu: a perdida sai da separação. A 3ª foi sem peças da OS, e não há mais o que separar.
-        val lost = three.withSeparations(listOf(two.copy(consumed = 1))).withPartners(kits(sent = 2, returned = 1, lost = 1))
+        val lost = three.inWork(listOf(two.copy(consumed = 1)), kits(sent = 2, returned = 1, lost = 1))
         assertEquals(mapOf(two.id to 1), SeparatedKits.lost(lost, emptyList(), received = 1))
         assertEquals(1, SeparatedKits.room(lost, emptyList(), emptyMap()))
-        val done = three.withSeparations(listOf(two.copy(consumed = 2, lost = 1))).withPartners(kits(sent = 3, returned = 2, lost = 1))
+        val done = three.inWork(listOf(two.copy(consumed = 2, lost = 1)), kits(sent = 3, returned = 2, lost = 1))
         assertEquals(q(0), step(done, emptyList(), piece = 1)[0].available)
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(done, emptyList(), received = 2))
         assertEquals(0, SeparatedKits.room(done, emptyList(), emptyMap()))
@@ -172,13 +177,13 @@ class PartnerStepsTest {
      * dela; a que ainda está lá leva.
      */
     @Test fun aSeparationMadeAfterTheReturnStaysInTheAssembly() {
-        fun sent(returned: Long) = order.copy(quantity = 3).withPartners(listOf(PartnerStep(-1, 0, 2, returned, 0, Money.ZERO)))
+        fun sent(returned: Long) = order.copy(quantity = 3).inWork(partner = listOf(PartnerStep(-1, 0, 2, returned, 0, Money.ZERO)))
         assertEquals(1, SeparatedKits.room(sent(2), emptyList(), emptyMap()))
         val before = SeparatedKits.requireSeparable(sent(2), emptyList(), 1, emptyMap())
-        val third = sent(2).withSeparations(listOf(Separation(UUID.randomUUID(), 1, 0, cancelled = false, assembledBefore = before)))
+        val third = sent(2).with(Separation(UUID.randomUUID(), 1, 0, cancelled = false, assembledBefore = before))
         assertEquals(q(1), step(third, emptyList(), piece = 1)[0].available)
         val feeding = SeparatedKits.requireSeparable(sent(0), emptyList(), 2, emptyMap())
-        val fed = sent(0).withSeparations(listOf(Separation(UUID.randomUUID(), 2, 0, cancelled = false, assembledBefore = feeding)))
+        val fed = sent(0).with(Separation(UUID.randomUUID(), 2, 0, cancelled = false, assembledBefore = feeding))
         assertEquals(q(0), step(fed, emptyList(), piece = 1)[0].available)
     }
 
@@ -186,7 +191,7 @@ class PartnerStepsTest {
     @Test fun theSupplementDoesNotTakeTheKitTheAssemblyAlreadyMade() {
         val assembled = StageReport(UUID.randomUUID(), 1, 0, 1, emptyList(), null, now)
         val made = listOf(assembled, report(1, 3), report(0, 3))
-        val supplied = order.copy(quantity = 3).withPartners(listOf(PartnerStep(-1, 0, 3, 1, 1, Money.ZERO)))
+        val supplied = order.copy(quantity = 3).inWork(partner = listOf(PartnerStep(-1, 0, 3, 1, 1, Money.ZERO)))
         assertEquals(q(0), step(supplied, made, piece = 1)[0].available)
         assertEquals(1L, AssemblyQueue.unbacked(supplied, made))
     }
@@ -194,8 +199,9 @@ class PartnerStepsTest {
     /** Sem roteiro do produto, as unidades separadas que foram ao terceiro também saem do que a conferência interna aceita. */
     @Test fun separatedKitsSentToThePartnerLeaveTheCheckWithoutARoute() {
         val two = listOf(Separation(UUID.randomUUID(), 2, 1, cancelled = false))
-        val sent = order.copy(quantity = 3, productSteps = emptyList()).withPartners(listOf(PartnerStep(-1, 0, 2, 1, 1, Money.ZERO)))
-        assertEquals(0L, ReceiptPolicy.unchecked(sent.withSeparations(two), received = 1, returned = 1, finished = 0))
+        val partner = listOf(PartnerStep(-1, 0, 2, 1, 1, Money.ZERO))
+        val sent = order.copy(quantity = 3, productSteps = emptyList()).inWork(two, partner)
+        assertEquals(0L, ReceiptPolicy.unchecked(sent, received = 1, returned = 1, finished = 0))
     }
 
     /**
@@ -205,21 +211,21 @@ class PartnerStepsTest {
     @Test fun thePartnerDoesOneStepOfTheProduct() {
         val two = Separation(UUID.randomUUID(), 2, 0, cancelled = false)
         fun montagem(sent: Long, returned: Long = 0, lost: Long = 0) = listOf(PartnerStep(1, 0, sent, returned, lost, Money.ZERO))
-        val three = order.copy(quantity = 3).withSeparations(listOf(two))
-        assertEquals(2, PartnerWork.waiting(three, emptyList(), 1, 0))
-        val away = three.withPartners(montagem(sent = 2))
+        fun three(partner: List<PartnerStep> = emptyList()) = order.copy(quantity = 3).inWork(listOf(two), partner)
+        assertEquals(2, PartnerWork.waiting(three(), emptyList(), 1, 0))
+        val away = three(montagem(sent = 2))
         assertEquals(listOf(q(0), q(2)), step(away, emptyList(), piece = 1)[0].let { listOf(it.available, it.withPartner) })
         assertEquals(1L, PartnerWork.sendableKits(away, emptyList()))
         val gone = assertThrows<DomainError.Conflict> { SeparatedKits.requireCancellable(away, emptyList(), two.id) }
         assertEquals("As unidades desta separação já foram ao terceiro: ela sai com a devolução ou a perda delas", gone.message)
         val pending = assertThrows<DomainError.Conflict> { away.close(closure, null, 0) }
         assertEquals("Há produtos desta OS com terceiros", pending.message)
-        val back = three.withPartners(montagem(sent = 2, returned = 1, lost = 1))
+        val back = three(montagem(sent = 2, returned = 1, lost = 1))
         assertEquals(q(1), step(back, emptyList(), piece = 1)[1].available)
         assertEquals(mapOf(two.id to 1), SeparatedKits.lost(back, emptyList(), received = 0))
-        assertEquals(listOf(0L, 1L), listOf(ReceiptPolicy.routeLost(back, emptyList()).toLong(), ReceiptPolicy.partnerLost(back)))
+        assertEquals(listOf(0L, 1L), listOf(ReceiptPolicy.routeLost(back.order, emptyList()).toLong(), ReceiptPolicy.partnerLost(back)))
         // As peças das unidades mandadas a uma etapa saem do estoque de peças no envio, como as que a fábrica monta.
-        val progress = PartnerWork.progress(mapOf(back.id to back.partnerSteps))
+        val progress = PartnerWork.progress(mapOf(back.order.id to back.partner.steps))
         assertEquals(2L, ReceiptPolicy.out(back, progress))
     }
 
@@ -227,9 +233,9 @@ class PartnerStepsTest {
     @Test fun onlyTheKitsTheAssemblyDidNotTakeCanGoToThePartner() {
         val three = order.copy(quantity = 3)
         fun montagem(done: Int, lost: Int = 0) = StageReport(UUID.randomUUID(), 1, 0, done, emptyList(), null, now, lost)
-        val sent = three.withPartners(listOf(PartnerStep(-1, 0, 1, 1, 0, Money.ZERO)))
-        assertEquals(3L, PartnerWork.sendableKits(three, emptyList()))
-        assertEquals(0L, PartnerWork.sendableKits(three, listOf(montagem(2, lost = 1))))
+        val sent = three.inWork(partner = listOf(PartnerStep(-1, 0, 1, 1, 0, Money.ZERO)))
+        assertEquals(3L, PartnerWork.sendableKits(three.inWork(), emptyList()))
+        assertEquals(0L, PartnerWork.sendableKits(three.inWork(), listOf(montagem(2, lost = 1))))
         assertEquals(1L, PartnerWork.sendableKits(sent, listOf(montagem(1))))
     }
 

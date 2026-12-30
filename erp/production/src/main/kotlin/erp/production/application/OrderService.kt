@@ -1,7 +1,6 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionSheet
-import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -14,10 +13,10 @@ import erp.production.api.SeparationRoute
 import erp.production.api.StageReport
 import erp.production.domain.MaterialNeed
 import erp.production.domain.OrderFilter
+import erp.production.domain.OrderInWork
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.SeparatedKits
-import erp.production.domain.withFinishedLoss
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
@@ -137,30 +136,26 @@ class StockOrderNumbers(private val orders: OrderRepository) : OrderNumbers {
 /** A separação do Planejamento na OS com roteiro do produto ([SeparatedKits], A2-31), sobre os apontamentos da OS. */
 @Service
 class SeparatedKitRoute(
-    private val orders: OrderRepository,
+    private val progress: OrderProgress,
     private val reports: StageReports,
     private val assembly: AssemblyStock,
-    private val external: ExternalKitBacklog,
     private val receipts: KitReceiptRepository,
 ) : SeparationRoute {
-    /** A OS com as separações e as etapas feitas por terceiros (R1-07): as devolvidas na última etapa das peças fecham kits. */
-    private fun routed(plant: PlantId, id: UUID) = external.routed(plant, assembly.separated(plant, orders.required(plant, id)))
-
     override fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>) =
-        SeparatedKits.requireSeparable(routed(plant, id), reports.forOrder(plant, id), kits, held)
+        SeparatedKits.requireSeparable(progress.order(plant, id), reports.forOrder(plant, id), kits, held)
 
     override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) =
-        SeparatedKits.requireCancellable(routed(plant, id), reports.forOrder(plant, id), separation)
+        SeparatedKits.requireCancellable(progress.order(plant, id), reports.forOrder(plant, id), separation)
 
     /**
-     * Depois do apontamento, do estorno ou da perda depois do roteiro ([reports], os da [order] já com ele) e antes do fato:
+     * Depois do apontamento, do estorno ou da perda depois do roteiro ([reports], os da OS [work] já com ele) e antes do fato:
      * grava em cada separação ativa os kits perdidos no roteiro do produto, depois dele (A1) e no terceiro que saem dela
      * ([SeparatedKits.lost], R2-03); sem separação ativa, nada lê.
      */
-    fun lose(plant: PlantId, order: ProductionOrder, reports: List<StageReport>) {
-        if (order.separations.all { it.cancelled }) return
-        val routed = order.withFinishedLoss { receipts.finishedLost(plant, order.id) }
-        val lost = SeparatedKits.lost(routed, reports, receipts.received(plant, order.id))
-        if (lost.isNotEmpty()) assembly.lose(plant, order.id, lost)
+    fun lose(plant: PlantId, work: OrderInWork, reports: List<StageReport>) {
+        if (work.separations.all { it.cancelled }) return
+        val id = work.order.id
+        val lost = SeparatedKits.lost(work, reports, receipts.received(plant, id))
+        if (lost.isNotEmpty()) assembly.lose(plant, id, lost)
     }
 }

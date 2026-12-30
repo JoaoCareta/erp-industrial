@@ -8,6 +8,7 @@ import erp.production.api.OrderView
 import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.ReportMaterials
@@ -33,7 +34,7 @@ import java.util.UUID
 @Service
 class OrderClosing(
     private val orders: OrderRepository,
-    private val external: ExternalKitBacklog,
+    private val progress: OrderProgress,
     private val costs: ClosureCosts,
     private val stock: ClosureStock,
     private val work: OpenWork,
@@ -58,14 +59,15 @@ class OrderClosing(
         reading: RecordScope,
         losses: List<Consumption> = emptyList(),
     ): OrderView {
-        val order = external.routed(plant, orders.required(plant, id, lock = true))
+        val inWork = progress.order(plant, id, lock = true)
+        val order = inWork.order
         val typed = order.finalCost(reading, totalCost)
         val lost = costs.priced(reading.group, plant, ClosureMaterials.of(order, losses))
         val closure = Closure(reason.text, lost.associate { it.materialId to it.actual }, typed)
-        if (!order.close(closure, costs.recorded(plant, order), external.outstandingKits(plant, id))) return order.view()
-        costs.settle(plant, order, typed, lost)
-        work.requireClosable(plant, order)
-        stock.giveBack(reading.group, plant, order, lost, actor)
+        if (!inWork.close(closure, costs.recorded(plant, order), work.outstandingKits(plant, id))) return order.view()
+        costs.settle(plant, inWork, typed, lost)
+        work.requireClosable(plant, inWork)
+        stock.giveBack(reading.group, plant, inWork, lost, actor)
         work.cancel(plant, id)
         orders.markClosed(plant, id, actor, reason.text)
         audit.record(actor, ProductionOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
@@ -87,8 +89,9 @@ class ClosureStock(
      * As peças que sobraram ([OrderStockParts.giveBack], A2-26 (2)) entram antes de a perda sair e de a reserva restante voltar
      * (OS → peças → materiais).
      */
-    fun giveBack(group: GroupId, plant: PlantId, order: ProductionOrder, lost: List<ReportMaterial>, actor: Actor) {
-        stockParts.giveBack(group, plant, order, completed.leftovers(group, plant, order.id), actor)
+    fun giveBack(group: GroupId, plant: PlantId, work: OrderInWork, lost: List<ReportMaterial>, actor: Actor) {
+        val order = work.order
+        stockParts.giveBack(group, plant, work, completed.leftovers(group, plant, order.id), actor)
         writeOff(group, plant, order, lost, actor)
         reservations.releaseRemaining(plant, order.id, order.materials.map { it.materialId })
     }
@@ -106,11 +109,20 @@ class ClosureStock(
     }
 }
 
-/** O trabalho em andamento da OS que o encerramento confere e cancela: as separações do Planejamento e os inícios do Kanban. */
+/**
+ * O trabalho em andamento da OS que o encerramento confere e cancela: os kits com terceiros, as separações do Planejamento e os
+ * inícios do Kanban.
+ */
 @Component
-class OpenWork(private val assembly: AssemblyStock, private val reports: StageReports, private val starts: StageStarts) {
-    fun requireClosable(plant: PlantId, order: ProductionOrder) =
-        SeparatedKits.requireClosable(assembly.separated(plant, order), reports.forOrder(plant, order.id))
+class OpenWork(
+    private val external: ExternalKitBacklog,
+    private val assembly: AssemblyStock,
+    private val reports: StageReports,
+    private val starts: StageStarts,
+) {
+    fun outstandingKits(plant: PlantId, id: UUID): Long = external.outstandingKits(plant, id)
+
+    fun requireClosable(plant: PlantId, work: OrderInWork) = SeparatedKits.requireClosable(work, reports.forOrder(plant, work.order.id))
 
     fun cancel(plant: PlantId, id: UUID) {
         assembly.close(plant, id)

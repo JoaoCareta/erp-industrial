@@ -4,6 +4,7 @@ import erp.access.api.OperationAudit
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderView
 import erp.production.domain.KitRecount
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
@@ -68,7 +69,7 @@ class RecountQuery(private val orders: OrderService, private val recounts: Recou
 /** Recontagens das conferências de kits acabados. Reduções sem saldo disponível ficam retidas até a resolução. */
 @Service
 class RecountService(
-    private val orders: OrderService,
+    private val progress: OrderProgress,
     private val recounts: RecountRepository,
     private val receipts: ReceiptQuery,
     private val stock: RecountStock,
@@ -78,15 +79,16 @@ class RecountService(
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recount(plant: PlantId, id: UUID, key: UUID, request: RecountRequest, actor: Actor): Correction {
-        val order = receipts.routed(plant, id, lock = true)
+        val work = progress.order(plant, id, lock = true)
         val replay = recounts.find(plant, id, key)?.also {
             it.recount.requireSameRequest(request.receiptId, request.revision, request.counted, request.reason.text)
         }
-        return (replay ?: record(plant, order, key, request, actor)).view(plant, order)
+        return (replay ?: record(plant, work, key, request, actor)).view(plant, work.order)
     }
 
     /** A recontagem nova da conferência, ou a divergência que a volta ao número vigente fechou (T2-11). */
-    private fun record(plant: PlantId, order: ProductionOrder, key: UUID, request: RecountRequest, actor: Actor): StoredRecount {
+    private fun record(plant: PlantId, work: OrderInWork, key: UUID, request: RecountRequest, actor: Actor): StoredRecount {
+        val order = work.order
         val id = order.id
         val lines = stock.lines(plant, id)
         val line = line(lines, request.receiptId)
@@ -103,21 +105,22 @@ class RecountService(
             capacity,
             stock.balance(plant, order).available,
         )
-        recount.requireFinished(received, receipts.finishedUnchecked(plant, order))
+        recount.requireFinished(received, receipts.finishedUnchecked(plant, work))
         recounts.insert(plant, id, key, recount, actor)
         audit(actor, ProductionOperation.KIT_RECOUNT, plant, order, recount, request.reason.text)
-        stock.book(plant, order, recount)
+        stock.book(plant, work, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
         return stored(plant, id, key)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun resolve(plant: PlantId, id: UUID, key: UUID, reason: Reason, actor: Actor): Correction {
-        val order = external.routed(plant, orders.aggregate(plant, id, lock = true))
+        val work = progress.order(plant, id, lock = true)
+        val order = work.order
         val stored = stored(plant, id, key)
         if (stored.recount.state == RecountState.PENDING) stock.lock(plant, order)
         if (!stored.recount.resolves(reason.text, stock.balance(plant, order).unreserved)) return stored.view(plant, order)
-        stock.settle(plant, order, stored.recount)
+        stock.settle(plant, work, stored.recount)
         recounts.resolve(plant, id, key, reason.text, actor, RecountState.APPLIED)
         audit(actor, ProductionOperation.KIT_RECOUNT_RESOLVE, plant, order, stored.recount, reason.text)
         events.publishEvent(RecountResolved(plant, id))

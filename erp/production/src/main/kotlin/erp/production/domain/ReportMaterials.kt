@@ -24,11 +24,11 @@ object ReportMaterials {
      * operador do setor só informa material previsto na etapa: o deste apontamento ou o que o Kanban mostrou nela
      * (`StageProgress.planned`, o do disponível inteiro), que a tela preenche mesmo quando este apontamento não leva nada dele.
      */
-    fun of(order: ProductionOrder, reports: List<StageReport>, command: StageCommand, wholePlant: Boolean = true): List<ReportMaterial> {
-        val planned = MaterialUse.planned(order, reports, command)
+    fun of(work: OrderInWork, reports: List<StageReport>, command: StageCommand, wholePlant: Boolean = true): List<ReportMaterial> {
+        val planned = MaterialUse.planned(work, reports, command)
         val typed = command.consumption.associate { it.materialId to it.quantity.value }
         val adjustment = command.adjustment
-        val materials = order.materials.mapNotNull { material ->
+        val materials = work.order.materials.mapNotNull { material ->
             val id = material.materialId
             val expected = planned[id] ?: BigDecimal.ZERO
             val real = typed[id] ?: adjustment?.takeIf { it.materialId == id }?.let { expected + it.quantity.value } ?: expected
@@ -36,7 +36,7 @@ object ReportMaterials {
             ReportMaterial(id, Quantity.of(expected), Quantity.of(real)).takeUnless { expected.signum() == 0 && real.signum() == 0 }
         }
         if (!wholePlant) {
-            val shown = RoutingProgress.of(order, reports).pieces.firstOrNull { it.pieceIndex == command.pieceIndex }
+            val shown = RoutingProgress.of(work, reports).pieces.firstOrNull { it.pieceIndex == command.pieceIndex }
                 ?.steps?.firstOrNull { it.stepIndex == command.stepIndex }?.planned.orEmpty().map { it.materialId }
             val step = materials.filter { it.planned > Quantity.ZERO }.map { it.materialId }.toSet() + shown
             if ((typed.keys + listOfNotNull(adjustment?.materialId)).any { it !in step }) forbidden()

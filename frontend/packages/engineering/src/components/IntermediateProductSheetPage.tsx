@@ -34,7 +34,7 @@ type Props = {
   onNew: (kind: FormKind) => void;
 };
 
-const model: SheetModel<EditableIntermediateProduct, PublishedIntermediateProduct> = {
+const model: SheetModel<EditableIntermediateProduct, PublishedIntermediateProduct, IntermediateProductSnapshot> = {
   owner: "intermediate-products",
   edit: editIntermediateProduct,
   first: firstIntermediateProduct,

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { decimalRefusal, parseDecimal, parsePositiveDecimal } from "../domain/decimal";
-import { AmountInput } from "./AmountInput";
+import { decimalRefusal, parseDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 
 const FORMAT = "Informe uma quantidade positiva com até 12 dígitos inteiros e 2 casas decimais.";
 

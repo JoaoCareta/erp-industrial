@@ -1,7 +1,7 @@
 name: Revisão por IA
 # ADR 0013: o diff passa pelo Padrão 10/10 e o comentário traz o que nenhuma regra mecânica alcança. Comenta, não
 # reprova. O segredo ANTHROPIC_API_KEY é cadastrado pelo dono do repositório; sem ele (ou num PR de fork, que não recebe
-# segredo), o job só avisa que pulou.
+# segredo), o job avisa que pulou: anotação no run e, quando o token pode escrever, um comentário no PR.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -18,7 +18,21 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - if: env.ANTHROPIC_API_KEY == ''
-        run: echo "Sem ANTHROPIC_API_KEY, revisão por IA pulada."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          message="Revisão por IA não rodou: sem ANTHROPIC_API_KEY neste PR."
+          echo "::warning title=Revisão por IA pulada::$message"
+          # O PR de fork recebe token só de leitura: fica a anotação. O marcador deixa um aviso só por PR, sem tocar nos
+          # outros comentários do github-actions.
+          marker="<!-- ai-review-skipped -->"
+          if [ "$FORK" != "true" ] &&
+            ! gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments[].body' | grep -qF "$marker"; then
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$marker $message" ||
+              echo "::warning::Não foi possível comentar no PR."
+          fi
       - if: env.ANTHROPIC_API_KEY != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}

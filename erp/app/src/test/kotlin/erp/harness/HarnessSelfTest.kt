@@ -369,6 +369,27 @@ class HarnessSelfTest {
         )
     }
 
+    @Test fun onlyOrderProgressBuildsTheOrderInWork() {
+        val built = "fun a(order: ProductionOrder) = OrderInWork(order, emptyList(), PartnerProgress(emptyList()), 0)\n"
+        val read = "/** Recebe uma OrderInWork(order). */\nfun b(work: OrderInWork): OrderInWork = work\n"
+        val files = listOf("Reference.kt" to "val c = ::OrderInWork\n", "Read.kt" to read, "Built.kt" to built)
+        assertEquals(
+            listOf("Built.kt", "Reference.kt"),
+            BoundariesTest.buildersOfTheOrderInWork(files.map { (name, text) -> file(name, text) }),
+        )
+    }
+
+    @Test fun theOrderHasOnlyWhatItsRowKeeps() {
+        val text = "data class ProductionOrder(\n    /** O lote, gravado na criação. */\n    val quantity: Int,\n" +
+            "    /** As etapas de terceiros. Não fica gravado na OS. */\n    val steps: List<Step>,\n" +
+            "    /**\n     * As separações. Não ficam\n     * gravadas na OS.\n     */\n    val separations: List<Separation>,\n" +
+            "    /** A perda. Não fica na linha da OS. */\n    val lost: Long,\n)\n"
+        assertEquals(
+            listOf("steps", "separations", "lost").map { "OrderFixture.kt: $it não fica gravado na OS" },
+            BoundariesTest.theOrderHasOnlyWhatItsRowKeeps(listOf(file("OrderFixture.kt", text))),
+        )
+    }
+
     @Test fun sqlNumbersHaveNames() {
         val text = """
             package erp.access.adapters.persistence

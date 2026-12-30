@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { counted } from "../domain/plural";
+import { counted } from "@erp/shared/domain/plural";
 
 /** Itens que a busca mostra de uma vez. */
 const MAX_HITS = 12;
