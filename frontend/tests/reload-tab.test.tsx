@@ -330,6 +330,12 @@ const sameAnchor = () =>
 test("a âncora da própria tela não pergunta, e o digitado fica", async () => {
   serve();
   await typeInEngineering();
+  // A âncora nasce depois da primeira posição do histórico: na primeira, a entrada sem posição passaria por igual.
+  await click("Equipe");
+  await click("Sair e descartar");
+  await click("Engenharia");
+  await click("Novo produto");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
   await anchor("movement-1");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect([window.location.search, window.location.hash, typed()]).toEqual(["?page=engineering", "#movement-1", "MP-1"]);
