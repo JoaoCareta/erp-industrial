@@ -9,7 +9,7 @@ Só o administrador muda os acessos de uma unidade, e a administração fica tod
 ## Decisão
 
 - **Toda unidade mantém um administrador.** A edição que tira o papel e a exclusão da conta são recusadas quando alguma unidade ficaria sem nenhum: "Esta é a única pessoa administradora. Dê o acesso a outra antes". A exclusão confere todas as unidades da conta. Conta removida não conta; conta legada com o papel conta.
-- **O papel só sai, numa edição, pela mão do próprio titular:** "Um administrador não tira o papel de outro administrador". Excluir a conta de outro administrador continua possível a quem administra todas as unidades dela.
+- **O papel só sai, numa edição, pela mão do próprio titular:** a recusa diz o que dá para fazer: "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela". Excluir a conta de outro administrador continua possível a quem administra todas as unidades dela.
 - **A senha e o e-mail de um administrador, só ele mesmo altera.** O e-mail entra na regra da senha porque é para ele que vai o link de "Esqueceu sua senha?".
 - **A contagem é feita com o grupo travado** (`AdministrationGate.lockedGroup`, [0010](0010-toda-acao-e-atomica.md)): dois administradores que saem ao mesmo tempo não contam um com o outro.
 - As regras moram no domínio, em `AdministratorRole.kt` e `IdentityChange.requireOwnCredentials`. A tela mostra a recusa junto do campo, com a frase do servidor.

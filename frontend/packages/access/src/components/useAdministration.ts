@@ -3,6 +3,7 @@ import { ApiError, Status, type ApiClient } from "@erp/shared/api/http";
 import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
+  heldByAnother,
   type DirectoryKind,
   type DirectorySector,
   type PersonInput,
@@ -31,7 +32,7 @@ const citedFields: [RegExp, string][] = [
   [/\bnome\b/i, "name"],
   [/\blogin\b/i, "login"],
   [/e-mail/i, "email"],
-  [/papel de outro administrador|única pessoa administradora/i, "administrator"],
+  [/papel de administrador|única pessoa administradora/i, "administrator"],
 ];
 
 /**
@@ -44,10 +45,13 @@ function refusedFields(error: unknown) {
   return citedFields.filter(([cites]) => cites.test(message)).map(([, field]) => field);
 }
 
-/** A recusa de validação se corrige no formulário; recarregar os cadastros só ajuda no conflito de revisão e afins. */
+/**
+ * A recusa de validação se corrige no formulário, e a gravação que outra pessoa segurou se repete nele: recarregar os
+ * cadastros só ajuda no conflito de revisão e afins, e descartaria o que foi marcado.
+ */
 function correctable(error: unknown, fields: string[]) {
   const status = error instanceof ApiError ? error.status : undefined;
-  return fields.length > 0 || status === Status.BAD_REQUEST || status === Status.UNPROCESSABLE;
+  return heldByAnother(error) || fields.length > 0 || status === Status.BAD_REQUEST || status === Status.UNPROCESSABLE;
 }
 
 /** New entries use the client id; edits and deletions send the revision the screen showed. */

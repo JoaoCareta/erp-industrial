@@ -205,6 +205,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - JDBC: NamedParameterJdbcTemplate e listas no IN - <https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/parameter-handling.html> · `org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate`
 - JDBC: batchUpdate - <https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/advanced.html> · `texto:batchUpdate`
 - JDBC: RowMapper - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/RowMapper.html> · `org.springframework.jdbc.core.RowMapper`
+- JDBC: tradução pelo código do banco (SQLErrorCodeSQLExceptionTranslator) - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/support/SQLErrorCodeSQLExceptionTranslator.html> · `org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator` `org.springframework.jdbc.support.SQLExceptionTranslator`
 - DAO: tradução de exceções (@Repository) - <https://docs.spring.io/spring-framework/reference/7.0/data-access/dao.html> · `org.springframework.stereotype.Repository` `org.springframework.dao.DataIntegrityViolationException`
 - DAO: PessimisticLockingFailureException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/PessimisticLockingFailureException.html> · `org.springframework.dao.PessimisticLockingFailureException` `org.springframework.dao.CannotAcquireLockException`
 - DAO: DuplicateKeyException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/DuplicateKeyException.html> · `org.springframework.dao.DuplicateKeyException`
@@ -254,6 +255,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: WAIT e NOWAIT - <https://mariadb.com/docs/server/reference/sql-statements/transactions/wait-and-nowait> · `texto:for update nowait`
 - MariaDB: deadlock (erro 1213) - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1213> · `texto:for update`
 - MariaDB: espera de trava (innodb_lock_wait_timeout) - <https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables> · `texto:connection-init-sql`
+- MariaDB: espera de trava esgotada (erro 1205) - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1205> · `texto:innodb_lock_wait_timeout`
 - MariaDB: max_statement_time e erro 1969 - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1900-to-1999/e1969> · `texto:max_statement_time`
 - MariaDB: SET STATEMENT ... FOR - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/set-commands/set-statement> · `texto:set statement`
 - MariaDB: INSERT ... ON DUPLICATE KEY UPDATE e VALUES() - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/inserting-loading-data/insert-on-duplicate-key-update> · `texto:on duplicate key update`

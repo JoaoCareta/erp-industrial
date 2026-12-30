@@ -67,8 +67,9 @@ class ErrorHandler {
     fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(refusal(DUPLICATE))
 
     /**
-     * O banco não deu a trava e desfez a transação inteira: nada foi gravado, e repetir é seguro. O aviso no log mostra qual
-     * comando esperava, para uma ordem de travas nova não passar despercebida (ADR 0010).
+     * O banco não deu a trava, por impasse ou pela espera que se esgotou, e a transação do comando foi desfeita inteira: nada
+     * foi gravado, e repetir é seguro. O aviso no log mostra qual comando esperava, para uma ordem de travas nova não passar
+     * despercebida (ADR 0010).
      */
     @ExceptionHandler(PessimisticLockingFailureException::class)
     fun locked(error: PessimisticLockingFailureException): ResponseEntity<ErrorBody> {

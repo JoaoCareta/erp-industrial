@@ -223,11 +223,21 @@ function decisionOf(allowed: boolean) {
   return allowed ? "allow" : "deny";
 }
 
+/** Outra gravação segurava os mesmos dados (ADR 0010): nada foi gravado, e a frase do servidor pede para tentar de novo. */
+export function heldByAnother(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    error.status === Status.UNAVAILABLE &&
+    /gravando os mesmos dados/.test(error.serverMessage ?? "")
+  );
+}
+
 /**
  * Mensagem de um comando recusado: o motivo do domínio quando o servidor o manda (perfil ou equipe com o mesmo nome, login
  * ou e-mail em uso, e-mail ou senha recusados, setor já excluído por outra sessão); o texto da tela só quando ele não vem.
  */
 export function administrationError(error: unknown, kind: DirectoryKind, mode?: "delete") {
+  if (heldByAnother(error)) return error.message;
   const status = error instanceof ApiError ? error.status : undefined;
   if (status === Status.UNAVAILABLE && kind === "people")
     return unansweredText(
