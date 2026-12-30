@@ -167,7 +167,7 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         db.update("insert into job_role values(?,?)", role, role)
         db.update("insert into role_action values(?,'sales.read'),(?,'sales.write'),(?,'stock.write')", role, role, role)
         val seller = account(role)
-        put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 1), 409, seller)
+        put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to "Digitação"), 403, seller)
         put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to " "), 400)
         val corrected = put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to "Digitei 1 milhão"))

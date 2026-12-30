@@ -191,7 +191,7 @@ class PartStageStockTest @Autowired constructor(
         move("opening", 3, "Pintura", "1.00", 403, person("stock.open", "stock.write"))
         move("opening", 3, "Pintura", "2.555", 400)
         move("loss", 1, "Corte", "1.00", 400)
-        move("opening", 3, "Pintura", "1.00", 200, person("stock.open", "stock.write", "stock.data.costs"))
+        move("opening", 3, "Pintura", "1.00")
     }
 
     @Test fun oldMovementsWithoutStageStayReady() {
@@ -252,11 +252,11 @@ class PartStageStockTest @Autowired constructor(
     @Test fun stockKeeperRecordsPartMovements() {
         publish()
         val keeper = person("stock.open", "stock.write")
-        move("opening", 10, "Corte", actor = keeper)
-        val gain = UUID.randomUUID()
-        move("gain", 2, "Corte", actor = keeper, key = gain)
-        assertEquals(listOf(12L, 0L, 12L), counts(stageLine(row(), "Corte")))
-        move("reversal", 2, "Corte", actor = keeper, origin = gain)
+        move("opening", 10, "Corte")
+        val loss = UUID.randomUUID()
+        move("loss", 2, "Corte", actor = keeper, key = loss)
+        assertEquals(listOf(8L, 0L, 8L), counts(stageLine(row(), "Corte")))
+        move("reversal", 2, "Corte", actor = keeper, origin = loss)
         assertEquals(listOf(10L, 0L, 10L), counts(stageLine(row(), "Corte")))
         move("opening", 3, "Pintura")
         assertEquals(listOf(3L, 0L, 3L), counts(stageLine(row(), "Pintura")))
