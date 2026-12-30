@@ -478,7 +478,15 @@ class HarnessSelfTest {
                 /** A perda no roteiro do produto. */
                 val lost: Long = 0,
                 val stockParts: List<StockPart> = emptyList(),
-            )
+            ) {
+                val open get() = lost == 0L
+                private var partner: List<Lot> = emptyList()
+
+                fun pending(): Int {
+                    var left = quantity
+                    return left
+                }
+            }
         """.trimIndent()
         val rows = """
             private val other = RowMapper { row, _ -> Other(row.getInt("n")) }
@@ -489,7 +497,7 @@ class HarnessSelfTest {
             }
         """.trimIndent()
         assertEquals(
-            listOf("steps", "lost").map { "$it não sai da linha da OS" },
+            listOf("steps", "lost", "partner").map { "$it não sai da linha da OS" },
             BoundariesTest.theOrderHasOnlyWhatItsRowKeeps(listOf(file("OrderFixture.kt", order), file("RowsFixture.kt", rows))),
         )
     }
@@ -838,6 +846,7 @@ class HarnessSelfTest {
             create table machine (plant_id int, constraint fk_machine_plant_id foreign key (plant_id) references plant (id));
             create table stock_account (plant_id int references plant (id), material_id int,
                 constraint fk_stock_account_item foreign key (material_id) references `item` (id));
+            create table finished_stock (plant_id int references plant (id));
             create table part_offer (movement_id int,
                 constraint fk_part_offer_order foreign key (movement_id) references production_order (id));
             delimiter $$
@@ -852,12 +861,13 @@ class HarnessSelfTest {
             begin select physical into @a from stock_account; select name into @b from item_label; end$$
         """.trimIndent()
         val adr = "| Tabela | De onde | Por quê |\n|---|---|---|\n" +
-            "| `plant` | `stock`, `sales` | A fábrica é dona de tudo. |\n| `item` | `stock` | O cadastro. |\n"
+            "| `plant` | `stock_account`, `product_sale` | A fábrica é dona de tudo. |\n| `item` | `stock_account` | O cadastro. |\n"
         assertEquals(
             listOf(
-                "productivity alcança plant sem estar no ADR 0006",
+                "machine alcança plant sem estar no ADR 0006",
+                "finished_stock alcança plant sem estar no ADR 0006",
                 "order_number alcança plant_lock sem estar no ADR 0006",
-                "sales não alcança plant, que o ADR 0006 declara",
+                "product_sale não alcança plant, que o ADR 0006 declara",
             ),
             TableOwnershipTest.keysAndTriggersCrossOnlyWhereDeclared(
                 listOf(file("V1__erp_first.sql", first), file("V2__erp_second.sql", second)),

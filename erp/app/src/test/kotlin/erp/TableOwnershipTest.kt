@@ -217,7 +217,7 @@ class TableOwnershipTest {
 
         /**
          * A chave estrangeira e o gatilho de `db/erp` que alcançam a tabela de outro contexto estão na tabela do ADR 0006 [adr], com
-         * o motivo, e o que ela declara existe: a chave pelo contexto que aponta, o gatilho pelo nome. As [migrations] chegam na ordem
+         * o motivo, e o que ela declara existe: a chave pela tabela de onde sai, o gatilho pelo nome. As [migrations] chegam na ordem
          * em que rodam: a chave que uma posterior tira e o gatilho que ela troca não contam.
          */
         fun keysAndTriggersCrossOnlyWhereDeclared(migrations: List<File>, adr: File): List<String> {
@@ -237,7 +237,7 @@ class TableOwnershipTest {
         private val foreignKey = Regex("""(?:constraint\s+(\w+)\s+foreign\s+key\s*\([^)]*\)\s*)?\breferences\s+(\w+)""")
         private val trigger = Regex("""create (?:or replace )?trigger (\w+) (?:before|after) \w+ on (\w+)((?:(?!\$\$|create )[\s\S])*)""")
 
-        /** O contexto de cada chave e a tabela alheia que ela aponta; a sem nome conta pela tabela e pelo alvo. */
+        /** A tabela de cada chave e a alheia que ela aponta; a chave sem nome conta pelas duas. */
         private fun crossingKeys(sql: List<String>): List<Pair<String, String>> {
             val keys = mutableMapOf<String, Pair<String, String>>()
             sql.flatMap { tableChange.findAll(it) }.forEach { change ->
@@ -249,7 +249,6 @@ class TableOwnershipTest {
                 }
             }
             return keys.values.filter { (table, target) -> ownerOf[table] != ownerOf[target] }
-                .map { (table, target) -> (ownerOf[table] ?: table) to target }
         }
 
         /** O nome de cada gatilho e cada tabela alheia, fora as visões publicadas, que o corpo dele lê ou grava. */

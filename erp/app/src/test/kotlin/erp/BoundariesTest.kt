@@ -665,12 +665,17 @@ class BoundariesTest {
         /**
          * ADR 0041: a `ProductionOrder` só tem o que a linha dela guarda, e quem lê a linha preenche cada campo com o que veio dela. O
          * que o `RowMapper` deixa de fora, ou preenche com outra coisa, depende de quem carrega a OS, e a conta que o lê sai errada
-         * quando ninguém o preenche: o lugar dele é o `OrderInWork`.
+         * quando ninguém o preenche: o lugar dele é o `OrderInWork`. A `var` no corpo da classe também não sai da linha.
          */
         fun theOrderHasOnlyWhatItsRowKeeps(files: List<File>): List<String> {
             val code = files.map { KotlinText.code(it.readText()) }
-            val fields = code.firstNotNullOf { text -> orderFields.find(text)?.let { KotlinText.enclosed(text, it.range.last) } }
-                .let { Regex("""\bva[lr] (\w+)""").findAll(it).map { field -> field.groupValues[1] }.toList() }
+            val (constructor, body) = code.firstNotNullOf { text ->
+                orderFields.find(text)?.let { found ->
+                    KotlinText.enclosed(text, found.range.last).let { it to text.substring(found.range.last + it.length) }
+                }
+            }
+            val fields = Regex("""\bva[lr] (\w+)""").findAll(constructor).map { it.groupValues[1] }.toList()
+            val changed = Regex("""(?m)^ {4}(?:\w+ )*var (\w+)""").findAll(body).map { it.groupValues[1] }
             val (text, reader) = code.firstNotNullOf { text -> orderReader.find(text)?.let { text to it } }
             val (row, before) = reader.destructured
             val read = Regex("""\bval (\w+) = [^\n]*\b$row\b""").findAll(before).map { it.groupValues[1] } + row
@@ -679,7 +684,7 @@ class BoundariesTest {
                 val named = Regex("""(\w+) = ([\s\S]*)""").matchEntire(argument)?.destructured
                 (named?.component1() ?: fields[index]) to (named?.component2() ?: argument)
             }.filter { (_, value) -> fromTheRow.containsMatchIn(value) }.map { it.first }
-            return (fields - filled.toSet()).map { "$it não sai da linha da OS" }
+            return (fields - filled.toSet() + changed).map { "$it não sai da linha da OS" }
         }
 
         private val orderFields = Regex("""\bclass ProductionOrder\(""")
