@@ -118,11 +118,12 @@ function accountOf({ material: m, perKit, unit = "unidade", closed }: UsedMateri
         ["Ajustes (sobra ou perda)", text(m.adjusted ?? m.consumed)],
       ]
     : [];
+  const { arrival = "0" } = m;
   return [
     ...(perKit ? [["Por " + unit, displayQuantity(perKit, m.unitCode)] satisfies [string, string]] : []),
     ...(closed ? [] : [["Reserva inicial", text(m.initial)] satisfies [string, string]]),
     ...automatic,
-    ...(some(m.arrival) ? [["Saída na chegada das peças", text(m.arrival ?? "0")] satisfies [string, string]] : []),
+    ...(some(arrival) ? [["Saída na chegada das peças", text(arrival)] satisfies [string, string]] : []),
   ];
 }
 
