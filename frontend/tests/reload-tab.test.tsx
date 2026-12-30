@@ -269,7 +269,9 @@ test("o Voltar do navegador com algo digitado pergunta antes, e o endereço cont
   await back();
   expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
   await click("Continuar editando");
-  expect([window.location.search, typed()]).toEqual(["?page=engineering", "MP-2"]);
+  // A volta ao endereço da tela é um `history.go`, que só termina depois do clique.
+  await shows("?page=engineering");
+  expect(typed()).toBe("MP-2");
   await back();
   await click("Sair e descartar");
   await waitFor(() => expect(window.location.search).toBe("?page=team"));
