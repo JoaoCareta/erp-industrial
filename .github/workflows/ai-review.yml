@@ -25,9 +25,12 @@ jobs:
         run: |
           message="Revisão por IA não rodou: sem ANTHROPIC_API_KEY neste PR."
           echo "::warning title=Revisão por IA pulada::$message"
-          # O PR de fork recebe token só de leitura: fica a anotação. Um comentário só, reaproveitado a cada push.
-          if [ "$FORK" != "true" ]; then
-            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "$message" ||
+          # O PR de fork recebe token só de leitura: fica a anotação. O marcador deixa um aviso só por PR, sem tocar nos
+          # outros comentários do github-actions.
+          marker="<!-- ai-review-skipped -->"
+          if [ "$FORK" != "true" ] &&
+            ! gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments[].body' | grep -qF "$marker"; then
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$marker $message" ||
               echo "::warning::Não foi possível comentar no PR."
           fi
       - if: env.ANTHROPIC_API_KEY != ''

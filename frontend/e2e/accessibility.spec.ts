@@ -8,6 +8,8 @@ const BLOCKING = ["serious", "critical"];
 
 test("nenhuma tela do menu tem violação de acessibilidade séria ou crítica", async ({ page }) => {
   test.setTimeout(300_000);
+  // A entrada de cada tela anima a opacidade: medido no meio, o contraste sairia menor do que o da tela parada.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await loginToFactory(page);
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   const main = page.getByRole("main");
@@ -17,7 +19,7 @@ test("nenhuma tela do menu tem violação de acessibilidade séria ou crítica",
     const item = nav.getByRole("button", { name: label, exact: true });
     await item.click();
     await expect(item).toHaveAttribute("aria-current", "page");
-    await expect(main).not.toContainText(/Consultando|Carregando|Abrindo a tela/, {
+    await expect(main).not.toContainText(/Consultando|Carregando|Calculando|Abrindo a tela/, {
       useInnerText: true,
       timeout: 20_000,
     });
