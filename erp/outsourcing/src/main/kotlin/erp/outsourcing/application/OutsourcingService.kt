@@ -258,7 +258,7 @@ class OutsourcingService(
         lot.requireAccepts(delivery)
         val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
         val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
-        lot.piecesIn(delivery)?.let { receipts.returnPieces(group, plant, lot.orderId, it, delivery.id, actor) }
+        returnPieces(group, plant, lot.orderId, lot.piecesIn(delivery), delivery.id, actor)
         lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
         receipts.loseExternal(plant, lot.orderId, lot.kitsLostIn(delivery))
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
@@ -273,6 +273,10 @@ class OutsourcingService(
 
     private fun received(plant: PlantId, order: UUID, kits: Int?, actor: Actor, actorName: String): UUID? = kits?.let {
         UUID.randomUUID().also { receipt -> receipts.receiveExternal(plant, order, receipt, it, actor, actorName) }
+    }
+
+    private fun returnPieces(group: GroupId, plant: PlantId, order: UUID, pieces: PartnerStep?, delivery: UUID, actor: Actor) {
+        pieces?.let { receipts.returnPieces(group, plant, order, it, delivery, actor) }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

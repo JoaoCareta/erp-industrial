@@ -18,6 +18,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.stock.api.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -63,6 +64,15 @@ class MaterialUseTest {
     /** Apontamento gravado com o consumo real [used] de cada material. */
     private fun report(piece: Int, step: Int, done: Int, lost: Int = 0, vararg used: Consumption) =
         StageReport(UUID.randomUUID(), piece, step, done, used.toList(), "Ana", now, lost)
+
+    /** O apontamento como o servidor o grava sobre os [earlier]: o previsto do momento e o consumo real. */
+    private fun recorded(work: OrderInWork, earlier: List<StageReport>, command: StageCommand): StageReport {
+        val materials = ReportMaterials.of(work, earlier, command)
+        return report(command.pieceIndex, command.stepIndex, command.quantity).copy(
+            consumption = materials.map { Consumption(it.materialId, it.actual) },
+            planned = materials.map { Consumption(it.materialId, it.planned) },
+        )
+    }
 
     private fun lines(order: ProductionOrder, reports: List<StageReport>, command: StageCommand) =
         ReportMaterials.debit(order, ReportMaterials.of(order.inWork(), reports, command))
@@ -113,7 +123,7 @@ class MaterialUseTest {
         assertEquals(listOf(glue.materialId to "5.5"), debit(command(0, 1, 10, lost = 1)))
         assertEquals(listOf(painted.materialId), debit(command(0, 0, 1)).map { it.first })
         val reports = listOf(report(0, 0, 70), report(0, 0, 30), report(0, 1, 9, lost = 1), report(1, 0, 50))
-        val totals = MaterialUse.automatic(order.inWork(), reports)
+        val totals = order.inWork().automaticUse(reports)
         assertEquals(
             mapOf(painted.materialId to "6", glue.materialId to "5", carton.materialId to "9"),
             totals.mapValues {
@@ -149,7 +159,7 @@ class MaterialUseTest {
                 listOf(it.materialId, it.unitId, it.quantity.toString(), it.name, it.unitCode)
             },
         )
-        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(old.inWork(), listOf(report(0, 0, 100))))
+        assertEquals(emptyMap<UUID, Any>(), old.inWork().automaticUse(listOf(report(0, 0, 100))))
         // Correção 1 da Fase 7: a OS antiga não tem baixa automática a mostrar, e a tela não oferece a sobra.
         assertEquals(listOf(null, null, null), RoutingProgress.of(old.inWork(), listOf(report(0, 0, 100))).materials.map { it.automatic })
         assertEquals("0", RoutingProgress.of(order.inWork(), emptyList()).materials.first().automatic.toString())
@@ -161,13 +171,12 @@ class MaterialUseTest {
      * que passou da reserva da caixa saiu do livre, e a caixa não tem reserva restante.
      */
     @Test fun theOrderShowsTheAutomaticUseAndTheAdjustmentsApart() {
-        val reports = listOf(
-            report(0, 0, 70, 0, Consumption(painted.materialId, q("4"))),
-            report(0, 1, 10, 0, Consumption(glue.materialId, q("4"))),
-            report(0, 1, 1, 0, Consumption(glue.materialId, q("0.5")), Consumption(carton.materialId, q("101"))),
-        )
+        val work = order.inWork()
+        val cut = listOf(recorded(work, emptyList(), StageCommand(0, 0, 70)))
+        val mounted = listOf(recorded(work, cut, StageCommand(0, 1, 10, listOf(Consumption(glue.materialId, q("4")))))) + cut
+        val reports = listOf(recorded(work, mounted, StageCommand(0, 1, 1, listOf(Consumption(carton.materialId, q("101")))))) + mounted
         val left = mapOf(painted.materialId to q("6"), glue.materialId to q("45.5"))
-        val totals = RoutingProgress.of(order.inWork(), reports, left).materials.map {
+        val totals = RoutingProgress.of(work, reports, left).materials.map {
             listOf(it.name, it.automatic.toString(), it.adjusted.toString(), it.consumed.toString(), it.remaining.toString())
         }
         assertEquals(
@@ -178,6 +187,30 @@ class MaterialUseTest {
             ),
             totals,
         )
+    }
+
+    /**
+     * A caixa que sai na chegada das peças não é de apontamento nenhum. 10 Chalés montados com a perda de 2 caixas; as Casinhas que
+     * faltavam chegam do terceiro ou prontas do estoque e levam as 10 caixas. A OS segue com a perda de 2, sem sobra: das 10
+     * necessárias mais 2, com 6 cobertas, faltam 6.
+     */
+    @Test fun theBoxThatLeavesOnArrivalIsNoLeftoverAndHidesNoLoss() {
+        val short = village(10, "10").copy(shortages = listOf(MaterialShortage(carton.materialId, carton.name, "CX", q("4"))))
+        val waiting = short.inWork()
+        val cut = listOf(recorded(waiting, emptyList(), StageCommand(0, 0, 10)))
+        val reports = listOf(recorded(waiting, cut, StageCommand(0, 1, 10, listOf(Consumption(carton.materialId, q("2")))))) + cut
+        fun shown(work: OrderInWork) = RoutingProgress.of(work, reports, covered = mapOf(carton.materialId to q("6")))
+            .materials.first { it.materialId == carton.materialId }
+            .let { used -> listOf(used.automatic, used.adjusted, used.consumed, used.shortage).map { it.toString() } }
+        val arrivals = listOf(
+            waiting.returning(step(1, 0, 20, 20)),
+            waiting.receiving(listOf(StockPart(UUID.randomUUID(), 1, 1, 20, null))),
+        )
+        for (work in arrivals) {
+            assertEquals("10", StockParts.directDebit(waiting, work, reports).single().quantity.toString())
+            assertEquals(listOf("0", "2", "2", "6"), shown(work))
+        }
+        assertEquals(listOf("0", "2", "2", "6"), shown(waiting))
     }
 
     /**
@@ -213,7 +246,7 @@ class MaterialUseTest {
         assertEquals(listOf(carton.materialId to "7"), debit(leftover, before))
         assertEquals(listOf(glue.materialId to "5"), debit(command(0, 1, 10), before))
         val all = listOf(report(0, 0, 100), report(0, 1, 100), report(1, 0, 200))
-        assertEquals("100", MaterialUse.automatic(order.inWork(), all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
+        assertEquals("100", order.inWork().automaticUse(all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
     }
 
     /** Todas as ordens das [events]. */
@@ -316,7 +349,11 @@ class MaterialUseTest {
         fun reverses(chalets: StageReport) =
             RoutingProgress.acceptsReversal(back, listOf(chalets, report(0, 0, 10)), emptyMap(), UUID.randomUUID(), chalets.requestId) { 0 }
         val refusal = assertThrows<DomainError.Conflict> { reverses(report(0, 1, 10)) }
-        assertEquals("As peças devolvidas pelo terceiro já completaram unidades com este apontamento", refusal.message)
+        assertEquals(
+            "As peças devolvidas pelo terceiro já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+                "informe a diferença como perda de material ao encerrar a OS",
+            refusal.message,
+        )
         assertTrue(reverses(report(0, 1, 10, used = arrayOf(Consumption(carton.materialId, q("10"))))))
     }
 
@@ -337,7 +374,7 @@ class MaterialUseTest {
             mapOf(carton.materialId to "10", painted.materialId to "10", glue.materialId to "7"),
             leaves(cut, command(0, 1, 10)),
         )
-        val whole = MaterialUse.automatic(both.inWork(), cut + report(0, 1, 100)).mapValues { Quantity.of(it.value).toString() }
+        val whole = both.inWork().automaticUse(cut + report(0, 1, 100)).mapValues { Quantity.of(it.value).toString() }
         assertEquals(mapOf(carton.materialId to "100", painted.materialId to "110", glue.materialId to "70"), whole)
     }
 }

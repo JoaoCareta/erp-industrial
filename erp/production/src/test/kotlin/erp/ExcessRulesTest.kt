@@ -346,7 +346,7 @@ class ExcessRulesTest {
         val lostExcess = report(1, 100, excess = 2).copy(excessLost = 2)
         assertEquals(mapOf(glue.materialId to "0.5"), planned(command(1, 0, excess = 1), listOf(cut, lostExcess)))
         assertEquals(mapOf(varnish.materialId to "20.6"), planned(command(2, 100, excess = 3)))
-        val all = MaterialUse.automatic(order.inWork(), listOf(cut, report(1, 100, excess = 4)))
+        val all = order.inWork().automaticUse(listOf(cut, report(1, 100, excess = 4)))
         val totals = listOf(plate, paint, glue).map { all.getValue(it.materialId).stripTrailingZeros().toPlainString() }
         assertEquals(listOf("11", "10.5", "52"), totals)
     }

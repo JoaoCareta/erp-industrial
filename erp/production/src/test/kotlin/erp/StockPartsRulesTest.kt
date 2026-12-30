@@ -315,7 +315,6 @@ class StockPartsRulesTest {
      */
     @Test fun reportsNeverPayTheBoxOfReadyStockKits() {
         val received = boxed.copy(stockParts = listOf(stock(3, 5)))
-        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(received.inWork(), emptyList()))
         val cut = report(0, 10)
         assertNull(MaterialUse.planned(received.inWork(), emptyList(), StageCommand(0, 0, 10))[box.materialId])
         assertNull(MaterialUse.planned(received.inWork(), listOf(cut.copy(reversed = true)), StageCommand(0, 0, 10))[box.materialId])

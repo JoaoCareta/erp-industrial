@@ -105,7 +105,8 @@ class ReportMaterialsTest {
     }
 
     @Test fun remainingReserveNeverGoesBelowZero() {
-        val material = RoutingProgress.of(order.inWork(), listOf(recorded(use(paint, "1.5")))).materials.first()
+        val report = recorded(use(paint, "1.5")).copy(planned = listOf(use(paint, "0.4")))
+        val material = RoutingProgress.of(order.inWork(), listOf(report)).materials.first()
         val shown = listOf(material.consumed, material.remaining, material.automatic, material.adjusted).map { it.toString() }
         assertEquals(listOf("1.5", "0", "0.4", "1.1"), shown)
     }

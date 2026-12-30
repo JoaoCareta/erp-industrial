@@ -71,7 +71,7 @@ class StepMaterialUseTest {
     @Test fun theProductStepMaterialLeavesPerKitAndTheDirectRestStaysInformed() {
         val pieces = listOf(report(0, 0, 20), report(0, 1, 20))
         assertEquals(mapOf(carton.materialId to "3"), debit(1, 0, 3, pieces))
-        val whole = MaterialUse.automatic(order.inWork(), pieces + report(1, 0, 10))
+        val whole = order.inWork().automaticUse(pieces + report(1, 0, 10))
         assertEquals(listOf("5", "10"), listOf(paint, carton).map { Quantity.of(whole.getValue(it.materialId)).toString() })
         // A caixa só meio coberta pela etapa (10 de 20) não é automática: o operador informa o resto.
         assertEquals(listOf(true, false), listOf(paint, carton).map { MaterialUse.isAutomatic(order, it) })
@@ -92,7 +92,7 @@ class StepMaterialUseTest {
                 it.quantity.toString()
         }
         assertEquals(mapOf(paint.materialId to "5"), paintedAll)
-        val used = MaterialUse.automatic(old.inWork(), painted + report(0, 1, 20))
+        val used = old.inWork().automaticUse(painted + report(0, 1, 20))
         assertEquals(setOf(paint.materialId), used.filterValues { it.signum() > 0 }.keys)
         // O consumo informado da placa é consumo, não perda: o necessário dela não cresce.
         val waiting = old.copy(shortages = listOf(MaterialShortage(plate.materialId, "Placa", "PL", q("1"))))

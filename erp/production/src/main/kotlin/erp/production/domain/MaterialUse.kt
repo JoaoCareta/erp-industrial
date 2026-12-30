@@ -146,13 +146,6 @@ object MaterialUse {
         return order.direct().mapValues { (_, total) -> total.consumed(to) - total.consumed(from) }.filterValues { it.signum() != 0 }
     }
 
-    /** O consumo automático de cada material da OS em todos os [reports]: o das peças em cada etapa e o dos kits terminados. */
-    fun automatic(work: OrderInWork, reports: List<StageReport>): Map<UUID, BigDecimal> =
-        reports.groupBy { it.pieceIndex to it.stepIndex }.flatMap { (at, reported) ->
-            automatic(work.order, at.first, at.second, Pieces(0), reported.pieces()).entries
-        }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) -> amounts.fold(BigDecimal.ZERO, BigDecimal::add) }
-            .plus(direct(work.order, RoutingProgress.boxed(work, emptyList()), RoutingProgress.boxed(work, reports)))
-
     /**
      * O previsto de um apontamento ([command]) sobre os já gravados ([reports]): o que a baixa automática leva de cada material
      * (os insumos das peças, o material da etapa e o item direto dos kits que ele termina), nas seis casas do razão. O consumo

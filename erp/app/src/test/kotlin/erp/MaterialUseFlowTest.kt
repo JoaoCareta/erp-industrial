@@ -562,8 +562,9 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("96", "6", "90"), balance(carton))
         returnHouses(lot, 12)
         assertEquals(listOf("90", "0", "90"), balance(carton))
-        refused(reversal(order, chalets), "As peças devolvidas pelo terceiro já completaram unidades com este apontamento")
+        refused(reversal(order, chalets), "As peças devolvidas pelo terceiro$PAID_ON_ARRIVAL")
         assertEquals(listOf("90", "0", "90"), balance(carton))
+        assertEquals("0", leftoverOfCartons(order))
     }
 
     /** As Casinhas do terceiro voltam antes: quem completa as unidades é o Chalé montado, e saem as mesmas 10 caixas. */
@@ -616,6 +617,10 @@ class MaterialUseFlowTest @Autowired constructor(
 
     private fun reversal(order: String, report: UUID) = put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
 
+    /** O ajuste das caixas na OS: as que saem na chegada das peças não viram sobra. */
+    private fun leftoverOfCartons(order: String) =
+        read("$order/execution")["materials"].values().first { it["name"].stringValue() == "Caixa" }["adjusted"].stringValue()
+
     private fun refused(response: MockHttpServletResponse, message: String) {
         assertEquals(409, response.status, response.contentAsString)
         assertEquals(Text.sentence(message), json.readTree(response.contentAsString)["error"].stringValue())
@@ -648,8 +653,9 @@ class MaterialUseFlowTest @Autowired constructor(
         val chalets = reported(order, 0, 1, 10)
         receiveReady(order, 0, 20)
         assertEquals(listOf("90", "0", "90"), balance(carton))
-        refused(reversal(order, chalets), "As peças prontas do estoque já completaram unidades com este apontamento")
+        refused(reversal(order, chalets), "As peças prontas do estoque$PAID_ON_ARRIVAL")
         assertEquals(listOf("90", "0", "90"), balance(carton))
+        assertEquals("0", leftoverOfCartons(order))
     }
 
     /**
@@ -694,3 +700,7 @@ class MaterialUseFlowTest @Autowired constructor(
         refused(receipt(1), unfinished)
     }
 }
+
+/** A recusa do estorno cujas unidades a chegada das peças completou, depois de quem as trouxe. */
+private const val PAID_ON_ARRIVAL = " já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+    "informe a diferença como perda de material ao encerrar a OS"

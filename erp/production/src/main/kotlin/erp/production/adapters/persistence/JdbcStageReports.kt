@@ -26,12 +26,13 @@ import java.util.UUID
 class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     private fun report(row: ResultSet, used: Map<UUID, List<ReportMaterial>>): StageReport {
         val request = row.getObject("request_id", UUID::class.java)
+        val materials = used[request].orEmpty()
         return StageReport(
             request,
             row.getInt("piece_index"),
             row.getInt("step_index"),
             row.getInt("quantity"),
-            used[request].orEmpty().map { Consumption(it.materialId, it.actual) },
+            materials.map { Consumption(it.materialId, it.actual) },
             row.getString("display_actor"),
             row.moment("occurred_at"),
             row.getInt("lost"),
@@ -43,6 +44,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             row.minutes("fixed_minutes") ?: row.minutes("worked_minutes"),
             row.getBoolean("worked_typed"),
             row.minutes("fixed_minutes") != null,
+            materials.map { Consumption(it.materialId, it.planned) },
         )
     }
 

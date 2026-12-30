@@ -140,7 +140,9 @@ object RoutingProgress {
      * que passou da reserva, o encerramento). O material sem reserva não tem reserva restante. A reserva inicial é a que o
      * Estoque reservou ([initial]), no máximo o necessário: o que as peças do estoque pouparam nunca foi reservado, e o
      * material sem linha de reserva não teve nenhuma (achado 12 do manual). Na OS liberada com falta, enquanto ela espera, a
-     * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material.
+     * falta que resta ([ProductionOrder.remaining], pelo [covered], `StockReservations.reserved`) vem no material. A baixa
+     * automática é a soma do previsto de cada apontamento: a caixa que sai na chegada das peças ([StockParts.directDebit]) não
+     * é de nenhum deles, e por isso não vira sobra nem esconde perda.
      */
     fun of(
         work: OrderInWork,
@@ -179,11 +181,9 @@ object RoutingProgress {
             )
         }
         val live = reports.filterNot { it.reversed }
-        val consumed = live.flatMap { it.consumption }.groupBy { it.materialId }
-            .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
-        val automatic = MaterialUse.automatic(work, live)
-        val auto = order.materials.associate { it.materialId to Quantity.of(automatic[it.materialId] ?: BigDecimal.ZERO) }
-        val adjusted = auto.mapValues { (id, automated) -> consumed.getOrDefault(id, Quantity.ZERO) - automated }
+        val consumed = ReportMaterials.total(order, live) { it.consumption }
+        val automatic = ReportMaterials.total(order, live) { it.planned }
+        val adjusted = consumed.mapValues { (id, used) -> used - automatic.getValue(id) }
         val missing = covered?.takeIf { order.waits }?.let { order.remaining(it, adjusted) }.orEmpty().associateBy { it.materialId }
         val materials = order.materials.map { material ->
             val id = material.materialId
@@ -192,9 +192,9 @@ object RoutingProgress {
                 material.name,
                 material.unitCode,
                 if (initial == null) material.required else minOf(initial[id] ?: Quantity.ZERO, material.required),
-                consumed.getOrDefault(id, Quantity.ZERO),
+                consumed.getValue(id),
                 left[id] ?: Quantity.ZERO,
-                auto.getValue(id).takeIf { MaterialUse.isAutomatic(order, material) },
+                automatic.getValue(id).takeIf { MaterialUse.isAutomatic(order, material) },
                 adjusted.getValue(id),
                 missing[id]?.quantity,
             )
@@ -294,7 +294,8 @@ object RoutingProgress {
         val undone = MaterialUse.direct(order, kits.first, kits.second)
         ensureNoConflict(undone.all { (material, boxes) -> (paid[material] ?: BigDecimal.ZERO) >= boxes }) {
             (if (fromStock) "As peças prontas do estoque" else "As peças devolvidas pelo terceiro") +
-                " já completaram unidades com este apontamento"
+                " já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+                "informe a diferença como perda de material ao encerrar a OS"
         }
     }
 
