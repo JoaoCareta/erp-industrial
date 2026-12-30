@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { pluralOf } from "@erp/shared/domain/plural";
 import { displayInteger } from "@erp/shared/format/quantity";
 import { moneyText } from "@erp/shared/format/money";
@@ -7,7 +8,6 @@ import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
 import { eachText } from "../domain/cycle";
 import type { PartLine } from "../domain/part";
-import { PER_CYCLE_MAX } from "../domain/sheet";
 import { Refusable } from "./Refusable";
 
 type Props = { line: PartLine; unit: string | undefined; replace: (line: PartLine) => void };
@@ -21,7 +21,7 @@ function YieldFields({ line, unit = "unidade", replace }: Readonly<Props>) {
         label={`1 ${unit} rende`}
         required
         min={1}
-        max={PER_CYCLE_MAX}
+        max={numberLimits.perCycle}
         value={piecesPerUnit}
         onInteger={(pieces) => replace({ ...line, piecesPerUnit: pieces })}
       />
@@ -30,7 +30,7 @@ function YieldFields({ line, unit = "unidade", replace }: Readonly<Props>) {
         label="sai de"
         placeholder="1"
         min={1}
-        max={PER_CYCLE_MAX}
+        max={numberLimits.perCycle}
         value={unitsPerCycle}
         onInteger={(units) => replace({ ...line, unitsPerCycle: units })}
       />

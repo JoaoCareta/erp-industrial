@@ -33,7 +33,7 @@ CONTEXT_MAP = ADRS / "0050-mapa-de-contextos.md"
 COLUMNS = 4  # do glossário (termo, código, dono, observação) e do mapa (conceito, quem decide, quem guarda, quem consome)
 # Nome de classe entre crases; `@Anotação` fica de fora, e de `Classe.membro` só a classe conta.
 CLASS = re.compile(r"(?<![\w.@/\"])[A-Z][A-Za-z0-9]*[a-z]\w*")
-DECLARED = re.compile(r"\b(?:class|interface|object|type|typealias|function|const) ([A-Z]\w*)|^      \"(\w+)\": \{", re.MULTILINE)
+DECLARED = re.compile(r"\b(?:class|interface|object|type|typealias|function|const) ([A-Z]\w*)|^ {6}\"(\w+)\": \{", re.MULTILINE)
 OWNERS = re.compile(r"[/,;+]|\be\b")
 JUSTIFICATION = "## Justificativa na documentação"
 CITATION = re.compile(r"^- \[[^\]]+\]\((https://[^)\s]+)\):.*\w", re.MULTILINE)

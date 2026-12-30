@@ -76,8 +76,8 @@ class PurchaseController(
     private val json: ObjectMapper,
     private val calendar: PlantDirectory,
 ) {
-    /** Os membros do JSON da compra que mostram cada campo protegido de Compras. */
-    private val members = mapOf(Permission.PURCHASES_PRICES to listOf("amount", "unitPrice"))
+    /** Os membros do JSON da compra que mostram cada campo protegido de Compras: o nome sai da propriedade e muda com ela. */
+    private val members = mapOf(Permission.PURCHASES_PRICES to listOf(Purchase::amount.name, Purchase::unitPrice.name))
 
     /** Sem o campo de preços, cada compra segue sem os membros `amount` e `unitPrice`. */
     @ScopedProjection

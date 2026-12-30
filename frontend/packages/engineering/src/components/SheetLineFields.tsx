@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
@@ -13,7 +14,6 @@ import {
   isPiece,
   isRouted,
   lineRoute,
-  PIECES_PER_KIT_MAX,
   type BundledProduct,
   type MaterialLine,
   type Piece,
@@ -41,7 +41,7 @@ function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace
       <IntegerInput
         label="Quantidade por unidade"
         min={1}
-        max={PIECES_PER_KIT_MAX}
+        max={numberLimits.piecesPerKit}
         required
         value={item.quantity || undefined}
         onInteger={(quantity) => replace({ ...item, quantity: quantity ?? 0 })}

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import {
   blocked,
@@ -110,6 +112,20 @@ test.each<[string, Partial<ShiftRow>, string, string]>([
   ["intervalo passando da saída", { breakStart: "15:31" }, "breakStart", "O intervalo fica dentro do turno."],
 ])("horário %s é recusado com o motivo no campo", (_, change, field, text) => {
   expect(problem(row(change)).get(0)).toEqual({ field, text });
+});
+
+/** A mesma tabela que o servidor confere (`TeamScheduleTest`): o que um lado aceita, o outro aceita. */
+test("a tela aceita os horários que o servidor aceita", () => {
+  const file = "../../platform/plant/src/test/resources/schedule-cases.json";
+  const table = JSON.parse(readFileSync(resolve(import.meta.dirname, file), "utf8")) as {
+    today: string;
+    cases: { name: string; accepted: boolean; since?: string; shifts: Partial<ShiftRow>[] }[];
+  };
+  const accepted = table.cases.map(({ name, since = table.today, shifts }) => {
+    const rows = shifts.map((shift, key) => row({ ...shift, key }));
+    return [name, !blocked(scheduleProblems({ rows, stations: 1, since }, table.today))];
+  });
+  expect(accepted).toEqual(table.cases.map((expected) => [expected.name, expected.accepted]));
 });
 
 test("um dia só pode estar em um horário, e a frase fica na linha que o repete", () => {

@@ -3897,13 +3897,14 @@
                   "quantity": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 2147483647,
+                    "maximum": 100000000,
                     "description": "Unidades boas. Zero somente para uma conferência interna com perda."
                   },
                   "lost": {
                     "type": "integer",
                     "format": "int32",
                     "minimum": 0,
+                    "maximum": 100000000,
                     "default": 0,
                     "description": "Unidades perdidas: no intermediário, as reprovadas; na OS de unidades com roteiro do produto, as que terminaram o roteiro e se perderam sem conferência. Conferidas e perdidas cabem juntas no Por conferir, e a repetição da chave compara as duas."
                   }
@@ -7305,7 +7306,9 @@
                   },
                   "quantity": {
                     "type": "integer",
-                    "format": "int32"
+                    "format": "int32",
+                    "minimum": 1,
+                    "maximum": 1000000
                   }
                 }
               }
@@ -7475,7 +7478,9 @@
                   },
                   "quantity": {
                     "type": "integer",
-                    "format": "int32"
+                    "format": "int32",
+                    "minimum": 1,
+                    "maximum": 1000000
                   },
                   "reason": {
                     "type": "string",
@@ -7577,11 +7582,15 @@
                   },
                   "good": {
                     "type": "integer",
-                    "format": "int32"
+                    "format": "int32",
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "damaged": {
                     "type": "integer",
-                    "format": "int32"
+                    "format": "int32",
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "reason": {
                     "type": "string",
@@ -7778,7 +7787,9 @@
                   },
                   "quantity": {
                     "type": "integer",
-                    "format": "int32"
+                    "format": "int32",
+                    "minimum": 1,
+                    "maximum": 100000000
                   },
                   "note": {
                     "type": "string",
@@ -8192,7 +8203,8 @@
                   "quantity": {
                     "type": "integer",
                     "format": "int32",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 100000000
                   }
                 }
               }
@@ -8636,7 +8648,7 @@
             "format": "int64",
             "nullable": true,
             "minimum": 1,
-            "maximum": 999999999999999
+            "maximum": 100000000000
           }
         }
       },
@@ -9022,7 +9034,7 @@
           },
           "start": {"type": "string", "example": "07:00:00"},
           "end": {"type": "string", "example": "17:00:00"},
-          "breakMinutes": {"type": "integer", "minimum": 0},
+          "breakMinutes": {"type": "integer", "minimum": 0, "maximum": 1439},
           "breakStart": {
             "type": "string",
             "nullable": true,
@@ -9870,13 +9882,13 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 100000000
           },
           "lost": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
-            "maximum": 2147483647,
+            "maximum": 100000000,
             "description": "Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas."
           },
           "consumption": {
@@ -9897,14 +9909,14 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0,
-            "maximum": 2147483647,
+            "maximum": 100000000,
             "description": "Peças além do lote concluídas na etapa (excedente). Só depois que o lote da etapa se esgota; na primeira etapa da peça, o excedente com o perdido dele vai até o lote da peça. Nunca vira unidade do produto."
           },
           "excessLost": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
-            "maximum": 2147483647,
+            "maximum": 100000000,
             "description": "Peças do excedente perdidas na etapa. As peças boas completam o lote antes do excedente, inclusive na primeira etapa: com excedente concluído, lost é zero e a perda do apontamento vai aqui; senão 409 \"As peças boas completam o lote antes do excedente\"."
           },
           "excessTo": {
@@ -10492,7 +10504,7 @@
             "type": "integer",
             "format": "int32",
             "minimum": 1,
-            "maximum": 2147483647
+            "maximum": 1000000
           }
         }
       },
@@ -11310,7 +11322,7 @@
         "type": "object",
         "required": ["current", "target"],
         "properties": {
-          "current": {"type": "integer", "format": "int64", "description": "O físico que a tela mostrava"},
+          "current": {"type": "integer", "minimum": -100000000, "maximum": 100000000, "description": "O físico que a tela mostrava"},
           "target": {"type": "integer", "minimum": 0, "maximum": 100000000, "description": "O que há de verdade, em unidades"}
         }
       },
@@ -11318,7 +11330,7 @@
         "type": "object",
         "required": ["current", "target"],
         "properties": {
-          "current": {"type": "integer", "format": "int64", "description": "O físico que a tela mostrava, na etapa escolhida"},
+          "current": {"type": "integer", "minimum": -100000000, "maximum": 100000000, "description": "O físico que a tela mostrava, na etapa escolhida"},
           "target": {"type": "integer", "minimum": 0, "maximum": 100000000, "description": "O que há de verdade, em peças"},
           "stage": {"type": "string", "nullable": true, "maxLength": 80, "description": "Etapa do roteiro vigente da peça ou com movimento; nula é a peça pronta"}
         }
@@ -11690,7 +11702,8 @@
           },
           "quantity": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100000
           },
           "steps": {
             "type": "array",
@@ -12678,7 +12691,7 @@
                 "type": "integer",
                 "format": "int64",
                 "minimum": 0,
-                "maximum": 999999999999999,
+                "maximum": 100000000000,
                 "nullable": true,
                 "description": "Centavos por unidade. O valor zero é uma taxa configurada."
               },
@@ -12714,7 +12727,7 @@
             "type": "integer",
             "format": "int64",
             "minimum": 1,
-            "maximum": 999999999999999,
+            "maximum": 100000000000,
             "nullable": true,
             "description": "Preço de referência do produto em centavos."
           },
@@ -12722,7 +12735,7 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0,
-            "maximum": 999999999999999,
+            "maximum": 100000000000,
             "nullable": true,
             "description": "Taxa fixa em centavos exclusiva do produto neste canal. Nulo usa o padrão do canal."
           }
@@ -12829,7 +12842,9 @@
             "maxLength": 120
           },
           "quantity": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
           },
           "unitPrice": {
             "type": "string"
@@ -12868,7 +12883,9 @@
         "type": "object",
         "properties": {
           "quantity": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
           }
         },
         "required": [
@@ -13015,7 +13032,9 @@
             "type": "integer"
           },
           "counted": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
           },
           "reason": {
             "type": "string",
@@ -13189,7 +13208,9 @@
             "format": "date"
           },
           "quantity": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
           },
           "unitPrice": {
             "type": "string"
@@ -13219,10 +13240,14 @@
             "format": "date"
           },
           "returned": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
           },
           "lost": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
           },
           "note": {
             "type": "string",
@@ -13407,7 +13432,8 @@
           },
           "quantity": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100000000
           },
           "reason": {
             "type": "string",

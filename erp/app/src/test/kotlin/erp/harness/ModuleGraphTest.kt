@@ -65,6 +65,9 @@ class ModuleGraphTest {
             Module(path, dir, projectDependency.findAll(build.readText()).map { it.groupValues[1] }.toSet())
         }
 
+        /** Os contextos do produto: todo módulo, menos a plataforma, as ferramentas e o `erp:app`. */
+        fun contexts(graph: List<Module>): Set<String> = graph.filterNot { it.tool || it.platformBase }.mapNotNull { it.context }.toSet()
+
         /** D1. */
         fun platformNeverDependsOnErp(graph: List<Module>): List<String> = graph.filter { it.path.startsWith(":platform:") }
             .flatMap { module -> module.dependencies.filter { it.startsWith(":erp:") }.map { "${module.path} depende de $it" } }

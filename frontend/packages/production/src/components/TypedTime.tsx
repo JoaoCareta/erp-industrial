@@ -1,8 +1,9 @@
 import React, { useId, useState } from "react";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { quiet } from "@erp/shared/ui/forms";
 import { FieldError, refusedField } from "./common";
-import { NO_TIME, WORKED_MINUTES_MAX, typedMinutes } from "../domain/starts";
+import { NO_TIME, typedMinutes } from "../domain/starts";
 
 /** As horas e os minutos digitados, como estão nos campos. */
 type TimeFields = { hours: string; minutes: string };
@@ -42,7 +43,7 @@ export function TypedTime({ time, change, worked, asked }: Readonly<ReturnType<t
             {...shared}
             type="number"
             min="0"
-            max={WORKED_MINUTES_MAX}
+            max={numberLimits.workedMinutes}
             step="1"
             value={time.minutes}
             onChange={(e) => change({ ...time, minutes: e.target.value })}

@@ -14,22 +14,22 @@ import java.util.UUID
 class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
-            """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned,
-                opening_request is not null,bundle_separated,bundle_used,adjusted from finished_stock
+            """select product_id,opening,produced,sold+sale_returned shipped,disputed,sale_reserved,sale_returned,
+                opening_request is not null opened,bundle_separated,bundle_used,adjusted from finished_stock
                 where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})""",
             { row, _ ->
-                row.getObject(1, UUID::class.java) to
+                row.getObject("product_id", UUID::class.java) to
                     KitBalance(
-                        row.getLong(2),
-                        row.getLong(3),
-                        row.getLong(4),
-                        row.getLong(5),
-                        row.getLong(6),
-                        row.getLong(7),
-                        row.getBoolean(8),
-                        row.getLong("bundle_separated"),
-                        row.getLong("bundle_used"),
-                        row.getLong("adjusted"),
+                        opening = row.getLong("opening"),
+                        produced = row.getLong("produced"),
+                        sold = row.getLong("shipped"),
+                        disputed = row.getLong("disputed"),
+                        reserved = row.getLong("sale_reserved"),
+                        returned = row.getLong("sale_returned"),
+                        opened = row.getBoolean("opened"),
+                        bundleSeparated = row.getLong("bundle_separated"),
+                        bundleUsed = row.getLong("bundle_used"),
+                        adjusted = row.getLong("adjusted"),
                     )
             },
             plant.value,

@@ -1,7 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
 import { decimalRefusal, parseDecimal } from "@erp/shared/domain/decimal";
 import { orderNumber } from "@erp/shared/format/order";
-import { displayQuantity, entryCovering, integerFormat } from "@erp/shared/format/quantity";
+import { displayQuantity, entryCovering, integerFormat, KITS_MAX } from "@erp/shared/format/quantity";
 import type { Consumption, MaterialUse } from "./execution";
 
 export type OutputMaterial = {
@@ -13,10 +13,8 @@ export type OutputMaterial = {
 };
 export type PublishedProduct = components["schemas"]["ProductionProduct"];
 export type CreateOrder = { productId: string; version: number; quantity: number };
-/** O maior lote de uma OS, o `Caps.KITS` do back: o campo da Nova OS para nele. */
-export const LOT_MAX = 1_000_000;
-/** O lote digitado como a OS o aceita: inteiro de 1 a [LOT_MAX], só algarismos; "1e3" e "2.5", que o campo numérico aceita, não. */
-export const validLot = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= LOT_MAX;
+/** O lote digitado como a OS o aceita: inteiro de 1 a [KITS_MAX], só algarismos; "1e3" e "2.5", que o campo numérico aceita, não. */
+export const validLot = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= KITS_MAX;
 export type OrderStatus = Order["status"];
 export type OrderMaterial = components["schemas"]["OrderMaterial"];
 export type MaterialShortage = components["schemas"]["MaterialShortage"];

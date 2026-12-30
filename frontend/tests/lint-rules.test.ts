@@ -81,14 +81,21 @@ describe("lint do front", () => {
       'export const rows = (read: Read) => (read.value === "error" ? [] : read.value);\n',
       'export const rows = (read: Read) => (read.value !== "error" ? read.value : []);\n',
       'export const rows = (read: Read) => (read.value !== "error" && read.value) || [];\n',
+      'export const rows = (read: Read) => (read.value === null || read.value === "error" ? [] : read.value);\n',
+      'export const rows = (read: Read) => (read.value && read.value !== "error" ? read.value : []);\n',
+      'const NONE: string[] = [];\nexport const rows = (read: Read) => (read.value === "error" ? NONE : read.value);\n',
+      'export const count = (read: Read) => (read.value === "error" ? 0 : read.value?.length);\n',
     ];
     for (const text of wrong) expect(await rules(head + text), text).toContain("no-restricted-syntax");
     expect(await rules(head + wrong[0], "packages/shared/src/fixture.ts")).toEqual([]);
-    const right = "export const found = (read: Read) => (Array.isArray(read.value) ? read.value[0] : undefined);\n";
-    expect(await rules(head + right)).toEqual([]);
+    const right = [
+      "export const found = (read: Read) => (Array.isArray(read.value) ? read.value[0] : undefined);\n",
+      'export const read = (read: Read) => (read.value === "error" ? null : read.value);\n',
+    ];
+    for (const text of right) expect(await rules(head + text), text).toEqual([]);
   });
 
-  it("reprova limite de texto escrito na tela e aceita o de textLimits", async () => {
+  it("reprova limite de texto ou de número escrito na tela e aceita o de textLimits e numberLimits", async () => {
     const head = 'import { textLimits } from "@erp/shared/domain/textLimits";\n';
     const path = "packages/sales/src/fixture.tsx";
     const wrong = [
@@ -102,6 +109,12 @@ describe("lint do front", () => {
         "const LIMIT = 500;\nexport const reason = (raw: unknown) => isText(raw, LIMIT);\n",
       "const LIMIT = 500;\nexport const long = (name: string) => name.trim().length > LIMIT;\n",
       "const LIMIT = 500;\nexport const Name = () => <input pattern={`.{1,${LIMIT}}`} />;\n",
+      "export const PIECES_PER_UNIT_MAX = 100_000;\n",
+      'const LIMIT = 999;\nexport const Kits = () => <input type="number" max={LIMIT} />;\n',
+      'import { KITS_MAX } from "@erp/shared/format/quantity";\nimport { TextInput } from "./TextInput";\n' +
+        'export const Name = () => <TextInput label="Nome" max={KITS_MAX} />;\n',
+      'import { INT_MAX } from "@erp/shared/commands/intent";\nimport { TextInput } from "./TextInput";\n' +
+        'export const Name = () => <TextInput label="Nome" max={INT_MAX} />;\n',
     ];
     for (const text of wrong) expect(await rules(text, path), text).toEqual(["no-restricted-syntax"]);
     const right = [
@@ -111,9 +124,11 @@ describe("lint do front", () => {
       "export const Name = ({ maxLength }: { maxLength: number }) => <input maxLength={maxLength} />;\n",
       "export const Name = (field: { maxLength?: number }) => <input maxLength={field.maxLength} />;\n",
       "export const kept = ({ maxLength, ...rest }: { maxLength: number }) => ({ ...rest, maxLength });\n",
-      "export const PIECES_PER_UNIT_MAX = 100_000;\n",
       "const ROWS = 20;\nexport const full = (rows: string[]) => rows.length >= ROWS;\n",
-      'const KITS_MAX = 999;\nexport const Kits = () => <input type="number" max={KITS_MAX} />;\n',
+      'import { KITS_MAX } from "@erp/shared/format/quantity";\n' +
+        'export const Kits = () => <input type="number" max={KITS_MAX} />;\n',
+      'import { numberLimits } from "@erp/shared/domain/numberLimits";\n' +
+        'export const Posts = () => <input type="number" max={numberLimits.stations} />;\n',
     ];
     for (const text of right) expect(await rules(text, path), text).toEqual([]);
   });

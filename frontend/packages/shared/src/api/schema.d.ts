@@ -13931,19 +13931,13 @@ export interface components {
             unitId: string;
         };
         ProductAdjustmentInput: {
-            /**
-             * Format: int64
-             * @description O físico que a tela mostrava
-             */
+            /** @description O físico que a tela mostrava */
             current: number;
             /** @description O que há de verdade, em unidades */
             target: number;
         };
         PartAdjustmentInput: {
-            /**
-             * Format: int64
-             * @description O físico que a tela mostrava, na etapa escolhida
-             */
+            /** @description O físico que a tela mostrava, na etapa escolhida */
             current: number;
             /** @description O que há de verdade, em peças */
             target: number;

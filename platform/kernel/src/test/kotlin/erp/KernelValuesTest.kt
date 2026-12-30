@@ -12,6 +12,7 @@ import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
+import erp.shared.kernel.Revised
 import erp.shared.kernel.SHEET_QUANTITY_REFUSAL
 import erp.shared.kernel.Shown
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
@@ -24,6 +25,7 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.fitsTyped
 import erp.shared.kernel.keyed
+import erp.shared.kernel.over
 import erp.shared.kernel.plain
 import erp.shared.kernel.requireSheetQuantity
 import erp.shared.kernel.requireTyped
@@ -208,6 +210,13 @@ class KernelValuesTest {
             val refused = assertThrows<DomainError.Conflict> { requireUnchanged(actual, expected) }
             assertEquals("Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual", refused.message)
         }
+        data class Record(val name: String, override val revision: Int = 1) : Revised<Record> {
+            override fun at(revision: Int) = copy(revision = revision)
+        }
+        assertEquals(Record("novo"), Record("novo").over(null, null))
+        assertEquals(Record("novo", 4), Record("novo").over(Record("velho", 3), 3))
+        assertNull(Record("velho").over(Record("velho", 3), null))
+        assertThrows<DomainError.Conflict> { Record("novo").over(Record("velho", 3), 2) }
     }
 
     @Test fun eventsAndShownValuesCarryWhatTheyWereBuiltWith() {
