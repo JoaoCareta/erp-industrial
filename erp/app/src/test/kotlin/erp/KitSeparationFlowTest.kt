@@ -290,7 +290,7 @@ class KitSeparationFlowTest @Autowired constructor(
     }
 
     /**
-     * ADR 0055: com 2 vendidas a expedir, o ajuste leva o produto de 2 para 1, e o disponível fica em -1. A conferência corrigida
+     * ADR 0055: com 2 vendidas a expedir, o ajuste leva o produto de 2 para 0, e o disponível fica em -2. A conferência corrigida
      * para mais entra no estoque; a corrigida para menos fica retida.
      */
     @Test fun aRecountUpwardsEntersEvenWithNegativeAvailable() {
@@ -301,15 +301,15 @@ class KitSeparationFlowTest @Autowired constructor(
         send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 2))
         sell(2)
         val product = "$units/stock/products/$house"
-        send("$product/adjustments/${UUID.randomUUID()}", mapOf("current" to 2, "target" to 1), 204)
+        send("$product/adjustments/${UUID.randomUUID()}", mapOf("current" to 2, "target" to 0), 204)
         fun balance() = read(product).let { shown -> listOf("physical", "available").map { shown[it].longValue() } }
-        assertEquals(listOf(1L, -1L), balance())
+        assertEquals(listOf(0L, -2L), balance())
         fun recount(revision: Int, counted: Int) = send(
             "$orders/$order/corrections/${UUID.randomUUID()}",
             mapOf("receiptId" to receipt, "revision" to revision, "counted" to counted, "reason" to "Recontagem"),
         )["state"].stringValue()
         assertEquals("applied", recount(0, 3))
-        assertEquals(listOf(2L, 0L), balance())
+        assertEquals(listOf(1L, -1L), balance())
         assertEquals(3L, read("$orders/$order/finished-receipts")["received"].longValue())
         assertEquals("pending", recount(1, 2))
     }
