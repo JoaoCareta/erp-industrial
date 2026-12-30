@@ -22,6 +22,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -243,5 +244,26 @@ class PartnerStepsTest {
         val refusal = assertThrows<DomainError.Conflict> { painting(4, 2, 1).close(closure, null, 0) }
         assertEquals("Há peças desta OS com terceiros", refusal.message)
         assertTrue(painting(4, 3, 1).close(closure, null, 0))
+    }
+
+    /** Só as peças devolvidas da última etapa delas, numa OS sem roteiro do produto, podem completar unidades ao chegar. */
+    @Test fun onlyPiecesReturnedFromTheirLastStepCompleteUnits() {
+        fun completes(step: Int, returned: Long, on: ProductionOrder = order.copy(productSteps = emptyList())) =
+            PartnerWork.completesKits(on.inWork(partner = listOf(PartnerStep(0, step, 4, returned, 0, Money.ZERO))))
+        assertTrue(completes(step = 1, returned = 1))
+        assertFalse(completes(step = 1, returned = 0))
+        assertFalse(completes(step = 0, returned = 4))
+        assertFalse(completes(step = 1, returned = 1, on = order))
+    }
+
+    /** A Montagem tomou 3 das 20: sem etapa escolhida, as outras 17 podem ir ao terceiro. Com 2 mandadas, 5 saíram da fila dela. */
+    @Test fun theUnitsSentAndTheOnesTakenLeaveTheAssemblyQueue() {
+        val assembled = StageReport(UUID.randomUUID(), 1, 0, 3, emptyList(), null, now)
+        assertEquals(17L, PartnerWork.waiting(order.inWork(), listOf(assembled), 0, null))
+        val sent = order.inWork(partner = listOf(PartnerStep(-1, 0, 2, 0, 0, Money.ZERO)))
+        assertEquals(5L, ReceiptPolicy.out(sent, listOf(StepTotal(order.id, 1, 0, 3))))
+        // As 5 saíram de uma separação de 6: nenhuma leva peças da OS.
+        val six = listOf(Separation(UUID.randomUUID(), 6, 0, cancelled = false))
+        assertEquals(0L, ReceiptPolicy.routed(received = 0, returned = 0, six, taken = 3, sent = 2))
     }
 }
