@@ -521,7 +521,7 @@ describe("decimal", () => {
 
 describe("recontagem com o disponível negativo", () => {
   test("a correção para mais entra; só a redução fica por conciliar", () => {
-    const line = { id: "rec", quantity: 10, effective: 10, revision: 0, actor: null, receivedAt: null };
+    const line = { id: "rec", quantity: 10, effective: 10, revision: 0, lost: 0, actor: null, receivedAt: null };
     const preview = (counted: string) => recountPreview([line], -5, { receipt: "rec|0", counted });
     expect(preview("12")).toBe("Ajuste de 2 unidades. Saldo projetado: -3.");
     expect(preview("9")).toBe("Ajuste de -1 unidade. Faltam 6 unidades para conciliar.");
