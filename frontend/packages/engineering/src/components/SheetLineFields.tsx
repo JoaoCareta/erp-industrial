@@ -3,7 +3,7 @@ import { SHEET_QUANTITY_DIGITS } from "@erp/shared/domain/decimal";
 import { moneyText } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { IntegerInput } from "@erp/shared/ui/IntegerInput";
-import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { ItemSearch } from "./ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import {
   blankBundled,

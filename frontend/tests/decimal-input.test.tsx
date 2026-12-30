@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SHEET_QUANTITY_DIGITS } from "../packages/shared/src/domain/decimal";
 import { NumberInput } from "../packages/shared/src/ui/AmountInput";
-import { DecimalForm } from "../packages/shared/src/ui/DecimalForm";
+import { DecimalForm } from "../packages/stock/src/components/DecimalForm";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";
 

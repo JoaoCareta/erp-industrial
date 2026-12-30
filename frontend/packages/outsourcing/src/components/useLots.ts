@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { useLatest } from "@erp/shared/reads/useLatest";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { loaded, useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
@@ -18,8 +19,7 @@ function useChosen(id: string | undefined, rows: Shipment[] | null, revision: nu
   const outside = rows && !listed ? id : undefined;
   const single = useRead<Shipment>(useApi(), outside ? outsourcingPaths.shipment(outside) : null, revision);
   const found = listed ?? loaded(single.value);
-  const [last, setLast] = useState<Shipment | null>(null);
-  if (found && found !== last) setLast(found);
+  const last = useLatest(found);
   const lot = found ?? sameLot(last, id);
   return { lot, missing: !lot && single.value === "error" ? single : null };
 }

@@ -1545,8 +1545,10 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D1: shared 
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D2: import do interior de outro contexto, pelo pacote ou por caminho relativo
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D4: contexto não depende do shell, e o shell depende de todos
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: dependência declarada é a importada, e o tsconfig referencia as mesmas
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D6: módulo do shared usado por um pacote só é reprovado; o de dois, ou usado dentro do shared, fica
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
+ui|tests/package-graph.test.ts#pacotes do front > D6: nenhum módulo do shared tem um só pacote usuário
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
 ui|tests/partner-statement.test.tsx#a falha passageira do resumo oferece tentar de novo sem derrubar a tela
 ui|tests/partner-statement.test.tsx#a frase do que falta entregar só existe com lote em aberto e cita só a unidade que falta

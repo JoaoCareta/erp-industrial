@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { ApiClient } from "../api/http";
+import { useLatest } from "./useLatest";
 import { useRead } from "./useRead";
 
 /** Página de uma lista do servidor: até 100 itens; `next` pede a seguinte e é nulo na última. */
@@ -69,8 +70,7 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
   const cursors = state.path === path ? state.cursors : [];
   const read = useRead<Page<T>>(api, path === null ? null : withCursor(path, cursors.at(-1)), refreshKey);
   // Filtro ou página nova mantém a última página na tela até a resposta: o campo digitado não some.
-  const [shown, setShown] = useState<Page<T> | null>(null);
-  if (isPage(read.value) && read.value !== shown) setShown(read.value);
+  const shown = useLatest(read.value);
   const value = shownPage(read, path === null ? null : shown);
   const page = isPage(value) ? value : null;
   const go = (next: string[]) => {

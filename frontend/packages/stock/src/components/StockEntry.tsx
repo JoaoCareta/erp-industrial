@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
-import { DecimalForm } from "@erp/shared/ui/DecimalForm";
+import { DecimalForm } from "./DecimalForm";
 import { movementTitles, type Operation, type StockIntent } from "../domain/movements";
 
 type Props = {

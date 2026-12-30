@@ -4,9 +4,10 @@ import { dirname, join, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 /**
- * As regras D1 a D5 do plano de modularização no front: a resolução de módulos guarda as fronteiras (cada contexto
- * exporta só o `index.ts`), e este teste guarda o que ela não vê — o caminho relativo que sai do pacote e a
- * dependência declarada que difere da importada (o npm põe todos os pacotes em node_modules, declarados ou não).
+ * As regras D1 a D5 do plano de modularização no front, e a D6 do `shared`: a resolução de módulos guarda as
+ * fronteiras (cada contexto exporta só o `index.ts`), e este teste guarda o que ela não vê — o caminho relativo que
+ * sai do pacote e a dependência declarada que difere da importada (o npm põe todos os pacotes em node_modules,
+ * declarados ou não).
  */
 const SCOPE = "@erp/";
 const SHARED = "@erp/shared";
@@ -90,11 +91,42 @@ function packageProblems(root: string): string[] {
   return problems;
 }
 
+/**
+ * O `@erp/shared` guarda o que mais de um pacote usa (ou o próprio `shared`): módulo com um só pacote usuário mora nele.
+ * A folha de estilo global, que só o shell importa, não é módulo.
+ */
+function loneModules(root: string): string[] {
+  const folder = join(root, "packages");
+  const shared = join(folder, "shared", "src");
+  const users = new Map(sources(shared).map((file) => [file, new Set<string>()]));
+  for (const name of readdirSync(folder)) {
+    const src = join(folder, name, "src");
+    for (const file of existsSync(src) ? sources(src) : []) {
+      for (const [, specifier] of readFileSync(file, "utf8").matchAll(SPECIFIER)) {
+        let base = "";
+        if (specifier.startsWith(`${SHARED}/`)) base = join(shared, specifier.slice(SHARED.length + 1));
+        else if (name === "shared" && specifier.startsWith(".")) base = resolve(dirname(file), specifier);
+        for (const end of [".ts", ".tsx", ".d.ts"]) users.get(base + end)?.add(name);
+      }
+    }
+  }
+  return [...users].flatMap(([file, names]) => {
+    const [only] = names;
+    if (names.size !== 1 || only === "shared") return [];
+    const module = relative(shared, file).replaceAll("\\", "/");
+    return [`D6: ${SHARED} tem ${module}, que só ${SCOPE}${only} usa; o módulo volta ao pacote dele`];
+  });
+}
+
 const frontend = resolve(import.meta.dirname, "..");
 
 describe("pacotes do front", () => {
   it("seguem D1 a D5", () => {
     expect(packageProblems(frontend)).toEqual([]);
+  });
+
+  it("D6: nenhum módulo do shared tem um só pacote usuário", () => {
+    expect(loneModules(frontend)).toEqual([]);
   });
 });
 
@@ -176,6 +208,20 @@ describe("casos negativos do grafo de pacotes", () => {
       "D5: @erp/sales não referencia @erp/costs no tsconfig",
       "D5: @erp/sales referencia @erp/shared sem declarar",
     ]);
+  });
+
+  it("D6: módulo do shared usado por um pacote só é reprovado; o de dois, ou usado dentro do shared, fica", () => {
+    fixture();
+    expect(loneModules(root)).toEqual([
+      "D6: @erp/shared tem ui/Line.tsx, que só @erp/costs usa; o módulo volta ao pacote dele",
+    ]);
+    pack("sales", ["shared"], { "index.ts": 'import "@erp/shared/ui/Line";' });
+    pack("shared", [], {
+      "ui/Line.tsx": "export const Line = 1;",
+      "ui/Base.ts": "export const Base = 1;",
+      "ui/Box.tsx": 'import "./Base";',
+    });
+    expect(loneModules(root)).toEqual([]);
   });
 
   it("o contexto exporta só o index.ts, com o nome da pasta", () => {

@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest";
 import { ConfirmDialog } from "../packages/shared/src/ui/ConfirmDialog";
 import { DataTable } from "../packages/shared/src/ui/DataTable";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
-import { ItemSearch } from "../packages/shared/src/ui/ItemSearch";
+import { ItemSearch } from "../packages/engineering/src/components/ItemSearch";
 import { RefreshButton } from "../packages/shared/src/ui/RefreshButton";
 import { Tabs } from "../packages/shared/src/ui/Tabs";
 import { useKeptFocus } from "../packages/shared/src/ui/useKeptFocus";

@@ -4,7 +4,7 @@ import { usePermission } from "@erp/shared/session/PlantSession";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { formLabels, itemsOf, type Catalog, type FormKind } from "../domain/catalog";
 import { filledProduct } from "../domain/filled";
-import type { EditableSheet, Snapshot } from "../domain/sheet";
+import type { EditableSheet, PublishedSheet as SheetBody, Snapshot } from "../domain/sheet";
 import { draftPreviewPath, versionPreviewPath } from "../api";
 import { ConversionPanel } from "./ConversionPanel";
 import { DiscardDraft } from "./DiscardDraft";
@@ -16,7 +16,7 @@ import { SheetChoice } from "./SheetChoice";
 import { SheetEditor } from "./SheetEditor";
 import { SheetHeading } from "./SheetHeading";
 import { SheetOutcome } from "./SheetOutcome";
-import { useProductSheet } from "./useProductSheet";
+import { productModel, useItemSheet } from "./useItemSheet";
 import { useRequestedSheet } from "./useRequestedSheet";
 import type { Run } from "./useRun";
 
@@ -35,8 +35,8 @@ type Props = {
   bundle?: boolean;
 };
 
-type SheetProps = Readonly<Pick<Props, "all" | "onCatalog" | "bundle"> & { state: ReturnType<typeof useProductSheet> }>;
-type State = SheetProps["state"];
+type State = ReturnType<typeof useItemSheet<EditableSheet, SheetBody, Snapshot>>;
+type SheetProps = Readonly<Pick<Props, "all" | "onCatalog" | "bundle"> & { state: State }>;
 
 /** A última versão em consulta, ainda no formato antigo: alguma peça com roteiro na linha (composição, 4.7). */
 const convertible = ({ view, versions, resumable }: State) =>
@@ -69,7 +69,7 @@ function StartEditing({ state, convert }: Readonly<{ state: State; convert: () =
  * exclusão da versão fica no fim, longe do editar.
  */
 function PublishedKit({ state, view, convert }: Readonly<{ state: State; view: Snapshot; convert: () => void }>) {
-  const { product, versions } = state;
+  const { item: product, versions } = state;
   const latest = view.version === Math.max(...(versions ?? []));
   const { name } = view.product.value;
   return (
@@ -94,7 +94,7 @@ function PublishedKit({ state, view, convert }: Readonly<{ state: State; view: S
  */
 function Editing({ state, all, onCatalog, sheet, bundle }: SheetProps & { sheet: EditableSheet }) {
   const canPublish = usePermission("engineering.publish");
-  const { product, draft } = state;
+  const { item: product, draft } = state;
   return (
     <>
       {draft && <DraftNotice savedAt={draft.savedAt} filled={filledProduct(draft.saved, all)} />}
@@ -125,11 +125,11 @@ function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Reado
   if (conversion === "open") {
     const done = () => {
       setConversion("done");
-      state.choose(state.product);
+      state.choose(state.item);
     };
     return (
       <ConversionPanel
-        product={state.product}
+        product={state.item}
         all={all}
         run={run}
         close={() => setConversion(null)}
@@ -164,12 +164,12 @@ function ProductSheet({ state, all, run, onCatalog, bundle }: SheetProps & Reado
 
 /** Consulta das versões publicadas e edição do rascunho da ficha do produto ou do kit. */
 export function SheetPage({ all, initial, requested, run, onCatalog, onNew, bundle = false }: Readonly<Props>) {
-  const state = useProductSheet(initial, run, bundle);
+  const state = useItemSheet(run, productModel(bundle), initial);
   const kind = bundle ? "bundle" : "product";
   const products = itemsOf(all, kind);
   const section = useRequestedSheet(requested, products, state);
   // O produto excluído em "Cadastros" com a ficha dele aberta leva a ficha junto.
-  const open = products.some((i) => i.id === state.product);
+  const open = products.some((i) => i.id === state.item);
   return (
     <section ref={section}>
       <SheetChoice
@@ -177,11 +177,11 @@ export function SheetPage({ all, initial, requested, run, onCatalog, onNew, bund
         create={bundle ? "Novo kit" : "Novo produto"}
         onNew={() => onNew(kind)}
         items={products}
-        value={state.product}
+        value={state.item}
         choose={state.choose}
       />
       {open && (
-        <ProductSheet key={state.product} state={state} all={all} run={run} onCatalog={onCatalog} bundle={bundle} />
+        <ProductSheet key={state.item} state={state} all={all} run={run} onCatalog={onCatalog} bundle={bundle} />
       )}
     </section>
   );
