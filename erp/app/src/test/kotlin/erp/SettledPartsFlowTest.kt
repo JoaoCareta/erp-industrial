@@ -100,9 +100,9 @@ class SettledPartsFlowTest @Autowired constructor(
             if (excess > 0) mapOf("excess" to excess, "excessTo" to excessTo) else emptyMap(),
     )
 
-    private fun move(kind: String, quantity: Int, key: UUID = UUID.randomUUID(), origin: UUID? = null) = send(
+    private fun move(kind: String, quantity: Int, key: UUID = UUID.randomUUID(), origin: UUID? = null, order: UUID? = null) = send(
         "$units/stock/parts/$wall/movements/$key",
-        mapOf("kind" to kind, "quantity" to quantity, "reason" to "Contagem", "origin" to origin),
+        mapOf("kind" to kind, "quantity" to quantity, "reason" to "Contagem", "origin" to origin, "orderId" to order),
     )
 
     /** [pieces] Paredes da OS mandadas à Dobra de um terceiro; devolve o caminho da remessa. */
@@ -173,7 +173,8 @@ class SettledPartsFlowTest @Autowired constructor(
         back(shipment, 8)
         send("$units/planning/orders/$order/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         send("$orders/$order/finished-receipts/$receipt", mapOf("quantity" to 3))
-        move("loss", 6)
+        move("loss", 4)
+        move("loss", 2, order = order)
         return order to receipt
     }
 

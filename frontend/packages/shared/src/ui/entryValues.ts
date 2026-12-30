@@ -20,6 +20,8 @@ export type EntryField = {
   defaultValue?: string;
   /** Decimal que pode ficar vazio: vazio segue como texto vazio. */
   optional?: boolean;
+  /** O valor de um envio guardado sem este campo, que a tela passou a pedir depois dele. */
+  whenMissing?: string;
   /** Esvazia o campo quando um dos campos listados muda, como o preço negociado ao trocar o canal. */
   clearWhen?: string[];
   /** Valor sugerido quando um campo de `clearWhen` muda, no lugar de esvaziar. A pessoa pode alterá-lo em seguida. */

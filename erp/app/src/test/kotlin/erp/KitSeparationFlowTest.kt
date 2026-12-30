@@ -239,10 +239,17 @@ class KitSeparationFlowTest @Autowired constructor(
         move("reversal", 4, origin = lost)
         assertEquals(listOf(8L, 8L, 0L, 0L, 0L), stock())
         assertEquals(listOf("2", "0"), assembly(order))
-        send(movement(), loss(4, order))
+        val last = UUID.randomUUID()
+        send(movement(last), loss(4, order))
         send("$orders/$order/closure", mapOf("reason" to "Lote encerrado"))
         assertEquals(listOf(4L, 0L, 4L, 0L, 1L), stock())
         assertEquals(emptyList<String>(), holders())
+        // Encerrada, a OS não guarda mais nada: a repetição não grava, a perda nova é recusada, e o estorno devolve às livres.
+        send(movement(last), loss(4, order))
+        refused(movement(), "A OS escolhida não guarda peças destas: confira o saldo e escolha de novo", loss(1, order))
+        assertEquals(listOf(4L, 0L, 4L, 0L, 1L), stock())
+        move("reversal", 4, origin = last)
+        assertEquals(listOf(8L, 0L, 8L, 0L, 2L), stock())
     }
 
     /** Duas OS guardam 4 Paredes cada uma, e há 4 livres: a perda sai só da OS escolhida, e nem as livres a repõem. */

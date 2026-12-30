@@ -588,9 +588,17 @@ class BoundariesTest {
         private val rewrittenHelper =
             Regex("""throw DomainError\.(?:NotFound|Conflict|Forbidden)\b|stripTrailingZeros\(\)\s*\.toPlainString\(\)""")
 
-        /** Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. */
-        fun batchesUseInChunk(files: List<File>): List<String> =
-            cases(outsideTheKernel(files), Regex("""\.chunked\(\s*\d|const val \w*CHUNK"""))
+        /**
+         * Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. O
+         * teto conta valores: com pares ou trios, o lote é a metade ou um terço.
+         */
+        fun batchesUseInChunk(files: List<File>): List<String> = outsideTheKernel(files).let { sources ->
+            cases(sources, Regex("""\.chunked\(\s*\d|const val \w*CHUNK""")) + sources.flatMap { file ->
+                tuplesInAFullBatch.findAll(file.readText()).map { "${file.name}: lote de IN_CHUNK com ${it.groupValues[1]}" }
+            }
+        }
+
+        private val tuplesInAFullBatch = Regex("""\.chunked\(IN_CHUNK\)(?:(?!\.chunked\()[\s\S]){0,600}?"(\(\?(?:,\?)+\))"""")
 
         /**
          * Leitura dentro de laço é N+1: a consulta roda uma vez por elemento. Reprova, em `application`, a chamada a uma

@@ -24,7 +24,7 @@ class ReadPlan(plan: JsonNode, trace: JsonNode) {
      * também entra: calada, ela esconderia uma dessas.
      */
     fun growing(): List<String> = reads.filter { it.wide && !it.derived }.flatMap { read ->
-        val tables = tables(read.alias)
+        val tables = tables(read)
         when {
             tables.isEmpty() -> listOf("apelido sem tabela (${read.alias})")
             (read.byKey && limited(read.select)) || read.alias in served[read.select].orEmpty() -> emptyList()
@@ -33,16 +33,19 @@ class ReadPlan(plan: JsonNode, trace: JsonNode) {
     }.distinct().sorted()
 
     /**
-     * O plano mostra o apelido: a tabela dele vem logo antes, no texto de algum `select` do rastro. O da visão juntada fica à parte
-     * do `select` que a lê, então a busca é em todos.
+     * O plano mostra o apelido: a tabela dele vem logo antes, no texto do próprio `select`. O da visão juntada fica à parte, e só
+     * então a busca é nos outros: o mesmo apelido em dois `select` pode ser de tabelas diferentes.
      */
-    private fun tables(alias: String): Set<String> {
-        val named = Regex("""(?:from|join) \(*`?(\w+)`? `?${Regex.escape(alias)}`?(?!\w)""")
-        return (texts.flatMap { text -> named.findAll(text).map { it.groupValues[1] } } + alias).toSet() intersect known
+    private fun tables(read: Read): Set<String> {
+        val named = Regex("""(?:from|join) \(*`?(\w+)`? `?${Regex.escape(read.alias)}`?(?!\w)""")
+        fun List<String>.tables() = (flatMap { text -> named.findAll(text).map { it.groupValues[1] } } + read.alias).toSet() intersect known
+        return own(read.select).tables().ifEmpty { texts.tables() }
     }
 
-    private fun limited(select: Int) = prepared[select].orEmpty().flatMap { it.steps("expanded_query") }
-        .any { limit.containsMatchIn(it.stringValue()) }
+    /** O texto do próprio [select], sem o das visões e subconsultas dele. */
+    private fun own(select: Int) = prepared[select].orEmpty().flatMap { it.steps("expanded_query") }.map { it.stringValue() }
+
+    private fun limited(select: Int) = own(select).any { limit.containsMatchIn(it) }
 
     /**
      * Os apelidos de um `select` que algum índice atende além da fábrica e do grupo. A igualdade com outra tabela do mesmo `select`

@@ -1173,6 +1173,70 @@ test("a perda da peça que uma OS guarda diz de onde ela saiu", async () => {
   expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("");
 });
 
+const holding = [{ orderId: "os-12", number: 12, quantity: 8 }];
+const breaking = { stage: " ", kind: "loss", quantity: "2", reason: "Quebrou" };
+const pendingLoss = (values: object) =>
+  sessionStorage.setItem(
+    'erp.entry.["account","plant","stock.parts:chale"]',
+    JSON.stringify({ id: "7a1d1f0e-0000-4000-8000-000000000009", values }),
+  );
+
+test("a perda sem resposta de antes do campo é reenviada das livres com a mesma chave", async () => {
+  const sent: Sent = [];
+  pendingLoss(breaking);
+  await openChale(partsApi(sent, partRows, { ...chaleDetail, holders: holding }), ["stock.read", "stock.write"]);
+  expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("free");
+  expect(screen.getByText("De: Livre (100) → Para: Baixa por perda")).toBeTruthy();
+  await act(async () => click("Reenviar lançar movimento"));
+  expect(sent).toEqual([
+    {
+      path: "stock/parts/chale/movements/7a1d1f0e-0000-4000-8000-000000000009",
+      method: "PUT",
+      body: { kind: "loss", quantity: 2, reason: "Quebrou", stage: null, unitCost: null, orderId: null },
+    },
+  ]);
+  expect(sessionStorage).toHaveLength(0);
+});
+
+test("a perda sem resposta de uma OS que já não guarda a peça é reenviada como foi", async () => {
+  const sent: Sent = [];
+  pendingLoss({ ...breaking, origin: "os-7" });
+  await openChale(partsApi(sent), ["stock.read", "stock.write"]);
+  expect(optionsOf("De onde a peça saiu")).toEqual(["Selecione", "Livres (100)", "OS que não guarda mais a peça"]);
+  expect(screen.getByText("Envio sem resposta: a peça sai da OS escolhida nele.")).toBeTruthy();
+  await act(async () => click("Reenviar lançar movimento"));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "loss", quantity: 2, reason: "Quebrou", stage: null, unitCost: null, orderId: "os-7" },
+  ]);
+});
+
+test("a OS que deixou de guardar a peça pede outra escolha", async () => {
+  let holders = holding;
+  const api = partsApi();
+  const read = api.getMockImplementation();
+  api.mockImplementation(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") {
+      holders = [];
+      throw new ApiError(409, "A OS escolhida não guarda peças destas: confira o saldo e escolha de novo");
+    }
+    return path === "stock/parts/chale" ? { ...chaleDetail, holders } : read?.(path, method, body);
+  });
+  await openChale(api, ["stock.read", "stock.write"]);
+  enter("Operação", "loss");
+  enter("De onde a peça saiu", "os-12");
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou");
+  await act(async () => click("Lançar movimento"));
+  expect(
+    await screen.findByText("A OS escolhida não guarda mais a peça: escolha de novo de onde ela saiu."),
+  ).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Peças estão em").value).toBe("—");
+  const launch = () => screen.getByRole<HTMLButtonElement>("button", { name: "Lançar movimento" }).disabled;
+  expect(launch()).toBe(true);
+  enter("De onde a peça saiu", "free");
+  expect(launch()).toBe(false);
+});
+
 test("sem OS guardando a peça, a perda sai das livres sem perguntar", async () => {
   const sent: Sent = [];
   await openChale(partsApi(sent), ["stock.read", "stock.write"]);

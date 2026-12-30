@@ -18,7 +18,7 @@ data class PartEntry(
     val stage: String? = null,
     val unitCost: Money? = null,
     val orderId: UUID? = null,
-    /** O número da OS do movimento de sistema, para a tela dizer qual OS recebeu ou mandou as peças ([PartDetail.numbered]). */
+    /** O número da OS do movimento de sistema ou da perda que saiu dela, para a tela dizer qual foi ([PartDetail.numbered]). */
     val orderNumber: Long? = null,
     /** O estorno ainda cabe ([reversibleWith]): a tela só oferece "Estornar movimento" com ele. */
     val reversible: Boolean = false,

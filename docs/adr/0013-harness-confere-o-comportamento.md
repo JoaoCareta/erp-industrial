@@ -62,6 +62,9 @@ Não há lista de exceções. Uma regra que atrapalha uma feature é revista por
   - quanto cresce o que o índice atende: a leitura de todos os movimentos de um material, pela chave dele, passa;
   - a tabela que cresce lida pela chave a partir de um cadastro inteiro: cada busca é curta, e são tantas quanto o cadastro;
   - o que o banco lê antes de um `limit`, na leitura por chave: o filtro ou a ordem sem índice percorre a fábrica até juntar as linhas pedidas;
+  - a subconsulta que a produção copia inteira: a regra roda com `materialization=off`, e a produção não;
+  - a lista `in (...)` com 1000 valores ou mais, que o banco troca por uma subconsulta: o plano muda com o tamanho da lista, e a regra vê a do teste. Quem a evita é o `IN_CHUNK`, conferido pelo `batchesUseInChunk`;
+  - o plano que muda com a estatística: com muitos pares num `in`, o banco pode ler o começo da chave (a OS inteira) no lugar dela toda. O `stageNames` parte da lista pedida (`json_table` com `straight_join`) e não depende disso;
   - o comando sem tabela no plano: com um valor que o banco já sabe não existir ("Impossible WHERE"), ele não planeja leitura nenhuma, e cada `select` só é conferido uma vez, com os parâmetros de uma das requisições.
 
   Quem mede as linhas lidas é o `ReadsStayFlatTest`, nas rotas dele.

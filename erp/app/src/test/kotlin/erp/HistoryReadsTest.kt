@@ -469,7 +469,27 @@ class HistoryReadsTest @Autowired constructor(
         assertTrue(many - few < REPORTS / 2, rows + plans.joinToString("\n"))
     }
 
-    /** O nome da etapa de um lote cheio de apontamentos lê os pedidos, e não os antigos da mesma OS. */
+    /** Outras [times] OS da fábrica, com um apontamento cada: a média por OS fica baixa, e a deste teste tem muitos. */
+    private fun shortOrders(times: Int) {
+        schemaOwner().update(
+            """insert into production_order(plant_id,id,product_id,version,quantity,product_code,product_name,materials,pieces,
+            created_by,created_issuer,plant_number,group_id) select plant_id,uuid(),product_id,version,quantity,product_code,
+            product_name,materials,pieces,created_by,created_issuer,plant_number+seq,group_id
+            from production_order join seq_1_to_$times where plant_id=? and id=?""",
+            plant.value,
+            order,
+        )
+        schemaOwner().update(
+            """insert into production_stage_report(plant_id,order_id,request_id,piece_index,step_index,quantity,actor_name,actor_issuer,
+            actor_subject) select plant_id,id,uuid(),0,0,1,'Direção',?,? from production_order where plant_id=? and id<>?""",
+            issuer,
+            "$account",
+            plant.value,
+            order,
+        )
+    }
+
+    /** O nome da etapa de um lote cheio de apontamentos lê os pedidos, e não os antigos da mesma OS nem os estornos dela. */
     @Test fun aFullChunkOfStageNamesReadsOnlyItsReports() {
         fun report(times: Int) = schemaOwner().update(
             """insert into production_stage_report(plant_id,order_id,request_id,piece_index,step_index,quantity,actor_name,actor_issuer,
@@ -479,19 +499,28 @@ class HistoryReadsTest @Autowired constructor(
             issuer,
             "$account",
         )
+        shortOrders(MANY_ORDERS)
         report(IN_CHUNK)
         val wanted = db.query(
-            "select request_id from production_stage_report where plant_id=?",
+            "select request_id from production_stage_report where plant_id=? and order_id=?",
             { row, _ -> order to row.getObject("request_id", UUID::class.java) },
             plant.value,
+            order,
         )
         assertEquals(IN_CHUNK, wanted.size)
         fun measured(): Long {
-            schemaOwner().execute("analyze table production_stage_report")
+            schemaOwner().execute("analyze table production_stage_report,production_report_reversal,production_order")
             return rowsRead { assertEquals(IN_CHUNK, stageReports.stageNames(plant, wanted).size) }
         }
         val few = measured()
         report(OLD_REPORTS)
+        schemaOwner().update(
+            """insert into production_report_reversal(plant_id,order_id,request_id,report_id,actor_name,actor_issuer,actor_subject,
+            occurred_at) select plant_id,order_id,uuid(),request_id,actor_name,actor_issuer,actor_subject,occurred_at
+            from production_stage_report where plant_id=? and order_id=?""",
+            plant.value,
+            order,
+        )
         val many = measured()
         assertTrue(many - few < OLD_REPORTS / 2, "Linhas lidas: $few e, com mais $OLD_REPORTS apontamentos, $many")
     }
@@ -515,5 +544,6 @@ class HistoryReadsTest @Autowired constructor(
         const val MANY = 35
         const val REPORTS = 500
         const val OLD_REPORTS = 10 * IN_CHUNK
+        const val MANY_ORDERS = 2000
     }
 }

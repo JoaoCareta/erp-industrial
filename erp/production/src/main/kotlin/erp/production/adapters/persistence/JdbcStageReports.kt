@@ -24,6 +24,12 @@ import java.util.UUID
 
 @Repository
 class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
+    /**
+     * Os pares (OS, apontamento) pedidos, como tabela: cada um é buscado pela chave inteira. Num `in` de pares o banco escolhe
+     * pela média de apontamentos por OS e, na OS com muitos, lê todos.
+     */
+    private val asked = "json_table(?,'$[*]' columns(order_id char(36) path '$[0]', request_id char(36) path '$[1]')) k"
+
     private fun report(row: ResultSet, used: Map<UUID, List<ReportMaterial>>): StageReport {
         val request = row.getObject("request_id", UUID::class.java)
         val materials = used[request].orEmpty()
@@ -154,23 +160,22 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         }
 
     override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef> =
-        reports.distinct().chunked(IN_CHUNK / 2).flatMap { chunk ->
-            val marks = chunk.joinToString(",") { "(?,?)" }
-            val keys = chunk.flatMap { it.toList() }.toTypedArray()
+        reports.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            val keys = chunk.joinToString(",", "[", "]") { (order, request) -> """["$order","$request"]""" }
             db.query(
-                """select order_id,request_id,stage,sector_id from production_stage_name
-                where plant_id=? and (order_id,request_id) in ($marks)
-                union all select v.order_id,v.request_id,n.stage,n.sector_id from production_report_reversal v
-                join production_stage_name n on n.plant_id=v.plant_id and n.order_id=v.order_id and n.request_id=v.report_id
-                where v.plant_id=? and (v.order_id,v.request_id) in ($marks)""",
+                """select n.order_id,n.request_id,n.stage,n.sector_id from $asked straight_join production_stage_name n
+                on n.plant_id=? and n.order_id=cast(k.order_id as uuid) and n.request_id=cast(k.request_id as uuid)
+                union all select v.order_id,v.request_id,n.stage,n.sector_id from $asked straight_join production_report_reversal v
+                on v.plant_id=? and v.order_id=cast(k.order_id as uuid) and v.request_id=cast(k.request_id as uuid)
+                straight_join production_stage_name n on n.plant_id=v.plant_id and n.order_id=v.order_id and n.request_id=v.report_id""",
                 { row, _ ->
                     val stage = row.getString("stage")?.let { StageRef(it, row.getString("sector_id")) }
                     (row.getObject("order_id", UUID::class.java) to row.getObject("request_id", UUID::class.java)) to stage
                 },
+                keys,
                 plant.value,
-                *keys,
+                keys,
                 plant.value,
-                *keys,
             )
         }.mapNotNull { (key, stage) -> stage?.let { key to it } }.toMap()
 

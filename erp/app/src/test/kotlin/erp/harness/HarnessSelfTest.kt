@@ -273,6 +273,13 @@ class HarnessSelfTest {
         val violations = BoundariesTest.batchesUseInChunk(listOf(file("ChunkFixture.kt", text)))
         assertCites("ChunkFixture.kt: const val CHUNK", violations)
         assertCites("ChunkFixture.kt: val x = ids.chunked(250)", violations)
+        fun pairs(size: String, marks: String): List<String> {
+            val source = """val x = keys.chunked($size).flatMap { chunk -> chunk.joinToString(",") { "$marks" } }"""
+            return BoundariesTest.batchesUseInChunk(listOf(file("PairsFixture.kt", source)))
+        }
+        assertEquals(listOf("PairsFixture.kt: lote de IN_CHUNK com (?,?)"), pairs("IN_CHUNK", "(?,?)"))
+        assertEquals(emptyList<String>(), pairs("IN_CHUNK / 2", "(?,?)"))
+        assertEquals(emptyList<String>(), pairs("IN_CHUNK", "?"))
     }
 
     @Test fun noQueryInALoop() {

@@ -1,6 +1,7 @@
 package erp.stock.adapters.persistence
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.Separation
@@ -49,8 +50,10 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
     ).toMap()
 
     /** As separações de cada OS, na ordem em que foram feitas, com as prontas que cada uma tirou da OS (`held`). */
-    override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>> {
-        if (orders.isEmpty()) return emptyMap()
+    override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { separations(plant, it).entries }.associate { it.toPair() }
+
+    private fun separations(plant: PlantId, orders: List<UUID>): Map<UUID, List<Separation>> {
         val parameters = mapOf("plant" to plant.value, "orders" to orders)
         val held = named.query(
             """select order_id,separation_id,part_id,held from assembly_component

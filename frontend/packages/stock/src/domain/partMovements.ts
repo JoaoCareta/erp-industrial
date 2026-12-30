@@ -12,7 +12,7 @@ export type PieceMove = {
   reversed: boolean;
   /** O servidor diz se o estorno ainda cabe: manual, não estorno nem estornado e sem levar peças já reservadas para uma OS. */
   reversible: boolean;
-  /** O número da OS do movimento de sistema; ausente nos manuais. */
+  /** O número da OS do movimento de sistema ou da perda que saiu dela; ausente nos outros manuais. */
   orderNumber?: number | null;
   /** No estorno, o tipo do movimento que ele desfaz. */
   originKind?: string;

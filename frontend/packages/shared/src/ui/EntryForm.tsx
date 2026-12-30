@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { refusalDetail, unansweredText } from "../api/http";
-import { isRecord } from "../commands/intent";
 import { ENTRY_PREFIX, useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
+import { fieldsAt, fieldsShown, parser, withValues, type Fields, type Intent } from "./entryIntent";
 import { entryRefusals, focusRefused } from "./entryRefusals";
 import {
   convertEntry,
@@ -21,31 +21,6 @@ import { StatusLine } from "./StatusLine";
 import { useKeptFocus } from "./useKeptFocus";
 
 export type { EntryField, EntryRefusal, EntryValues } from "./entryValues";
-
-/** `payload`: carga congelada no primeiro envio por `capture`; `draftKey`: rascunho que originou a entrada. */
-type Intent = { id: string; values: Raw; payload?: Raw; draftKey?: string };
-
-const isRaw = (value: unknown): value is Raw =>
-  isRecord(value) && Object.values(value).every((v) => typeof v === "string");
-
-/** Os campos conforme os valores, como uma operação que pede um campo a mais; na tela, os do envio pendente. */
-type Fields = EntryField[] | ((values: Raw) => EntryField[]);
-const fieldsAt = (fields: Fields, values: Raw) => (typeof fields === "function" ? fields(values) : fields);
-const fieldsShown = (fields: Fields, pending: Intent | null | undefined, values: Raw) =>
-  fieldsAt(fields, pending?.values ?? values);
-
-function parser(fields: Fields) {
-  return (raw: unknown): Intent | null =>
-    isRecord(raw) &&
-    typeof raw.id === "string" &&
-    /^[a-f0-9-]{36}$/i.test(raw.id) &&
-    isRaw(raw.values) &&
-    fieldsAt(fields, raw.values).every((f) => typeof (raw.values as Raw)[f.name] === "string") &&
-    (raw.payload === undefined || isRaw(raw.payload)) &&
-    (raw.draftKey === undefined || typeof raw.draftKey === "string")
-      ? (raw as Intent)
-      : null;
-}
 
 function read(form: HTMLFormElement, fields: EntryField[]): Raw {
   const data = new FormData(form);
@@ -126,7 +101,8 @@ const formClass = (fields: unknown[]) => (fields.length > 0 ? "entry-form" : und
 export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
-  const { pending, busy } = command;
+  const { busy } = command;
+  const pending = command.pending && withValues(fields, command.pending);
   const button = useKeptFocus(busy);
   const [message, setMessage] = useState<{ text: string; tone?: "refused" | "confirmed" }>({ text: "" });
   /** As recusas de antes do envio, cada uma sob o seu campo, até o valor servir. */
