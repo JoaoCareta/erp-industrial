@@ -83,7 +83,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Java: Semaphore - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Semaphore.html> · `java.util.concurrent.Semaphore`
 - Java: Files - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/Files.html> · `java.nio.file`
 - Java: ImageIO - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageIO.html> · `javax.imageio.ImageIO`
-- Java: ImageReader - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageReader.html> · `texto:javax.imageio.ImageReader`
+- Java: ImageReader - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageReader.html> · `javax.imageio.ImageReader`
 - Java: MemoryCacheImageInputStream - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/stream/MemoryCacheImageInputStream.html> · `javax.imageio.stream`
 - Gradle: Plugins de convenção (scripts pré-compilados) - <https://docs.gradle.org/9.1.0/userguide/implementing_gradle_plugins_precompiled.html> · `texto:kotlin-dsl` `texto:erp.kotlin` `texto:erp.spring` `texto:erp.app`
 - Gradle: Composite build (includeBuild) - <https://docs.gradle.org/9.1.0/userguide/composite_builds.html> · `texto:includeBuild`
