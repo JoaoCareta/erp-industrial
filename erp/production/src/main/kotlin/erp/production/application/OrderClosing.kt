@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.RecordScope
 import erp.production.api.Consumption
@@ -69,7 +68,7 @@ class OrderClosing(
         stock.giveBack(reading.group, plant, order, lost, actor)
         work.cancel(plant, id)
         orders.markClosed(plant, id, actor, reason.text)
-        audit.record(actor, AuditedOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
+        audit.record(actor, ProductionOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
         events.publishEvent(OrderClosed(plant, id))
         return orders.required(plant, id).view()
     }

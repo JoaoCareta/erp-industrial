@@ -1,6 +1,5 @@
 package erp.engineering.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.engineering.domain.Kind
 import erp.engineering.domain.Removal
@@ -40,7 +39,12 @@ class SheetRemovalService(
         Removal.requireSparable(item, current) { sheets.mentions(group, owner) }
         requireReturnable(group, owner, version, current)
         val erased = removals.remove(owner, version, draft, actor)
-        audit.record(actor, AuditedOperation.SHEET_REMOVE, "$plant/catalog/$kind/$owner/$version", Removal.detail(item, version, erased))
+        audit.record(
+            actor,
+            EngineeringOperation.SHEET_REMOVE,
+            "$plant/catalog/$kind/$owner/$version",
+            Removal.detail(item, version, erased),
+        )
         events.publishEvent(CatalogChanged(group))
     }
 

@@ -1,6 +1,5 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.PlantAccess
 import erp.production.api.StageReport
@@ -45,7 +44,7 @@ class WorkedCorrections(
         val before = applied.workedMinutes?.toString() ?: "sem tempo"
         audit.record(
             access.actor,
-            AuditedOperation.STAGE_REPORT_WORKED_CORRECTION,
+            ProductionOperation.STAGE_REPORT_WORKED_CORRECTION,
             "${access.plant}/$id",
             "Tempo do apontamento de ${applied.quantity} em ${step.name} na OS ${order.number}: de $before para $fixed min",
         )

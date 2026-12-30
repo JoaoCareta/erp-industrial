@@ -1,6 +1,7 @@
 package erp
 
-import erp.access.api.AuditedOperation
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
 import erp.access.api.Correction
 import erp.access.domain.AuditAction
 import erp.access.domain.Authority
@@ -62,12 +63,18 @@ class PermissionKeysTest {
             }
         }
 
+        /** As chaves das operações auditadas de todos os contextos. */
+        private val audited by lazy {
+            val production = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("erp")
+            BoundariesTest.auditedKeys(production).map { it.second }.toSet()
+        }
+
         private fun known(key: String) = key.endsWith('.') || // prefixo de uma chave montada no código
             PermissionCatalog.canonical(key) in PermissionCatalog.keys ||
             PermissionCatalog.capabilities.any { it.key == key } ||
             AuditAction.entries.any { it.key == key } ||
             Correction.entries.any { it.key == key } || // ação gravada na auditoria, não permissão
-            AuditedOperation.entries.any { it.key == key } ||
+            key in audited ||
             key in NOT_PERMISSIONS ||
             UNIT.matches(key) && key.substringBefore('.') in MODULES
 

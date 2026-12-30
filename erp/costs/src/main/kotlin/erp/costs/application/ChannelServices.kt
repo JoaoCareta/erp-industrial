@@ -1,6 +1,5 @@
 package erp.costs.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
@@ -121,7 +120,7 @@ class SalesChannelService(
         val before = channels.basePrice(plant, product)
         if (before == cents) return cents
         channels.storeBasePrice(group, plant, product, cents)
-        audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", SalesChannels.auditedBasePrice(item.name, before, cents))
+        audit.record(actor, CostsOperation.BASE_PRICE_CHANGE, "$plant/$product", SalesChannels.auditedBasePrice(item.name, before, cents))
         events.publishEvent(BasePriceChanged(plant, product))
         return cents
     }
@@ -139,7 +138,7 @@ class SalesChannelService(
         if (updated == current.find { it.id == id }) return updated
         channels.store(plant, updated)
         val name = current.find { it.id == id }?.name ?: updated.name
-        audit.record(actor, AuditedOperation.CHANNEL_CHANGE, "$plant/$id", change.audited(name))
+        audit.record(actor, CostsOperation.CHANNEL_CHANGE, "$plant/$id", change.audited(name))
         events.publishEvent(ChannelChanged(plant, id))
         return updated
     }
@@ -154,7 +153,7 @@ class SalesChannelService(
         // O canal inicial ainda sem linha gravada ganha a sua antes da condição do produto, que a referencia.
         channels.store(plant, channel)
         channels.storeListing(group, plant, product, updated)
-        audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.audited(item.name, channel))
+        audit.record(actor, CostsOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.audited(item.name, channel))
         events.publishEvent(ListingChanged(plant, product, channelId))
         return updated
     }

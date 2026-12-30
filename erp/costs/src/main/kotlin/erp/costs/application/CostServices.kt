@@ -1,6 +1,5 @@
 package erp.costs.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
@@ -127,7 +126,7 @@ class StageRateService(
         val changed = StageRates.validate(input).filter { (stage, rate) -> stored[stage] != rate }
         if (changed.isEmpty()) return
         rates.store(plant, changed)
-        audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, StageRates.audited(changed))
+        audit.record(actor, CostsOperation.STAGE_RATE_CHANGE, plant.value, StageRates.audited(changed))
         events.publishEvent(StageRatesChanged(plant, changed.keys))
     }
 }

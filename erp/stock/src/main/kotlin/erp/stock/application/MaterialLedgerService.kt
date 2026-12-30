@@ -1,6 +1,5 @@
 package erp.stock.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.engineering.api.MaterialReference
 import erp.engineering.api.StockCatalog
@@ -130,7 +129,7 @@ class MaterialLedgerService(
         posting.auditedSource()?.let { source ->
             audit.record(
                 actor,
-                AuditedOperation.STOCK_REVERSAL,
+                StockOperation.STOCK_REVERSAL,
                 "$plant/$material/$source",
                 // O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade com a unidade (dia na
                 // fábrica, R1-10), não o id do movimento.

@@ -2,7 +2,6 @@ package erp.engineering.application
 
 import erp.access.api.AccountName
 import erp.access.api.AccountNames
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
@@ -127,7 +126,7 @@ class CatalogService(
         val item = items.lock(group, id, kind) ?: CatalogRules.missing(kind)
         CatalogRules.requireRemovable(item, sheets.mentions(group, id))
         CatalogRules.requireDeleted(item, removals.removeAll(id, actor) && items.delete(group, id, kind))
-        audit.record(actor, AuditedOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
+        audit.record(actor, EngineeringOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
         events.publishEvent(CatalogChanged(group))
     }
 

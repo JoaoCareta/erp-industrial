@@ -1,6 +1,5 @@
 package erp.purchasing.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
@@ -70,7 +69,7 @@ class MaterialPriceService(
         val current = prices.stored(plant, setOf(material))[material]
         MaterialPrice.change(current, text, last, zone)?.let { price ->
             prices.store(plant, material, price, actor)
-            audit.record(actor, AuditedOperation.PURCHASE_PRICE_CHANGE, "$plant/$material", MaterialPrice.audited(name, current, price))
+            audit.record(actor, PurchasingOperation.PURCHASE_PRICE_CHANGE, "$plant/$material", MaterialPrice.audited(name, current, price))
             events.publishEvent(MaterialPriceChanged(plant, material))
         }
         val price = PurchaseMath.inUse(last, prices.stored(plant, setOf(material))[material], zone)

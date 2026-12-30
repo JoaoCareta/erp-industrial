@@ -128,37 +128,11 @@ fun interface CorrectionAudit {
  */
 fun auditSegment(text: String): String = text.replace("%", "%25").replace("/", "%2F")
 
-/** Operação de negócio sensível, gravada na auditoria do Acesso com quem fez, onde e o quê (auditoria P4.4). */
-enum class AuditedOperation(override val key: String) : Keyed {
-    ORDER_RELEASE("production.release"),
-    ORDER_CLOSE("production.close"),
-    STAGE_REPORT_REVERSAL("production.report.reverse"),
-    STAGE_REPORT_WORKED_CORRECTION("production.report.worked"),
-
-    /** A recontagem de uma conferência de kits, a divergência que a refeita substituiu e a conciliação (terceiro dia, T1-18). */
-    KIT_RECOUNT("production.recount"),
-    KIT_RECOUNT_REPLACE("production.recount.replace"),
-    KIT_RECOUNT_RESOLVE("production.recount.resolve"),
-
-    /** A perda da unidade que terminou o roteiro do produto sem conferência, apontada na conferência (A1). */
-    ORDER_FINISHED_LOSS("production.finished.loss"),
-
-    SEPARATION_CANCEL("planning.separation.cancel"),
-    STOCK_REVERSAL("stock.reverse"),
-
-    /** Só nas linhas antigas da auditoria: o custo do inventário inicial virou o preço de Compras (Composição, 1.4). */
-    STOCK_OPENING_COST_CHANGE("stock.opening-cost.change"),
-    PURCHASE_REVERSAL("purchasing.reverse"),
-    PURCHASE_PRICE_CHANGE("purchasing.price.change"),
-    SALE_CANCEL("sales.cancel"),
-    CHANNEL_CHANGE("costs.channel.change"),
-    LISTING_CHANGE("costs.listing.change"),
-    STAGE_RATE_CHANGE("costs.stage-rate.change"),
-    BASE_PRICE_CHANGE("costs.base-price.change"),
-    CATALOG_REMOVE("engineering.catalog.remove"),
-    SHEET_REMOVE("engineering.sheet.remove"),
-    MAINTENANCE_REVERSAL("productivity.maintenance.reverse"),
-}
+/**
+ * Operação de negócio sensível, gravada na auditoria do Acesso com quem fez, onde e o quê (auditoria P4.4). Cada contexto
+ * declara as suas num enum, com a chave começando pelo nome dele (`BoundariesTest.auditedKeysBelongToOneContext`).
+ */
+interface AuditedOperation : Keyed
 
 /** Grava a operação na auditoria do Acesso, na mesma transação do comando. */
 fun interface OperationAudit {

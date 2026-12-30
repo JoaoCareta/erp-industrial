@@ -15,7 +15,9 @@ import erp.stock.application.JdbcFixture
 import erp.stock.application.LeakFixture
 import erp.stock.application.LoopFixture
 import erp.stock.application.RouteFixture
+import erp.stock.application.StockOperation
 import erp.stock.domain.LibraryFixture
+import erp.stock.domain.OperationFixture
 import erp.stock.domain.TransactionalFixture
 import erp.stock.domain.UnkeyedFixture
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -75,6 +77,11 @@ class HarnessSelfTest {
     @Test fun enumsCarryAStableKey() = assertCites(
         "UnkeyedFixture",
         BoundariesTest.enumsCarryAStableKey(classes(UnkeyedFixture::class.java)),
+    )
+
+    @Test fun auditedKeysBelongToOneContext() = assertEquals(
+        listOf("production.release declarada em stock", "stock.reverse repetida"),
+        BoundariesTest.auditedKeysBelongToOneContext(classes(OperationFixture::class.java, StockOperation::class.java)),
     )
 
     @Test fun routesReceiveEnumKeysAsText() =

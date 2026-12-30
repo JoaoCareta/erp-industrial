@@ -726,6 +726,7 @@ class|erp.costs.application.AverageMaterialCosts
 class|erp.costs.application.BoardFinanceQuery
 class|erp.costs.application.ChannelTerms
 class|erp.costs.application.CostingService
+class|erp.costs.application.CostsOperation
 class|erp.costs.application.InternalCostLedger
 class|erp.costs.application.InternalCostRepository
 class|erp.costs.application.InternalCostService
@@ -884,6 +885,7 @@ class|erp.engineering.application.CatalogService$save$3
 class|erp.engineering.application.CompositionReads
 class|erp.engineering.application.ConversionService
 class|erp.engineering.application.ConvertedDrafts
+class|erp.engineering.application.EngineeringOperation
 class|erp.engineering.application.EngineeringServicesKt
 class|erp.engineering.application.IntermediateProductSheetRepository
 class|erp.engineering.application.IntermediateProductSheetService
@@ -1055,6 +1057,7 @@ class|erp.planning.application.FortnightBalances
 class|erp.planning.application.FortnightCatalog
 class|erp.planning.application.FortnightQuery
 class|erp.planning.application.PartPlanning
+class|erp.planning.application.PlanningOperation
 class|erp.planning.application.Replenishment
 class|erp.planning.application.Restock
 class|erp.planning.application.SeparationChoices
@@ -1217,6 +1220,7 @@ class|erp.production.application.OrderWaitingList
 class|erp.production.application.PeriodOutput
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
+class|erp.production.application.ProductionOperation
 class|erp.production.application.ProductionVisibility
 class|erp.production.application.ProductionVisibility$Companion
 class|erp.production.application.ProductionVisibilityKt
@@ -1356,6 +1360,7 @@ class|erp.productivity.application.MachineService
 class|erp.productivity.application.MachineServiceKt
 class|erp.productivity.application.MaintenanceRepository
 class|erp.productivity.application.MaintenanceService
+class|erp.productivity.application.ProductivityOperation
 class|erp.productivity.application.ProductivityQuery
 class|erp.productivity.application.ProductivityReport
 class|erp.productivity.application.SectorOption
@@ -1414,6 +1419,7 @@ class|erp.purchasing.application.PurchaseQuery
 class|erp.purchasing.application.PurchaseRepository
 class|erp.purchasing.application.PurchaseService
 class|erp.purchasing.application.PurchaseServiceKt
+class|erp.purchasing.application.PurchasingOperation
 class|erp.purchasing.application.StockPurchaseOrigins
 class|erp.purchasing.application.TypedMaterialPrices
 class|erp.purchasing.domain.MaterialPrice
@@ -1455,6 +1461,7 @@ class|erp.sales.application.SaleChannelTerms
 class|erp.sales.application.SaleRepository
 class|erp.sales.application.SaleRepository$DefaultImpls
 class|erp.sales.application.SaleSearch
+class|erp.sales.application.SalesOperation
 class|erp.sales.application.SalesService
 class|erp.sales.domain.Inspection
 class|erp.sales.domain.InspectionReversal
@@ -1687,6 +1694,7 @@ class|erp.stock.application.Separations
 class|erp.stock.application.ShortageCoverage
 class|erp.stock.application.StockCategory
 class|erp.stock.application.StockInventoryService
+class|erp.stock.application.StockOperation
 class|erp.stock.application.UsedIn
 class|erp.stock.domain.Allocation
 class|erp.stock.domain.AllocationKt

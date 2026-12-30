@@ -1,6 +1,5 @@
 package erp.purchasing.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.PlantDirectory
@@ -225,7 +224,7 @@ class PurchaseService(
             val material = catalog.find(group, purchase.materialId)?.name.orEmpty()
             audit.record(
                 actor,
-                AuditedOperation.PURCHASE_REVERSAL,
+                PurchasingOperation.PURCHASE_REVERSAL,
                 "$plant/$id/${auditSegment(material)}",
                 purchase.reversalReason(balance.unitCode),
             )
