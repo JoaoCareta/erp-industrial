@@ -64,7 +64,7 @@ test("leva a negociação a Vendas uma vez e mantém a edição sujeita à conce
   expect(await screen.findByText("Editor habilitado")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Preparar negociação" }));
   expect(await screen.findByText(JSON.stringify(offer))).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Equipe" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pessoas do setor" }));
   fireEvent.click(screen.getByRole("button", { name: "Vendas" }));
   expect(await screen.findByText("Venda em branco")).toBeTruthy();
   await settled();

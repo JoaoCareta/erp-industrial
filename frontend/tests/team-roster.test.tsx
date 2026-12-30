@@ -61,7 +61,7 @@ test("a Equipe junta os setores numa tabela, busca sem acento e resume os setore
 test("a equipe que falha é citada pelo nome, sem esconder as outras, e a nova tentativa a traz", async () => {
   const broken = { sector: "pintura" };
   open(server(broken));
-  expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível carregar a equipe de Pintura.");
+  expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível carregar as pessoas de Pintura.");
   expect(names()).toEqual(["Ana Souza", "João"]);
   broken.sector = "";
   fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));

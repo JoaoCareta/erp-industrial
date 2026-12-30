@@ -11650,7 +11650,7 @@ export interface components {
                 /** @description As caixas do mesmo módulo que a permissão exige para valer: o Consultar do módulo e, nas ações que gravam registros completos na unidade inteira (corrigir conferência e gravar em Custos, Terceiros, Compras, Vendas e Estoque), os campos do módulo. A tela as marca junto, e o servidor recusa o perfil, a equipe ou a regra pessoal sem elas. */
                 requires: components["schemas"]["PermissionKey"][];
             }[];
-            /** @description O módulo abre por setor (Ordens de produção, Kanban, Equipe, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
+            /** @description O módulo abre por setor (Ordens de produção, Kanban, Pessoas do setor, Painel do turno, Produtividade); os demais só abrem na unidade inteira, e Editar usuário só os mostra em todos os setores da unidade. */
             bySector: boolean;
         };
         DirectoryPerson: {

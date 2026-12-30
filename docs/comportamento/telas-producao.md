@@ -6,7 +6,7 @@ A navegação fica na URL (`?page=<página>`, `?page=order&orderId=<id>`). O men
 
 | Página | Seções | Ações (botões) | Campos e filtros | Colunas |
 |---|---|---|---|---|
-| Equipe (inicial) | Equipe; uma "Equipe de <setor>" por setor (6 setores) | — | Setor (Todos + 6) | — |
+| Pessoas do setor (inicial) | Pessoas do setor; uma "Equipe de <setor>" por setor (6 setores) | — | Setor (Todos + 6) | — |
 | Permissões | Pessoas e acessos; Pessoas; Equipes; Acesso efetivo | Histórico de acessos; Gerenciar perfis; Gerenciar equipes; Cadastrar usuário; selecionar pessoa; Editar usuário; Ver Kanban como <pessoa>; Excluir usuário | — | — |
 | Painel do turno | Tendência e sugestão da quinzena; Matéria-prima; Produto intermediário; Peça; Produto; Kit; Situação atual; Produção por etapa; Capacidade de montagem; Componentes limitantes; Serviços de terceiros; Movimentos do período; Gestão; Valor das vendas expedidas; Valor liberado a terceiros | Atualizar; uma etapa por botão (Corte Laser, Limpeza, Emb. Parcial, Checklist, Embalagem Final, Etiquetagem, Concluídas); abrir produto | Início do período; Fim do período | Etapa, Cartões, Peças; Terceiro e lotes, Lotes abertos, A entregar |
 | Custos e preços | Custo por unidade; uma seção por etapa; Preço de venda base | Configurar canais; Custo do produto; Preços por canal; Calcular custo; Salvar preço base | Produto e versão; Custo dos materiais (Média ponderada / Última compra); R$/hora por etapa (6); Serviço externo por unidade (R$); Preço base por unidade (R$) | — |
