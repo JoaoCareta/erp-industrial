@@ -12,6 +12,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.stock.application.PartMoved
+import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -125,44 +126,63 @@ class PartStockTest @Autowired constructor(
         put("$parts/${UUID.randomUUID()}/movements/${UUID.randomUUID()}", opening, 404)
     }
 
-    @Test fun onlyTheAdministratorCountsAndAdjustsParts() {
-        val keeper = person("stock.open", "stock.write")
-        fun send(kind: String, n: Int, key: UUID, origin: UUID? = null, status: Int = 200, actor: RequestPostProcessor = keeper) = put(
-            "$parts/$chalet/movements/$key",
-            mapOf("kind" to kind, "quantity" to n, "reason" to "Contagem", "origin" to origin),
-            status,
-            actor,
+    /** Quem lança no estoque e vende, com os dois módulos inteiros e sem administração: só a contagem lhe é recusada (ADR 0054). */
+    private val keeper by lazy {
+        person(
+            "stock.open",
+            "stock.write",
+            "stock.data.costs",
+            "stock.data.people",
+            "sales.open",
+            "sales.data.prices",
+            "sales.data.margin",
+            "sales.data.people",
         )
-        val (opening, gain, loss) = List(3) { UUID.randomUUID() }
-        send("opening", 20, opening, status = 403)
-        send("opening", 20, opening, actor = admin)
-        send("gain", 2, gain, status = 403)
-        send("gain", 2, gain, actor = admin)
-        for ((counted, n) in listOf(opening to 20, gain to 2)) send("reversal", n, UUID.randomUUID(), counted, 403)
-        send("loss", 3, loss)
-        send("reversal", 3, UUID.randomUUID(), loss)
-        assertEquals(listOf(21L), balance(send("assembly", 1, UUID.randomUUID()), "physical"))
-        assertEquals(listOf(19L), balance(send("reversal", 2, UUID.randomUUID(), gain, actor = admin), "physical"))
+    }
+
+    @Test fun onlyTheAdministratorCountsAndAdjustsParts() {
+        fun send(kind: String, n: Int, origin: UUID? = null, status: Int = 200, actor: RequestPostProcessor = keeper, part: UUID = chalet) =
+            UUID.randomUUID().also { key ->
+                val body = mapOf("kind" to kind, "quantity" to n, "reason" to "Contagem", "origin" to origin)
+                put("$parts/$part/movements/$key", body, status, actor)
+            }
+        val opening = send("opening", 20, actor = admin)
+        val gain = send("gain", 2, actor = admin)
+        send("reversal", 1, send("gain", 1, actor = admin), actor = admin)
+        send("reversal", 3, send("loss", 3))
+        send("assembly", 1)
+        assertEquals(listOf(21L), balance(get("$parts/$chalet"), "physical"))
+        assertAll(
+            { send("opening", 5, status = 403, part = item(Kind.PART, "Casinha Branca")) },
+            { send("gain", 1, status = 403) },
+            { send("reversal", 2, gain, 403) },
+            { send("reversal", 20, opening, 403) },
+        )
+        send("reversal", 20, opening, actor = admin)
     }
 
     @Test fun onlyTheAdministratorCountsMaterials() {
-        val keeper = person("stock.open", "stock.write")
         val unit = item(Kind.UNIT, "Placa")
-        val path = "/api/units/$plant/stock/materials/${item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit)}"
+        val family = item(Kind.CATEGORY, "Madeira")
+        fun material(name: String) = "/api/units/$plant/stock/materials/${item(Kind.MATERIAL, name, family, unit)}"
+        fun send(path: String, kind: String, body: Map<String, Any>, status: Int = 200, actor: RequestPostProcessor = keeper) =
+            UUID.randomUUID().also { put("$path/$kind/$it", body, status, actor) }
         fun amount(quantity: String) = mapOf("unitId" to unit, "quantity" to quantity)
         fun undo(source: UUID) = mapOf("sourceId" to source)
-        val (opening, receipt) = List(2) { UUID.randomUUID() }
-        put("$path/opening/$opening", amount("10"), 403, keeper)
-        put("$path/opening/$opening", amount("10"))
-        put("$path/reversals/${UUID.randomUUID()}", undo(opening), 403, keeper)
-        assertEquals("15", put("$path/receipts/$receipt", amount("5"), actor = keeper)["physical"].stringValue())
-        assertEquals("10", put("$path/reversals/${UUID.randomUUID()}", undo(receipt), actor = keeper)["physical"].stringValue())
-        assertEquals("0", put("$path/reversals/${UUID.randomUUID()}", undo(opening))["physical"].stringValue())
+        val board = material("Placa de MDF")
+        val opening = send(board, "opening", amount("10"), actor = admin)
+        send(board, "reversals", undo(send(board, "receipts", amount("5"))))
+        assertEquals("10", get(board)["physical"].stringValue())
+        assertAll(
+            { send(material("Placa de pinus"), "opening", amount("10"), 403) },
+            { send(board, "reversals", undo(opening), 403) },
+        )
+        send(board, "reversals", undo(opening), actor = admin)
     }
 
     @Test fun onlyTheAdministratorCountsFinishedProducts() {
         val path = "/api/units/$plant/sales/products/$village/opening/${UUID.randomUUID()}"
-        put(path, mapOf("quantity" to 5), 403, person("sales.open", "stock.open", "stock.write"))
+        put(path, mapOf("quantity" to 5), 403, keeper)
         assertEquals(5L, put(path, mapOf("quantity" to 5))["physical"].longValue())
     }
 
