@@ -26,6 +26,8 @@ import javax.sql.DataSource
  * - `noQueryPerRow`: nenhuma requisição repete a mesma leitura mais de [QueryLog.REPEAT_MAX] vezes;
  * - `readsUseAKey`: nenhum `select` novo lê por inteiro uma tabela `GROWS` do [TableOwnershipTest], pela varredura ou por uma
  *   chave usada só até a fábrica ou o grupo, sem um índice que atenda mais que isso ([ReadPlan]).
+ *
+ * O comando que o [QueryLog] não reconhece como leitura nem como gravação também reprova: nenhuma das duas regras o veria.
  */
 class QueryChecks :
     ContextCustomizerFactory,
@@ -35,7 +37,8 @@ class QueryChecks :
 
     override fun afterTestClass(testContext: TestContext) {
         val repeated = QueryLog.repeated.sorted().also { QueryLog.repeated.removeAll(it.toSet()) }
-        val unlimited = repeated + fullScans()
+        val unrecognized = QueryLog.unrecognized.sorted().also { QueryLog.unrecognized.removeAll(it.toSet()) }
+        val unlimited = repeated + fullScans() + unrecognized.map { "comando que a regra não reconhece: ${it.take(SHOWN)}" }
         if (unlimited.isNotEmpty()) throw AssertionError("Leitura sem limite:\n" + unlimited.joinToString("\n"))
     }
 
