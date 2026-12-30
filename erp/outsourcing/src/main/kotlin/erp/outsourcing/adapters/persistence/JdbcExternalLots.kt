@@ -11,6 +11,7 @@ import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.LotState
 import erp.outsourcing.domain.PeriodOf
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
@@ -65,8 +66,8 @@ internal val LotPeriod.column get() = when (by) {
     PeriodOf.DISPATCH -> "s.shipped"
 }
 
-private const val HEADS = "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure " +
-    "from external_shipment s where s.plant_id=?"
+private const val HEAD = "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure from"
+private const val HEADS = "$HEAD external_shipment s where s.plant_id=?"
 private const val NEWEST = "s.shipped desc,s.plant_lot_number desc"
 
 /*
@@ -81,9 +82,11 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     override fun lots(plant: PlantId, id: UUID?): List<ExternalLot> =
         if (id == null) shipments(plant, "$HEADS order by $NEWEST", plant.value) else shipments(plant, "$HEADS and s.id=?", plant.value, id)
 
+    /** O lote já somado no total está encerrado: sem pedir os encerrados, a página nem os lê ([UNSETTLED]). */
     override fun page(plant: PlantId, query: LotQuery, spellings: List<String>?, cursor: String?): Page<ExternalLot> {
         val after = pageCursor(cursor, 2) { listOf(LocalDate.parse(it[0]), it[1].toLong()) }
-        val (sql, args) = FilteredQuery(HEADS, plant.value)
+        val open = query.states != null && LotState.CLOSED !in query.states
+        val (sql, args) = FilteredQuery(if (open) "$HEAD $UNSETTLED" else HEADS, plant.value)
             .and(Search.like(LABEL), query.search?.let(Search::contains))
             .andAll("s.partner in (${spellings.orEmpty().joinToString(",") { "?" }})", spellings)
             .andAll("${query.period.column} between ? and ?", listOf(query.period.from, query.period.until))

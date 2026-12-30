@@ -114,11 +114,11 @@ class CompletedOrderParts(
     private fun groupOf(order: ProductionOrder) = checkNotNull(order.groupId) { "OS ${order.id} sem o grupo da fábrica" }
 
     /**
-     * As peças que cada OS guarda e, na OS liberada, os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
-     * etapas feitas por terceiros.
+     * As peças que cada OS liberada de [ids] guarda e os kits que a separação ainda leva a ela ([SeparatedKits.room]), com as
+     * etapas feitas por terceiros. Só essas OS são lidas.
      */
-    fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> {
-        val lots = lots(group, plant, orders.released(plant))
+    fun separable(group: GroupId, plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder> {
+        val lots = lots(group, plant, orders.orders(plant, ids))
         val held = lots.held()
         val reported = reports.forOrders(plant, lots.orders.map { it.order.id })
         return lots.orders.associate { work ->

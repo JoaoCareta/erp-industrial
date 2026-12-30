@@ -26,6 +26,7 @@ import erp.stock.api.production.StockReservations
 import erp.stock.api.production.WaitingOrders
 import erp.stock.api.production.WaitingReservation
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
@@ -81,7 +82,8 @@ class OrderService(
 
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 
-    /** A página com o andamento de cada OS: o que já foi conferido dela ([OrderView.checked]), numa leitura por destino. */
+    /** A página com o andamento de cada OS: o que já foi conferido dela ([OrderView.checked]), tudo do mesmo instante. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun page(plant: PlantId, filter: OrderFilter, before: Long?, limit: Int): List<OrderView> {
         val page = orders.page(plant, filter, before, limit)
         val (intermediate, kits) = page.partition { it.producesIntermediate }
@@ -106,7 +108,8 @@ class OrderService(
     @Transactional(propagation = Propagation.MANDATORY)
     override fun lock(plant: PlantId, id: UUID): OrderView = aggregate(plant, id, lock = true).view()
 
-    override fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> = parts.separable(group, plant)
+    override fun separable(group: GroupId, plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder> =
+        parts.separable(group, plant, ids)
 
     override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }

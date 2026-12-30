@@ -1,6 +1,7 @@
 package erp.production.adapters.persistence
 
 import erp.production.api.MaterialShortage
+import erp.production.api.OrderStatus
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
 import erp.production.domain.OrderFilter
@@ -16,8 +17,16 @@ import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
-/** A situação da OS em SQL, a mesma de `ProductionOrder.status`. */
-private const val STATUS = "case when closed_at is not null then 'closed' when released_at is null then 'draft' else 'released' end"
+/**
+ * A situação da OS em SQL, a mesma de `ProductionOrder.status`. Escrita pelas colunas, e não por um `case`, para o índice das
+ * abertas (`ix_production_order_open`) atendê-la: pedir as liberadas não lê as encerradas. Sem situação, todas.
+ */
+private val OrderStatus?.condition get() = when (this) {
+    null -> "true"
+    OrderStatus.DRAFT -> "closed_at is null and released_at is null"
+    OrderStatus.RELEASED -> "closed_at is null and released_at is not null"
+    OrderStatus.CLOSED -> "closed_at is not null"
+}
 
 /** A numeração da fábrica começa em 1: a busca que não é número de OS não acha nenhuma por ele. */
 private const val NO_NUMBER = 0L
@@ -28,9 +37,8 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
 
     override fun page(plant: PlantId, filter: OrderFilter, before: Long?, limit: Int): List<ProductionOrder> {
         val found = filter.search?.let { listOf(filter.number ?: NO_NUMBER, Search.contains(it), Search.contains(it)) }
-        val (sql, args) = FilteredQuery("select * from production_order where plant_id=?", plant.value)
+        val (sql, args) = FilteredQuery("select * from production_order where plant_id=? and ${filter.status.condition}", plant.value)
             .and("plant_number<?", before)
-            .and("$STATUS=?", filter.status?.key)
             .andAll("(plant_number=? or ${Search.like("product_name")} or ${Search.like("product_code")})", found)
             .page("plant_number desc", limit)
         return db.query(sql, order, *args)

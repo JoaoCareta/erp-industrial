@@ -68,6 +68,7 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 ## Dados
 
 - Sem tabela própria: os lançamentos manuais de peças (`piece_movement`) são do Estoque.
+- A separação lê só a OS dela, e a ficha, as da versão: as outras liberadas não entram na conta (`HistoryReadsTest#separatingAnOrderReadsNoOtherOrder()`).
 - Separações e saldos de montagem (`assembly_separation`, `assembly_separation_balance`, `piece_account`…) pertencem ao Estoque e são usados por `AssemblyStock`.
 
 ## Integrações e configuração

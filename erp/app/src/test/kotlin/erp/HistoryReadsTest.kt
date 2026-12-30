@@ -17,6 +17,7 @@ import erp.outsourcing.application.LotQuery
 import erp.outsourcing.domain.LotPeriod
 import erp.outsourcing.domain.LotState
 import erp.production.api.OrderStatus
+import erp.production.api.ProductionOrders
 import erp.production.application.OrderRepository
 import erp.production.application.StageReports
 import erp.production.domain.OrderFilter
@@ -75,6 +76,7 @@ class HistoryReadsTest @Autowired constructor(
     val stageReports: StageReports,
     val externalLots: ExternalLotRepository,
     val orders: OrderRepository,
+    val production: ProductionOrders,
 ) {
     private val account = UUID.randomUUID()
     private val group = GroupId("history-group-$account")
@@ -572,6 +574,26 @@ class HistoryReadsTest @Autowired constructor(
             plant.value,
             order,
         )
+    }
+
+    /** Quem separa uma OS lê só ela, também com muitas outras liberadas. */
+    @Test fun separatingAnOrderReadsNoOtherOrder() {
+        fun measured(): Long {
+            schemaOwner().execute("analyze table production_stage_report,production_order,external_shipment")
+            return rowsRead { assertEquals(setOf(order), production.separable(group, plant, listOf(order)).keys) }
+        }
+        val report = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, TOOK)
+        ask(HttpMethod.PUT, "$units/production-orders/$order/reports/${UUID.randomUUID()}", report)
+        val alone = measured()
+        shortOrders(MANY_ORDERS)
+        db.update(
+            """update production_order set released_at=utc_timestamp(6),released_by=created_by,released_issuer=created_issuer
+                where plant_id=? and released_at is null""",
+            plant.value,
+        )
+        assertEquals(MANY_ORDERS + 1, orders.released(plant).size)
+        val among = measured()
+        assertTrue(among - alone < MANY_ORDERS / 2, "Linhas lidas: $alone sozinha e, com outras $MANY_ORDERS liberadas, $among")
     }
 
     /** O nome da etapa de um lote cheio de apontamentos lê os pedidos, e não os antigos da mesma OS nem os estornos dela. */
