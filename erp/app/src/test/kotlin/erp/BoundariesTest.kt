@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.annotation.AnnotatedElementUtils
+import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -617,11 +618,11 @@ class BoundariesTest {
 
         /**
          * Leitura dentro de laço é N+1: a consulta roda uma vez por elemento. Reprova, em `application`, a chamada a uma
-         * porta (interface de `application` ou da `api` de um contexto) ou a outro serviço (`@Service`) e, nos `adapters`, a
-         * leitura do `JdbcTemplate` ou o `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro método da classe
-         * ([LoopCalls]). Vale com uma linha só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em laço não são
-         * leituras, o `require` de um serviço confere uma permissão por vez, e o laço sobre os lotes de um `chunked` lê um lote
-         * inteiro por volta: ficam fora.
+         * porta (interface de `application` ou da `api` de um contexto) ou a outra classe do Spring (`@Service`, `@Component`)
+         * e, nos `adapters`, a leitura do `JdbcTemplate` ou o `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro
+         * método da classe ([LoopCalls]). Vale com uma linha só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em
+         * laço não são leituras, o `require` do [AuthorizationService] confere as poucas permissões declaradas na rota, uma por
+         * vez, e o laço sobre os lotes de um `chunked` lê um lote inteiro por volta: ficam fora.
          */
         fun noQueryInALoop(classes: JavaClasses): List<String> = classes
             .filter { type -> listOf(useCases, adapters).any { it.matches(type.packageName) } }
@@ -801,7 +802,7 @@ class BoundariesTest {
                 KotlinText.literals(text).filter { "update" in it.value.lowercase() }.flatMap { sql ->
                     debit.findAll(sql.value).filter { match ->
                         val (column, taken) = match.destructured
-                        val ceiling = Regex("""\b$column\s*>=\s*(?:\w+\.)?${Regex.escape(taken)}""")
+                        val ceiling = Regex("""\b$column\s*>=\s*(?:\w+\.)?${Regex.escape(taken)}(?!\w)""")
                         !ceiling.containsMatchIn(sql.value) || !counted(text, sql.range.first)
                     }.map { "${file.name}: ${sql.value.lines().first().trim()}" }
                 }.distinct() + signedDelta.findAll(text).map { "${file.name}: ${it.groupValues[1]} recebe delta com sinal" }
@@ -848,8 +849,8 @@ class BoundariesTest {
             "internal_receipt\\b[^;]*\\bconsumed\\b" to null,
         ).mapKeys { (table, _) -> Regex(WRITE + table, RegexOption.IGNORE_CASE) }
 
-        /** A coluna, com ou sem o apelido da tabela, e o que se tira dela: o parâmetro, outra coluna ou uma conta. */
-        private val debit = Regex("""\b(\w+)\s*=\s*(?:\w+\.)?\1\s*-\s*(?:\w+\.)?([\w?(]+)""")
+        /** A coluna, com ou sem o apelido da tabela e o piso do `greatest`, e o que sai dela: o parâmetro, outra coluna ou uma conta. */
+        private val debit = Regex("""\b(\w+)\s*=\s*(?:greatest\(\s*)?(?:\w+\.)?\1\s*-\s*(?:\w+\.)?([\w?(]+)""")
         private val signedDelta = Regex("""fun (\w+)\([^)]*\b(?:delta|\w+Change)\s*:\s*(?:Int|Long|BigDecimal)\b""")
 
         /** A chamada `.update(` que contém a posição [at] é comparada com 1 logo depois de fechar. */
@@ -873,14 +874,18 @@ class BoundariesTest {
                 """release|relinquish|consume|register|close|cancel|link|assign|advance|changed|notify)(?![a-z])""",
         )
 
-        /** Leitura é a chamada a uma porta, ou a outro serviço, que devolve algo e cujo nome não é de gravação nem de trava. */
+        /** Leitura é a chamada a uma porta ou a outra classe do Spring que devolve algo e cujo nome não é de gravação nem de trava. */
         private fun isRead(owner: String, name: String, descriptor: String) = isReadPort(owner, name, descriptor) ||
             owner.startsWith("org/springframework/jdbc/core/") && name.startsWith("query") ||
             owner == "erp/shared/adapters/persistence/JdbcKt" && name == "one"
 
-        private fun isReadPort(owner: String, name: String, descriptor: String) = port.matches(owner) && !descriptor.endsWith(")V") &&
-            !writes.containsMatchIn(name) &&
-            runCatching { Class.forName(owner.replace('/', '.')) }.getOrNull()
-                ?.let { it.isInterface || it.isAnnotationPresent(Service::class.java) && !name.startsWith("require") } == true
+        /** A conferência (`require…`) lê para recusar, mesmo sem devolver nada; só a do [AuthorizationService] fica de fora. */
+        private fun isReadPort(owner: String, name: String, descriptor: String): Boolean {
+            val checks = name.startsWith("require")
+            if (!port.matches(owner) || writes.containsMatchIn(name) || descriptor.endsWith(")V") && !checks) return false
+            val type = runCatching { Class.forName(owner.replace('/', '.')) }.getOrNull() ?: return false
+            return type.isInterface ||
+                AnnotatedElementUtils.hasAnnotation(type, Component::class.java) && !(checks && type == AuthorizationService::class.java)
+        }
     }
 }
