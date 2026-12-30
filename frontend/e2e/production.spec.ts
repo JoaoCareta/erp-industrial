@@ -565,7 +565,7 @@ test("o real corrigido passa da reserva, é estornado, e o encerramento com perd
   // O custo médio gravado no apontamento é o preço em uso de Compras: R$ 10,00 a placa.
   const price = await page.request.put(plant + "/purchases/prices/" + white.materialId, {
     headers,
-    data: { unitPrice: "10.00" },
+    data: { unitId: white.unitId, unitPrice: "10.00" },
   });
   expect(price.ok(), await price.text()).toBe(true);
   const orderPath = plant + "/production-orders/" + randomUUID();

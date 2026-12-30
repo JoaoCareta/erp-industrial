@@ -175,8 +175,8 @@ class IntermediateProductOrderFlowTest @Autowired constructor(
 
     /** Os preços do plano (R$ 39,60 a placa crua e R$ 30,00 o litro de tinta) e R$ 30,00 a hora de pintura: R$ 49,10 a placa. */
     private fun prices() {
-        ok(put("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60")))
-        ok(put("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "30")))
+        ok(put("$units/purchases/prices/${raw.id}", mapOf("unitId" to raw.value.unitId, "unitPrice" to "39.60")))
+        ok(put("$units/purchases/prices/${paint.id}", mapOf("unitId" to paint.value.unitId, "unitPrice" to "30")))
         ok(put("$units/costs/stage-rates", mapOf("Pintura" to "30")))
     }
 
@@ -270,7 +270,7 @@ class IntermediateProductOrderFlowTest @Autowired constructor(
         publishIntermediateProduct()
         publishIntermediateProduct(green, line(painted, "1"), line(greenPaint, "0.10"))
         prices()
-        ok(put("$units/purchases/prices/${greenPaint.id}", mapOf("unitPrice" to "60")))
+        ok(put("$units/purchases/prices/${greenPaint.id}", mapOf("unitId" to greenPaint.value.unitId, "unitPrice" to "60")))
         stockOf(raw, plate, "4")
         stockOf(paint, liter, "1")
         stockOf(greenPaint, liter, "1")
@@ -429,7 +429,7 @@ class IntermediateProductOrderFlowTest @Autowired constructor(
         val path = "$units/intermediate-products/${painted.id}"
         ok(post("$path/drafts/${ok(post("$path/drafts", sheet))["id"].stringValue()}/publication", mapOf("revision" to 1)))
         prices()
-        ok(put("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "270")))
+        ok(put("$units/purchases/prices/${paint.id}", mapOf("unitId" to paint.value.unitId, "unitPrice" to "270")))
         assertEquals("45.60", read("$units/costs/items/${painted.id}?method=average")["cost"]["total"].stringValue())
         fun required(id: UUID) = read("$orders/$id/materials").rows("name", "required").last()
         assertEquals(listOf("Tinta branca", "1"), required(createIntermediateProductOrder(270)))

@@ -579,7 +579,7 @@ class StockTest @Autowired constructor(
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
         assertTrue(get(path(id))["priceInUse"].isNull)
-        put("/api/units/eduk/purchases/prices/$id", mapOf("unitPrice" to "12.5"))
+        put("/api/units/eduk/purchases/prices/$id", mapOf("unitId" to unit, "unitPrice" to "12.5"))
         val member = "00000000-0000-4000-8000-000000000001"
         val ana = jwt().jwt { it.subject(member).issuer(System.getenv("OIDC_ISSUER")) }
         fun grant(key: String) = db.update(

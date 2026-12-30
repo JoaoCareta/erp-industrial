@@ -3975,7 +3975,7 @@ class ProductionOrderTest @Autowired constructor(
             400,
         )
         assertTrue(simulate(body, 200)["direct"].isNull)
-        put("/api/units/$plant/purchases/prices/$material", mapOf("unitPrice" to "0"))
+        put("/api/units/$plant/purchases/prices/$material", mapOf("unitId" to unit, "unitPrice" to "0"))
         assertEquals("0.50", simulate(body, 200)["direct"].stringValue())
     }
 
@@ -4484,7 +4484,7 @@ class ProductionOrderTest @Autowired constructor(
         val plates = plate()
         open(plates)
         publish(plates to "0.30")
-        put("/api/units/$plant/purchases/prices/$plates", mapOf("unitPrice" to "8"))
+        put("/api/units/$plant/purchases/prices/$plates", mapOf("unitId" to unit, "unitPrice" to "8"))
         val id = UUID.randomUUID()
         val path = "$base/$id"
         put(path, command())

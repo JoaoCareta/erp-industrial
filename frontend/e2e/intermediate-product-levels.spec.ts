@@ -41,12 +41,12 @@ test("a placa verde feita da branca custa os dois níveis, falta na OS e abre a 
   const step = "Pintura " + suffix;
   await stepSectors(page.request, authorization, [step]);
   await send("put", "/costs/stage-rates", { [step]: "30" });
-  for (const [id, unitPrice] of [
-    [raw, "39.60"],
-    [whitePaint, "30"],
-    [greenPaint, "60"],
+  for (const [id, unitId, unitPrice] of [
+    [raw, plate, "39.60"],
+    [whitePaint, liter, "30"],
+    [greenPaint, liter, "60"],
   ])
-    await send("put", "/purchases/prices/" + id, { unitPrice });
+    await send("put", "/purchases/prices/" + id, { unitId, unitPrice });
   const draft = await send("post", "/intermediate-products/" + white + "/drafts", {
     materials: [
       { materialId: raw, unitId: plate, perUnit: 1 },

@@ -123,8 +123,15 @@ class MaterialPriceTest @Autowired constructor(
     }
 
     private val prices = "$units/purchases/prices"
-    private fun price(material: UUID, text: Any, status: Int = 200, actor: RequestPostProcessor = admin) =
-        put("$prices/$material", mapOf("unitPrice" to text), status, actor)
+    private fun price(material: UUID, text: Any, status: Int = 200, actor: RequestPostProcessor = admin, unitId: UUID = unit) =
+        put("$prices/$material", mapOf("unitId" to unitId, "unitPrice" to text), status, actor)
+
+    /** Salva o cadastro de [material] na unidade [unitId], como a tela da Engenharia. */
+    private fun edit(material: UUID, unitId: UUID, status: Int = 200, name: String = "Placa de MDF"): JsonNode {
+        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL).value
+        val body = mapOf("code" to saved.code, "name" to name, "categoryId" to saved.categoryId, "unitId" to unitId)
+        return put("$units/catalog/material/$material", body, status)
+    }
     private fun inUse(material: UUID, actor: RequestPostProcessor = admin) =
         get("$units/purchases/summary?materialId=$material", actor)["priceInUse"]
 
@@ -229,7 +236,7 @@ class MaterialPriceTest @Autowired constructor(
     @Races("PUT /api/units/{plant}/purchases/prices/{materialId}")
     fun competingEqualPricesAuditOnce() {
         val material = material()
-        val command = Command(HttpMethod.PUT, "$prices/$material", """{"unitPrice":"7.25"}""")
+        val command = Command(HttpMethod.PUT, "$prices/$material", """{"unitId":"$unit","unitPrice":"7.25"}""")
         assertEquals(listOf(200, 200), mvc.race(admin, command, command))
         assertEquals(listOf("Placa de MDF: sem preço -> 7.25"), audited(material))
     }
@@ -258,19 +265,27 @@ class MaterialPriceTest @Autowired constructor(
     /** O preço digitado vale por unidade do material: com ele gravado, a unidade não troca, e o resto do cadastro continua editável. */
     @Test fun aMaterialWithAPriceKeepsItsUnit() {
         val material = material()
-        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL).value
-        val path = "$units/catalog/material/$material"
-        fun body(unit: UUID?, name: String = saved.name) =
-            mapOf("code" to saved.code, "name" to name, "categoryId" to saved.categoryId, "unitId" to unit)
         val kilo = item(Kind.UNIT, "Quilo")
-        for (free in listOf(kilo, unit)) put(path, body(free))
+        for (free in listOf(kilo, unit)) edit(material, free)
         price(material, "7.90")
         assertEquals(
             "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo.",
-            put(path, body(kilo), 409)["error"].stringValue(),
+            edit(material, kilo, 409)["error"].stringValue(),
         )
-        put(path, body(unit, "Placa de MDF crua"))
+        edit(material, unit, name = "Placa de MDF crua")
         assertEquals(shown("7.90", "typed", today), inUse(material))
+    }
+
+    /** O pedido diz a unidade que a tela mostrava: trocada a unidade do material, o preço na anterior é recusado e nada é gravado. */
+    @Test fun aPriceInTheFormerUnitIsRefused() {
+        val material = material()
+        val kilo = item(Kind.UNIT, "Quilo")
+        edit(material, kilo)
+        val refused = price(material, "7.90", 409)["error"].stringValue()
+        assertEquals("A unidade do material mudou. Atualize a tela e informe o preço de novo.", refused)
+        assertTrue(inUse(material).isNull)
+        assertEquals(emptyList<String?>(), audited(material))
+        assertEquals(shown("7.90", "typed", today), price(material, "7.90", unitId = kilo))
     }
 
     /**

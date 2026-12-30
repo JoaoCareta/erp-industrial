@@ -260,7 +260,7 @@ class WorkbookCommercialTest @Autowired constructor(
             mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Conferência", "rate" to "0")), "external" to "0"),
         )["materials"].single()["unitCost"]
         assertTrue(unitCost().isNull)
-        assertEquals("35.90", put("purchases/prices/$wood", mapOf("unitPrice" to "35.9"))["unitPrice"].asString())
+        assertEquals("35.90", put("purchases/prices/$wood", mapOf("unitId" to plate, "unitPrice" to "35.9"))["unitPrice"].asString())
         val balance = get("stock/materials/$wood")
         assertEquals("35.90", balance["priceInUse"]["unitPrice"].asString())
         assertTrue(balance["showsCosts"].asBoolean())

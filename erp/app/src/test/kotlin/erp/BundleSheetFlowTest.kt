@@ -204,7 +204,7 @@ class BundleSheetFlowTest @Autowired constructor(
     }
 
     private fun price(material: Item, unitPrice: String) =
-        ok(put("$units/purchases/prices/${material.id}", mapOf("unitPrice" to unitPrice)))
+        ok(put("$units/purchases/prices/${material.id}", mapOf("unitId" to material.value.unitId, "unitPrice" to unitPrice)))
     private fun cost(item: Item): JsonNode = read("$units/costs/items/${item.id}?method=last")["cost"]
     private fun steel(kg: Item, perUnit: String) = MaterialLine(item(Kind.MATERIAL, "Aço $perUnit", kg).id, kg.id, perUnit.toBigDecimal())
 
@@ -215,7 +215,9 @@ class BundleSheetFlowTest @Autowired constructor(
     @Test fun aBundleCostsItsProductsAndPackaging() {
         val kg = item(Kind.UNIT, "KG")
         val (forShuriken, forBandana) = steel(kg, "1") to steel(kg, "0.5")
-        listOf(forShuriken, forBandana).forEach { line -> ok(put("$units/purchases/prices/${line.materialId}", mapOf("unitPrice" to "2"))) }
+        listOf(forShuriken, forBandana).forEach { line ->
+            ok(put("$units/purchases/prices/${line.materialId}", mapOf("unitId" to line.unitId, "unitPrice" to "2")))
+        }
         price(carton, "1.50")
         publish(shuriken, cut().copy(materials = listOf(forShuriken)))
         val draft = ok(drafting(ninja, kit()))["id"].stringValue()

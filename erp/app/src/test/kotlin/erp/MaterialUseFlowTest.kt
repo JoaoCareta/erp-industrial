@@ -368,7 +368,7 @@ class MaterialUseFlowTest @Autowired constructor(
         stockOf(painted, plate, "10")
         stockOf(glue, gram, "50")
         stockOf(carton, box, "100")
-        ok(put("$units/purchases/prices/${glue.id}", mapOf("unitPrice" to "0.2")))
+        ok(put("$units/purchases/prices/${glue.id}", mapOf("unitId" to glue.value.unitId, "unitPrice" to "0.2")))
         val order = create(100)
         ok(put("$order/release"))
         val cut = UUID.randomUUID()

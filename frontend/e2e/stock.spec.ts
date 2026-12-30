@@ -140,7 +140,7 @@ test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ 
   });
   const price = await page.request.put("/api/units/eduk/purchases/prices/" + materialId, {
     headers: { authorization },
-    data: { unitPrice: "35.90" },
+    data: { unitId, unitPrice: "35.90" },
   });
   expect(price.ok(), await price.text()).toBe(true);
 

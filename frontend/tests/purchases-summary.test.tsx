@@ -217,7 +217,7 @@ test("Alterar preço grava o preço digitado em reais e relê o preço em uso", 
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   expect(await screen.findByText("Preço salvo.")).toBeTruthy();
   expect(price()).toBe("false");
-  expect(fn).toHaveBeenCalledWith("purchases/prices/mdf", "PUT", { unitPrice: "12.5" });
+  expect(fn).toHaveBeenCalledWith("purchases/prices/mdf", "PUT", { unitId: "un", unitPrice: "12.5" });
   expect(await screen.findByText("Preço em uso: R$ 12,50 por PL · digitado em 07/12/2026")).toBeTruthy();
   await settled();
 });

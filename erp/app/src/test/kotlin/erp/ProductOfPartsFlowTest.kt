@@ -241,7 +241,8 @@ class ProductOfPartsFlowTest @Autowired constructor(
         }.andReturn().response,
     )
 
-    private fun price(material: Item, unitPrice: String) = put("$units/purchases/prices/${material.id}", mapOf("unitPrice" to unitPrice))
+    private fun price(material: Item, unitPrice: String) =
+        put("$units/purchases/prices/${material.id}", mapOf("unitId" to material.value.unitId, "unitPrice" to unitPrice))
 
     private fun cost(draft: UUID? = null): JsonNode =
         read("$units/costs/items/${product.id}?method=last" + draft?.let { "&draft=$it" }.orEmpty())["cost"]

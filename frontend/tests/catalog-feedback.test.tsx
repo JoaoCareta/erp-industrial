@@ -484,7 +484,7 @@ test("o preço por unidade vai para Compras na fábrica em uso, depois de salvar
   type("Preço por unidade (R$ por UN)", "12,5");
   await submit();
   expect(writes.map(([path]) => path)).toEqual(["catalog/material", "purchases/prices/pinus"]);
-  expect(writes[1][1]).toEqual({ unitPrice: "12.5" });
+  expect(writes[1][1]).toEqual({ unitId: "un", unitPrice: "12.5" });
   expect(screen.getByText("Cadastro salvo: PIN · Pinus. Preço salvo.")).toBeTruthy();
   expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
   type("Tipo", "intermediateProduct");
@@ -644,7 +644,7 @@ test("ao editar a matéria-prima, o preço mudado no campo vai para Compras", as
   type("Preço por unidade (R$ por UN)", "120");
   await submit("Salvar alterações");
   expect(writes.map(([path]) => path)).toEqual(["catalog/material/pinus", "purchases/prices/pinus"]);
-  expect(writes[1][1]).toEqual({ unitPrice: "120" });
+  expect(writes[1][1]).toEqual({ unitId: "un", unitPrice: "120" });
   await settled();
 });
 

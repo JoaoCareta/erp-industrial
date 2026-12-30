@@ -401,6 +401,29 @@ class CommandRacesTest @Autowired constructor(
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
     }
 
+    /**
+     * O preço digitado vale por unidade do material: contra a troca da unidade, só um dos dois grava. Ou o preço entra e o cadastro
+     * recusa a troca, ou a unidade troca e o preço na anterior é recusado; nunca um preço numa unidade que o material não tem.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/purchases/prices/{materialId}", "PUT /api/units/{plant}/catalog/{kind}/{id}")
+    fun aTypedPriceAndAUnitChangeHaveOneWinner() {
+        val kilo = item(Kind.UNIT, "Quilo")
+        val category = item(Kind.CATEGORY, "Madeira")
+        repeat(5) {
+            val board = item(Kind.MATERIAL, "Placa de MDF", category, unit)
+            val swapped = mapOf("code" to board.toString(), "name" to "Placa de MDF", "categoryId" to category, "unitId" to kilo)
+            val outcome = race(
+                putting("$unitPath/purchases/prices/$board", mapOf("unitId" to unit, "unitPrice" to "7.90")),
+                putting("$unitPath/catalog/material/$board", swapped),
+            )
+            assertEquals(listOf(200, 409), outcome)
+            val priced = count("select count(*) from material_price where material_id=?", board)
+            assertEquals(priced, count("select count(*) from item where id=? and unit_id=?", board, unit))
+        }
+    }
+
     @Test
     @Tag("concurrency")
     @Races(
