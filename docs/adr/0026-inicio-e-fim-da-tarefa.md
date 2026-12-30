@@ -1,6 +1,6 @@
 # 0026: o apontamento fecha o tempo que a pessoa levou na etapa, só no horário da equipe
 
-Data: 17/12/2026. Situação: aceita. Revê, quanto ao tempo por apontamento, a [0021](0021-produtividade-e-manutencao.md) e completa a [0024](0024-produtividade-por-funcionario.md).
+Data: 17/12/2026. Situação: aceita. Revê, quanto ao tempo por apontamento, a [0021](0021-produtividade-e-manutencao.md) e completa a [0024](0024-produtividade-por-funcionario.md). Revista pela [0049](0049-a-fabrica-sai-do-acesso.md) quanto ao módulo do horário da equipe, que é a Fábrica.
 
 ## Contexto
 
@@ -42,7 +42,7 @@ O turno da equipe guardava entrada, saída e os minutos do intervalo, sem a hora
   - Cancelar o início com um apontamento pendente faz o reenvio do pendente pedir o tempo, porque o início que ele fecharia já não existe.
   - Na tela da etapa, o "até agora" é o relógio da parede no mesmo dia; o início de outro dia mostra só a data e a hora, sem o tempo correndo.
 - Quem aponta com o login de outra pessoa tem o tempo na conta dela, como no 0024.
-- Protegem a decisão: `WorkedTimeTest` e `StageStartsTest` (regra), `TeamScheduleTest` e `PortContractTest` (trechos), `ProductionOrderTest`, `CommandRacesTest` e `PeopleProductivityFlowTest` (fluxos e corridas), `kanban.test.tsx` e `productivity-people.test.tsx` (telas).
+- Protegem a decisão: `WorkedTimeTest` e `StageStartsTest` (regra), `TeamScheduleTest` e `PortContractTest` (trechos), `StageStartFlowTest`, `CommandRacesTest` e `PeopleProductivityFlowTest` (fluxos e corridas), `kanban.test.tsx` e `productivity-people.test.tsx` (telas).
 
 ## Justificativa na documentação
 

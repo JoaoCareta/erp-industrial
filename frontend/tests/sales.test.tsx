@@ -59,6 +59,7 @@ test("registra uma venda e consulta o total no histórico", async () => {
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (path === "sales/products") return [{ productId, name: "Vila", balance }];
     if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (path === "sales/channel-terms") return [];
     if (method === "PUT") {
       rows = [{ ...(data as object), id: "v1", total: "125.00" }];
       return rows[0];
@@ -440,7 +441,7 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
               id: "shopee",
               name: "Shopee",
               price: "28.00",
-              rates: { commission: 2000, fixed: 400, payment: null, tax: 1100 },
+              rates: { commission: 2000, fixed: 400, payment: 0, tax: 1100 },
             },
             { id: "site", name: "Site", price: null, rates: null },
           ],
@@ -457,7 +458,8 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
   expect(price.value).toBe("28,00");
   expect(
     await screen.findByText(
-      "Comissão 20,00%: R$ 5,60 · Imposto 11,00%: R$ 3,08 · Taxa fixa: R$ 4,00 · Líquido por unidade: R$ 15,32",
+      "Comissão 20,00%: R$ 5,60 · Pagamento 0,00%: R$ 0,00 · Imposto 11,00%: R$ 3,08 · Taxa fixa: R$ 4,00 · " +
+        "Líquido por unidade: R$ 15,32",
     ),
   ).toBeTruthy();
   fireEvent.change(price, { target: { value: "30.5" } });
@@ -520,6 +522,7 @@ test("a venda de R$ 0,00 só é enviada como venda grátis depois de confirmada;
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (path === "sales/products") return [{ productId, name: "Vila", balance: { available: 30 } }];
     if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (path === "sales/channel-terms") return [];
     if (method === "PUT") {
       puts.push(data);
       return { ...(data as object), id: "v" + puts.length, total: "0.00" };
@@ -791,6 +794,32 @@ test("o estoque de acabados mostra os separados para kit e os usados em kits", a
     ["Produto", "Inicial", "Produzido líquido", "Devolvido aproveitável", "Expedido", "Usados em kits"],
     ["Shuriken", "30", "0", "0", "0", "2"],
     ["Kit Casinha", "30", "0", "0", "0", "0"],
+  ]);
+});
+
+/** ADR 0055: a parcela dos ajustes só aparece quando algum produto foi ajustado, e a conta do físico fecha. */
+test("o movimento de acabados mostra os ajustes do estoque só quando há", async () => {
+  const balance = {
+    opening: 10,
+    produced: 4,
+    sold: 5,
+    returned: 1,
+    physical: 7,
+    reserved: 0,
+    disputed: 0,
+    available: 7,
+    adjusted: -3,
+  };
+  const products = [{ productId: "p", name: "Kit Casinha", balance }];
+  const api = vi.fn(async (path: string) =>
+    path === "sales/products" ? products : path === "sales" ? { items: [], next: null } : [],
+  );
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  fireEvent.click(await screen.findByText("Ver movimento"));
+  const rows = within(await screen.findByRole("table", { name: "Movimento de acabados" })).getAllByRole("row");
+  expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+    ["Produto", "Inicial", "Produzido líquido", "Devolvido aproveitável", "Expedido", "Ajustes do estoque"],
+    ["Kit Casinha", "10", "4", "1", "5", "-3"],
   ]);
 });
 

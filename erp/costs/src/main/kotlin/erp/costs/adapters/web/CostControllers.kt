@@ -27,6 +27,7 @@ import erp.costs.domain.RatesChange
 import erp.costs.domain.Replacement
 import erp.costs.domain.SaleOutcome
 import erp.engineering.api.PublishedProduct
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.shared.web.allow
@@ -200,20 +201,22 @@ class ChannelController(private val channels: SalesChannelService, private val a
 
     private fun JsonNode.rates() = get("rates")?.let {
         it.allow("commission", "fixed", "payment", "tax")
-        RatesChange(it.amount("commission"), it.amount("fixed"), it.amount("payment"), it.amount("tax"))
+        RatesChange(it.rate("commission"), it.amount("fixed"), it.rate("payment"), it.rate("tax"))
     }
 
     /** Membro ausente conserva o valor atual; `null` explícito limpa somente aquele campo. */
     private fun JsonNode.amount(key: String): Replacement<Long?>? =
         clearableLong(key, "Valor inválido para $key")?.let { Replacement(it.getOrNull()) }
+
+    private fun JsonNode.rate(key: String) = amount(key)?.let { Replacement(it.value?.let(::BasisPoints)) }
 }
+
+data class EstimateCorrection(val unitCost: String, val source: String, val reason: String)
 
 /**
  * Custo das OS de intermediário. Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS
  * na fábrica inteira e ver o campo de custos das OS.
  */
-data class EstimateCorrection(val unitCost: String, val source: String, val reason: String)
-
 @RestController
 @RequestMapping("/api/units/{plant}/costs/internal-orders/{id}")
 @UnitRoutes(UnitModule.COSTS)
@@ -234,7 +237,7 @@ class InternalCostController(private val costs: InternalCostService, private val
         return costs.estimate(PlantId(plant), id, input, access.actor)
     }
 
-    /** Só administrador corrige a estimativa (auditoria N6); o motivo vai para a auditoria. */
+    /** Só administrador corrige a estimativa; o motivo vai para a auditoria. */
     @PutMapping("/estimate/correction")
     @RequiresAction(Permission.ORDERS_CLOSE, Permission.ADMIN_OPEN)
     fun correctEstimate(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: EstimateCorrection): InternalValuation =

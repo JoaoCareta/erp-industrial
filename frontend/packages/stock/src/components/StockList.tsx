@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { negativePartsWarning } from "@erp/shared/domain/partBalance";
+import { loaded } from "@erp/shared/reads/useRead";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { PartStockRow, StockProduct } from "../api";
@@ -82,7 +83,8 @@ export function StockList({ reads, children, ...props }: Readonly<Props>) {
   const [query, setQuery] = useState("");
   const [product, setProduct] = useState("");
   const list = listed(props.tab, reads, query, product);
-  const parts = props.tab === "part" && Array.isArray(reads.parts) ? reads.parts : [];
+  // A falha da leitura aparece no corpo da lista; sem ela não há peça a avisar nem a filtrar.
+  const parts = (props.tab === "part" ? loaded(reads.parts) : null) ?? [];
   const warning = negativePartsWarning(parts);
   return (
     <>

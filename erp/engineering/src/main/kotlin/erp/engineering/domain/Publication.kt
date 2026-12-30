@@ -1,11 +1,11 @@
 package erp.engineering.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import erp.engineering.api.PublishedCut
 import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Limits
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.minutes
@@ -29,12 +29,12 @@ data class MaterialNames(val material: Item, val unit: Item, val category: Item)
 /** Destino da produção copiado do cadastro, com código e unidade vigentes na publicação. */
 data class OutputMaterial(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)
 
-/** A ficha publicada de uma peça, congelada na versão do produto que a usa (composição, 4.2; ADR 0004). */
+/** A ficha publicada de uma peça, congelada na versão do produto que a usa (ADR 0004). */
 data class PartVersion(val version: Int, val snapshot: PartSnapshot)
 
 /**
  * Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. No insumo com
- * rendimento (a placa, por exemplo), [cuts] traz o ciclo de cada peça (composição, 5.3), e [loose] é só o resto.
+ * rendimento (a placa, por exemplo), [cuts] traz o ciclo de cada peça, e [loose] é só o resto.
  */
 data class KitMaterial(
     val names: MaterialNames,
@@ -65,11 +65,11 @@ data class PublicationSnapshot(
     val materials: List<MaterialNames>,
     val output: OutputMaterial? = null,
     val partSheets: List<PartVersion> = emptyList(),
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundled: List<Item> = emptyList(),
+    val bundled: List<Item> = emptyList(),
 ) {
     private fun frozen(piece: PieceLine): PartSnapshot? = partSheets.firstOrNull { it.snapshot.part.id == piece.partId }?.snapshot
 
-    /** Os insumos da peça para a baixa na OS (composição, 7.1): os da ficha congelada; no formato antigo, nenhum. */
+    /** Os insumos da peça para a baixa na OS: os da ficha congelada; no formato antigo, nenhum. */
     fun inputs(piece: PieceLine): List<PublishedInput> = frozen(piece)?.sheet?.published().orEmpty()
 
     /**
@@ -98,17 +98,21 @@ data class PublicationSnapshot(
     }
 
     /**
-     * Os minutos de cada etapa pelos índices da OS (ADR 0021): os de uma peça, por peça da ficha, e, no fim, os de um kit no
-     * roteiro do produto. A linha do formato antigo guarda o tempo por kit, que se divide pelas peças por kit.
+     * Os minutos de cada etapa (ADR 0021): os de uma peça, por peça da ficha, e os de um kit no roteiro do produto. A linha do
+     * formato antigo guarda o tempo por kit, que se divide pelas peças por kit.
      */
-    fun stepMinutes(): List<List<BigDecimal>> = sheet.pieces.map { piece ->
-        frozen(piece)?.sheet?.let { it.steps.timed(it.minutesPerPiece()) } ?: piece.steps.timed(piece.minutesPerPiece())
-    } + listOf(sheet.productSteps.map { it.minutes() })
+    fun stepMinutes(): Map<StepTarget, BigDecimal> {
+        val pieces = sheet.pieces.flatMapIndexed { index, piece ->
+            val times = frozen(piece)?.sheet?.let { it.steps.timed(it.minutesPerPiece()) } ?: piece.steps.timed(piece.minutesPerPiece())
+            times.mapIndexed { step, time -> StepTarget.Piece(index, step) to time }
+        }
+        return (pieces + sheet.productSteps.mapIndexed { index, step -> StepTarget.Product(index) to step.minutes() }).toMap()
+    }
 
     private fun List<RouteStep>.timed(minutes: Map<String, BigDecimal>) = map { minutes.getValue(it.name) }
 
     /**
-     * Os materiais do kit (composição, 4.2): o consumo da ficha (itens diretos e materiais das etapas, na ordem de [materials])
+     * Os materiais do kit: o consumo da ficha (itens diretos e materiais das etapas, na ordem de [materials])
      * mais a quantidade por kit × o insumo por peça de cada ficha congelada, somados por material, com a precisão cheia (o
      * insumo com rendimento entra como a fração das peças que ele rende).
      */
@@ -130,8 +134,8 @@ data class PublicationSnapshot(
     }
 
     /**
-     * A cópia com a ficha publicada ([published]) de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). A
-     * peça sem ficha publicada recusa a publicação do produto (4.3).
+     * A cópia com a ficha publicada ([published]) de cada peça sem roteiro na linha, congelada na versão. A
+     * peça sem ficha publicada recusa a publicação do produto.
      */
     fun freezing(published: Map<UUID, PartVersion>): PublicationSnapshot {
         val (frozen, pending) = previewing(published)
@@ -140,7 +144,7 @@ data class PublicationSnapshot(
     }
 
     /**
-     * A prévia do kit no editor (composição, 4.8): a cópia com as peças que já têm ficha publicada ([published]) e o nome das
+     * A prévia do kit no editor: a cópia com as peças que já têm ficha publicada ([published]) e o nome das
      * que ainda não têm, que ficam fora da conta.
      */
     fun previewing(published: Map<UUID, PartVersion>): Pair<PublicationSnapshot, List<String>> {

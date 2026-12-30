@@ -11,6 +11,7 @@ import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.outsourcing.domain.kitsRoom
 import erp.outsourcing.domain.lotName
+import erp.outsourcing.domain.stepTarget
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
@@ -19,6 +20,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -151,6 +153,9 @@ class OutsourcingRulesTest {
         assertEquals("Etapa ausente no roteiro da peça", outside.message)
         assertEquals("Roda", lotName(order, ContractUnit.PIECE, 0, null))
         assertEquals("Kit Casinha", lotName(order, ContractUnit.KIT, -1, null))
+        // A etapa que o roteiro congelado da OS não tem fica fora do nome.
+        assertEquals("Roda", lotName(order, ContractUnit.PIECE, 0, 9))
+        assertEquals("Kit Casinha", lotName(order, ContractUnit.KIT, 1, 9))
     }
 
     @Test fun thePieceDispatchNamesTheStepThePartnerDoes() {
@@ -185,6 +190,23 @@ class OutsourcingRulesTest {
         assertNull(lot.kitsIn(delivery(0, 2)))
         val short = conflict { lot.requireAccepts(supplement(2, 1), order) { 0 } }
         assertEquals("Nenhum produto espera na etapa Montagem desta OS", short.message)
+    }
+
+    /** As colunas do lote viram o alvo do contrato: a peça, o produto ou o kit inteiro; o lote antigo por peça não tem etapa. */
+    @Test fun theColumnsOfTheLotSayWhatThePartnerDoes() {
+        assertEquals(StepTarget.Piece(2, 1), stepTarget(ContractUnit.PIECE, 2, 1))
+        assertNull(stepTarget(ContractUnit.PIECE, 2, null))
+        assertEquals(StepTarget.Product(0), stepTarget(ContractUnit.KIT, 3, 0))
+        assertEquals(StepTarget.WholeKit, stepTarget(ContractUnit.KIT, -1, null))
+        assertEquals(listOf(StepTarget.Piece(0, 1), StepTarget.WholeKit), listOf(pieces, kits).map { it.target() })
+        assertThrows<IllegalStateException> { pieces.copy(stepIndex = null).target() }
+        // O complemento pergunta à Produção pela etapa do lote; o kit inteiro não sai de fila nenhuma.
+        val asked = mutableListOf<StepTarget>()
+        val lost = lot(delivery(1, 3, 1))
+        lost.requireAccepts(supplement(2, 1), order()) { target -> 1L.also { asked += target } }
+        val kitsLot = lost.copy(unit = ContractUnit.KIT, pieceIndex = -1, stepIndex = null)
+        kitsLot.requireAccepts(supplement(2, 1), order()) { error("o kit inteiro não lê fila nenhuma") }
+        assertEquals(listOf<StepTarget>(StepTarget.Piece(0, 1)), asked)
     }
 
     @Test fun theReturnEntersTheMaterialOrTheOrderKits() {
@@ -344,6 +366,18 @@ class OutsourcingRulesTest {
         assertEquals(0L, closed.pending)
         assertEquals(4, closed.delivered)
         assertEquals("6.00", closed.serviceOnReturned.toString())
+    }
+
+    /** Só a devolução de peças de um lote por etapa traz peças à etapa da OS: kits, lote antigo e só perda, não. */
+    @Test fun onlyPiecesReturnedFromAStepReachTheOrder() {
+        val lot = externalLot(5, completion = true).copy(stepIndex = 1)
+        val back = Delivery(id(), lotDay, 3, 1, "Primeira")
+        val step = checkNotNull(lot.piecesIn(back))
+        assertEquals(StepTarget.Piece(lot.pieceIndex, 1), step.target)
+        assertEquals(listOf(0L, 3L, 0L), listOf(step.sent, step.returned, step.lost))
+        assertNull(lot.piecesIn(Delivery(id(), lotDay, 0, 2, "Perdeu")))
+        assertNull(lot.copy(unit = ContractUnit.KIT).piecesIn(back))
+        assertNull(lot.copy(stepIndex = null).piecesIn(back))
     }
 
     /** O evento que libera o lote é a última devolução que trouxe peças: a perda sem peça voltando não conta. */

@@ -63,6 +63,9 @@ import {
   type Order,
 } from "../packages/production/src/domain/order";
 
+/** As contagens que toda etapa traz do servidor, zeradas. */
+const counted = { lost: "0", excess: "0", fromStock: "0", coveredByStock: "0" };
+
 describe("intenção de criar OS", () => {
   const valid = {
     id: "c-1",
@@ -79,11 +82,11 @@ describe("intenção de criar OS", () => {
       unit: "kg",
       data: { productId: "p_1", version: 2, quantity: 3 },
     });
-    expect(parseCreate({ ...valid, unit: "u".repeat(32), productName: "n".repeat(512) })).toMatchObject({
-      unit: "u".repeat(32),
-      productName: "n".repeat(512),
+    expect(parseCreate({ ...valid, unit: "u".repeat(40), productName: "n".repeat(160) })).toMatchObject({
+      unit: "u".repeat(40),
+      productName: "n".repeat(160),
     });
-    expect(parseCreate({ ...valid, unit: "u".repeat(33) })).toStrictEqual({
+    expect(parseCreate({ ...valid, unit: "u".repeat(41) })).toStrictEqual({
       id: "c-1",
       productName: "Kit",
       unit: undefined,
@@ -100,7 +103,7 @@ describe("intenção de criar OS", () => {
     ["nulo", null],
     ["lista", [valid]],
     ["id inválido", { ...valid, id: "a b" }],
-    ["nome longo", { ...valid, productName: "n".repeat(513) }],
+    ["nome longo", { ...valid, productName: "n".repeat(161) }],
     ["nome ausente", { ...valid, productName: 1 }],
     ["dados ausentes", { ...valid, data: "x" }],
     ["produto inválido", { ...valid, data: { ...valid.data, productId: "p/1" } }],
@@ -194,6 +197,7 @@ describe("ordem de produção", () => {
       cutRounding({ quantity: 2, pieces: uses(...cycles) } as unknown as Order, {
         materialId: "mdf",
         name: "MDF",
+        unitId: "u",
         unitCode: "PL",
         perKit: "0.5",
         required,
@@ -245,7 +249,7 @@ describe("ordem de produção", () => {
     pieces: [],
     ...patch,
   });
-  const material = { materialId: "m", name: "MDF", unitCode: "PL", perKit: "1", required: "1" };
+  const material = { materialId: "m", name: "MDF", unitId: "u", unitCode: "PL", perKit: "1", required: "1" };
 
   test("título da liberação", () => {
     expect(releaseHeading(order({ status: "closed" }), true)).toBe("OS encerrada");
@@ -318,7 +322,14 @@ describe("execução", () => {
   test("o consumo previsto acompanha concluídas mais perdidas", () => {
     const paint = { materialId: "tinta", name: "Tinta", unitCode: "L", quantity: "1" };
     const plate = { materialId: "placa", name: "Placa", unitCode: "PL", quantity: "0.333333" };
-    const step = { stepIndex: 1, name: "Pintura", completed: "0", available: "20", planned: [paint, plate] };
+    const step = {
+      ...counted,
+      stepIndex: 1,
+      name: "Pintura",
+      completed: "0",
+      available: "20",
+      planned: [paint, plate],
+    };
     const line = ({ materialId, name, unitCode }: typeof paint, planned: string) => ({
       materialId,
       name,
@@ -356,6 +367,7 @@ describe("execução", () => {
 
 describe("kanban", () => {
   const step = (stepIndex: number, name: string, completed: string, available: string) => ({
+    ...counted,
     stepIndex,
     name,
     completed,
@@ -623,6 +635,7 @@ describe("conferência do encerramento (Economia)", () => {
 
 describe("excedente e peças do estoque (estoque de peças)", () => {
   const step = (available: string, excess = "0", fromStock = "0") => ({
+    ...counted,
     stepIndex: 1,
     name: "Pintura",
     completed: "0",
@@ -644,7 +657,6 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     const whole = "Informe peças concluídas ou perdidas como quantidade inteira, somando até ";
     expect(splitReport(step("100"), null, 101, 0)).toBe(whole + "100 (saldo da etapa).");
     expect(splitReport(step("100"), null, 99, 1)).toEqual({ quantity: 99, lost: 1, excess: 0, excessLost: 0 });
-    expect(splitReport({ ...step("100"), excess: undefined }, null, 101, 0)).toMatch(/somando até 100 /);
     expect(splitReport(painting, null, 0, 0)).toBe(whole + "105 (saldo da etapa).");
     expect(splitReport(painting, null, 1.5, 0)).toBe(whole + "105 (saldo da etapa).");
     expect(splitReport(painting, null, 2, -1)).toBe(whole + "105 (saldo da etapa).");
@@ -761,7 +773,7 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
 
   /** Terceiro dia, Q2-06: o que o terceiro fez na etapa é o concluído e o perdido menos os apontamentos vivos. */
   test("o que o terceiro fez na etapa é o concluído menos os apontamentos vivos", () => {
-    const worked = { stepIndex: 1, name: "Limpeza", available: "0", completed: "19", lost: "1" };
+    const worked = { ...counted, stepIndex: 1, name: "Limpeza", available: "0", completed: "19", lost: "1" };
     const live = {
       pieceIndex: 0,
       stepIndex: 1,
@@ -774,7 +786,6 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     const undone = { ...live, requestId: "b", quantity: 9, reversed: true };
     expect(partnerWork(worked, [live, undone])).toBe("4 feitas no terceiro · 1 perdida no terceiro");
     expect(partnerWork({ ...worked, completed: "1", lost: "0" }, [])).toBe("1 feita no terceiro");
-    expect(partnerWork({ ...worked, completed: "15", lost: undefined }, [live])).toBe("");
     expect(partnerWork({ ...worked, completed: "17", lost: "3" }, [{ ...live, lost: 2 }])).toBe(
       "2 feitas no terceiro · 1 perdida no terceiro",
     );
@@ -820,13 +831,9 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(cardAmount(card("100", "0"))).toBe("100");
     expect(cardAmount(card("0", "5"))).toBe("0 + 5 excedente");
     expect(cardAmount(card("100", "5", true))).toBe("40");
-    const old = card("100", "0");
-    expect(cardAmount({ ...old, step: { ...old.step, excess: undefined } })).toBe("100");
     expect(cardCount(card("1", "0"))).toBe("1 para fazer");
     expect(cardCount(card("1", "5"))).toBe("1 + 5 excedente para fazer");
     expect(cardCount(card("100", "0"))).toBe("100 para fazer");
-    const single = card("1", "0");
-    expect(cardCount({ ...single, step: { ...single.step, excess: undefined } })).toBe("1 para fazer");
     expect(cardCount(card("100", "0", true))).toBe("40 concluídas");
     const one = card("100", "0", true);
     expect(cardCount({ ...one, step: { ...one.step, completed: "1" } })).toBe("1 concluída");
@@ -853,7 +860,6 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(fromStockNote(step("100", "0", "5"))).toBe("5 do estoque");
     expect(fromStockNote(step("100", "0", "1000"))).toBe("1.000 do estoque");
     expect(fromStockNote(step("100"))).toBe("");
-    expect(fromStockNote({ ...step("100"), fromStock: undefined })).toBe("");
   });
 
   test("o histórico mostra o excedente e o destino dele", () => {
@@ -889,7 +895,7 @@ describe("excedente e peças do estoque (estoque de peças)", () => {
     expect(pendingCounts({ ...pending, quantity: 1 }, true)).toBe("1 unidade");
     expect(pendingCounts({ ...pending, quantity: 9, lost: 1 }, true)).toBe("9 unidades · 1 perdida");
     expect(pendingCounts({ ...pending, quantity: 8, lost: 2 }, true)).toBe("8 unidades · 2 perdidas");
-    const product = { stepIndex: 0, name: "Montagem", available: "10", completed: "0", kits: true };
+    const product = { ...counted, stepIndex: 0, name: "Montagem", available: "10", completed: "0", kits: true };
     expect(splitReport(product, null, 0, 0)).toBe(
       "Informe unidades concluídas ou perdidas como quantidade inteira, somando até 10 (saldo da etapa).",
     );
@@ -960,10 +966,9 @@ describe("início e fim da tarefa", () => {
   });
 
   test("a etapa sem peças do lote nem excedente não tem o que apontar nem iniciar", () => {
-    expect(idleStep({ available: "0" })).toBe(true);
     expect(idleStep({ available: "0", excess: "0" })).toBe(true);
     expect(idleStep({ available: "0", excess: "3" })).toBe(false);
-    expect(idleStep({ available: "5" })).toBe(false);
+    expect(idleStep({ available: "5", excess: "0" })).toBe(false);
   });
 
   const range = "Informe um tempo de 1 min a 99 h 59";

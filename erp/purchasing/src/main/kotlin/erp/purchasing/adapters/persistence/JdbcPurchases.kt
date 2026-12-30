@@ -5,6 +5,7 @@ import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseState
+import erp.purchasing.domain.Purchased
 import erp.shared.adapters.persistence.authors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.FilteredQuery
@@ -43,21 +44,21 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         )
     }
 
-    override fun ofMaterials(plant: PlantId, materials: Set<UUID>): List<Purchase> = materials.chunked(IN_CHUNK).flatMap { chunk ->
+    /** Uma linha por material: a compra mais recente, com as somas de todas as efetivas dele ao lado. */
+    override fun standing(plant: PlantId, materials: Set<UUID>): List<Purchased> = materials.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
-            "select * from material_purchase where plant_id=? and material_id in (${chunk.joinToString(",") { "?" }})" +
-                " order by purchase_date desc,created_at desc,id desc",
-            purchase,
-            plant.value,
-            *chunk.toTypedArray(),
-        )
-    }
-
-    override fun latest(plant: PlantId, materials: Set<UUID>): List<Purchase> = materials.chunked(IN_CHUNK).flatMap { chunk ->
-        db.query(
-            """select * from (select p.*,row_number() over (partition by material_id order by purchase_date desc,created_at desc,id desc) recency
-                from material_purchase p where plant_id=? and material_id in (${chunk.joinToString(",") { "?" }})) p where recency=1""",
-            purchase,
+            """select * from (select material_purchase.*,
+                row_number() over (partition by material_id order by purchase_date desc,created_at desc,id desc) recency,
+                sum(quantity) over (partition by material_id) total_quantity,sum(amount) over (partition by material_id) total_amount
+                from material_purchase where plant_id=? and material_id in (${chunk.joinToString(",") { "?" }}) and not $REVERSED) p
+            where recency=1""",
+            { row, n ->
+                Purchased(
+                    purchase.mapRow(row, n),
+                    Quantity.of(row.getBigDecimal("total_quantity")),
+                    Money.of(row.getBigDecimal("total_amount")),
+                )
+            },
             plant.value,
             *chunk.toTypedArray(),
         )

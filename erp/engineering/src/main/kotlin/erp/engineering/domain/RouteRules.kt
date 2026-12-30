@@ -73,7 +73,7 @@ internal object RouteRules {
 }
 
 /**
- * A etapa da ficha da peça e da de produto intermediário não tem parâmetro Material (decisão D1): o material vai no insumo da peça, com
+ * A etapa da ficha da peça e da de produto intermediário não tem parâmetro Material: o material vai no insumo da peça, com
  * "Consumido em", ou na matéria-prima do produto intermediário. Só Tempo e Informativo.
  */
 internal fun requireNoStepMaterial(owner: String, steps: List<RouteStep>, instead: String) {

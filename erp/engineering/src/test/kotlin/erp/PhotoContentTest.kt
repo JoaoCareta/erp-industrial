@@ -1,5 +1,6 @@
 package erp
 
+import erp.engineering.adapters.ImageIoPhotoCodec
 import erp.engineering.domain.PhotoContent
 import erp.shared.kernel.DomainError
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -22,17 +23,19 @@ class PhotoContentTest {
 
     private fun url(format: String, bytes: ByteArray) = "data:image/$format;base64," + Base64.getEncoder().encodeToString(bytes)
 
-    private fun problem(url: String) = assertThrows<DomainError.Invalid> { PhotoContent.decode(url) }.message
+    private fun decoded(url: String) = PhotoContent.decode(url, ImageIoPhotoCodec())
+
+    private fun problem(url: String) = assertThrows<DomainError.Invalid> { decoded(url) }.message
 
     @Test fun acceptsPngAndJpegMatchingTheDeclaredFormat() {
         val png = image(2, 3, "png")
-        val photo = PhotoContent.decode(url("png", png))
+        val photo = decoded(url("png", png))
         assertEquals("image/png", photo.mediaType)
         assertEquals(url("png", photo.bytes), photo.dataUrl())
         val stored = ImageIO.read(photo.bytes.inputStream())
         assertEquals(listOf(2, 3), listOf(stored.width, stored.height))
-        assertArrayEquals(photo.bytes, PhotoContent.decode(photo.dataUrl()).bytes)
-        assertEquals("image/jpeg", PhotoContent.decode(url("jpeg", image(2, 2, "jpeg"))).mediaType)
+        assertArrayEquals(photo.bytes, decoded(photo.dataUrl()).bytes)
+        assertEquals("image/jpeg", decoded(url("jpeg", image(2, 2, "jpeg"))).mediaType)
         assertEquals("O formato da foto está incorreto", problem(url("png", image(2, 2, "jpeg"))))
         assertEquals("Escolha uma foto PNG ou JPEG", problem(url("gif", image(2, 2, "gif"))))
     }
@@ -41,16 +44,22 @@ class PhotoContentTest {
         val png = image(1, 1, "png")
         val full = png + ByteArray(limit - png.size)
         // Os bytes que sobram depois da imagem não chegam ao banco: o servidor grava a imagem codificada de novo.
-        assertEquals(PhotoContent.decode(url("png", png)).bytes.size, PhotoContent.decode(url("png", full)).bytes.size)
+        assertEquals(decoded(url("png", png)).bytes.size, decoded(url("png", full)).bytes.size)
         assertEquals("A foto deve ter até 512 KiB", problem(url("png", full + 0.toByte())))
         assertEquals("A foto deve ter até 512 KiB", problem(url("png", full + ByteArray(3))))
     }
 
     @Test fun pixelsAreLimitedTo4Megapixels() {
         val binary = BufferedImage.TYPE_BYTE_BINARY
-        assertEquals("image/png", PhotoContent.decode(url("png", image(2048, 2048, "png", binary))).mediaType)
+        assertEquals("image/png", decoded(url("png", image(2048, 2048, "png", binary))).mediaType)
         assertEquals("A foto deve ter até 4 megapixels", problem(url("png", image(2048, 2049, "png", binary))))
         assertEquals("A foto deve ter até 4 megapixels", problem(url("png", image(4_194_305, 1, "png", binary))))
+    }
+
+    /** Só com o cabeçalho no arquivo, a recusa ainda é a do tamanho: a imagem grande nunca chega a ser decodificada. */
+    @Test fun pixelsAreCountedFromTheHeaderBeforeDecoding() {
+        val header = image(2048, 2049, "png", BufferedImage.TYPE_BYTE_BINARY).copyOf(40)
+        assertEquals("A foto deve ter até 4 megapixels", problem(url("png", header)))
     }
 
     @Test fun unreadableContentIsRejected() {

@@ -1,10 +1,8 @@
 package erp.production.domain
 
 import erp.access.api.RecordScope
-import erp.production.api.Execution
 import erp.production.api.OrderView
 import erp.production.api.ProtectedField
-import erp.production.api.StageReport
 import erp.production.api.StageSectors
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.RouteStep
@@ -143,7 +141,7 @@ class StageProjection(
     }
 }
 
-/** O setor da etapa do apontamento [report] de [order] (dia na fábrica, A2-15): onde o estorno dele vale. */
+/** O setor da etapa do apontamento [report] de [order]: onde o estorno dele vale. */
 fun StageSectors.ofReport(order: OrderView, reports: List<StageReport>, report: UUID): String? {
     val target = reports.find { it.requestId == report } ?: notFound("Apontamento ausente nesta OS")
     val step = order.route(target.pieceIndex)?.getOrNull(target.stepIndex) ?: notFound("OS ausente nesta unidade")

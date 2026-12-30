@@ -8,7 +8,7 @@ import {
   typedDecimal,
 } from "@erp/shared/domain/decimal";
 import { moneyValue } from "@erp/shared/format/money";
-import type { Catalog, Item } from "./catalog";
+import type { Catalog } from "./catalog";
 import { eachText, yieldText } from "./cycle";
 import { normalizeSteps, type Piece, type RouteSector, type RouteStep } from "./sheet";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
@@ -30,14 +30,9 @@ export type PartLine = {
 };
 /** Ficha da peça no editor: o roteiro de uma peça, como na ficha do produto, e os insumos. */
 export type EditablePart = { route: Piece; lines: PartLine[] };
-/** Ficha da peça como o contrato a grava. */
-export type PublishedPart = components["schemas"]["PartSheet"];
-export type PartSnapshot = {
-  version: number;
-  part: Item;
-  sheet: PublishedPart;
-  materials: { material: Item; unit: Item }[];
-};
+/** Ficha da peça como a versão publicada a guarda; a do rascunho, sem os campos antigos, também serve. */
+export type PublishedPart = components["schemas"]["StoredPartSheet"];
+export type PartSnapshot = components["schemas"]["PartPublication"];
 
 const onePiece = (steps: RouteStep[]): Piece => ({ partId: "", quantity: 1, steps });
 export const blankPartLine = (key: number): PartLine => ({

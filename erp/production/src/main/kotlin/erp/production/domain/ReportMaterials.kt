@@ -1,12 +1,10 @@
 package erp.production.domain
 
-import erp.production.api.Consumption
-import erp.production.api.StageReport
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.conflict
 import erp.shared.kernel.forbidden
-import erp.stock.api.ReservationLine
+import erp.stock.api.production.ReservationLine
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -24,11 +22,11 @@ object ReportMaterials {
      * operador do setor só informa material previsto na etapa: o deste apontamento ou o que o Kanban mostrou nela
      * (`StageProgress.planned`, o do disponível inteiro), que a tela preenche mesmo quando este apontamento não leva nada dele.
      */
-    fun of(order: ProductionOrder, reports: List<StageReport>, command: StageCommand, wholePlant: Boolean = true): List<ReportMaterial> {
-        val planned = MaterialUse.planned(order, reports, command)
+    fun of(work: OrderInWork, reports: List<StageReport>, command: StageCommand, wholePlant: Boolean = true): List<ReportMaterial> {
+        val planned = MaterialUse.planned(work, reports, command)
         val typed = command.consumption.associate { it.materialId to it.quantity.value }
         val adjustment = command.adjustment
-        val materials = order.materials.mapNotNull { material ->
+        val materials = work.order.materials.mapNotNull { material ->
             val id = material.materialId
             val expected = planned[id] ?: BigDecimal.ZERO
             val real = typed[id] ?: adjustment?.takeIf { it.materialId == id }?.let { expected + it.quantity.value } ?: expected
@@ -36,7 +34,7 @@ object ReportMaterials {
             ReportMaterial(id, Quantity.of(expected), Quantity.of(real)).takeUnless { expected.signum() == 0 && real.signum() == 0 }
         }
         if (!wholePlant) {
-            val shown = RoutingProgress.of(order, reports).pieces.firstOrNull { it.pieceIndex == command.pieceIndex }
+            val shown = RoutingProgress.of(work, reports).pieces.firstOrNull { it.pieceIndex == command.pieceIndex }
                 ?.steps?.firstOrNull { it.stepIndex == command.stepIndex }?.planned.orEmpty().map { it.materialId }
             val step = materials.filter { it.planned > Quantity.ZERO }.map { it.materialId }.toSet() + shown
             if ((typed.keys + listOfNotNull(adjustment?.materialId)).any { it !in step }) forbidden()
@@ -52,6 +50,12 @@ object ReportMaterials {
                 ReservationLine(material.materialId, material.unitId, it, material.name, material.unitCode)
             }
         }
+    }
+
+    /** De cada material da OS, a soma do que [lines] dá em cada um dos [reports]: o consumo real ou o previsto. */
+    fun total(order: ProductionOrder, reports: List<StageReport>, lines: (StageReport) -> List<Consumption>): Map<UUID, Quantity> {
+        val uses = reports.flatMap(lines).groupBy({ it.materialId }, { it.quantity })
+        return order.materials.associate { it.materialId to uses[it.materialId].orEmpty().fold(Quantity.ZERO, Quantity::plus) }
     }
 
     /** O consumo de um apontamento sem os materiais zerados, para comparar a repetição em qualquer ordem da lista. */

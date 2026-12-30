@@ -1,19 +1,17 @@
 package erp.access.domain
 
-import erp.access.api.PlantSector
+import erp.plant.api.TeamSchedule
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Login
-import erp.shared.kernel.SectorParameter
 import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.keyed
-import java.text.Normalizer
-import java.util.Locale
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -50,7 +48,7 @@ data class PersonInput(
             "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
         }
         requirePasswordApartFrom(trimmedLogin, temporaryPassword)
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Nome inválido" }
+        ensure(trimmedName.length in 1..Limits.RECORD_NAME) { "Nome inválido" }
         ensure(trimmedLogin.isEmpty() || Login.valid(trimmedLogin)) {
             "Use no login de ${Login.MIN} a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
         }
@@ -59,7 +57,7 @@ data class PersonInput(
         validateRules(rules, sectors)
     }
 
-    /** Terceiro dia, T1-01: as regras com o que cada ação e cada campo exigem ([validateRuleRequirements]); o administrador tem tudo. */
+    /** As regras com o que cada ação e cada campo exigem ([validateRuleRequirements]); o administrador tem tudo. */
     fun validateRequirements(prior: List<PersonRule>, inherited: (String, String?) -> Boolean) {
         if (!administrator) validateRuleRequirements(rules, prior, inherited)
     }
@@ -95,12 +93,11 @@ data class AdminPerson(
         rules.toSet() == input.rules.toSet() && profileId == input.profileId && email == input.trimmedEmail.orEmpty()
 }
 
-private const val RECORD_NAME_MAX = 128
-private const val EMAIL_MAX = 254
+const val EMAIL_MAX = 254
 private val EMAIL = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 private const val PASSWORD_MIN = 12
-private const val PASSWORD_MAX = 128
-private const val DESCRIPTION_MAX = 255
+const val PASSWORD_MAX = 128
+const val DESCRIPTION_MAX = 255
 
 /** Alcance do perfil: a unidade inteira ou só os setores das equipes da pessoa. A chave é a gravada em `access_profile.scope`. */
 enum class ProfileScope(override val key: String) : Keyed {
@@ -128,24 +125,24 @@ data class ProfileInput(
     val trimmedDescription get() = description.trim()
 
     fun validate() {
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
+        ensure(trimmedName.length in 1..Limits.RECORD_NAME && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
-        // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
+        // O perfil sem acesso nenhum não serve a ninguém.
         ensure(rights.isNotEmpty()) { "Marque ao menos um acesso" }
         rights.forEach(::validatePermissionKey)
         if (scope == ProfileScope.SECTORS.key) validateSectorRights(rights)
         validateRequirements(rights)
     }
 
-    /** Dois perfis da fábrica não têm o mesmo nome, sem contar caixa, acento nem espaço (dia na fábrica, A1-12). */
+    /** Dois perfis da fábrica não têm o mesmo nome, sem contar caixa, acento nem espaço. */
     fun requireFreeName(id: UUID, profiles: List<AdminProfile>) {
         val key = Text.key(trimmedName)
         ensureNoConflict(profiles.none { it.id != id && Text.key(it.name) == key }) { "Já existe um perfil com esse nome" }
     }
 }
 
-/** O setor das regras de um perfil por setor no histórico: os setores das equipes da pessoa (dia na fábrica, R1-03). */
+/** O setor das regras de um perfil por setor no histórico: os setores das equipes da pessoa. */
 const val TEAM_SECTORS = "@teams"
 
 /** Os direitos do perfil como regras, para o histórico: no alcance `sectors`, valem nos setores das equipes ([TEAM_SECTORS]). */
@@ -182,7 +179,7 @@ data class TeamInput(
     val trimmedName get() = name.trim()
 
     fun validate(sectors: Set<String>) {
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
+        ensure(trimmedName.length in 1..Limits.RECORD_NAME && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
         validateSectorRights(rights)
         validateRequirements(rights)
@@ -196,6 +193,10 @@ data class TeamInput(
         }
     }
 }
+
+/** O horário a gravar ao salvar a equipe: o informado ou, na troca de setor sem mexer nele, o atual, no setor novo desde hoje. */
+fun TeamInput.scheduleToSave(existing: AdminTeam?, today: LocalDate): TeamSchedule? =
+    schedule ?: existing?.takeIf { it.sectorId != sectorId }?.schedule?.copy(since = today)
 
 /**
  * Quem entra numa equipe. Com política na fábrica ([managed]) já é conta gerenciada; sem ela, a primeira equipe a torna
@@ -248,7 +249,7 @@ data class DirectoryView(
 data class AuditEntry(
     val id: Long,
     val at: java.time.Instant,
-    /** Quem fez, com "(Removido)" quando a conta já foi removida (dia na fábrica, A1-20). */
+    /** Quem fez, com "(Removido)" quando a conta já foi removida. */
     val actorName: Shown.Account?,
     val action: String,
     val target: String,
@@ -262,7 +263,7 @@ data class AuditEntry(
 /**
  * Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. [names] dá o nome das pessoas que o alvo
  * ou o motivo citam pelo id, inclusive as removidas, e o dos perfis, equipes e setores já excluídos, que a tela não acha mais
- * no diretório (varredura V12).
+ * no diretório.
  */
 data class AuditPage(val entries: List<AuditEntry>, val next: Long?, val names: Map<String, Shown> = emptyMap())
 
@@ -297,51 +298,6 @@ fun <T : Any> replayedCreation(existing: T?, taken: Boolean, replays: (T) -> Boo
     if (existing != null && replays(existing)) return existing
     if (taken) staleRecord()
     return null
-}
-
-/**
- * Setor novo da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. O [id] enviado é
- * só a chave de reenvio; o setor ganha o [code] tirado do nome.
- */
-data class SectorInput(val name: String, val productionStep: Boolean = true, val id: UUID? = null) {
-    val trimmedName get() = name.trim()
-
-    /** Código estável: o nome sem acentos, em minúsculas e com hífens. */
-    val code get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-        .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
-
-    fun validate() {
-        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Informe o nome do setor" }
-        ensure(code.isNotEmpty()) { "Use letras ou números no nome do setor" }
-    }
-
-    /**
-     * Varredura V18: outro setor com o mesmo código ou o mesmo nome, sem contar caixa nem acento, é conflito; só o reenvio
-     * do pedido que gravou o setor ([savedBy] é a chave guardada no setor de mesmo código) devolve o já criado (ADR 0010).
-     */
-    fun isNewAmong(sectors: List<Sector>, savedBy: UUID?): Boolean {
-        if (id != null && id == savedBy) return false
-        val key = Text.key(trimmedName)
-        ensureNoConflict(sectors.none { it.id == code || Text.key(it.name) == key }) { "Já existe um setor com esse nome" }
-        return true
-    }
-}
-
-/** Troca num setor já cadastrado: a marca de etapa da produção e os parâmetros; nulo mantém o que está. */
-data class SectorChange(val productionStep: Boolean? = null, val parameters: List<SectorParameter>? = null)
-
-/**
- * O setor com a [change], ou nulo se nada muda. Os nomes dos parâmetros chegam limpos ([Text.clean]) e não se repetem sem
- * contar caixa e acento: são o rótulo do campo no cartão da etapa e o nome do parâmetro gravado na ficha.
- */
-fun PlantSector.changed(change: SectorChange): PlantSector? {
-    val named = change.parameters?.map { it.copy(name = Text.clean(it.name)) } ?: parameters
-    ensure(
-        named.size <= Limits.STEP_PARAMETERS && named.all { it.name.length in 1..Limits.STEP_NAME } &&
-            named.distinctBy { Text.key(it.name) }.size == named.size,
-    ) { "Use até ${Limits.STEP_PARAMETERS} parâmetros no setor, com nomes diferentes de até ${Limits.STEP_NAME} caracteres" }
-    val next = copy(productionStep = change.productionStep ?: productionStep, parameters = named)
-    return next.takeIf { it != this }
 }
 
 /** Diferença entre dois conjuntos de integrantes (contas de uma equipe ou equipes de uma conta), dos dois lados da relação. */

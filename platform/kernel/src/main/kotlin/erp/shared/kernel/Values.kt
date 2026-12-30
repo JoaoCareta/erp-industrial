@@ -22,7 +22,7 @@ data class Actor(val issuer: String, val subject: String)
 @JvmInline
 value class Reason private constructor(val text: String) {
     companion object {
-        const val MAX_LENGTH = 500
+        const val MAX_LENGTH = Limits.NOTE
 
         /** Limpa como qualquer texto digitado ([Text.clean]): motivo feito só de caracteres invisíveis é recusado. */
         fun of(text: String): Reason = Reason(Text.of(text, MAX_LENGTH) { "Informe um motivo de até $MAX_LENGTH caracteres" })
@@ -58,6 +58,9 @@ object Limits {
      * copiam o nome do item.
      */
     const val NAME = 160
+
+    /** Nome de um cadastro da administração (pessoa, perfil, equipe ou setor), VARCHAR(128). */
+    const val RECORD_NAME = 128
 
     /** Nome de uma etapa do roteiro, na ficha e na taxa por etapa dos custos, VARCHAR(80). */
     const val STEP_NAME = 80

@@ -3,13 +3,14 @@ package erp.engineering.adapters.persistence
 import erp.engineering.api.SheetVersion
 import erp.engineering.application.CompositionReads
 import erp.engineering.domain.FrozenPart
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
-/** As peças nas versões dos produtos, lidas direto do corpo publicado (composição, 4.5 e 4.7). */
+/** As peças nas versões dos produtos, lidas direto do corpo publicado. */
 @Repository
 class JdbcCompositionReads(private val db: JdbcTemplate) : CompositionReads {
     override fun frozen(group: GroupId, part: UUID): List<FrozenPart> = db.query(
@@ -45,4 +46,13 @@ class JdbcCompositionReads(private val db: JdbcTemplate) : CompositionReads {
             *chunk.map(UUID::toString).toTypedArray(),
         )
     }.distinct()
+
+    override fun published(group: GroupId, item: UUID): Boolean = db.one(
+        """select exists(select 1 from publication p join item i on i.id=p.product_id
+           where i.group_id=? and (i.id=? or json_search(p.body,'one',?) is not null))""",
+        Boolean::class.java,
+        group.value,
+        item,
+        item.toString(),
+    )
 }

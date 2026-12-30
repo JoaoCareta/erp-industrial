@@ -2,7 +2,7 @@ import React from "react";
 import { orderNumber } from "@erp/shared/format/order";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
-import { useAllowed, useNavigate } from "@erp/shared/session/PlantSession";
+import { useAllowed, useNavigate, usePermission } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { canReverse, movementTitles, purchaseLabel, type Movement } from "../domain/movements";
 
@@ -16,15 +16,16 @@ type Props = {
 };
 
 /**
- * Extrato de movimentos com a origem de cada estorno, a OS pelo número na baixa, na devolução e na produção interna (Dia na
- * fábrica, A1-29 e A1-45) e quem lançou, para quem vê os nomes (achado 18 do manual).
+ * Extrato de movimentos com a origem de cada estorno, a OS pelo número na baixa, na devolução e na produção interna e quem
+ * lançou, para quem vê os nomes.
  */
 export function MaterialLedger({ movements, unitCode, originLabels, formatDate, reverse }: Readonly<Props>) {
   const navigate = useNavigate();
   const opensPurchases = useAllowed("purchases.unit", "purchases.read");
+  const administrator = usePermission("admin.open");
   if (!movements.length) return <p>Sem movimentos para este material.</p>;
   const action = (m: Movement) => {
-    if (reverse && canReverse(m))
+    if (reverse && canReverse(m, administrator))
       return (
         <button type="button" className="danger" disabled={reverse.disabled} onClick={() => reverse.choose(m)}>
           Estornar

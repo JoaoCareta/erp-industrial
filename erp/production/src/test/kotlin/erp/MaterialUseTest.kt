@@ -1,23 +1,31 @@
 package erp
 
-import erp.production.api.Consumption
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
+import erp.production.api.PartnerStep
 import erp.production.api.PieceInput
-import erp.production.api.StageReport
+import erp.production.domain.Consumption
 import erp.production.domain.MaterialUse
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
+import erp.production.domain.StockParts
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
@@ -58,8 +66,17 @@ class MaterialUseTest {
     private fun report(piece: Int, step: Int, done: Int, lost: Int = 0, vararg used: Consumption) =
         StageReport(UUID.randomUUID(), piece, step, done, used.toList(), "Ana", now, lost)
 
+    /** O apontamento como o servidor o grava sobre os [earlier]: o previsto do momento e o consumo real. */
+    private fun recorded(work: OrderInWork, earlier: List<StageReport>, command: StageCommand): StageReport {
+        val materials = ReportMaterials.of(work, earlier, command)
+        return report(command.pieceIndex, command.stepIndex, command.quantity).copy(
+            consumption = materials.map { Consumption(it.materialId, it.actual) },
+            planned = materials.map { Consumption(it.materialId, it.planned) },
+        )
+    }
+
     private fun lines(order: ProductionOrder, reports: List<StageReport>, command: StageCommand) =
-        ReportMaterials.debit(order, ReportMaterials.of(order, reports, command))
+        ReportMaterials.debit(order, ReportMaterials.of(order.inWork(), reports, command))
 
     private fun debit(command: StageCommand, reports: List<StageReport> = emptyList()) =
         lines(order, reports, command).map { it.materialId to it.quantity.toString() }
@@ -106,7 +123,8 @@ class MaterialUseTest {
     @Test fun eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces() {
         assertEquals(listOf(glue.materialId to "5.5"), debit(command(0, 1, 10, lost = 1)))
         assertEquals(listOf(painted.materialId), debit(command(0, 0, 1)).map { it.first })
-        val totals = MaterialUse.automatic(order, listOf(report(0, 0, 70), report(0, 0, 30), report(0, 1, 9, lost = 1), report(1, 0, 50)))
+        val reports = listOf(report(0, 0, 70), report(0, 0, 30), report(0, 1, 9, lost = 1), report(1, 0, 50))
+        val totals = order.inWork().automaticUse(reports)
         assertEquals(
             mapOf(painted.materialId to "6", glue.materialId to "5", carton.materialId to "9"),
             totals.mapValues {
@@ -142,10 +160,10 @@ class MaterialUseTest {
                 listOf(it.materialId, it.unitId, it.quantity.toString(), it.name, it.unitCode)
             },
         )
-        assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(old, listOf(report(0, 0, 100))))
+        assertEquals(emptyMap<UUID, Any>(), old.inWork().automaticUse(listOf(report(0, 0, 100))))
         // Correção 1 da Fase 7: a OS antiga não tem baixa automática a mostrar, e a tela não oferece a sobra.
-        assertEquals(listOf(null, null, null), RoutingProgress.of(old, listOf(report(0, 0, 100))).materials.map { it.automatic })
-        assertEquals("0", RoutingProgress.of(order, emptyList()).materials.first().automatic.toString())
+        assertEquals(listOf(null, null, null), RoutingProgress.of(old.inWork(), listOf(report(0, 0, 100))).materials.map { it.automatic })
+        assertEquals("0", RoutingProgress.of(order.inWork(), emptyList()).materials.first().automatic.toString())
     }
 
     /**
@@ -154,13 +172,12 @@ class MaterialUseTest {
      * que passou da reserva da caixa saiu do livre, e a caixa não tem reserva restante.
      */
     @Test fun theOrderShowsTheAutomaticUseAndTheAdjustmentsApart() {
-        val reports = listOf(
-            report(0, 0, 70, 0, Consumption(painted.materialId, q("4"))),
-            report(0, 1, 10, 0, Consumption(glue.materialId, q("4"))),
-            report(0, 1, 1, 0, Consumption(glue.materialId, q("0.5")), Consumption(carton.materialId, q("101"))),
-        )
+        val work = order.inWork()
+        val cut = listOf(recorded(work, emptyList(), StageCommand(0, 0, 70)))
+        val mounted = listOf(recorded(work, cut, StageCommand(0, 1, 10, listOf(Consumption(glue.materialId, q("4")))))) + cut
+        val reports = listOf(recorded(work, mounted, StageCommand(0, 1, 1, listOf(Consumption(carton.materialId, q("101")))))) + mounted
         val left = mapOf(painted.materialId to q("6"), glue.materialId to q("45.5"))
-        val totals = RoutingProgress.of(order, reports, left).materials.map {
+        val totals = RoutingProgress.of(work, reports, left).materials.map {
             listOf(it.name, it.automatic.toString(), it.adjusted.toString(), it.consumed.toString(), it.remaining.toString())
         }
         assertEquals(
@@ -171,6 +188,30 @@ class MaterialUseTest {
             ),
             totals,
         )
+    }
+
+    /**
+     * A caixa que sai na chegada das peças não é de apontamento nenhum. 10 Chalés montados com a perda de 2 caixas; as Casinhas que
+     * faltavam chegam do terceiro ou prontas do estoque e levam as 10 caixas. A OS segue com a perda de 2, sem sobra: das 10
+     * necessárias mais 2, com 6 cobertas, faltam 6.
+     */
+    @Test fun theBoxThatLeavesOnArrivalIsNoLeftoverAndHidesNoLoss() {
+        val short = village(10, "10").copy(shortages = listOf(MaterialShortage(carton.materialId, carton.name, "CX", q("4"))))
+        val waiting = short.inWork()
+        val cut = listOf(recorded(waiting, emptyList(), StageCommand(0, 0, 10)))
+        val reports = listOf(recorded(waiting, cut, StageCommand(0, 1, 10, listOf(Consumption(carton.materialId, q("2")))))) + cut
+        fun shown(work: OrderInWork) = RoutingProgress.of(work, reports, covered = mapOf(carton.materialId to q("6")))
+            .materials.first { it.materialId == carton.materialId }
+            .let { used -> listOf(used.automatic, used.adjusted, used.consumed, used.shortage).map { it.toString() } }
+        val arrivals = listOf(
+            waiting.returning(step(1, 0, 20, 20)),
+            waiting.receiving(listOf(StockPart(UUID.randomUUID(), 1, 1, 20, null))),
+        )
+        for (work in arrivals) {
+            assertEquals("10", StockParts.directDebit(waiting, work, reports).single().quantity.toString())
+            assertEquals(listOf("0", "2", "2", "6"), shown(work))
+        }
+        assertEquals(listOf("0", "2", "2", "6"), shown(waiting))
     }
 
     /**
@@ -206,7 +247,120 @@ class MaterialUseTest {
         assertEquals(listOf(carton.materialId to "7"), debit(leftover, before))
         assertEquals(listOf(glue.materialId to "5"), debit(command(0, 1, 10), before))
         val all = listOf(report(0, 0, 100), report(0, 1, 100), report(1, 0, 200))
-        assertEquals("100", MaterialUse.automatic(order, all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
+        assertEquals("100", order.inWork().automaticUse(all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
+    }
+
+    /** Todas as ordens das [events]. */
+    private fun <T> orders(events: List<T>): List<List<T>> =
+        if (events.isEmpty()) listOf(emptyList()) else events.flatMap { first -> orders(events - first).map { listOf(first) + it } }
+
+    /** O que chega à OS: um apontamento da fábrica ou uma devolução do terceiro. */
+    private sealed interface Arrival {
+        data class Factory(val piece: Int, val step: Int, val done: Int) : Arrival
+
+        data class Partner(val piece: Int, val step: Int, val returned: Long) : Arrival
+    }
+
+    /** A mesma Vila num lote de [lot], que leva um corte inteiro de cada peça (4 PL), a cola dos Chalés e [boxes] caixas. */
+    private fun village(lot: Int, boxes: String): ProductionOrder {
+        val used = Quantity.of("0.5".toBigDecimal() * lot.toBigDecimal())
+        val materials = listOf(carton.copy(required = q(boxes)), painted.copy(required = q("4")), glue.copy(required = used))
+        return order.copy(quantity = lot, materials = materials)
+    }
+
+    /** A etapa que o terceiro faz: da peça [piece] ou, no índice depois das duas da Vila, do produto. */
+    private fun step(piece: Int, step: Int, sent: Long, returned: Long): PartnerStep {
+        val target = if (piece == order.pieces.size) StepTarget.Product(step) else StepTarget.Piece(piece, step)
+        return PartnerStep(target, sent, returned, 0, Money.ZERO)
+    }
+
+    /** As caixas que cada chegada leva, na ordem: o apontamento, pelo previsto; a devolução, pelos kits que ela completa. */
+    private fun boxes(work: OrderInWork, reports: List<StageReport>, arrivals: List<Arrival>): List<BigDecimal> {
+        var now = work
+        var recorded = reports
+        return arrivals.map { arrival ->
+            when (arrival) {
+                is Arrival.Factory -> MaterialUse.planned(now, recorded, command(arrival.piece, arrival.step, arrival.done))
+                    .also { recorded = listOf(report(arrival.piece, arrival.step, arrival.done)) + recorded }[carton.materialId]
+                    ?: BigDecimal.ZERO
+
+                is Arrival.Partner -> {
+                    val before = now
+                    now = now.returning(step(arrival.piece, arrival.step, 0, arrival.returned))
+                    StockParts.directDebit(before, now, recorded).sumOf { it.quantity.value }
+                }
+            }
+        }
+    }
+
+    /** A soma das caixas em cada ordem das [arrivals], sem repetir, e nenhuma baixa negativa. */
+    private fun totals(work: OrderInWork, reports: List<StageReport>, arrivals: List<Arrival>): Set<String> =
+        orders(arrivals).map { sequence ->
+            val left = boxes(work, reports, sequence)
+            assertTrue(left.all { it.signum() >= 0 }, "$sequence: $left")
+            Quantity.of(left.fold(BigDecimal.ZERO, BigDecimal::add)).toString()
+        }.toSet()
+
+    /**
+     * Decisão de 30/12/2026: a caixa sai por kit completo, com quem o completa. O terceiro monta 4 dos 10 Chalés e a fábrica, 6, com
+     * as Casinhas em dois apontamentos: em toda ordem saem as 10 caixas da OS. Com 1 caixa para 7 kits, o arredondamento de cada
+     * baixa também fecha em 1.
+     */
+    @Test fun theOrderOfPartnerAndFactoryNeverChangesTheTotal() {
+        fun totals(lot: Int, partner: Long, required: String): Set<String> {
+            val arrivals = listOf(
+                Arrival.Factory(0, 1, lot - partner.toInt()),
+                Arrival.Partner(0, 1, 1),
+                Arrival.Partner(0, 1, partner - 1),
+                Arrival.Factory(1, 0, lot),
+                Arrival.Factory(1, 0, lot),
+            )
+            return totals(village(lot, required).inWork(partner = listOf(step(0, 1, partner, 0))), listOf(report(0, 0, lot)), arrivals)
+        }
+        assertEquals(setOf("10"), totals(10, 4, "10"))
+        assertEquals(setOf("1"), totals(7, 3, "1"))
+    }
+
+    /**
+     * Com roteiro do produto, a caixa da unidade que o terceiro embala é dele (decisão de 22/12/2026): a fábrica embala 4 das 7 e
+     * leva a parte das 4, a mesma antes, no meio ou depois da devolução.
+     */
+    @Test fun theBoxOfTheUnitThePartnerPacksIsHisInAnyOrder() {
+        val packed = village(7, "1").copy(productSteps = listOf(RouteStep("Embalagem")))
+        val made = listOf(report(1, 0, 14), report(0, 1, 7), report(0, 0, 7))
+        val arrivals = listOf(Arrival.Factory(2, 0, 2), Arrival.Partner(2, 0, 3), Arrival.Factory(2, 0, 2))
+        assertEquals(setOf("0.571429"), totals(packed.inWork(partner = listOf(step(2, 0, 3, 0))), made, arrivals))
+    }
+
+    /**
+     * A OS aberta de antes da regra: 10 Chalés montados e 8 Casinhas já devolvidas, que completaram 4 kits sem levar caixa. A
+     * devolução das outras 12 leva só as caixas dos 6 kits que ela completa: nada volta, nada sai duas vezes, e a reserva das 4
+     * segue na OS até o encerramento.
+     */
+    @Test fun anOrderOpenBeforeTheRulePaysOnlyTheKitsCompletedFromNowOn() {
+        val mounted = listOf(report(0, 1, 10), report(0, 0, 10))
+        val work = village(10, "10").inWork(partner = listOf(step(1, 0, 20, 8)))
+        assertEquals(listOf("6"), boxes(work, mounted, listOf(Arrival.Partner(1, 0, 12))).map { Quantity.of(it).toString() })
+        assertEquals(emptyList<Any>(), StockParts.directDebit(work, work, mounted))
+    }
+
+    /**
+     * O estorno devolve o que o apontamento levou. As Casinhas do terceiro completaram os kits e levaram as caixas: estornar o
+     * Chalé, que não levou nenhuma, desfaria esses kits e o novo apontamento as levaria de novo. Quando a devolução vem antes e
+     * o Chalé leva as caixas, o estorno dele vale.
+     */
+    @Test fun theReversalThatUndoesKitsThePartnerPaidIsRefused() {
+        val back = village(10, "10").inWork(partner = listOf(step(1, 0, 20, 20)))
+        fun reverses(chalets: StageReport) =
+            RoutingProgress.acceptsReversal(back, listOf(chalets, report(0, 0, 10)), emptyMap(), UUID.randomUUID(), chalets.requestId) { 0 }
+        val refusal = assertThrows<DomainError.Conflict> { reverses(report(0, 1, 10)) }
+        assertEquals(
+            "As peças devolvidas pelo terceiro já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+                "lance no estoque de peças as que faltam, como Perda confirmada, " +
+                "e a diferença de material como perda ao encerrar a OS",
+            refusal.message,
+        )
+        assertTrue(reverses(report(0, 1, 10, used = arrayOf(Consumption(carton.materialId, q("10"))))))
     }
 
     /**
@@ -226,7 +380,7 @@ class MaterialUseTest {
             mapOf(carton.materialId to "10", painted.materialId to "10", glue.materialId to "7"),
             leaves(cut, command(0, 1, 10)),
         )
-        val whole = MaterialUse.automatic(both, cut + report(0, 1, 100)).mapValues { Quantity.of(it.value).toString() }
+        val whole = both.inWork().automaticUse(cut + report(0, 1, 100)).mapValues { Quantity.of(it.value).toString() }
         assertEquals(mapOf(carton.materialId to "100", painted.materialId to "110", glue.materialId to "70"), whole)
     }
 }

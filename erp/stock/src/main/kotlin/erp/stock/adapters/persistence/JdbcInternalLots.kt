@@ -1,6 +1,5 @@
 package erp.stock.adapters.persistence
 
-import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
@@ -16,6 +15,10 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
+/**
+ * As conferências do intermediário e as baixas de cada uma. O que as baixas usaram (`consumed`) e o que resta (`remaining`) o banco
+ * mantém a cada baixa e a cada estorno (ADR 0052), e nenhum comando daqui grava.
+ */
 @Repository
 class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
     override fun receipts(plant: PlantId, order: UUID): List<InternalReceipt> = db.query(
@@ -44,15 +47,8 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         )
     }.toMap()
 
-    override fun available(plant: PlantId, material: UUID): BigDecimal = db.one(
-        """select (select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?)
-        - (select coalesce(sum(quantity-consumed-relinquished),0) from stock_reservation where plant_id=? and material_id=?)""",
-        BigDecimal::class.java,
-        plant.value,
-        material,
-        plant.value,
-        material,
-    )
+    override fun available(plant: PlantId, material: UUID): BigDecimal =
+        db.freeBalances(plant, listOf(material))[material] ?: BigDecimal.ZERO
 
     override fun record(plant: PlantId, receiving: InternalReceiving, movement: UUID?, actor: Actor, actorName: String, at: LocalDateTime) {
         db.update(
@@ -66,11 +62,9 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
     override fun remaining(plant: PlantId, materials: Collection<UUID>): Map<UUID, List<InternalLot>> =
         materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
-                """select r.material_id,r.movement_id,r.accepted-coalesce((select sum(c.quantity) from internal_consumption c
-                    where c.plant_id=r.plant_id and c.receipt_movement=r.movement_id and not exists(select 1 from stock_movement x
-                    where x.plant_id=c.plant_id and x.material_id=r.material_id and x.source_id=c.consumption_movement)),0) as remainder
-                from internal_receipt r join stock_movement m on m.plant_id=r.plant_id and m.request_id=r.movement_id
-                where r.plant_id=? and r.material_id in (${chunk.marks()}) having remainder>0 order by m.sequence_id""",
+                """select r.material_id,r.movement_id,r.remaining from internal_receipt r force index (ix_internal_receipt_remaining)
+                join stock_movement m on m.plant_id=r.plant_id and m.request_id=r.movement_id
+                where r.plant_id=? and r.material_id in (${chunk.marks()}) and r.remaining>0 order by m.sequence_id""",
                 { row, _ ->
                     row.getObject(1, UUID::class.java) to
                         InternalLot(row.getObject(2, UUID::class.java), Quantity.of(row.getBigDecimal(3)))

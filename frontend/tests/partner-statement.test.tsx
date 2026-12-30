@@ -32,6 +32,8 @@ const statement: Statement = {
 };
 const lot: Shipment = {
   id: "bent",
+  orderId: "o",
+  pieceIndex: 0,
   state: "closed",
   number: 32,
   lotNumber: 15,

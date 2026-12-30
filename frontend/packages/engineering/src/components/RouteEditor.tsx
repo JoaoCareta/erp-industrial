@@ -1,9 +1,10 @@
 import React, { useContext, useMemo, useRef, useState, type ButtonHTMLAttributes } from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { stageName } from "@erp/shared/navigation/routes";
 import { itemAt } from "@erp/shared/domain/itemAt";
 import type { Catalog, Kind } from "../domain/catalog";
 import type { Per } from "../domain/cycle";
-import { cleanText, normalizeSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
+import { cleanText, normalizeSteps, stepChoices, type RouteStep } from "../domain/sheet";
 import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { StepCard } from "./StepCard";
 import { StepUnit } from "./StepUnit";
@@ -55,7 +56,7 @@ function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
       <label>
         Nova etapa{" "}
         <input
-          maxLength={STEP_NAME_MAX}
+          maxLength={textLimits.stepName}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -155,8 +156,8 @@ export function RouteEditor({
         </div>
         <NewStep add={add} />
         <p>
-          Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste o nome ou use as setas ↑ e
-          ↓ para alterar a ordem.
+          Escolha o setor de cada etapa: as pessoas dele veem e apontam a etapa no painel. Arraste o nome ou use as
+          setas ↑ e ↓ para alterar a ordem.
         </p>
         <ol className="route-preview" aria-label="Prévia do roteiro">
           {steps.map((step, i) => (

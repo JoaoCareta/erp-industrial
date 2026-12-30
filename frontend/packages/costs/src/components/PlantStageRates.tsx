@@ -107,7 +107,7 @@ export function PlantStageRates({ disclosure, onSaved }: Readonly<Props>) {
         }}
       >
         <p>{fields.length ? "Vale para todos os produtos." : "Nenhuma ficha publicada tem etapa."}</p>
-        {/* O botão ao lado do último campo, com o topo no topo do campo e não no do rótulo (U1, 11/12/2026). */}
+        {/* O botão ao lado do último campo, com o topo no topo do campo e não no do rótulo. */}
         <div className="cost-fields">
           {fields.map(({ names, label, rate }, i) => (
             <CostField

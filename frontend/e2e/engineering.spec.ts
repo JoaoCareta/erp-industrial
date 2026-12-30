@@ -32,7 +32,7 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
     }
     if (reducedMotion === "reduce") {
       await click("Cancelar cadastro");
-      await click("Equipe");
+      await click("Pessoas");
     }
   }
   for (const [kind, code, name] of [

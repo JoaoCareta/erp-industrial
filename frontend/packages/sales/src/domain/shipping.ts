@@ -9,7 +9,7 @@ export const statuses: Record<SaleStatus, string> = {
   legacy: "Venda histórica",
 };
 
-/** A venda confirmada que já teve remessa diz quanto saiu: "Expedida em parte (6 de 10)" (Dia na fábrica, A1-40). */
+/** A venda confirmada que já teve remessa diz quanto saiu: "Expedida em parte (6 de 10)". */
 export const saleStatus = (sale: Pick<Sale, "status" | "shipped" | "quantity">) =>
   sale.status === "confirmed" && sale.shipped > 0
     ? "Expedida em parte (" + sale.shipped + " de " + sale.quantity + ")"

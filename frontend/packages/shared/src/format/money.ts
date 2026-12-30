@@ -54,7 +54,7 @@ export const lineCents = (quantity: string, unitCost: string) =>
 
 /**
  * O [total] em reais mais o valor de cada linha ([lineCents]), como o decimal da API, sem separador de milhar: o custo do
- * encerramento do intermediário com a perda digitada (dia na fábrica, A2-24).
+ * encerramento do intermediário com a perda digitada.
  */
 export function plusLines(total: string, lines: readonly { quantity: string; unitCost: string }[]): string {
   const units = lines.reduce((sum, line) => sum + lineCents(line.quantity, line.unitCost), minorUnits(total));
@@ -108,7 +108,7 @@ export const discounted = (cents: number, bps: number) => portion(cents, WHOLE_B
 /**
  * Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo [places] casas (duas; quatro na
  * quantidade de matéria-prima da ficha, ADR 0018). O "-" é cortado em todo campo, menos nos que pedem [keepSign] e
- * recusam o negativo com a frase (os do canal de venda, Terceiro dia, Q1-05).
+ * recusam o negativo com a frase (os do canal de venda).
  */
 export function moneyText(raw: string, places = CENT_DIGITS, keepSign = false): string {
   const sign = keepSign && raw.trimStart().startsWith("-") ? "-" : "";

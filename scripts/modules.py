@@ -47,7 +47,7 @@ def lockfiles(root=ROOT):
 
 
 def git_ref(value):
-    """O nome de ref ou commit, e só ele: um valor como "--output=x" viraria opção do git."""
-    if not re.fullmatch(r"\w[\w./-]*", value, re.ASCII):
+    """O nome de ref ou commit, também contado a partir de outro (`HEAD~1`), e só ele: "--output=x" viraria opção do git."""
+    if not re.fullmatch(r"\w[\w./~^-]*", value, re.ASCII):
         raise SystemExit(f"--base inválido: {value!r}")
     return value

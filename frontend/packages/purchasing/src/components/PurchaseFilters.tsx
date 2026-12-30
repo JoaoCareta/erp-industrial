@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { priceField, type PriceInUse } from "@erp/shared/domain/priceInUse";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { withinYear } from "@erp/shared/format/dates";
 import type { PurchaseFilter, PurchaseMaterial, PurchaseState } from "../api";
 import "../purchasing.css";
@@ -26,15 +27,12 @@ export function typedOver(value: string, system: string): string {
   return system.startsWith(value) ? "" : value;
 }
 
-/** O limite da busca no servidor (`Search.MAX`). */
-const SEARCH_MAX = 100;
-
 /**
- * Os filtros que o servidor recusa, para marcar o campo junto da recusa dele (Dia na fábrica, A1-27): o fornecedor acima do
+ * Os filtros que o servidor recusa, para marcar o campo junto da recusa dele: o fornecedor acima do
  * limite da busca e o período invertido ou acima de 1 ano.
  */
 export const refusedFilters = ({ supplier, from, until }: PurchaseFilter) => ({
-  supplier: supplier.trim().length > SEARCH_MAX,
+  supplier: supplier.trim().length > textLimits.search,
   period: from !== "" && until !== "" && (from > until || !withinYear(from, until)),
 });
 
@@ -42,7 +40,7 @@ export const PRICE_SHOWN =
   "Fornecedor, data e preço do preço em uso; a lista mostra todas as compras até você mudar um desses campos.";
 
 /**
- * Filtros do histórico (decisão de 11/12/2026). Com o material escolhido e nenhum filtro digitado, Pesquisar fornecedor e Data
+ * Filtros do histórico. Com o material escolhido e nenhum filtro digitado, Pesquisar fornecedor e Data
  * inicial mostram o fornecedor e a data do preço em uso (a da compra; no preço digitado, a da alteração, sem fornecedor), e o
  * preço vem ao lado, só para leitura. Isso não filtra: a lista e o resumo seguem completos até a pessoa mudar um desses campos,
  * e aí o que o sistema pôs sai e vale só o que ela digitou.

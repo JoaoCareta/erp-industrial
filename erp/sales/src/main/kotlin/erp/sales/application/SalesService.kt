@@ -1,8 +1,5 @@
 package erp.sales.application
 
-import erp.access.api.AuditedOperation
-import erp.access.api.Correction
-import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
@@ -10,13 +7,6 @@ import erp.access.api.auditSegment
 import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
-import erp.sales.api.KitStockCorrected
-import erp.sales.api.KitStockOpened
-import erp.sales.api.SaleCancelled
-import erp.sales.api.SaleConfirmed
-import erp.sales.api.SaleDispatched
-import erp.sales.api.SaleInspectionReversed
-import erp.sales.api.SaleReturned
 import erp.sales.domain.Inspection
 import erp.sales.domain.InspectionReversal
 import erp.sales.domain.ReturnKind
@@ -33,7 +23,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Reason
 import erp.shared.kernel.Search
 import erp.shared.kernel.Text
 import erp.shared.kernel.notFound
@@ -105,7 +94,6 @@ class SalesService(
     private val catalog: CatalogLookup,
     private val stock: FinishedStock,
     private val channels: SalesChannelDirectory,
-    private val audit: CorrectionAudit,
     private val operations: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
@@ -148,7 +136,7 @@ class SalesService(
     fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale =
         projected(plant, scope, listOf(sales.find(plant, id) ?: notFound("Venda não encontrada"))).single()
 
-    /** Pelo [scope], as vendas com ou sem os preços e com ou sem o nome de quem registrou cada uma (achado 18 do manual). */
+    /** Pelo [scope], as vendas com ou sem os preços e com ou sem o nome de quem registrou cada uma. */
     private fun projected(plant: PlantId, scope: RecordScope, page: List<Sale>): List<Sale> {
         val prices = scope.shows(Permission.SALES_PRICES)
         val authors = if (scope.shows(Permission.SALES_PEOPLE)) sales.authors(plant, page.map { it.id }) else emptyMap()
@@ -166,20 +154,6 @@ class SalesService(
     fun open(group: GroupId, plant: PlantId, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {
         catalog.product(group, product)
         if (stock.open(plant, product, request, kits, actor)) events.publishEvent(KitStockOpened(plant, product, kits))
-        return stock.balance(plant, product)
-    }
-
-    /** Corrige um inventário inicial digitado errado; a auditoria guarda o valor anterior e o motivo. */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun correctOpening(group: GroupId, plant: PlantId, product: UUID, kits: Int, reason: Reason, actor: Actor): KitBalance {
-        val name = catalog.product(group, product).name
-        val before = stock.correctOpening(plant, product, kits)
-        // Corrigir para o mesmo valor não muda o saldo: sem auditoria e sem fato.
-        if (before != kits.toLong()) {
-            // O histórico de acessos não lê o catálogo: o alvo leva o nome do produto; o id fica para a consulta.
-            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/${auditSegment(name)}/$before->$kits", reason)
-            events.publishEvent(KitStockCorrected(plant, product, before, kits.toLong()))
-        }
         return stock.balance(plant, product)
     }
 
@@ -227,9 +201,9 @@ class SalesService(
         if (!sale.cancels(on, sales.cancelledOn(plant, id))) return sale
         stock.cancelSale(plant, sale.productId, sale.quantity)
         sales.cancel(plant, id, on, actor)
-        // O histórico de acessos não lê o catálogo: o alvo leva o produto e o canal (dia na fábrica, R1-10).
+        // O histórico de acessos não lê o catálogo: o alvo leva o produto e o canal.
         val target = "$plant/$id/${auditSegment(catalog.product(group, sale.productId).name)}/${auditSegment(sale.channel)}"
-        operations.record(actor, AuditedOperation.SALE_CANCEL, target, "${sale.quantity} unidades em $on")
+        operations.record(actor, SalesOperation.SALE_CANCEL, target, "${sale.quantity} unidades em $on")
         events.publishEvent(SaleCancelled(plant, id))
         return sale(plant, id)
     }
@@ -241,13 +215,17 @@ class SalesService(
         val shipment = sales.dispatches(plant, id).shipment(dispatch)
         if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
         sales.insertReturn(plant, id, dispatch, event, record, actor)
-        if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)
-        events.publishEvent(SaleReturned(plant, id, record.quantity))
+        if (record.kind == ReturnKind.INSPECTION) {
+            stock.inspectReturn(plant, sale.productId, record.good)
+            events.publishEvent(SaleReturned(plant, id, record.quantity))
+        } else {
+            events.publishEvent(SaleAdjusted(plant, id, record.quantity))
+        }
         return sale(plant, id)
     }
 
     /**
-     * Estorna a inspeção lançada errada (Dia na fábrica, A1-36): os kits aproveitáveis dela saem do estoque de acabados e a
+     * Estorna a inspeção lançada errada: os kits aproveitáveis dela saem do estoque de acabados e a
      * remessa volta a aceitar inspeção. A trava da venda serializa os estornos; a da conta de acabados, o disponível lido.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)

@@ -46,10 +46,12 @@ const laser: Machine = {
       lastDone: daysBefore(today, 14),
       next: daysBefore(today, 7),
       dueIn: -7,
+      revision: 1,
     },
   ],
   canMaintain: true,
   canEdit: true,
+  revision: 1,
 };
 const board: MachineBoard = { machines: [laser], sectors: [{ id: "corte", name: "Corte a Laser" }], today };
 const cleaned: Maintenance = {
@@ -275,11 +277,11 @@ test("a máquina e a preventiva cadastradas se editam no lugar e se excluem depo
   expect(screen.queryByText(/preventiva excluída/)).toBeNull();
   expect(document.activeElement?.textContent).toBe("Máquinas cadastradas");
   expect(writes(api)).toEqual([
-    ["productivity/machines/laser", "PUT", { name: "Laser grande", sectorId: "corte" }],
+    ["productivity/machines/laser", "PUT", { name: "Laser grande", sectorId: "corte", revision: 1 }],
     [
       "productivity/machines/laser/preventives/lentes",
       "PUT",
-      { service: "Limpeza das lentes", everyDays: 15, lastDone: daysBefore(today, 20) },
+      { service: "Limpeza das lentes", everyDays: 15, lastDone: daysBefore(today, 20), revision: 1 },
     ],
     ["productivity/machines/laser/preventives/lentes", "DELETE"],
     ["productivity/machines/laser", "DELETE"],
@@ -305,6 +307,67 @@ test("a edição recusada continua aberta, com o que foi digitado e o motivo", a
   expect(await screen.findByText("Alteração da máquina salva.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Salvar máquina" })).toBeNull();
   expect(writes(api).map(([, , body]) => (body as { name: string }).name)).toEqual(["Laser 2", "Laser 3"]);
+});
+
+test("a edição vai com a revisão da tela em que começou, mesmo depois de outra leitura da lista", async () => {
+  const conflict = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.";
+  const reading = (machine: number, preventive: number) => {
+    const preventives = laser.preventives.map((p) => ({ ...p, revision: preventive }));
+    return { ...board, machines: [{ ...laser, revision: machine, preventives }] };
+  };
+  const backend: Backend = { board: reading(3, 5) };
+  const api = open(backend);
+  maintenance();
+  await screen.findByText("Cadastrar máquina ou preventiva");
+  await click("Editar Laser 1 · Corte a Laser");
+  await click("Editar Limpeza das lentes · a cada 7 dias");
+  type(formOf("Salvar preventiva"), "Repete a cada (dias)", "15");
+  type(formOf("Salvar máquina"), "Nome da máquina", "Laser 2");
+  backend.board = reading(4, 6);
+  await click("Salvar preventiva");
+  expect(await screen.findByText("Alteração da preventiva salva.")).toBeTruthy();
+  backend.refuse = (path) => path === "productivity/machines/laser" && new ApiError(409, conflict);
+  backend.board = reading(5, 6);
+  await click("Salvar máquina");
+  expect(await screen.findByText("Operação recusada. " + conflict)).toBeTruthy();
+  const name = within(formOf("Salvar máquina")).getByLabelText("Nome da máquina");
+  expect((name as HTMLInputElement).value).toBe("Laser 2");
+  // A recusa relê a lista sem trocar a edição aberta; reabrir parte da versão atual.
+  await click("Salvar máquina");
+  await click("Cancelar Laser 1 · Corte a Laser");
+  await click("Editar Laser 1 · Corte a Laser");
+  await click("Salvar máquina");
+  expect(writes(api).map(([path, , body]) => [path, (body as { revision?: number }).revision])).toEqual([
+    ["productivity/machines/laser/preventives/lentes", 5],
+    ["productivity/machines/laser", 3],
+    ["productivity/machines/laser", 3],
+    ["productivity/machines/laser", 5],
+  ]);
+});
+
+test("a edição que ficou sem resposta é reenviada com a revisão de quando começou, mesmo depois de recarregar a página", async () => {
+  const backend: Backend = {};
+  const api = open(backend);
+  maintenance();
+  await screen.findByText("Cadastrar máquina ou preventiva");
+  await click("Editar Laser 1 · Corte a Laser");
+  type(formOf("Salvar máquina"), "Nome da máquina", "Laser 2");
+  backend.refuse = (path) => path === "productivity/machines/laser" && new TypeError("Failed to fetch");
+  await click("Salvar máquina");
+  expect(await screen.findByRole("button", { name: "Reenviar salvar máquina" })).toBeTruthy();
+  cleanup();
+  const conflict = "Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.";
+  const again = open({
+    board: { ...board, machines: [{ ...laser, revision: 2 }] },
+    refuse: (path) => path === "productivity/machines/laser" && new ApiError(409, conflict),
+  });
+  maintenance();
+  await screen.findByText("Cadastrar máquina ou preventiva");
+  await click("Editar Laser 1 · Corte a Laser");
+  await click("Reenviar salvar máquina");
+  expect(await screen.findByText("Operação recusada. " + conflict)).toBeTruthy();
+  const sent = { name: "Laser 2", sectorId: "corte", revision: 1 };
+  expect([...writes(api), ...writes(again)].map(([, , body]) => body)).toEqual([sent, sent]);
 });
 
 test("a máquina excluída em outra aba não leva embora a edição nem o motivo", async () => {
@@ -355,7 +418,7 @@ test("sem nada no período a tela diz, e o menu mostra a Produtividade a quem a 
   open({ report: { ...report, rows: [] } });
   expect(await screen.findByText("Nenhum setor com horário, apontamento ou parada no período.")).toBeTruthy();
   const shown = (managed: boolean, ...actions: Action[]) =>
-    visibleMenu({ id: "f", name: "F", groupName: "G", actions, sectors: [], managed }).some(
+    visibleMenu({ id: "f", name: "F", groupName: "G", actions, sectors: [], managed, accessRevision: "1" }).some(
       (entry) => entry.page === "productivity",
     );
   expect(shown(true, "productivity.open")).toBe(true);

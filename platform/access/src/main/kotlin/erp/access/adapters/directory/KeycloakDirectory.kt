@@ -155,7 +155,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         val existing =
             send(request(users(issuer) + "?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(HTTP_OK))
         val found = json.readTree(existing.body())
-        // Dia na fábrica A1-13: nenhum usuário com o login, então o 409 da criação veio do e-mail.
+        // Nenhum usuário com o login, então o 409 da criação veio do e-mail.
         if (found.isEmpty) throw emailInUse()
         val match = found.singleOrNull()?.takeIf { it.correlates(login, accountId) } ?: throw loginInUse()
         return match.path("id").asString("").ifBlank { unavailable() }

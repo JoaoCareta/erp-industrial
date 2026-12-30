@@ -1,6 +1,5 @@
 package erp.productivity.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
@@ -8,8 +7,6 @@ import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.access.api.auditSegment
-import erp.productivity.api.MaintenanceRecorded
-import erp.productivity.api.MaintenanceReversed
 import erp.productivity.domain.Maintenance
 import erp.productivity.domain.MaintenanceEntry
 import erp.productivity.domain.RecordedMaintenance
@@ -65,7 +62,7 @@ class MaintenanceService(
             .map { page -> named(plant, open, page).map { row -> row.maintainedIn { maintain.allows(it) } } }
     }
 
-    /** Quem registrou, só no setor em que [open] mostra `productivity.data.people` (achado 18 do manual). */
+    /** Quem registrou, só no setor em que [open] mostra `productivity.data.people`. */
     private fun named(plant: PlantId, open: RecordScope, page: List<MaintenanceEntry>): List<MaintenanceEntry> {
         val shown = page.filter { open.legacy || open.allowsField(Permission.PRODUCTIVITY_PEOPLE, it.sectorId) }.map { it.id }
         val authors = maintenance.authors(plant, shown)
@@ -96,7 +93,7 @@ class MaintenanceService(
         if (recorded.reversed) return
         maintenance.reverse(plant, id, actor)
         val target = "$plant/$id/${auditSegment(recorded.machine)}"
-        audit.record(actor, AuditedOperation.MAINTENANCE_REVERSAL, target, recorded.reversalReason())
+        audit.record(actor, ProductivityOperation.MAINTENANCE_REVERSAL, target, recorded.reversalReason())
         events.publishEvent(MaintenanceReversed(plant, id, recorded.maintenance.machineId))
     }
 }

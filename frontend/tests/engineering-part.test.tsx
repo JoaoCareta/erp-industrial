@@ -310,6 +310,21 @@ test("a versão publicada com o bloco do laser abre e grava pelos campos do clie
   });
 });
 
+/** A ficha de antes dos parâmetros: a etapa é só o nome, e os minutos ficam fora dela, em `stageMinutes`. */
+test("a versão publicada antiga mostra os minutos de cada etapa e onde o insumo é consumido", async () => {
+  const old = {
+    inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002, step: "montagem" }],
+    steps: ["corte", "montagem"],
+    stageMinutes: { montagem: 2 },
+  };
+  const version = { ...snapshot, sheet: old, materials: [{ material: glue, unit: kilo, category: plate }] };
+  await openPart([1], [], { "parts/chale/versions/1": version });
+  const published = within(screen.getByRole("article"));
+  expect(published.getByRole("row", { name: "Cola 0,002 KG Montagem" })).toBeTruthy();
+  expect(published.getByRole("row", { name: "Corte —" })).toBeTruthy();
+  expect(published.getByRole("row", { name: "Montagem Tempo da etapa · 2 min por peça" })).toBeTruthy();
+});
+
 test("a versão publicada mostra o rendimento do insumo e o tempo por ciclo da etapa", async () => {
   const mdf = item("mdf", "MDF6", "MDF CRÚ 6MM", { unitId: "pl" });
   const time = { kind: "time", name: "Tempo de corte", minutes: 120, every: 474 };

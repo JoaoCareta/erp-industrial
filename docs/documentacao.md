@@ -29,6 +29,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 ## Kotlin, JDK, Gradle e scripts
 
 - Kotlin: Value classes - <https://kotlinlang.org/docs/inline-classes.html> · `texto:@JvmInline` `texto:value class`
+- Kotlin: Modificadores de visibilidade - <https://kotlinlang.org/docs/visibility-modifiers.html> · `texto:internal constructor`
 - Kotlin: Data classes - <https://kotlinlang.org/docs/data-classes.html>
 - Kotlin: Sealed classes e interfaces - <https://kotlinlang.org/docs/sealed-classes.html> · `texto:sealed interface` `texto:sealed class`
 - Kotlin: Fun interfaces - <https://kotlinlang.org/docs/fun-interfaces.html> · `texto:fun interface`
@@ -54,6 +55,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Java: Instant - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/Instant.html> · `java.time.Instant`
 - Java: LocalDate - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/LocalDate.html> · `java.time.LocalDate`
 - Java: LocalDateTime - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/LocalDateTime.html> · `java.time.LocalDateTime`
+- Java: OffsetDateTime - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/OffsetDateTime.html> · `java.time.OffsetDateTime`
 - Java: ZoneId - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/ZoneId.html> · `java.time.ZoneId`
 - Java: ZoneOffset - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/ZoneOffset.html> · `java.time.ZoneOffset`
 - Java: Duration - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/Duration.html> · `java.time.Duration`
@@ -83,7 +85,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Java: Semaphore - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Semaphore.html> · `java.util.concurrent.Semaphore`
 - Java: Files - <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/Files.html> · `java.nio.file`
 - Java: ImageIO - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageIO.html> · `javax.imageio.ImageIO`
-- Java: ImageReader - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageReader.html> · `texto:javax.imageio.ImageReader`
+- Java: ImageReader - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageReader.html> · `javax.imageio.ImageReader`
 - Java: MemoryCacheImageInputStream - <https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/stream/MemoryCacheImageInputStream.html> · `javax.imageio.stream`
 - Gradle: Plugins de convenção (scripts pré-compilados) - <https://docs.gradle.org/9.1.0/userguide/implementing_gradle_plugins_precompiled.html> · `texto:kotlin-dsl` `texto:erp.kotlin` `texto:erp.spring` `texto:erp.app`
 - Gradle: Composite build (includeBuild) - <https://docs.gradle.org/9.1.0/userguide/composite_builds.html> · `texto:includeBuild`
@@ -205,6 +207,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - JDBC: NamedParameterJdbcTemplate e listas no IN - <https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/parameter-handling.html> · `org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate`
 - JDBC: batchUpdate - <https://docs.spring.io/spring-framework/reference/7.0/data-access/jdbc/advanced.html> · `texto:batchUpdate`
 - JDBC: RowMapper - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/core/RowMapper.html> · `org.springframework.jdbc.core.RowMapper`
+- JDBC: tradução pelo código do banco (SQLErrorCodeSQLExceptionTranslator) - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/jdbc/support/SQLErrorCodeSQLExceptionTranslator.html> · `org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator` `org.springframework.jdbc.support.SQLExceptionTranslator`
 - DAO: tradução de exceções (@Repository) - <https://docs.spring.io/spring-framework/reference/7.0/data-access/dao.html> · `org.springframework.stereotype.Repository` `org.springframework.dao.DataIntegrityViolationException`
 - DAO: PessimisticLockingFailureException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/PessimisticLockingFailureException.html> · `org.springframework.dao.PessimisticLockingFailureException` `org.springframework.dao.CannotAcquireLockException`
 - DAO: DuplicateKeyException - <https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/dao/DuplicateKeyException.html> · `org.springframework.dao.DuplicateKeyException`
@@ -214,6 +217,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Container: BeanFactoryPostProcessor - <https://docs.spring.io/spring-framework/reference/7.0/core/beans/factory-extension.html> · `org.springframework.beans.factory.config.BeanFactoryPostProcessor`
 - Kotlin: classes abertas para o proxy (plugin spring) - <https://docs.spring.io/spring-framework/reference/7.0/languages/kotlin/spring-projects-in.html>
 - Boot: @SpringBootApplication e runApplication - <https://docs.spring.io/spring-boot/4.0/api/java/org/springframework/boot/autoconfigure/SpringBootApplication.html> · `org.springframework.boot.autoconfigure.SpringBootApplication` `org.springframework.boot.runApplication`
+- Boot: ApplicationRunner - <https://docs.spring.io/spring-boot/4.0/reference/features/spring-application.html> · `org.springframework.boot.ApplicationRunner` `org.springframework.boot.ApplicationArguments` `org.springframework.boot.DefaultApplicationArguments`
 - Boot: configuração externa - <https://docs.spring.io/spring-boot/4.0/reference/features/external-config.html> · `arquivo:*application.properties`
 - Boot: propriedades da versão 4.0 - <https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html> · `arquivo:*application.properties`
 - Boot: @ConditionalOnBooleanProperty - <https://docs.spring.io/spring-boot/4.0/api/java/org/springframework/boot/autoconfigure/condition/ConditionalOnBooleanProperty.html> · `org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty`
@@ -234,6 +238,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Jackson 3: EnumFeature - <https://www.javadoc.io/static/tools.jackson.core/jackson-databind/3.1.0/tools.jackson.databind/tools/jackson/databind/cfg/EnumFeature.html> · `tools.jackson.databind.cfg.EnumFeature`
 - Jackson 3: limites de leitura (StreamReadConstraints) - <https://github.com/FasterXML/jackson-core/blob/jackson-core-3.1.9/src/main/java/tools/jackson/core/StreamReadConstraints.java> · `tools.jackson.core.StreamReadConstraints` `tools.jackson.core.exc` `tools.jackson.core.json`
 - Jackson: anotações - <https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations> · `com.fasterxml.jackson.annotation`
+- Jackson: mix-ins - <https://github.com/FasterXML/jackson-docs/wiki/JacksonMixInAnnotations> · `texto:setMixInAnnotation`
 - Jackson: módulo Kotlin (readValue) - <https://github.com/FasterXML/jackson-module-kotlin> · `tools.jackson.module.kotlin`
 - Spring Boot: janela de suporte da linha 4.0 - <https://spring.io/projects/spring-boot>
 - Servlet: HttpServletRequest e HttpServletResponse - <https://jakarta.ee/specifications/servlet/6.1/apidocs/jakarta.servlet/jakarta/servlet/http/package-summary> · `jakarta.servlet`
@@ -250,8 +255,10 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: innodb_snapshot_isolation e erro 1020 - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1000-to-1099/e1020> · `texto:Isolation.REPEATABLE_READ`
 - MariaDB: SELECT ... FOR UPDATE - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/for-update> · `texto:for update`
 - MariaDB: LOCK IN SHARE MODE - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/lock-in-share-mode> · `texto:lock in share mode`
+- MariaDB: WAIT e NOWAIT - <https://mariadb.com/docs/server/reference/sql-statements/transactions/wait-and-nowait> · `texto:for update nowait`
 - MariaDB: deadlock (erro 1213) - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1213> · `texto:for update`
 - MariaDB: espera de trava (innodb_lock_wait_timeout) - <https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables> · `texto:connection-init-sql`
+- MariaDB: espera de trava esgotada (erro 1205) - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1200-to-1299/e1205> · `texto:innodb_lock_wait_timeout`
 - MariaDB: max_statement_time e erro 1969 - <https://mariadb.com/docs/server/reference/error-codes/mariadb-error-codes-1900-to-1999/e1969> · `texto:max_statement_time`
 - MariaDB: SET STATEMENT ... FOR - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/set-commands/set-statement> · `texto:set statement`
 - MariaDB: INSERT ... ON DUPLICATE KEY UPDATE e VALUES() - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/inserting-loading-data/insert-on-duplicate-key-update> · `texto:on duplicate key update`
@@ -263,6 +270,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: sessões abertas (information_schema.processlist) - <https://mariadb.com/docs/server/reference/system-tables/information-schema/information-schema-tables/information-schema-processlist-table> · `texto:processlist`
 - MariaDB: CTE recursiva - <https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/selecting-data/common-table-expressions/recursive-common-table-expressions-overview> · `texto:with recursive`
 - MariaDB: função de janela ROW_NUMBER - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/window-functions/row_number> · `texto:row_number()`
+- MariaDB: SUM como função de janela - <https://mariadb.com/docs/server/reference/sql-functions/aggregate-functions/sum> · `texto:sum(quantity) over`
 - MariaDB: JSON_TABLE e NESTED PATH - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/json-functions/json_table> · `texto:json_table`
 - MariaDB: funções JSON - <https://mariadb.com/docs/server/reference/sql-functions/special-functions/json-functions> · `texto:json_value` `texto:json_extract` `texto:json_contains` `texto:json_object` `texto:json_valid`
 - MariaDB: JSON_ARRAYAGG e limite do resultado - <https://mariadb.com/docs/server/reference/sql-functions/aggregate-functions/json_arrayagg> · `texto:json_arrayagg`
@@ -271,14 +279,25 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - MariaDB: CHECK - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/constraint> · `texto:check (`
 - MariaDB: chaves estrangeiras - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/optimization-and-indexes/foreign-keys> · `texto:foreign key` `texto:foreign_key_checks`
 - MariaDB: gatilhos (CREATE TRIGGER) - <https://mariadb.com/docs/server/server-usage/triggers-events/triggers/create-trigger> · `texto:create trigger` `texto:create or replace trigger`
+- MariaDB: DROP TRIGGER - <https://mariadb.com/docs/server/reference/sql-statements/data-definition/drop/drop-trigger> · `texto:drop trigger`
 - MariaDB: SIGNAL - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/signal> · `texto:signal sqlstate`
 - MariaDB: bloco BEGIN NOT ATOMIC fora de rotina - <https://mariadb.com/docs/server/reference/sql-statements/programmatic-compound-statements/begin-end> · `texto:begin not atomic`
+- MariaDB: EXPLAIN - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain> · `texto:"explain `
+- MariaDB: EXPLAIN FORMAT=JSON - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/explain-format-json> · `texto:explain format=json`
+- MariaDB: rastro do otimizador (optimizer_trace) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizer/optimizer-trace/optimizer-trace-overview> · `texto:optimizer_trace`
+- MariaDB: otimizações ligadas (optimizer_switch) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/optimizer-switch> · `texto:optimizer_switch`
+- MariaDB: salto por grupo no índice (MIN/MAX com GROUP BY) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizer/minmax-optimization> · `texto:group by plant_id,partner`
+- MariaDB: FORCE INDEX - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/force-index> · `texto:force index`
 - MariaDB: visões - <https://mariadb.com/docs/server/server-usage/views/create-view> · `texto:create view` `texto:create or replace view`
 - MariaDB: DECIMAL - <https://mariadb.com/docs/server/reference/data-types/numeric-data-types/decimal> · `texto:decimal(18,2)` `texto:decimal(18,6)`
 - MariaDB: DATETIME(6) - <https://mariadb.com/docs/server/reference/data-types/date-and-time-data-types/datetime> · `texto:datetime(6)`
 - MariaDB: UTC_TIMESTAMP - <https://mariadb.com/docs/server/reference/sql-functions/date-time-functions/utc_timestamp> · `texto:utc_timestamp(6)`
 - MariaDB: tipo UUID - <https://mariadb.com/docs/server/reference/data-types/string-data-types/uuid-data-type>
 - MariaDB: collation NO PAD - <https://mariadb.com/docs/server/reference/data-types/string-data-types/char> · `texto:utf8mb4_nopad_bin`
+- MariaDB: contadores da sessão (SHOW STATUS) - <https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/show/show-status> · `texto:show session status`
+- MariaDB: linhas lidas (Handler_read_*) - <https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/system-variables/server-status-variables> · `texto:handler_read_`
+- MariaDB: estatísticas da tabela (ANALYZE TABLE) - <https://mariadb.com/docs/server/reference/sql-statements/table-statements/analyze-table> · `texto:analyze table`
+- MariaDB: tabela de sequência (seq_1_to_N) - <https://mariadb.com/docs/server/server-usage/storage-engines/sequence-storage-engine> · `texto:seq_1_to_`
 - MariaDB: DDL faz commit implícito - <https://mariadb.com/docs/server/reference/sql-statements/transactions/sql-statements-that-cause-an-implicit-commit> · `arquivo:*db/migration/*.sql` `texto:alter table` `texto:create table`
 - MariaDB em contêiner: healthcheck.sh - <https://mariadb.com/docs/server/server-management/automated-mariadb-deployment-and-administration/docker-and-mariadb/using-healthcheck-sh> · `texto:healthcheck.sh`
 - Connector/J: URL e parâmetros (connectTimeout, socketTimeout) - <https://mariadb.com/docs/connectors/mariadb-connector-j/about-mariadb-connector-j/connection-parameters> · `texto:jdbc:mariadb:`
@@ -329,12 +348,14 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Actions: saídas entre jobs - <https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/pass-job-outputs> · `texto:outputs:` `texto:GITHUB_OUTPUT`
 - Actions: reexecução de jobs - <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs> · `texto:github.run_attempt`
 - Actions: OIDC (id-token) - <https://docs.github.com/en/actions/reference/security/oidc> · `texto:id-token:`
+- Actions: comandos de workflow (anotação de aviso) - <https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands> · `texto:::warning`
 - Sonar: ação de análise - <https://github.com/SonarSource/sonarqube-scan-action> · `texto:SonarSource/sonarqube-scan-action`
 - Sonar: ação de autenticação por OIDC - <https://github.com/SonarSource/sonarqube-auth-action> · `texto:SonarSource/sonarqube-auth-action`
 - GitHub REST: artefatos e digest - <https://docs.github.com/en/rest/actions/artifacts> · `texto:artifacts/{}/zip`
 - GitHub REST: versão da API - <https://docs.github.com/en/rest/about-the-rest-api/api-versions> · `texto:X-GitHub-Api-Version`
 - GitHub GraphQL: PR que introduziu o commit - <https://docs.github.com/en/graphql/reference/commits> · `texto:associatedPullRequests`
 - GitHub CLI: gh api com páginas - <https://cli.github.com/manual/gh_api> · `texto:--slurp` `texto:--paginate`
+- GitHub CLI: comentar no PR - <https://cli.github.com/manual/gh_pr_comment> · `texto:gh pr comment`
 - download-artifact: baixar pelo ID - <https://github.com/actions/download-artifact/blob/v8/README.md> · `texto:artifact-ids`
 - Apache: mod_rewrite - <https://httpd.apache.org/docs/2.4/mod/mod_rewrite.html> · `arquivo:infra/staging/htaccess`
 - systemd: serviço oneshot - <https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html> · `texto:Type=oneshot`
@@ -380,12 +401,14 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - ESLint: flat config (objetos, files, ignores) - <https://eslint.org/docs/latest/use/configure/configuration-files> · `arquivo:frontend/eslint.config.js` `@eslint/js` `eslint` `globals`
 - ESLint: defineConfig e extends - <https://eslint.org/docs/latest/use/configure/configuration-files> · `eslint/config` `texto:defineConfig(`
 - ESLint: linterOptions (noInlineConfig) - <https://eslint.org/docs/latest/use/configure/rules> · `texto:noInlineConfig` `texto:reportUnusedDisableDirectives`
+- ESLint: regra própria - <https://eslint.org/docs/latest/extend/custom-rules> · `arquivo:frontend/contract-types.mjs`
 - ESLint: no-restricted-syntax - <https://eslint.org/docs/latest/rules/no-restricted-syntax> · `texto:no-restricted-syntax`
 - ESLint: no-restricted-globals - <https://eslint.org/docs/latest/rules/no-restricted-globals> · `texto:no-restricted-globals`
 - ESLint: no-restricted-properties - <https://eslint.org/docs/latest/rules/no-restricted-properties> · `texto:no-restricted-properties`
 - typescript-eslint: config() - <https://typescript-eslint.io/packages/typescript-eslint> · `typescript-eslint` `texto:tseslint.config(`
 - typescript-eslint: conjuntos compartilhados - <https://typescript-eslint.io/users/configs> · `texto:tseslint.configs.strict`
 - typescript-eslint: regras com tipos (projectService) - <https://typescript-eslint.io/getting-started/typed-linting> · `texto:projectService`
+- typescript-eslint: regra própria com tipos - <https://typescript-eslint.io/developers/custom-rules> · `arquivo:frontend/contract-types.mjs`
 - typescript-eslint: no-magic-numbers - <https://typescript-eslint.io/rules/no-magic-numbers> · `texto:@typescript-eslint/no-magic-numbers`
 - eslint-plugin-sonarjs: regras - <https://github.com/SonarSource/SonarJS/blob/master/packages/analysis/src/jsts/rules/README.md> · `eslint-plugin-sonarjs`
 - Prettier: opções - <https://prettier.io/docs/options> · `arquivo:*.prettierrc*`
@@ -408,6 +431,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Vite: servidor de desenvolvimento (host, proxy) - <https://vite.dev/config/server-options> · `arquivo:frontend/vite.config.ts`
 - npm: workspaces - <https://docs.npmjs.com/cli/v11/using-npm/workspaces> · `texto:"workspaces"`
 - Node: exports do package.json - <https://nodejs.org/docs/latest-v24.x/api/packages.html> · `texto:"exports"`
+- TypeScript: API do compilador - <https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API> · `typescript#ts`
 - openapi-typescript: CLI - <https://openapi-ts.dev/cli> · `texto:openapi-typescript`
 - openapi-typescript: preparação do tsconfig - <https://openapi-ts.dev/introduction>
 
@@ -430,7 +454,11 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - inert - <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inert> · `texto:.inert`
 - History: pushState - <https://developer.mozilla.org/en-US/docs/Web/API/History/pushState> · `texto:history.pushState`
 - History: replaceState - <https://developer.mozilla.org/en-US/docs/Web/API/History/replaceState> · `texto:history.replaceState`
+- History: go - <https://developer.mozilla.org/en-US/docs/Web/API/History/go> · `texto:history.go`
+- History: state - <https://developer.mozilla.org/en-US/docs/Web/API/History/state> · `texto:history.state`
 - popstate - <https://developer.mozilla.org/en-US/docs/Web/API/Window/popstate_event> · `texto:"popstate"`
+- beforeunload - <https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event> · `texto:"beforeunload"`
+- MutationObserver - <https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver/observe> · `texto:new MutationObserver`
 - URLSearchParams - <https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams> · `texto:URLSearchParams`
 - URL - <https://developer.mozilla.org/en-US/docs/Web/API/URL> · `texto:new URL(`
 - FormData - <https://developer.mozilla.org/en-US/docs/Web/API/FormData> · `texto:new FormData`
@@ -558,6 +586,7 @@ Cada recurso que o projeto usa, com a página oficial dele, na versão instalada
 - Playwright: localizadores - <https://playwright.dev/docs/locators> · `@playwright/test#Locator` `@playwright/test#Page`
 - Playwright: isVisible() e all() - <https://playwright.dev/docs/api/class-locator> · `texto:.isVisible()` `texto:.all()`
 - Playwright: asserções que esperam - <https://playwright.dev/docs/test-assertions> · `@playwright/test#expect`
+- Playwright: acessibilidade com axe - <https://playwright.dev/docs/accessibility-testing> · `@axe-core/playwright`
 - Playwright: requisições de API - <https://playwright.dev/docs/api-testing> · `@playwright/test#APIRequestContext` `@playwright/test#APIResponse` `texto:page.request`
 - Playwright: toBeOK - <https://playwright.dev/docs/api/class-apiresponseassertions> · `texto:toBeOK`
 - Playwright: rede - <https://playwright.dev/docs/network> · `texto:page.route` `texto:waitForResponse` `texto:waitForRequest`

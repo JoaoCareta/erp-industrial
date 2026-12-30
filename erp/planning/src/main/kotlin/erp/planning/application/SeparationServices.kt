@@ -1,17 +1,15 @@
 package erp.planning.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.PlantDirectory
 import erp.engineering.api.ProductionCatalog
-import erp.planning.api.KitsSeparated
-import erp.planning.api.SeparationCancelled
 import erp.planning.domain.AssemblyRules
 import erp.planning.domain.KitPart
 import erp.planning.domain.RestockQuery
 import erp.planning.domain.finishedBalances
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
+import erp.production.api.SeparableOrder
 import erp.production.api.SeparationRoute
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -20,9 +18,9 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
-import erp.stock.api.MaterialBalances
-import erp.stock.api.PartStock
 import erp.stock.api.Separation
+import erp.stock.api.planning.MaterialBalances
+import erp.stock.api.planning.PartStock
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
@@ -31,8 +29,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * A OS na separação do Planejamento, com as prontas que ela guarda por peça ([held]): a separação as tira primeiro (R2-06). Os
- * kits a separar ([remaining]) são os que a separação aceita (R2-02).
+ * A OS na separação do Planejamento, com as peças que ela guarda, concluídas nela ou prontas do estoque ([held]): a separação
+ * as tira primeiro. Os kits a separar ([remaining]) são os que a separação aceita.
  */
 data class AssemblyOrder(
     val orderId: UUID,
@@ -44,19 +42,20 @@ data class AssemblyOrder(
 
 /** As OS de montagem que o Planejamento ainda separa. */
 @Service
-class SeparationChoices(private val orders: ProductionOrders, private val assembly: AssemblyStock) {
+class SeparationChoices(private val orders: ProductionOrders, private val assembly: AssemblyStock, private val items: SeparationItems) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(group: GroupId, plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
         val open = orders.assemblyChoices(plant, product, version)
         val ids = open.map { it.id }
         val selections = assembly.forOrders(plant, ids)
         val received = orders.receivedKits(plant, ids)
-        val separable = if (open.isEmpty()) emptyMap() else orders.separable(group, plant)
+        val separable = orders.separable(group, plant, ids)
+        val held = items.held(group, plant, separable)
         return open.map { order ->
             val rows = selections[order.id].orEmpty()
             val known = separable[order.id]
             val remaining = minOf(AssemblyRules.remaining(order.quantity, received.getValue(order.id), rows), known?.room ?: order.quantity)
-            AssemblyOrder(order.id, order.number, remaining, rows, known?.held.orEmpty())
+            AssemblyOrder(order.id, order.number, remaining, rows, held[order.id].orEmpty())
         }
     }
 }
@@ -70,10 +69,17 @@ class SeparationItems(private val sheets: ProductionCatalog, private val partSto
         return order.pieces.mapIndexed { index, piece -> (piece.partId ?: checkNotNull(legacy[index].partId)) to piece.perKit }.toMap()
     }
 
-    /** As peças já bloqueadas: [kits] kits pedem de cada uma menos que o livre mais as prontas que a OS guarda ([held]). */
+    /** Das peças que cada uma das [orders] guarda, as que seguem no estoque ([AssemblyRules.backed]), na lista e na separação. */
+    fun held(group: GroupId, plant: PlantId, orders: Map<UUID, SeparableOrder>): Map<UUID, Map<UUID, Long>> {
+        val parts = orders.values.flatMapTo(mutableSetOf()) { it.held.keys }
+        val balances = if (parts.isEmpty()) emptyMap() else partStock.balances(group, plant, parts)
+        return orders.mapValues { (_, order) -> AssemblyRules.backed(order.held, balances) }
+    }
+
+    /** As peças já bloqueadas: [kits] kits pedem de cada uma menos que o livre mais as que a OS guarda ([held]). */
     fun requireParts(group: GroupId, plant: PlantId, order: OrderView, parts: Map<UUID, Int>, kits: Int, held: Map<UUID, Long>) {
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held)
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys), held, order.number)
     }
 
     /** Os produtos da OS de kit de produtos, bloqueados em ordem estável antes de conferir o disponível para [kits] kits. */
@@ -97,7 +103,7 @@ class SeparationService(
 ) {
     /**
      * O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. A separação tira
-     * primeiro as prontas que a OS guarda, depois as livres, e grava as que tirou da OS (R2-07). Na OS de kit de produtos
+     * primeiro as que a OS guarda, depois as livres, e grava as que tirou da OS. Na OS de kit de produtos
      * (ADR 0028), separa os produtos acabados pelo disponível de cada um ([bundled]).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -107,10 +113,10 @@ class SeparationService(
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, listOf(id)).getValue(id), selections, kits)
         val parts = items.parts(group, order)
-        val held = orders.separable(group, plant)[id]?.held.orEmpty()
+        assembly.lockParts(plant, parts.keys)
+        val held = items.held(group, plant, orders.separable(group, plant, listOf(id)))[id].orEmpty()
         val fromHeld = AssemblyRules.fromHeld(kits, parts, held)
         val separation = Separation(key, kits, 0, false, route.requireSeparable(plant, id, kits, fromHeld), fromHeld)
-        assembly.lockParts(plant, parts.keys)
         items.requireParts(group, plant, order, parts, kits, held)
         return created(plant, order, separation, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
@@ -127,13 +133,13 @@ class SeparationService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun cancel(plant: PlantId, id: UUID, key: UUID, actor: Actor): Separation {
+    fun cancel(group: GroupId, plant: PlantId, id: UUID, key: UUID, actor: Actor): Separation {
         orders.lock(plant, id)
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
         if (!row.cancelled) {
             route.requireCancellable(plant, id, key)
-            assembly.cancel(plant, id, key, actor)
-            audit.record(actor, AuditedOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} unidades")
+            assembly.cancel(group, plant, id, key, actor)
+            audit.record(actor, PlanningOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} unidades")
             events.publishEvent(SeparationCancelled(plant, id))
         }
         return row.copy(cancelled = true)
@@ -158,7 +164,7 @@ data class Restock(
 class Replenishment(private val windows: MaterialBalances, private val directory: PlantDirectory) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun check(group: GroupId, plant: PlantId, material: UUID, query: RestockQuery): Restock {
-        // P5.1: o consumo do período é somado no banco, na janela que o pedido define.
+        // O consumo do período é somado no banco, na janela que o pedido define.
         val (start, end) = query.window(query.offset ?: directory.timeZone(plant))
         val rows = windows.between(group, plant, start, end, material)
         val balance = rows.singleOrNull { it.materialId == material } ?: notFound("Material ausente nesta fábrica")

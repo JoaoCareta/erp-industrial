@@ -10,29 +10,34 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.planning.application.PartPlanning
-import erp.production.api.Consumption
 import erp.production.application.OrderClosing
 import erp.production.application.OrderCreation
 import erp.production.application.OrderRelease
 import erp.production.application.ReportReversals
+import erp.production.application.SignedRequest
 import erp.production.application.StageReporting
+import erp.production.domain.Consumption
 import erp.production.domain.StageCommand
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.stock.api.MaterialBalances
-import erp.stock.api.MovementKind
+import erp.stock.api.planning.MaterialBalances
 import erp.stock.application.MaterialLedgerService
+import erp.stock.domain.MovementKind
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessException
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
@@ -162,12 +167,36 @@ class StockLedgerRegressionTest @Autowired constructor(
         assertEquals("18", stock.balance(GroupId(group), PlantId(plant), material).available.toString())
     }
 
+    /** A conferência só aceita inclusão: do que está gravado, muda apenas o que as baixas usaram (ADR 0052). */
+    @Test fun anInternalReceiptOnlyChangesWhatItsConsumptionsUsed() {
+        val order = producer(unit)
+        put("production-orders/$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4))
+        fun set(assignment: String) = db.update("update internal_receipt set $assignment where plant_id=? and order_id=?", plant, order)
+        val columns = db.queryForList(
+            """select column_name,data_type from information_schema.columns where table_schema=database()
+            and table_name='internal_receipt' and column_name not in ('consumed','remaining')""",
+        ).associate { it["column_name"].toString() to it["data_type"].toString() }
+        assertTrue(columns.keys.containsAll(listOf("accepted", "movement_id", "actor_name")), "$columns")
+        for ((column, type) in columns) {
+            val other = when (type) {
+                "uuid" -> "uuid()"
+                "int" -> "$column+1"
+                "datetime" -> "$column+interval 1 second"
+                else -> "concat($column,'x')"
+            }
+            val refused = assertThrows(DataAccessException::class.java, { set("$column=$other") }, column)
+            assertTrue(refused.message.orEmpty().contains("Lançamento só aceita inclusão"), "$column: ${refused.message}")
+        }
+        assertEquals(1, set("consumed=consumed+1"))
+        assertEquals(1, set("consumed=consumed-1"))
+    }
+
     @Test fun mismatchedOutputUnitRollsBackTheEntireInternalReceipt() {
         stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, BigDecimal.TEN, unit)
         val otherUnit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("M", "Metros", "comprimento"), null).id
         val old = catalog.get(GroupId(group), material, Kind.MATERIAL)
         assertThrows(DomainError.Conflict::class.java) {
-            catalog.save(GroupId(group), Kind.MATERIAL, old.value.copy(unitId = otherUnit), material)
+            catalog.edit(GroupId(group), Kind.MATERIAL, old.value.copy(unitId = otherUnit), material)
         }
         // Dado anterior à trava do cadastro (auditoria 2.15): a unidade já tinha sido trocada com saldo.
         db.update("update item set unit_id=? where id=?", otherUnit, material)
@@ -319,7 +348,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         assertEquals("3", consumed())
         // Na mesma etapa, o estorno vai do apontamento mais novo ao mais antigo (revisão final da Economia, I1).
         for (report in listOf(old, recent)) {
-            reversals.reverse(GroupId(group), PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
+            reversals.reverse(GroupId(group), PlantId(plant), order, SignedRequest(UUID.randomUUID(), operator, "Operador"), report)
         }
         assertEquals("0", consumed())
     }
@@ -337,6 +366,56 @@ class StockLedgerRegressionTest @Autowired constructor(
         assertEquals(setOf(material, other), all.map { it.materialId }.toSet())
         assertEquals(all.filter { it.materialId == material }, one)
         assertEquals(listOf("5"), one.map { it.physical.toString() })
+    }
+
+    /** As contas do grupo cujo físico gravado não é a soma do razão delas (ADR 0046). */
+    private fun balancesOffTheLedger(): List<Map<String, Any?>> = db.queryForList(
+        """select a.plant_id,a.material_id,a.physical,coalesce(sum(m.quantity),0) ledger from stock_account a
+            left join stock_movement m on m.plant_id=a.plant_id and m.material_id=a.material_id
+            where a.group_id=? group by a.plant_id,a.material_id,a.physical having a.physical<>ledger""",
+        group,
+    )
+
+    @AfterEach fun everyTestLeavesTheBalanceOnTheLedger() = assertEquals(emptyList<Map<String, Any?>>(), balancesOffTheLedger())
+
+    /** Cada comando que lança move o físico gravado junto com o razão; a repetição e a recusa não o movem (ADR 0046). */
+    @Test fun theAccountBalanceMatchesTheLedger() {
+        publish(BigDecimal.ONE)
+        fun check(command: String, expected: String) {
+            val physical = db.one(
+                "select physical from stock_account where plant_id=? and material_id=?",
+                BigDecimal::class.java,
+                plant,
+                material,
+            )
+            assertEquals(expected, physical.stripTrailingZeros().toPlainString(), command)
+            assertEquals(emptyList<Map<String, Any?>>(), balancesOffTheLedger(), command)
+        }
+        stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, "20.25".toBigDecimal(), unit)
+        check("inventário inicial", "20.25")
+        val receipt = UUID.randomUUID()
+        repeat(2) {
+            stock.receive(GroupId(group), PlantId(plant), material, receipt, actor, Quantity.of(5.toBigDecimal()), unit)
+            check("entrada e a repetição dela", "25.25")
+        }
+        stock.reverse(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, receipt)
+        check("estorno da entrada", "20.25")
+        assertThrows(DomainError.Conflict::class.java) {
+            stock.reverse(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, receipt)
+        }
+        check("estorno recusado", "20.25")
+        val order = createOrder(product, 5)
+        release.release(GroupId(group), PlantId(plant), order, operator)
+        check("reserva da OS", "20.25")
+        val report = UUID.randomUUID()
+        val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(3.toBigDecimal()))), typedMinutes = 30)
+        execution.report(operating(), order, report, used)
+        check("baixa do apontamento", "17.25")
+        reversals.reverse(GroupId(group), PlantId(plant), order, SignedRequest(UUID.randomUUID(), operator, "Operador"), report)
+        check("devolução do apontamento", "20.25")
+        val producer = producer(unit)
+        put("production-orders/$producer/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4))
+        check("produção interna", "24.25")
     }
 
     private data class LedgerEntry(val kind: MovementKind, val key: UUID, val cents: Int, val origin: UUID? = null)
@@ -376,6 +455,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             assertEquals(physical, balance.physical.value.movePointRight(2).intValueExact(), trace)
             assertEquals(reserved, balance.reserved.value.movePointRight(2).intValueExact(), trace)
             assertEquals(physical - reserved, balance.available.value.movePointRight(2).intValueExact(), trace)
+            assertEquals(emptyList<Map<String, Any?>>(), balancesOffTheLedger(), trace)
         }
         fun commit(step: Step) {
             step.submit()

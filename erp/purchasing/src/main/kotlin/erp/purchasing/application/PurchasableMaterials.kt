@@ -1,7 +1,6 @@
 package erp.purchasing.application
 
 import erp.engineering.api.StockCatalog
-import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.MaterialStock
@@ -18,6 +17,4 @@ class PurchasableMaterials(private val stock: MaterialStock, private val catalog
         val intermediateProducts = catalog.intermediateProducts(group)
         return stock.list(group, plant).map { it.copy(canReceive = it.canReceive && it.id !in intermediateProducts) }
     }
-
-    fun requireRaw(group: GroupId, order: PurchaseOrder) = order.requireRaw(catalog.intermediateProducts(group))
 }

@@ -6,7 +6,7 @@ import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { EntryArea } from "@erp/shared/ui/EntryArea";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
-import { productionPaths, receiveIntermediate, type InternalBalance, type ReceiptLine } from "../api";
+import { productionPaths, receiveIntermediate, type FinishedBalance, type ReceiptLine } from "../api";
 import type { OutputMaterial } from "../domain/order";
 import { ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
@@ -16,14 +16,14 @@ type Props = {
   output: OutputMaterial;
   canReceive: boolean;
   refresh: () => void;
-  /** Muda quando a estimativa de custo é registrada: o saldo relê se ela ainda falta (T2-08). */
+  /** Muda quando a estimativa de custo é registrada: o saldo relê se ela ainda falta. */
   revision?: number;
 };
 
 const ESTIMATE_MISSING =
   "Falta a estimativa de custo desta OS, e sem ela a conferência é recusada. Quem a registra é Custos, no Custeio da produção interna.";
 
-function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: string }>) {
+function Totals({ balance, unit }: Readonly<{ balance: FinishedBalance; unit: string }>) {
   const rows: [string, number][] = [
     ["Aprovadas", balance.received],
     ["Perdas", balance.lost],
@@ -42,8 +42,8 @@ function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: st
   );
 }
 
-/** Sem a estimativa, quem confere sabe antes quem a registra, veja ou não o custeio (dia na fábrica, A2-20). */
-function EstimateMissing({ balance, shown }: Readonly<{ balance: InternalBalance; shown: boolean }>) {
+/** Sem a estimativa, quem confere sabe antes quem a registra, veja ou não o custeio. */
+function EstimateMissing({ balance, shown }: Readonly<{ balance: FinishedBalance; shown: boolean }>) {
   if (!shown || !balance.estimateMissing || balance.remaining <= 0) return null;
   return <p className="order-material-note">{ESTIMATE_MISSING}</p>;
 }
@@ -58,7 +58,7 @@ function Waiting({ failed, retry }: Readonly<{ failed: boolean; retry: () => voi
 export function IntermediateReceipt({ orderId, output, canReceive, refresh, revision }: Readonly<Props>) {
   const api = useApi();
   const timeZone = useTimeZone();
-  const balance = useRead<InternalBalance>(api, productionPaths.finishedReceipts(orderId), revision);
+  const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId), revision);
   const lines = useRead<ReceiptLine[]>(api, productionPaths.receiptLines(orderId));
   const reload = () => {
     balance.refresh();
@@ -114,7 +114,7 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh, revi
                 rows={ready.l.map((l) => ({
                   id: l.id,
                   cells: [
-                    formatDateTime(l.receivedAt, timeZone),
+                    l.receivedAt && formatDateTime(l.receivedAt, timeZone),
                     l.actor,
                     displayQuantity(String(l.quantity), output.unitCode),
                     integerFormat.format(l.lost),

@@ -23,6 +23,14 @@ RACED = re.compile(r'@Tag\("concurrency"\)\s+@Races\(([^)]*)\)')
 ROUTE = re.compile(r'"([A-Z]+ /[^"]+)"')
 TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
 GRADLE_SUITES = {"unit", "architecture", "portrait"}
+# Os que só rodam com a variável de ambiente ao lado e ficam pulados na CI: a troca de banco e a medição de um ano de ordens.
+ON_DEMAND = {
+    "integration|erp.CutoverTest#appliesTheBaselinesUpToTheViews": "ERP_CUTOVER=schema",
+    "integration|erp.CutoverTest#completesTheBaselines": "ERP_CUTOVER=triggers",
+    "integration|erp.CutoverTest#levelsTheSourceWithTheLastVersionBeforeTheReset": "ERP_CUTOVER=recent",
+    "integration|erp.ReadsStayFlatTest#aYearOfOrdersIsMeasured": "ERP_YEAR_VOLUME=measure",
+    "integration|erp.RecentUpgradeTest#recordsTheRecentInstallation": "ERP_RECENT_UPGRADE=install",
+}
 FRONTEND = re.compile(r"\.(?:spec|test)\.tsx?$")
 
 
@@ -64,17 +72,44 @@ def unraced(root):
     return sorted(command_routes(root) - raced_routes(root))
 
 
+def body_fields(contract, schema, key="properties"):
+    """Os campos do corpo, com `$ref` e `allOf` resolvidos; com `required`, só os obrigatórios."""
+    if "$ref" in schema:
+        return body_fields(contract, contract["components"]["schemas"][schema["$ref"].rsplit("/", 1)[-1]], key)
+    return set(schema.get(key, {})).union(*(body_fields(contract, part, key) for part in schema.get("allOf", [])))
+
+
+def unrevised(root):
+    """Todo `PUT` de edição leva no corpo a `revision` que a tela mostrava (editsCarryTheRevision, ADR 0043). Edição é o do
+    caminho que também tem `DELETE`, ou o que leva `active`, do cadastro que se desativa em vez de excluir; o que termina na
+    chave do próprio comando (`{requestId}`) é um lançamento, que não se edita. O `PATCH` com campo obrigatório manda o
+    formulário, e não só o que mudou: segue a mesma regra."""
+    contract = json.loads((root / OPENAPI).read_text(encoding="utf-8"))
+    bodies = {(method, path): operations[method].get("requestBody", {}).get("content", {})
+              .get("application/json", {}).get("schema", {})
+              for path, operations in contract["paths"].items() if not path.endswith("/{requestId}")
+              for method in ("put", "patch") if method in operations}
+
+    def edits(method, path, body):
+        if method == "patch":
+            return body_fields(contract, body, "required")
+        return "delete" in contract["paths"][path] or "active" in body_fields(contract, body)
+
+    return sorted(f"{method.upper()} {path}" for (method, path), body in bodies.items()
+                  if "revision" not in body_fields(contract, body) and edits(method, path, body))
+
+
 def check(root):
-    """(problemas, testes novos) da execução atual contra o inventário."""
+    """Os problemas da execução atual contra o inventário: todo teste está nele e passou, e só o [ON_DEMAND] fica pulado."""
     path = root / INVENTORY
     if not path.is_file():
         raise SystemExit(f"Inventário de testes ausente: {INVENTORY}. Gere-o com --write depois dos quatro estágios.")
     expected = set(path.read_text(encoding="utf-8").splitlines()) - {""}
     found = results(root)
-    problems = [f"{'pulado' if found.get(line) == 'pulada' else found.get(line, 'ausente')}: {line}"
+    problems = [f"{found.get(line, 'ausente')}: {line}"
                 for line in sorted(expected) if found.get(line) != "aprovada"]
-    new = sorted(line for line, outcome in found.items() if outcome == "aprovada" and line not in expected)
-    return problems, new
+    outside = sorted(set(found) - expected - ON_DEMAND.keys())
+    return problems + [f"{'fora do inventário' if found[line] == 'aprovada' else found[line]}: {line}" for line in outside]
 
 
 def updated(root):
@@ -107,13 +142,12 @@ def main():
     if args.update:
         save(updated(ROOT))
         return
-    problems, new = check(ROOT)
-    for line in new:
-        print(f"Teste novo: {line}")
+    problems = check(ROOT)
     for problem in problems:
         print(problem)
     if problems:
-        sys.exit(f"{len(problems)} testes do inventário não foram aprovados nesta execução")
+        sys.exit(f"{len(problems)} testes fora do inventário ou não aprovados nesta execução. O teste novo entra em {INVENTORY}, "
+                 "em ordem alfabética, à mão ou com `python scripts/inventory.py --update` depois de rodá-lo; o pulado volta a rodar.")
     print("Inventário de testes completo")
 
 

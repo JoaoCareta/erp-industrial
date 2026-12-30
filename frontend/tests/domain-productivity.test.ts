@@ -124,6 +124,7 @@ const preventive = (id: string, dueIn: number, more: Partial<Preventive> = {}): 
   lastDone: "2026-12-01",
   next: "2026-12-08",
   dueIn,
+  revision: 1,
   ...more,
 });
 const machine = (name: string, preventives: Preventive[], sector: string | null = "Corte"): Machine => ({
@@ -134,6 +135,7 @@ const machine = (name: string, preventives: Preventive[], sector: string | null 
   preventives,
   canMaintain: true,
   canEdit: true,
+  revision: 1,
 });
 const laser = machine("Laser 1", [preventive("lentes", -7), preventive("filtro", 47, { everyDays: 1 })]);
 const booth = machine("Cabine", [preventive("filtro da cabine", 10)]);

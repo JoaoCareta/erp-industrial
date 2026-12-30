@@ -3,7 +3,6 @@ package erp
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.PublishedCut
-import erp.production.api.Consumption
 import erp.production.api.FinishedBalance
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderBundleLine
@@ -12,10 +11,10 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.PartnerStep
-import erp.production.api.StageReport
 import erp.production.domain.Closure
 import erp.production.domain.ClosureCost
 import erp.production.domain.ClosureMaterials
+import erp.production.domain.Consumption
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitCheck
 import erp.production.domain.KitRecount
@@ -31,6 +30,7 @@ import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StepTotal
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -39,11 +39,12 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.UnitCost
 import erp.stock.api.KitBalance
 import erp.stock.api.Separation
-import erp.stock.api.StockPart
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.StockPart
+import erp.stock.api.production.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -89,6 +90,12 @@ class ProductionRulesTest {
         assertEquals(listOf("VN1", "Lote concluído", output), listOf(closed.productCode, closed.closureReason, closed.output))
     }
 
+    /** Só a OS liberada se encerra: a encerrada sem liberação não existe, nem pela cópia de um rascunho. */
+    @Test fun aClosedOrderWasReleasedBefore() {
+        assertThrows<IllegalStateException> { draft.copy(closedAt = now) }
+        assertThrows<IllegalStateException> { released.copy(closedAt = now, releasedAt = null) }
+    }
+
     @Test fun creationKeyRepeatsOnlyWithTheSameProductVersionAndBatch() {
         released.requireCreatedWith(released.productId, 1, 10)
         conflict { released.requireCreatedWith(UUID.randomUUID(), 1, 10) }
@@ -98,11 +105,11 @@ class ProductionRulesTest {
 
     @Test fun closingNeedsAReleasedOrderWithNothingAtPartners() {
         val closure = Closure("Lote concluído", emptyMap(), null)
-        assertTrue(released.close(closure, null, 0))
-        conflict { released.copy(closedAt = now).close(closure, null, 0) }
-        conflict { draft.close(closure, null, 0) }
-        conflict { released.close(closure, null, 1) }
-        assertTrue(intermediate.close(closure.copy(totalCost = Money.of(BigDecimal.TEN)), null, 0))
+        assertTrue(released.inWork().close(closure, null, 0))
+        conflict { released.copy(closedAt = now).inWork().close(closure, null, 0) }
+        conflict { draft.inWork().close(closure, null, 0) }
+        conflict { released.inWork().close(closure, null, 1) }
+        assertTrue(intermediate.inWork().close(closure.copy(totalCost = Money.of(BigDecimal.TEN)), null, 0))
     }
 
     /** A repetição compara o motivo, as perdas e o custo pelo valor; sem o custo informado, só o motivo e as perdas. */
@@ -111,8 +118,8 @@ class ProductionRulesTest {
         val closed = intermediate.copy(closedAt = now, closureReason = "Lote concluído")
         val recorded = Closure("Lote concluído", mapOf(material to q("2.000000")), Money.of(BigDecimal.TEN))
         val same = Closure("Lote concluído", mapOf(material to q("2")), Money.of("10.00".toBigDecimal()))
-        assertFalse(closed.close(same, recorded, 0))
-        assertFalse(closed.close(same.copy(totalCost = null), recorded, 0))
+        assertFalse(closed.inWork().close(same, recorded, 0))
+        assertFalse(closed.inWork().close(same.copy(totalCost = null), recorded, 0))
         val others = listOf(
             same.copy(reason = "Outro"),
             same.copy(losses = emptyMap()),
@@ -121,9 +128,9 @@ class ProductionRulesTest {
             same.copy(totalCost = Money.of("10.01".toBigDecimal())),
         )
         for (other in others) {
-            assertEquals("Esta OS já foi encerrada com outros dados", conflict { closed.close(other, recorded, 0) }.message)
+            assertEquals("Esta OS já foi encerrada com outros dados", conflict { closed.inWork().close(other, recorded, 0) }.message)
         }
-        conflict { closed.close(same, recorded.copy(totalCost = null), 0) }
+        conflict { closed.inWork().close(same, recorded.copy(totalCost = null), 0) }
     }
 
     /**
@@ -177,7 +184,7 @@ class ProductionRulesTest {
             six.requestId to listOf(line(plate, "6", "41.20")),
             ten.requestId to listOf(line(plate, "10", "41.20"), line(paint, "0.0592", "117.10")),
         )
-        assertEquals("691.83", ClosureCost.of(second, listOf(undone, six, ten), painted, emptyList(), rates).toString())
+        assertEquals("691.83", ClosureCost.of(second.inWork(), listOf(undone, six, ten), painted, emptyList(), rates).toString())
         val third = intermediate.copy(
             quantity = 6,
             pieces = emptyList(),
@@ -189,7 +196,7 @@ class ProductionRulesTest {
             varnished.requestId to listOf(line(paint, "0.03", "98.40")),
         )
         val loss = listOf(line(sandpaper, "0.5", "1.20"))
-        assertEquals("436.66", ClosureCost.of(third, listOf(sanded, varnished), used, loss, rates).toString())
+        assertEquals("436.66", ClosureCost.of(third.inWork(), listOf(sanded, varnished), used, loss, rates).toString())
     }
 
     /**
@@ -213,7 +220,8 @@ class ProductionRulesTest {
                 listOf(ReportMaterial(plate, q("1"), q("1"), UnitCost.of(BigDecimal.TEN)), ReportMaterial(glue, q("2"), q("2"), null)),
         )
         val rates = mapOf("Pintura" to Money.of("38.55".toBigDecimal()))
-        assertEquals("13.86", ClosureCost.of(order, reports, rows, listOf(ReportMaterial(glue, q("1"), q("1"), null)), rates).toString())
+        val unpriced = listOf(ReportMaterial(glue, q("1"), q("1"), null))
+        assertEquals("13.86", ClosureCost.of(order.inWork(), reports, rows, unpriced, rates).toString())
     }
 
     /**
@@ -226,8 +234,8 @@ class ProductionRulesTest {
         val rows = mapOf(painted.requestId to listOf(ReportMaterial(plate, q("1"), q("1"), UnitCost.of("672.4849".toBigDecimal()))))
         val loss = listOf(ReportMaterial(paint, q("0.01"), q("0.01"), UnitCost.of("118.49".toBigDecimal())))
         val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
-        assertEquals("672.48", ClosureCost.of(order, listOf(painted), rows, emptyList(), emptyMap()).toString())
-        assertEquals("673.66", ClosureCost.of(order, listOf(painted), rows, loss, emptyMap()).toString())
+        assertEquals("672.48", ClosureCost.of(order.inWork(), listOf(painted), rows, emptyList(), emptyMap()).toString())
+        assertEquals("673.66", ClosureCost.of(order.inWork(), listOf(painted), rows, loss, emptyMap()).toString())
     }
 
     /**
@@ -238,10 +246,10 @@ class ProductionRulesTest {
     @Test fun theRecognizedServiceOfThePartnersEntersTheClosureCost() {
         val painted = StageReport(id(), 0, 0, 14, emptyList(), null, now)
         val rows = mapOf(painted.requestId to listOf(ReportMaterial(id(), q("1"), q("1"), UnitCost.of("672.4849".toBigDecimal()))))
-        val painting = PartnerStep(0, 1, 4, 3, 1, Money.of("7.50".toBigDecimal()))
-        val sanding = PartnerStep(0, 2, 1, 1, 0, Money.of(BigDecimal(2)))
+        val painting = PartnerStep(StepTarget.Piece(0, 1), 4, 3, 1, Money.of("7.50".toBigDecimal()))
+        val sanding = PartnerStep(StepTarget.Piece(0, 2), 1, 1, 0, Money.of(BigDecimal(2)))
         val order = intermediate.copy(quantity = 16, pieces = emptyList(), productSteps = emptyList())
-            .withPartners(listOf(painting, sanding))
+            .inWork(partner = listOf(painting, sanding))
         assertEquals("9.50", ClosureCost.service(order).toString())
         assertEquals("681.98", ClosureCost.of(order, listOf(painted), rows, emptyList(), emptyMap()).toString())
     }
@@ -378,14 +386,13 @@ class ProductionRulesTest {
             "A necessidade de MDF excede a precisão do estoque. Revise a ficha ou o lote.",
             conflict { ProductionOrder.materials(tooPrecise, 1) }.message,
         )
-        assertEquals(output.materialId, intermediate.partOf(0) { listOf(output.materialId) }.let { output.materialId })
         val part = UUID.randomUUID()
-        assertEquals(part, released.partOf(0) { listOf(part) })
-        assertEquals(part, released.copy(pieces = listOf(released.pieces[0].copy(partId = part))).partOf(0) { error("não consulta") })
+        assertEquals(part, released.inWork(parts = listOf(part)).partOf(0))
+        assertThrows<IllegalStateException> { released.inWork(parts = listOf(null)).partOf(0) }
     }
 
     /**
-     * Volta ao 10/10, 3.2: só a última etapa conta, somada por peça entre as OS; a OS antiga consulta a ficha uma vez.
+     * Volta ao 10/10, 3.2: só a última etapa conta, somada por peça entre as OS; a da OS antiga vem com o andamento dela.
      * O apontamento do roteiro do produto não é peça e fica de fora.
      */
     @Test fun completedPartsCountTheLastStepOfEachOrderByRegisteredPart() {
@@ -401,6 +408,7 @@ class ProductionRulesTest {
         val legacy = released.copy(id = id(), pieces = listOf(OrderPiece("Roda", 4, listOf(RouteStep("Corte")))))
         assertFalse(routed.lacksPartIds())
         assertTrue(legacy.lacksPartIds())
+        assertFalse(legacy.copy(output = output.copy(materialId = legacy.productId)).lacksPartIds())
         val progress = mapOf(
             routed.id to
                 listOf(
@@ -411,13 +419,8 @@ class ProductionRulesTest {
                 ),
             legacy.id to listOf(StepTotal(legacy.id, 0, 0, 5)),
         )
-        val asked = mutableListOf<UUID>()
-        val parts = ProductionOrder.completedParts(listOf(routed, legacy, released.copy(id = id())), progress) {
-            asked += it.id
-            listOf(wheel)
-        }
-        assertEquals(mapOf(wheel to 17L, roof to 3L), parts)
-        assertEquals(listOf(legacy.id), asked)
+        val work = listOf(routed.inWork(), legacy.inWork(parts = listOf(wheel)), released.copy(id = id()).inWork())
+        assertEquals(mapOf(wheel to 17L, roof to 3L), ProductionOrder.completedParts(work, progress))
     }
 
     @Test fun kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners() {
@@ -428,7 +431,7 @@ class ProductionRulesTest {
             partners: Long = 0,
             external: Boolean = false,
         ) = ReceiptPolicy.acceptsKits(
-            order,
+            order.inWork(),
             KitCheck(quantity),
             previous?.let { KitCheck(it) },
             remaining = 10,
@@ -458,29 +461,29 @@ class ProductionRulesTest {
             ),
         )
         fun report(piece: Int, step: Int, quantity: Int) = StageReport(UUID.randomUUID(), piece, step, quantity, emptyList(), null, now)
-        assertEquals(0L, RoutingProgress.finished(twoSteps, emptyList()))
+        assertEquals(0L, RoutingProgress.finished(twoSteps.inWork(), emptyList()))
         val cutOnly = listOf(report(0, 0, 20), report(1, 0, 10))
-        assertEquals(0L, RoutingProgress.finished(twoSteps, cutOnly))
+        assertEquals(0L, RoutingProgress.finished(twoSteps.inWork(), cutOnly))
         val assembled = cutOnly + report(0, 1, 7) + report(0, 1, 2)
-        assertEquals(4L, RoutingProgress.finished(twoSteps, assembled))
-        assertEquals(3L, RoutingProgress.finished(twoSteps, assembled.filterNot { it.pieceIndex == 1 } + report(1, 0, 3)))
+        assertEquals(4L, RoutingProgress.finished(twoSteps.inWork(), assembled))
+        assertEquals(3L, RoutingProgress.finished(twoSteps.inWork(), assembled.filterNot { it.pieceIndex == 1 } + report(1, 0, 3)))
         // A peça de duas por kit vem depois: o concluído dela também é dividido, e não só o da primeira peça.
         val roofFirst = released.copy(pieces = twoSteps.pieces.reversed())
-        assertEquals(4L, RoutingProgress.finished(roofFirst, listOf(report(0, 0, 10), report(1, 0, 20), report(1, 1, 9))))
+        assertEquals(4L, RoutingProgress.finished(roofFirst.inWork(), listOf(report(0, 0, 10), report(1, 0, 20), report(1, 1, 9))))
         // Peça sem etapa ou sem quantidade por kit não limita; sem nenhuma etapa no roteiro, vale o lote inteiro.
         val loose = twoSteps.copy(
             pieces =
             twoSteps.pieces + OrderPiece("Adesivo", 1, emptyList()) + OrderPiece("Brinde", 0, listOf(RouteStep("Corte"))),
         )
-        assertEquals(4L, RoutingProgress.finished(loose, assembled))
+        assertEquals(4L, RoutingProgress.finished(loose.inWork(), assembled))
         val noRouting = released.copy(pieces = listOf(OrderPiece("Adesivo", 1, emptyList())))
-        assertEquals(noRouting.quantity.toLong(), RoutingProgress.finished(noRouting, emptyList()))
+        assertEquals(noRouting.quantity.toLong(), RoutingProgress.finished(noRouting.inWork(), emptyList()))
         // Com roteiro do produto, vale o concluído na última etapa dele, que recebe os kits que as peças fecharam.
         val packed = twoSteps.copy(productSteps = listOf(RouteStep("Embalagem")))
-        assertEquals(0L, RoutingProgress.finished(packed, assembled))
-        assertEquals(2L, RoutingProgress.finished(packed, assembled + report(2, 0, 2)))
+        assertEquals(0L, RoutingProgress.finished(packed.inWork(), assembled))
+        assertEquals(2L, RoutingProgress.finished(packed.inWork(), assembled + report(2, 0, 2)))
         fun accepts(quantity: Int, unchecked: Long, external: Boolean = false) = ReceiptPolicy.acceptsKits(
-            released,
+            released.inWork(),
             KitCheck(quantity),
             null,
             remaining = 10,
@@ -546,8 +549,8 @@ class ProductionRulesTest {
     @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
         // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
         val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))
-        assertEquals(8L, ReceiptPolicy.unchecked(released.withSeparations(separations), received = 10, returned = 4, finished = 6))
-        assertEquals(6L, ReceiptPolicy.unchecked(released, received = 0, returned = 0, finished = 6))
+        assertEquals(8L, ReceiptPolicy.unchecked(released.inWork(separations), received = 10, returned = 4, finished = 6))
+        assertEquals(6L, ReceiptPolicy.unchecked(released.inWork(), received = 0, returned = 0, finished = 6))
     }
 
     /** A separação que tirou as prontas da própria OS não soma outro kit: as peças de 1 kit dão 1 a conferir, antes e depois dela. */
@@ -555,9 +558,15 @@ class ProductionRulesTest {
         val part = id()
         val piece = released.pieces[0].copy(partId = part, perKit = 4)
         val order = released.copy(quantity = 2, pieces = listOf(piece), stockParts = listOf(StockPart(id(), 0, 1, 4, null)))
-        val separated = order.withSeparations(listOf(Separation(id(), 1, 0, cancelled = false, held = mapOf(part to 4))))
-        val toCheck = listOf(order, separated).map { ReceiptPolicy.unchecked(it, 0, 0, RoutingProgress.finished(it, emptyList())) }
+        val separated = order.inWork(listOf(Separation(id(), 1, 0, cancelled = false, held = mapOf(part to 4))))
+        val toCheck = listOf(order.inWork(), separated).map { ReceiptPolicy.unchecked(it, 0, 0, RoutingProgress.finished(it, emptyList())) }
         assertEquals(listOf(1L, 1L), toCheck)
+        // O mesmo com as 4 que a OS concluiu; a caixa saiu com o corte delas, e a separação não a devolve nem a repete.
+        val cut = order.copy(stockParts = emptyList())
+        val reports = listOf(StageReport(id(), 0, piece.steps.lastIndex, 4, emptyList(), null, now))
+        val works = listOf(cut.inWork(), cut.inWork(separated.separations))
+        assertEquals(listOf(1L, 1L), works.map { ReceiptPolicy.unchecked(it, 0, 0, RoutingProgress.finished(it, reports)) })
+        assertEquals(listOf(1L, 1L), works.map { RoutingProgress.boxed(it, reports) })
     }
 
     /**
@@ -569,7 +578,7 @@ class ProductionRulesTest {
         val routed = released.copy(quantity = 5, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
         fun report(piece: Int, step: Int, quantity: Int) = StageReport(id(), piece, step, quantity, emptyList(), null, now)
         val two = Separation(id(), 2, 0, cancelled = false)
-        val separated = routed.withSeparations(listOf(two))
+        val separated = routed.inWork(listOf(two))
         val first = RoutingProgress.balances(separated, emptyList())[1][0]
         assertEquals(listOf(2L, 2L), listOf(first.available, first.fromStock))
         val took = RoutingProgress.balances(separated, listOf(report(1, 0, 1)))[1][0]
@@ -577,12 +586,12 @@ class ProductionRulesTest {
         // A separação leva as prontas que tirou da OS (A2-26, R2-07): elas não fecham kits de novo.
         val part = id()
         val given = routed.copy(pieces = listOf(routed.pieces[0].copy(partId = part)), stockParts = listOf(StockPart(id(), 0, 1, 4, null)))
-        val moved = RoutingProgress.balances(given.withSeparations(listOf(two.copy(held = mapOf(part to 4)))), emptyList())[1][0]
+        val moved = RoutingProgress.balances(given.inWork(listOf(two.copy(held = mapOf(part to 4)))), emptyList())[1][0]
         assertEquals(listOf(2L, 2L), listOf(moved.available, moved.fromStock))
-        val free = RoutingProgress.balances(given.withSeparations(listOf(two)), emptyList())[1][0]
+        val free = RoutingProgress.balances(given.inWork(listOf(two)), emptyList())[1][0]
         assertEquals(listOf(4L, 2L), listOf(free.available, free.fromStock))
         assertEquals(0L, ReceiptPolicy.unchecked(separated, received = 0, returned = 0, finished = 0))
-        assertEquals(2L, ReceiptPolicy.unchecked(released.withSeparations(listOf(two)), received = 0, returned = 0, finished = 0))
+        assertEquals(2L, ReceiptPolicy.unchecked(released.inWork(listOf(two)), received = 0, returned = 0, finished = 0))
         // Os kits que a 1ª etapa tomou depois da separação são dela e levam as peças dela, não as da OS.
         assertEquals(0L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 2, sent = 0))
         assertEquals(1L, ReceiptPolicy.routed(received = 0, returned = 0, listOf(two), taken = 3, sent = 0))
@@ -591,27 +600,27 @@ class ProductionRulesTest {
         assertEquals(mapOf(later.id to 1L), SeparatedKits.used(listOf(later), taken = 3))
         // As casinhas cortadas já fecham 4 dos 5 kits (2 por kit): cabe separar só 1.
         val cut = listOf(report(0, 0, 8))
-        assertEquals(0, SeparatedKits.requireSeparable(routed, cut, 1, emptyMap()))
-        val full = conflict { SeparatedKits.requireSeparable(routed, cut, 2, emptyMap()) }
+        assertEquals(0, SeparatedKits.requireSeparable(routed.inWork(), cut, 1, emptyMap()))
+        val full = conflict { SeparatedKits.requireSeparable(routed.inWork(), cut, 2, emptyMap()) }
         assertEquals("A etapa Montagem só recebe mais 1 unidade nesta OS", full.message)
-        assertEquals(0, SeparatedKits.requireSeparable(released, cut, 2, emptyMap()))
-        val whole = conflict { SeparatedKits.requireSeparable(routed, cut + report(0, 0, 2), 1, emptyMap()) }
+        assertEquals(0, SeparatedKits.requireSeparable(released.inWork(), cut, 2, emptyMap()))
+        val whole = conflict { SeparatedKits.requireSeparable(routed.inWork(), cut + report(0, 0, 2), 1, emptyMap()) }
         assertEquals("A etapa Montagem já tem as unidades do lote inteiro desta OS", whole.message)
         // A separação grava os kits que a Montagem já tomou; a que tira as prontas da OS não ocupa vaga a mais no lote.
-        assertEquals(1, SeparatedKits.requireSeparable(routed, cut + report(1, 0, 1), 1, emptyMap()))
-        SeparatedKits.requireSeparable(given, emptyList(), 5, mapOf(part to 4))
+        assertEquals(1, SeparatedKits.requireSeparable(routed.inWork(), cut + report(1, 0, 1), 1, emptyMap()))
+        SeparatedKits.requireSeparable(given.inWork(), emptyList(), 5, mapOf(part to 4))
         SeparatedKits.requireCancellable(separated, emptyList(), two.id)
         val assembled = listOf(report(1, 0, 2))
         val used = conflict { SeparatedKits.requireCancellable(separated, cut + assembled, two.id) }
         assertEquals("A etapa Montagem já usou unidades desta separação: estorne os apontamentos dela antes de cancelar", used.message)
-        SeparatedKits.requireCancellable(routed.withSeparations(listOf(later)), cut + assembled, later.id)
+        SeparatedKits.requireCancellable(routed.inWork(listOf(later)), cut + assembled, later.id)
         // O kit separado perdido na Montagem também foi tomado por ela (R2-03).
         conflict { SeparatedKits.requireCancellable(separated, listOf(StageReport(id(), 1, 0, 0, emptyList(), null, now, 1)), two.id) }
         // Só os kits separados que a 1ª etapa tomou e nenhuma conferência levou podem conferir a separação.
         assertEquals(0, SeparatedKits.checkable(separated, emptyList(), 2))
         assertEquals(1, SeparatedKits.checkable(separated, listOf(report(1, 0, 1)), 2))
         assertEquals(-1, SeparatedKits.checkable(separated, emptyList(), -1))
-        assertEquals(2, SeparatedKits.checkable(released.withSeparations(listOf(two)), emptyList(), 2))
+        assertEquals(2, SeparatedKits.checkable(released.inWork(listOf(two)), emptyList(), 2))
     }
 
     /**
@@ -624,17 +633,17 @@ class ProductionRulesTest {
         fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
         val two = Separation(id(), 2, 0, cancelled = false)
         // A Montagem tomou os 2 kits separados e perdeu 1: a separação o dá por consumido, uma vez só.
-        val separated = routed.withSeparations(listOf(two))
+        val separated = routed.inWork(listOf(two))
         assertEquals(mapOf(two.id to 1), SeparatedKits.lost(separated, montagem(1, lost = 1), received = 0))
-        val consumed = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
+        val consumed = routed.inWork(listOf(two.copy(consumed = 1, lost = 1)))
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, montagem(1, lost = 1), received = 0))
         // O estorno da perda devolve o kit à separação.
         assertEquals(mapOf(two.id to 0), SeparatedKits.lost(consumed, montagem(2), received = 0))
         // A perda sai primeiro do kit da própria OS que a Montagem tomou sem conferência; conferido ele, ela é do separado.
-        val later = routed.withSeparations(listOf(two.copy(assembledBefore = 1)))
+        val later = routed.inWork(listOf(two.copy(assembledBefore = 1)))
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(later, montagem(2, lost = 1), received = 0))
         assertEquals(mapOf(two.id to 1), SeparatedKits.lost(later, montagem(2, lost = 1), received = 1))
-        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(released.withSeparations(listOf(two)), emptyList(), 0))
+        assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(released.inWork(listOf(two)), emptyList(), 0))
         // Dos 3 kits que as conferências e a perda levaram da separação de 6, 1 é o perdido: só 2 conferidos são dela.
         val six = Separation(id(), 6, 3, cancelled = false, lost = 1)
         assertEquals(1L, ReceiptPolicy.routed(received = 3, returned = 0, listOf(six), taken = 0, sent = 0))
@@ -649,11 +658,11 @@ class ProductionRulesTest {
         val routed = released.copy(quantity = 5, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
         fun report(step: Int, done: Int, lost: Int = 0) = StageReport(id(), 1, step, done, emptyList(), null, now, lost)
         val one = Separation(id(), 1, 0, cancelled = false)
-        val separated = routed.withSeparations(listOf(one))
+        val separated = routed.inWork(listOf(one))
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(separated, emptyList(), received = 0))
         val lostInPacking = listOf(report(1, 0, lost = 1), report(0, 1))
         assertEquals(mapOf(one.id to 1), SeparatedKits.lost(separated, lostInPacking, received = 0))
-        val consumed = routed.withSeparations(listOf(one.copy(consumed = 1, lost = 1)))
+        val consumed = routed.inWork(listOf(one.copy(consumed = 1, lost = 1)))
         val later = listOf(report(1, 3), report(0, 3)) + lostInPacking
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 0))
         assertEquals(emptyMap<UUID, Int>(), SeparatedKits.lost(consumed, later, received = 3))
@@ -670,14 +679,14 @@ class ProductionRulesTest {
         val routed = released.copy(quantity = 3, productSteps = listOf(RouteStep("Montagem"), RouteStep("Embalagem")))
         fun montagem(done: Int, lost: Int = 0) = listOf(StageReport(id(), 1, 0, done, emptyList(), null, now, lost))
         val two = Separation(id(), 2, 0, cancelled = false)
-        val both = conflict { SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), montagem(2)) }
+        val both = conflict { SeparatedKits.requireClosable(routed.inWork(listOf(two)), montagem(2)) }
         assertEquals("Há 2 unidades separadas desta OS no roteiro sem conferência: confira-as ou aponte a perda", both.message)
-        val lost = routed.withSeparations(listOf(two.copy(consumed = 1, lost = 1)))
+        val lost = routed.inWork(listOf(two.copy(consumed = 1, lost = 1)))
         val one = conflict { SeparatedKits.requireClosable(lost, montagem(1, lost = 1)) }
         assertEquals("Há 1 unidade separada desta OS no roteiro sem conferência: confira-a ou aponte a perda", one.message)
-        SeparatedKits.requireClosable(routed.withSeparations(listOf(two.copy(consumed = 2, lost = 1))), montagem(1, lost = 1))
-        SeparatedKits.requireClosable(routed.withSeparations(listOf(two)), emptyList())
-        SeparatedKits.requireClosable(released.withSeparations(listOf(two)), emptyList())
+        SeparatedKits.requireClosable(routed.inWork(listOf(two.copy(consumed = 2, lost = 1))), montagem(1, lost = 1))
+        SeparatedKits.requireClosable(routed.inWork(listOf(two)), emptyList())
+        SeparatedKits.requireClosable(released.inWork(listOf(two)), emptyList())
     }
 
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {
@@ -695,6 +704,9 @@ class ProductionRulesTest {
         assertEquals(RecountState.PENDING, held.state)
         assertEquals(listOf(false, 3), listOf(held.adds(), held.removed()))
         assertEquals(RecountState.APPLIED, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
+        // Com o disponível já negativo (ADR 0055), só a redução fica retida: a correção para mais entra.
+        val short = listOf(10, 6).map { KitRecount.open(line, 2, it, "Contagem", 8, 10, available = -5).state }
+        assertEquals(listOf(RecountState.APPLIED, RecountState.PENDING), short)
         // Varredura V05: cada recusa diz o motivo, e não só "confira".
         assertEquals(
             "Esta conferência já foi corrigida; consulte a revisão atual",
@@ -766,14 +778,14 @@ class ProductionRulesTest {
             listOf(OrderPiece("Casinha Branca", 2, listOf(RouteStep("Corte Laser"), RouteStep("Limpeza")))), emptyList(),
         )
         val cut = StageReport(id(), 0, 0, 60, emptyList(), "Operador", now, lost = 4)
-        val execution = RoutingProgress.of(order, listOf(cut))
+        val execution = RoutingProgress.of(order.inWork(), listOf(cut))
         val (laser, cleaning) = execution.pieces.single().steps
         assertEquals("236", laser.available.toString())
         assertEquals("4", laser.lost.toString())
         assertEquals("60", cleaning.available.toString())
-        assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, emptyList(), lost = 60)))
+        assertTrue(RoutingProgress.accepts(order.inWork(), execution, id(), StageCommand(0, 1, 0, emptyList(), lost = 60)))
         val over = assertThrows<DomainError.Conflict> {
-            RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, emptyList(), lost = 11))
+            RoutingProgress.accepts(order.inWork(), execution, id(), StageCommand(0, 1, 50, emptyList(), lost = 11))
         }
         assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (60)", over.message)
         for (bad in listOf(
@@ -781,13 +793,13 @@ class ProductionRulesTest {
             StageCommand(0, 1, -1, emptyList(), lost = 2),
             StageCommand(0, 1, 2, emptyList(), lost = -1),
         )) {
-            assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), bad) }
+            assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order.inWork(), execution, id(), bad) }
         }
         for (missing in listOf(StageCommand(1, 0, 1, emptyList()), StageCommand(0, 2, 1, emptyList()))) {
-            assertThrows<DomainError> { RoutingProgress.accepts(order, execution, id(), missing) }
+            assertThrows<DomainError> { RoutingProgress.accepts(order.inWork(), execution, id(), missing) }
         }
         assertThrows<DomainError.Conflict> {
-            RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, emptyList(), lost = 0))
+            RoutingProgress.accepts(order.inWork(), execution, cut.requestId, StageCommand(0, 0, 60, emptyList(), lost = 0))
         }
     }
 

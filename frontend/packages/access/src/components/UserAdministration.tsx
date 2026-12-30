@@ -194,8 +194,8 @@ export function UserAdministration({ tab }: Readonly<{ tab?: "teams" }>) {
 }
 
 /**
- * Os setores da sessão mudam quando outra sessão cria ou exclui um (V01: a tela não remonta): relê o diretório mantendo o
- * que está na tela, então listas e o select "Setor" acompanham sem perder o rascunho (revalidação RAN02).
+ * Os setores da sessão mudam quando outra sessão cria ou exclui um (a tela não remonta): relê o diretório mantendo o
+ * que está na tela, então listas e o select "Setor" acompanham sem perder o rascunho.
  */
 function useSectorsRefresh(refresh: () => void) {
   const sectors = usePlantSession()

@@ -1,7 +1,7 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 
-export type TeamMember = { id: string; name: string; role: string | null };
+export type TeamMember = components["schemas"]["TeamMember"];
 export type AuditPage = components["schemas"]["AuditPage"];
 
 export const accessPaths = {
@@ -29,7 +29,7 @@ export type HistoryFilter = { person?: string; from?: string; until?: string };
 
 /**
  * Creates (POST with the client id), updates (PUT with the revision in the body) or deletes (DELETE with the revision in
- * the URL: a proxy may drop the body of a DELETE; a sector has no revision).
+ * the URL: a proxy may drop the body of a DELETE; the deletion of a sector sends none).
  */
 export function saveDirectoryEntry(
   api: ApiClient,

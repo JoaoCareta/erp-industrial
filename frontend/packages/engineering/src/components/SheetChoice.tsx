@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { usePermission } from "@erp/shared/session/PlantSession";
-import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { ItemSearch } from "./ItemSearch";
 import type { Item } from "../domain/catalog";
 
 type Props = {

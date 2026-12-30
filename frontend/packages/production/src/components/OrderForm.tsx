@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { integerFormat } from "@erp/shared/format/quantity";
+import { integerFormat, KITS_MAX } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -7,7 +7,6 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { productionPaths } from "../api";
 import {
   initialChoice,
-  LOT_MAX,
   missing,
   publishedChoices,
   validLot,
@@ -43,7 +42,7 @@ function refusals({ productId, quantity }: Choice, unit: string, tried: boolean)
   const invalid = quantity === "" ? tried : !validLot(quantity);
   return {
     product: tried && !productId ? "Escolha o produto." : undefined,
-    quantity: invalid ? "Informe de 1 a " + integerFormat.format(LOT_MAX) + " " + unit + " na OS." : undefined,
+    quantity: invalid ? "Informe de 1 a " + integerFormat.format(KITS_MAX) + " " + unit + " na OS." : undefined,
   };
 }
 
@@ -53,7 +52,7 @@ type Props = {
   save: (data: CreateOrder, productName: string, unit?: string) => void;
 };
 
-/** Produto, versão da ficha (a última, até a pessoa trocar) e lote; abre com os de [start] (composição, 6.3) ou em branco. */
+/** Produto, versão da ficha (a última, até a pessoa trocar) e lote; abre com os de [start] ou em branco. */
 export function OrderForm({ published, start, save }: Readonly<Props>) {
   const [choice, setChoice] = useState<Choice>(() => initialChoice(published, start));
   const [tried, setTried] = useState(false);
@@ -125,7 +124,7 @@ export function OrderForm({ published, start, save }: Readonly<Props>) {
                 type="number"
                 inputMode="numeric"
                 min="1"
-                max={LOT_MAX}
+                max={KITS_MAX}
                 step="1"
                 value={quantity}
                 {...refusedField(ids.quantity, refused.quantity)}

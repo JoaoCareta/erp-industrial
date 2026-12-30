@@ -1,6 +1,6 @@
 package erp.production.adapters.web
 
-import erp.production.api.Consumption
+import erp.production.domain.Consumption
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Quantity
@@ -60,5 +60,5 @@ fun ReportInput.command(): StageCommand {
 /** Peças opcionais do corpo: inteiro a partir de zero, zero sem valor. */
 private fun JsonNode?.pieces() = this?.integerAtLeast(0) ?: 0
 
-/** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
+/** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa. */
 private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")

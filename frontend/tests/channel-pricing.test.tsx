@@ -91,6 +91,7 @@ function fixture(
         labor: "1.66",
         direct: "6.16",
         price: body.margin === "99.99" ? null : body.margin ? "26.05" : null,
+        missing: [],
       };
     if (path.startsWith("costs/channels?") || path === "costs/channels") return structuredClone(rows);
     if (path.includes("/outcome?")) return outcomeOf(rows, path);
@@ -349,7 +350,7 @@ test("cada recusa de taxa do canal diz o motivo: percentual acima de 100%, refer
   await settled();
 });
 test("a recusa marca o campo recusado como inválido, e só ele", async () => {
-  const { unavailable } = fixture();
+  const { api } = fixture();
   const invalid = (label: string) => screen.getByLabelText(label, { exact: true }).getAttribute("aria-invalid");
   click("Configurar canais");
   fireEvent.click(await screen.findByRole("button", { name: "Taxas de Shopee" }));
@@ -386,7 +387,12 @@ test("a recusa marca o campo recusado como inválido, e só ele", async () => {
   click("Preços por canal");
   change("Ajustar por", "margin");
   change("Margem desejada (%)", "30");
-  unavailable.add("costs/products/p/versions/1/simulation");
+  // O servidor recusa a margem com 400, como regra de faixa.
+  const served = checkNotNull(api.getMockImplementation(), "servidor do cenário");
+  api.mockImplementation(async (path, method, body) => {
+    if (path.endsWith("/simulation")) throw new ApiError(400, "As deduções do canal devem ficar abaixo de 100%.");
+    return served(path, method, body);
+  });
   click("Calcular preço");
   await screen.findByText(/Confira a margem desejada/);
   expect(invalid("Margem desejada (%)")).toBe("true");

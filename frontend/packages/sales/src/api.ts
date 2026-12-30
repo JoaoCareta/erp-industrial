@@ -2,46 +2,10 @@ import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 import type { EntryValues } from "@erp/shared/ui/EntryForm";
 
-export type FinishedProduct = {
-  productId: string;
-  name: string;
-  balance: {
-    opening: number;
-    produced: number;
-    sold: number;
-    physical: number;
-    reserved: number;
-    /** Kits retidos por recontagem pendente. */
-    disputed: number;
-    available: number;
-    returned: number;
-    /** Kit de produtos (ADR 0028): separados para OS de kit, fora do disponível, e usados nas conferências, fora do físico. */
-    bundleSeparated?: number;
-    bundleUsed?: number;
-  };
-};
-export type SaleStatus = "confirmed" | "shipped" | "cancelled" | "legacy";
-export type Sale = {
-  id: string;
-  productId: string;
-  date: string;
-  channel: string;
-  /** Vendas anteriores ao cadastro de canais têm só o nome. */
-  channelId?: string | null;
-  /** Preço de referência por unidade no momento da negociação. */
-  referencePrice?: string | null;
-  quantity: number;
-  /** `null` quando a unidade oculta os preços. */
-  unitPrice: string | null;
-  total: string | null;
-  status: SaleStatus;
-  shipped: number;
-  adjusted: number;
-  inspected: number;
-  /** Quem registrou; ausente para quem não vê os nomes em Vendas. */
-  actorName?: string | null;
-};
-export type SalesChannel = { id: string; name: string };
+export type FinishedProduct = components["schemas"]["ProductBalance"];
+export type SaleStatus = Sale["status"];
+export type Sale = components["schemas"]["Sale"];
+export type SalesChannel = components["schemas"]["SalesChannelOption"];
 export type ProductChannelTerms = components["schemas"]["ProductChannelTerms"];
 export type SaleChannelTerms = components["schemas"]["SaleChannelTerms"];
 export type Dispatch = components["schemas"]["SaleDispatch"];
@@ -80,7 +44,7 @@ export const inspect = (api: ApiClient, ref: DispatchRef, id: string, body: Entr
 
 export type InspectionRef = DispatchRef & { inspectionId: string };
 
-/** Estorna a inspeção lançada errada (Dia na fábrica, A1-36). */
+/** Estorna a inspeção lançada errada. */
 export const reverseInspection = (api: ApiClient, ref: InspectionRef, id: string, body: EntryValues) =>
   api(
     dispatch(ref.saleId, ref.dispatchId) + "/" + urlPath("inspections", ref.inspectionId, "reversals", id),

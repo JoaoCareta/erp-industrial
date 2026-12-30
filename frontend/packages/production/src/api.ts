@@ -1,57 +1,20 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
 import type { Execution } from "./domain/execution";
 import type { CreateIntent, ReceiptIntent, ReportIntent } from "./domain/intents";
-import type { Correction } from "./domain/corrections";
 import type { Order, OrderStatus } from "./domain/order";
 
 const orders = "production-orders";
 const order = (id: string) => urlPath(orders, id);
 
 /**
- * [missing]: os kits que a divergência aberta da OS ainda espera no saldo; nulo sem divergência aberta (A2-27). [lost]: os kits
- * perdidos no roteiro do produto, fora do que falta conferir (R2-02). [produced]: o que o roteiro terminou (R2-09).
- * [checkable]: o "Por conferir", os kits que a conferência interna aceita agora (T2-09, T2-12); sem ele, o que falta do lote.
+ * [missing]: os kits que a divergência aberta da OS ainda espera no saldo; nulo sem divergência aberta. [lost]: os kits
+ * perdidos no roteiro do produto, fora do que falta conferir. [produced]: o que o roteiro terminou.
+ * [checkable]: o "Por conferir", os kits que a conferência interna aceita agora, e não o lote que falta.
+ * [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência do intermediário exige.
  */
-export type FinishedBalance = {
-  received: number;
-  remaining: number;
-  stock: number;
-  lost?: number;
-  missing?: number | null;
-  produced?: number | null;
-  checkable?: number;
-  /** As unidades perdidas depois do roteiro do produto; só a OS com [finishedLossAllowed] as aponta (A1). */
-  finishedLost?: number;
-  finishedLossAllowed?: boolean;
-  /** As unidades que se perderam no terceiro que as montou (achado 8 do manual). */
-  partnerLost?: number;
-};
-/** [estimateMissing]: a OS aberta ainda não tem a estimativa de custo que a conferência exige (dia na fábrica, A2-20). */
-export type InternalBalance = {
-  received: number;
-  remaining: number;
-  lost: number;
-  stock: number;
-  estimateMissing?: boolean;
-};
-export type ReceiptLine = {
-  id: string;
-  quantity: number;
-  effective: number;
-  revision: number;
-  lost: number;
-  actor: string;
-  receivedAt: string;
-};
-export type Adjustment = Correction & {
-  receiptId?: string;
-  revision?: number;
-  prior: number;
-  counted: number;
-  actor: string;
-  createdAt: string;
-  resolution: string | null;
-};
+export type FinishedBalance = components["schemas"]["ReceiptBalance"];
+export type ReceiptLine = components["schemas"]["ReceiptLine"];
 
 export const productionPaths = {
   /** As ordens de uma situação; [search]: o número da OS ou parte do nome do produto. */
@@ -65,14 +28,14 @@ export const productionPaths = {
   execution: (id: string) => order(id) + "/execution",
   finishedReceipts: (id: string) => order(id) + "/finished-receipts",
   receiptLines: (id: string) => order(id) + "/receipt-lines",
-  /** Necessário, disponível e falta de cada material da OS (composição, 5.4). */
+  /** Necessário, disponível e falta de cada material da OS. */
   materials: (id: string) => order(id) + "/materials",
   /** As OS da ficha na separação do Planejamento, com o que cada uma já separou. */
   separations: (productId: string, version: number) =>
     urlPath("planning", "products", productId, "versions", String(version), "orders"),
   /** Economia, Excesso e Economia líquida da OS, por material e etapa (Economia). */
   consumption: (id: string) => order(id) + "/consumption",
-  /** O custo que o encerramento do intermediário calcula e o custo médio dos materiais (dia na fábrica, A2-24). */
+  /** O custo que o encerramento do intermediário calcula e o custo médio dos materiais. */
   closureCost: (id: string) => order(id) + "/closure-cost",
   /** O previsto exato de concluídas e perdidas na etapa, com o excedente, pela conta da baixa automática (Economia). */
   plannedMaterials: (
@@ -82,7 +45,7 @@ export const productionPaths = {
     order(id) +
     "/planned-materials?" +
     new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)])).toString(),
-  /** As OS abertas do produto intermediário, de que a faixa de falta avisa antes de oferecer outra (dia na fábrica, A2-14). */
+  /** As OS abertas do produto intermediário, de que a faixa de falta avisa antes de oferecer outra. */
   open: (productId: string) => orders + "/open?" + new URLSearchParams({ productId }).toString(),
   /** O mesmo aviso antes de criar a OS, pela versão e pelo lote escolhidos. */
   preview: (productId: string, version: number, quantity: string) =>

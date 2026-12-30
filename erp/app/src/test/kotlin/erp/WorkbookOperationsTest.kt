@@ -229,6 +229,8 @@ class WorkbookOperationsTest @Autowired constructor(
                 )
             }
         }
+        // As peças ficam com a OS que as fez enquanto ela está aberta: a capacidade da planilha vale depois de encerrá-la.
+        put("$producing/closure", mapOf("reason" to "Peças concluídas"))
         val path = "planning/products/$capacityKit/versions/1/capacity"
         val capacity = get(path)
         val ready = capacity["parts"].toList()

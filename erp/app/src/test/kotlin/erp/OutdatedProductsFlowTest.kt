@@ -101,7 +101,7 @@ class OutdatedProductsFlowTest @Autowired constructor(
         val house = product("Casinha", chalet)
         product("Portal", door)
         val inactive = product("Antigo", chalet)
-        catalog.save(group, Kind.PRODUCT, inactive.value.copy(active = false), inactive.id)
+        catalog.edit(group, Kind.PRODUCT, inactive.value.copy(active = false), inactive.id)
         assertEquals(emptyList<String>(), outdated())
         publishPart(chalet, "0.3")
         assertEquals(listOf("Casinha V1 usa a V1", "Vila Natalina 2 V1 usa a V1"), outdated())

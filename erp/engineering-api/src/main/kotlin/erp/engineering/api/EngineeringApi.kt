@@ -4,14 +4,13 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
-import erp.shared.kernel.SectorParameter
 import java.util.UUID
 
 /** Linguagem publicada de Engenharia: versões imutáveis das fichas e referências de material para os demais contextos. */
 data class PublishedProduct(val productId: UUID, val code: String, val name: String, val version: Int, val outputUnitCode: String? = null)
 
 /**
- * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, com
+ * Insumo da peça para a baixa automática: sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, com
  * rendimento, cada unidade rende [piecesPerPlate] peças. Ele sai por ciclo inteiro de [platesPerCut] unidades ou, sem ciclo (a
  * matéria-prima do produto intermediário), na fração exata. Os nomes vêm da placa do corte a laser, o primeiro caso, e estão gravados nas OS.
  */
@@ -33,8 +32,8 @@ data class PublishedPiece(
 )
 
 /**
- * O insumo com rendimento de uma peça (composição, decisão 2; ADR 0022): a peça entra [piecesPerKit] vezes no kit,
- * cada unidade rende [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades inteiras; sem ciclo, a fração exata.
+ * O insumo com rendimento de uma peça (ADR 0022): a peça entra [piecesPerKit] vezes no kit, cada unidade rende
+ * [piecesPerPlate] peças e cada ciclo leva [platesPerCut] unidades inteiras; sem ciclo, a fração exata.
  */
 data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int? = null)
 
@@ -60,9 +59,6 @@ data class PublishedOutput(
     val unitCode: String,
 )
 
-/** Linhas de uma ficha técnica (peças e materiais somados), publicadas para quem filtra por peças. */
-const val SHEET_LINES = 200
-
 /** Produto acabado da ficha do kit (ADR 0028): [perBundle] unidades dele em cada unidade do kit. */
 data class PublishedBundleLine(val productId: UUID, val code: String, val name: String, val perBundle: Int)
 
@@ -81,12 +77,6 @@ data class ProductionSheet(
     /** Nomes das etapas sem repetição: as das peças, na ordem em que aparecem, e depois as do roteiro do produto. */
     fun steps(): List<String> = (pieces.flatMap { it.steps } + productSteps).map { it.name }.distinct()
 }
-
-/**
- * Setor da fábrica que a Engenharia oferece como responsável por uma etapa do roteiro; [parameters] são os
- * campos que o cartão da etapa desse setor mostra.
- */
-data class RouteSector(val id: String, val name: String, val parameters: List<SectorParameter> = emptyList())
 
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
@@ -146,7 +136,7 @@ data class ItemComposition(
  */
 data class BundledComposition(val line: CompositionInput, val sheet: ItemComposition?)
 
-/** Composição dos itens que outro contexto custeia: o produto intermediário (Fase 2), a peça (Fase 3) e o kit feito de peças (Fase 4). */
+/** Composição dos itens que outro contexto custeia: o produto intermediário, a peça e o kit feito de peças. */
 interface CompositionCatalog {
     /** A última versão publicada da ficha de cada produto intermediário e de cada peça entre [items], em lotes; o resto fica de fora. */
     fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition>
@@ -176,7 +166,7 @@ interface CompositionCatalog {
 /** Identificação de um material ou produto nas classificações do Estoque. */
 data class StockItemReference(val id: UUID, val code: String, val name: String)
 
-/** A ficha que usa um material: a do produto intermediário, a da peça ou a do produto (composição, 4.9). */
+/** A ficha que usa um material: a do produto intermediário, a da peça ou a do produto. */
 enum class SheetKind(override val key: String) : Keyed {
     INTERMEDIATE_PRODUCT("intermediateProduct"),
     PART("part"),
@@ -210,15 +200,18 @@ interface StockCatalog {
 
     fun find(group: GroupId, id: UUID): MaterialReference?
 
-    /** Na transação de recebimento, conserva a unidade e o estado do cadastro até o commit. */
+    /** Na transação que grava na unidade do material (a entrada ou o preço), conserva a unidade e o estado do cadastro até o commit. */
     fun lockForReceipt(group: GroupId, id: UUID): MaterialReference?
+
+    /** A unidade de referência de cada um dos [materials] do grupo, ativo ou não. */
+    fun units(group: GroupId, materials: Set<UUID>): Map<UUID, UUID>
 
     /** Materiais classificados como produto intermediário ou já publicados como saída de alguma ficha. */
     fun intermediateProducts(group: GroupId): Set<UUID>
 
     /**
      * Insumos das fichas vigentes dos produtos intermediários, das peças e dos produtos ativos ou, com [product], só daquele produto, ativo
-     * ou não (composição, 4.9).
+     * ou não.
      */
     fun materialUses(group: GroupId, product: UUID? = null): List<StockMaterialUse>
 
@@ -247,4 +240,12 @@ interface CatalogLookup {
 /** Implementado pelo Estoque: o material já abriu conta de estoque em alguma fábrica, e a unidade dela fica fixa. */
 fun interface StockedMaterials {
     fun stocked(material: UUID): Boolean
+}
+
+/**
+ * Implementado por Compras: o material tem preço digitado em alguma fábrica, por unidade dele, e a unidade fica fixa. A compra não
+ * entra aqui: ela abre a conta de estoque ([StockedMaterials]).
+ */
+fun interface PricedMaterials {
+    fun priced(material: UUID): Boolean
 }

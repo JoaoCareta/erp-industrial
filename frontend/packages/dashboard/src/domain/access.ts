@@ -56,7 +56,7 @@ export function dashboardAccess({ actions, managed }: Access) {
 }
 
 /**
- * O aviso no lugar dos movimentos do período quando o perfil não vê nenhum deles nem a Gestão (Dia na fábrica, A1-44): sem
+ * O aviso no lugar dos movimentos do período quando o perfil não vê nenhum deles nem a Gestão: sem
  * ele, a tela mostrava só as datas e o fuso. Quem tem Compras sem o campo de preços do Painel fica sabendo o que falta.
  */
 function periodNotice(anyShown: boolean, purchasesWithoutPrices: () => boolean): string | null {

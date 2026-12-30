@@ -79,7 +79,7 @@ open class JdbcItemSheetRepository<S : Any, P : Any>(
     )
 
     override fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<P>> =
-        versions.chunked(IN_CHUNK).flatMap { chunk ->
+        versions.chunked(IN_CHUNK / 2).flatMap { chunk ->
             db.query(
                 "select p.product_id,p.version,p.body $owned and (p.product_id,p.version) in (${chunk.joinToString(",") { "(?,?)" }})",
                 storedRow,
@@ -118,8 +118,7 @@ open class JdbcItemSheetRepository<S : Any, P : Any>(
 
 /**
  * Ficha do produto intermediário: `body.kind = "intermediateProduct"`, no material classificado como produto intermediário agora. O que voltou a matéria-prima
- * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a produto intermediário (lacuna
- * inversa, Fase 4).
+ * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a produto intermediário.
  */
 @Repository
 class JdbcIntermediateProductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :

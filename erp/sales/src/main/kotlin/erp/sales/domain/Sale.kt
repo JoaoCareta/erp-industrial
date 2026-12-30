@@ -60,7 +60,7 @@ data class Sale(
             "Chave já utilizada em outra venda"
         }
 
-    /** Cada recusa diz o motivo e o número que falta (Dia na fábrica, A1-37). */
+    /** Cada recusa diz o motivo e o número que falta. */
     fun requireDispatchable(on: LocalDate, count: Int) {
         ensureNoConflict(status == SaleStatus.CONFIRMED) { "Só a venda confirmada pode ser expedida" }
         ensureNoConflict(on >= date) { "A data da expedição não pode ser anterior à data da venda" }
@@ -172,7 +172,7 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
         return true
     }
 
-    /** Dia na fábrica, A1-36: a inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados. */
+    /** A inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados. */
     private fun requireInspectable(shipment: SaleDispatch) {
         ensureNoConflict(shipment.adjusted > 0) {
             "Nenhuma unidade foi estornada nesta expedição: reconheça o estorno comercial antes da inspeção física"

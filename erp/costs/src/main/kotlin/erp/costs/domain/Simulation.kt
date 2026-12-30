@@ -2,6 +2,7 @@ package erp.costs.domain
 
 import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DecimalText
@@ -57,12 +58,17 @@ data class Quote(
     val labor: Money?,
     val direct: Money?,
     val price: Money?,
-    /** O que falta ao custo calculado dos produtos intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa. */
+    /**
+     * O material direto com preço em unidade diferente da ficha e, depois, o que falta ao custo calculado dos produtos
+     * intermediários com ficha publicada: preço de matéria-prima ou R$/hora de etapa.
+     */
     val missing: List<MissingCost> = emptyList(),
 )
 
-/** Material da ficha publicada, por kit, na unidade de referência. */
-data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: Quantity)
+/** Material da ficha publicada, por kit, na unidade [unitId] da ficha; nula no produto do kit, que entra pelo custo calculado. */
+data class RoutedMaterial(val materialId: UUID, val name: String, val unitId: UUID?, val unitCode: String, val perKit: Quantity)
+
+private fun RoutedMaterial.pricedInAnotherUnit(prices: Map<UUID, UnitPrice>) = prices[materialId]?.let { it.unitId != unitId } == true
 
 /** A unidade do produto do kit na simulação (ADR 0028): o produto acabado se conta por unidade. */
 private const val PRODUCT_UNIT = "un"
@@ -78,9 +84,9 @@ private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores
 
 object CostSimulation {
     /**
-     * Os materiais e os minutos por kit da versão [kit], com a precisão cheia (composição, 4.4): os itens diretos e, de cada
+     * Os materiais e os minutos por kit da versão [kit], com a precisão cheia: os itens diretos e, de cada
      * peça pela ficha congelada ([ItemComposition.parts]), a quantidade por kit × o insumo e os minutos por peça, somados por
-     * material e por etapa. A OS reserva a quantidade com as seis casas do estoque; a simulação, não. No kit de produtos
+     * material, na mesma unidade, e por etapa. A OS reserva a quantidade com as seis casas do estoque; a simulação, não. No kit de produtos
      * (ADR 0028), cada produto vem antes, em unidades, para entrar pelo custo calculado dele.
      */
     fun routed(kit: ItemComposition): Pair<List<RoutedMaterial>, Map<String, Quantity>> {
@@ -88,29 +94,31 @@ object CostSimulation {
         val lines = kit.inputs.flatMap { line ->
             parts[line.materialId]?.inputs?.map { it to line.perUnit.value } ?: listOf(line to BigDecimal.ONE)
         }
-        val materials = lines.groupBy { it.first.materialId }.values.map { group ->
+        val materials = lines.groupBy { it.first.materialId to it.first.unitId }.values.map { group ->
             val (input) = group.first()
             val perKit = group.fold(BigDecimal.ZERO) { sum, (line, times) -> sum + line.perUnit.value * times }
-            RoutedMaterial(input.materialId, input.name, checkNotNull(input.unitCode) { "Material sem unidade" }, Quantity.of(perKit))
+            val unitCode = checkNotNull(input.unitCode) { "Material sem unidade" }
+            RoutedMaterial(input.materialId, input.name, input.unitId, unitCode, Quantity.of(perKit))
         }
-        val products = kit.products.map { RoutedMaterial(it.line.materialId, it.line.name, PRODUCT_UNIT, it.line.perUnit) }
+        val products = kit.products.map { RoutedMaterial(it.line.materialId, it.line.name, null, PRODUCT_UNIT, it.line.perUnit) }
         return products + materials to kit.kitMinutes()
     }
 
     /**
      * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
      * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
-     * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; uma compra ausente deixa o preço indeterminado.
+     * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; um preço ausente, ou em unidade diferente da
+     * ficha, deixa o preço do kit indeterminado.
      * Quem não vê custos recebe a simulação sem valores (as compras chegam vazias), e o preço só aparece com custos, preços e margem
      * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero. O produto intermediário com ficha publicada
-     * ([calculated]) vale o custo calculado dela, nunca o preço de Compras ([CostRollup.priced]).
+     * ([calculated]) vale o custo calculado dela, nunca o preço de Compras.
      */
     fun quote(
         materials: List<RoutedMaterial>,
         steps: List<String>,
         stageMinutes: Map<String, Quantity>,
         input: Estimate,
-        prices: Map<UUID, BigDecimal>,
+        prices: Map<UUID, UnitPrice>,
         visible: CostFields,
         calculated: List<CalculatedCost> = emptyList(),
     ): Quote {
@@ -131,13 +139,17 @@ object CostSimulation {
             "Informe o canal e suas condições comerciais"
         }
         val external = input.external.reais()
-        val priced = CostRollup.priced(prices, calculated)
-        val intermediateProducts = calculated.map { it.itemId }.toSet()
-        val raw = materials.map { priced[it.materialId]?.multiply(it.perKit.value) }
+        val costed = calculated.associate { it.itemId to it.total }
+        val unitCosts = materials.map { line ->
+            if (line.materialId in costed) costed[line.materialId] else prices[line.materialId]?.inUnit(line.unitId)?.amount
+        }
+        val raw = materials.zip(unitCosts) { line, cost -> cost?.multiply(line.perKit.value) }
+        val otherUnit = materials.filter { it.materialId !in costed && it.pricedInAnotherUnit(prices) }
+            .map { MissingCost(CostGap.UNIT, it.name) }
         val lines = materials.mapIndexed { index, line ->
-            val unitCost = priced[line.materialId]?.let(Money::of)
+            val unitCost = unitCosts[index]?.let(Money::of)
             val quantity = line.perKit.value.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP).plain()
-            CostLine(line.name, quantity, line.unitCode, unitCost, raw[index]?.let(Money::of), line.materialId in intermediateProducts)
+            CostLine(line.name, quantity, line.unitCode, unitCost, raw[index]?.let(Money::of), line.materialId in costed)
         }
         val weighted = input.stages.map { stageMinutes.getValue(it.name).value * it.rate.reais() }
         val stages = input.stages.mapIndexed { index, stage ->
@@ -156,7 +168,7 @@ object CostSimulation {
             lines, stages, input.method, Money.of(external).takeIf { visible.costs }, input.channel.orEmpty(),
             materialTotal?.let(Money::of)?.takeIf { visible.costs }, Money.of(labor).takeIf { visible.costs },
             direct?.let(Money::of)?.takeIf { visible.costs }, price?.takeIf { visible.costs && visible.prices && visible.margin },
-            calculated.flatMap { it.missing }.distinct(),
+            (otherUnit + calculated.flatMap { it.missing }).distinct(),
         )
     }
 }

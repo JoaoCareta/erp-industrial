@@ -1,4 +1,5 @@
 import React, { type Ref } from "react";
+import type { components } from "@erp/shared/api/schema";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { stockPaths } from "../api";
@@ -8,7 +9,7 @@ import type { StockCategory, StockItem, UsedIn } from "../domain/movements";
 
 /** Foto cadastrada na Engenharia; sem foto, o cartão não guarda lugar para ela. */
 function ItemPhoto({ item }: Readonly<{ item: StockItem }>) {
-  const photo = useRead<{ dataUrl: string | null }>(useApi(), stockPaths.photo(item.id));
+  const photo = useRead<components["schemas"]["ItemPhoto"]>(useApi(), stockPaths.photo(item.id));
   if (photo.value === "error")
     return (
       <div className="stock-photo">

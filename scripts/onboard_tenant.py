@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entrada de um cliente novo (auditoria P3, fase 4). Roda no servidor, como o dono dos serviços, com uma sessão kcadm.
+"""Entrada de um cliente novo. Roda no servidor, como o dono dos serviços, com uma sessão kcadm.
 
     python3 onboard_tenant.py --kcadm ~/keycloak/bin/kcadm.sh --group ID --name "Empresa" --plant ID \
         --plant-name "Fábrica" --host empresa.exemplo.com.br --admin-login LOGIN --admin-name "Nome" --admin-email EMAIL \
@@ -34,6 +34,9 @@ SECRETS = Path.home() / ".config" / "erp-industrial" / "tenants"
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
 HTTPS = "https://"
 HOST = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+# Os limites da ficha de usuário: fora deles, a tela recusaria salvar a conta. `test_tenants.py` os compara com o contrato.
+LOGIN = re.compile(r"[a-z0-9._-]{3,64}")
+ADMIN_NAME_MAX = 128
 ACCOUNTS = uuid.UUID("6f1c3f4e-6d55-4a8f-9a53-2f0f6d7c9b10")
 
 
@@ -155,6 +158,11 @@ def main():
         parser.exit(1, "Grupo e fábrica: letras minúsculas, números e hífen; master e industrial são reservados.\n")
     if not HOST.fullmatch(args.host):
         parser.exit(1, "Endereço inválido: use só o nome, como empresa.exemplo.com.br.\n")
+    if not LOGIN.fullmatch(args.admin_login):
+        parser.exit(1, "Login inválido: use de 3 a 64 letras minúsculas sem acento, números, ponto, hífen ou sublinhado.\n")
+    name = args.admin_name
+    if not name or len(name) > ADMIN_NAME_MAX or name != name.strip() or not name.isprintable():
+        parser.exit(1, "Nome do administrador inválido: use até %d caracteres, sem espaço nas pontas.\n" % ADMIN_NAME_MAX)
     if args.finance_url and not (args.finance_url.startswith(HTTPS) and HOST.fullmatch(args.finance_url[len(HTTPS):])):
         parser.exit(1, "Endereço do Financeiro inválido: use https:// e só o nome, como https://financeiro.exemplo.com.br.\n")
     try:

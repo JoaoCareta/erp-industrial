@@ -2,35 +2,45 @@ package erp.production.application
 
 import erp.access.api.PlantAccess
 import erp.engineering.api.CompositionCatalog
-import erp.engineering.api.ProductionCatalog
 import erp.production.api.StageHourlyRates
-import erp.production.api.StageReport
 import erp.production.domain.ExcessCost
 import erp.production.domain.ExcessLabor
+import erp.production.domain.OrderInWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
-import erp.stock.api.PartStockEntries
-import erp.stock.api.StockedParts
+import erp.production.domain.StageReport
+import erp.stock.api.AssemblyStock
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StockedParts
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.util.UUID
 
-/** O excedente que o apontamento manda ao estoque de peças: o custo da OS (Decisão 5) e a entrada no Estoque. */
+/** O excedente que o apontamento manda ao estoque de peças: o custo da OS e a entrada no Estoque. */
 @Component
 class ExcessEntries(
-    private val catalog: ProductionCatalog,
     private val compositions: CompositionCatalog,
     private val reports: StageReports,
     private val rates: StageHourlyRates,
     private val entries: PartStockEntries,
+    private val assembly: AssemblyStock,
 ) {
     /**
-     * Na transação do apontamento, depois da trava da OS e antes da baixa dos materiais (OS → peças → materiais). A peça é a
-     * da linha do roteiro, ou a da ficha publicada na OS antiga; o custo conta o apontamento novo ([request], com os
-     * [materials] dele) sobre os gravados [before], com os minutos por peça da ficha congelada da peça. Só o excedente que vai
-     * ao estoque ([RoutingProgress.excessStock]) entra.
+     * Trava a peça que o excedente do [command] leva ao estoque, antes dos materiais (OS → peças → materiais), e a devolve. Só o
+     * excedente que vai ao estoque ([RoutingProgress.excessStock]) tem peça.
+     */
+    fun lock(access: PlantAccess, work: OrderInWork, command: StageCommand): UUID? {
+        if (!RoutingProgress.excessStock(work.order, command)) return null
+        val part = work.partOf(command.pieceIndex)
+        assembly.lockParts(access.plant, listOf(part))
+        return part
+    }
+
+    /**
+     * Na transação do apontamento, com a [part] já travada ([lock]) e antes da baixa dos materiais. O custo conta o apontamento
+     * novo ([request], com os [materials] dele) sobre os gravados [before], com os minutos por peça da ficha congelada da peça.
      */
     fun enter(
         access: PlantAccess,
@@ -39,10 +49,9 @@ class ExcessEntries(
         materials: List<ReportMaterial>,
         request: UUID,
         command: StageCommand,
+        part: UUID,
     ) {
-        if (!RoutingProgress.excessStock(order, command)) return
         val plant = access.plant
-        val part = order.partOf(command.pieceIndex) { catalog.sheet(access.group, order.productId, order.version).pieces.map { it.partId } }
         val used = reports.materials(plant, order.id)
         val labor = ExcessLabor(rates.rates(plant), minutesPerPiece(access, order, part))
         val cost = ExcessCost.entering(order, before, used, materials, request, command, labor)

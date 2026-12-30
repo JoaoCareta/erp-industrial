@@ -20,6 +20,8 @@ export type EntryField = {
   defaultValue?: string;
   /** Decimal que pode ficar vazio: vazio segue como texto vazio. */
   optional?: boolean;
+  /** O valor de um envio guardado sem este campo, que a tela passou a pedir depois dele. */
+  whenMissing?: string;
   /** Esvazia o campo quando um dos campos listados muda, como o preço negociado ao trocar o canal. */
   clearWhen?: string[];
   /** Valor sugerido quando um campo de `clearWhen` muda, no lugar de esvaziar. A pessoa pode alterá-lo em seguida. */
@@ -32,7 +34,7 @@ export type Raw = Record<string, string>;
 
 const decimalError = "informe um número com até 12 dígitos inteiros e duas casas decimais.";
 const isDecimal = (field: EntryField) => field.kind === "decimal" || field.kind === "money";
-/** O campo em reais pede "um valor"; o decimal, "uma quantidade" (Terceiro dia, T1-07). */
+/** O campo em reais pede "um valor"; o decimal, "uma quantidade". */
 const minimumOf = (field: EntryField) => (field.kind === "money" ? "um valor" : "uma quantidade");
 const decimalOf = (field: EntryField, text: string) => (field.optional && text === "" ? "" : parseDecimal(text));
 /** O decimal abaixo do `min` do campo, como o valor total zero de uma compra. */
@@ -71,7 +73,7 @@ export const sentence = (text: string) => (/[.!?]$/.test(text) ? text : text + "
 
 /**
  * O texto obrigatório só com espaços (o navegador o aceita, mas não há o que gravar) e o texto acima do limite: o campo não
- * tem o `maxlength` do navegador, que cortaria o colado em silêncio, e a recusa diz o limite (Dia na fábrica, A1-26).
+ * tem o `maxlength` do navegador, que cortaria o colado em silêncio, e a recusa diz o limite.
  */
 export function textRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null {
   for (const field of fields.filter(kindOfText)) {
@@ -89,7 +91,7 @@ export function textRefusal(fields: EntryField[], raw: Raw): EntryRefusal | null
 
 /**
  * O que o navegador barra pelo `required`, `min` e `max` do campo, dito pela tela: a bolha dele não marca o campo nem diz a
- * data ou o número que cabe (Terceiro dia, T1-11 e Q1-08). Sem violação, ou com outra (formato), não há recusa.
+ * data ou o número que cabe. Sem violação, ou com outra (formato), não há recusa.
  */
 export function boundsRefusal(
   field: EntryField,
@@ -136,7 +138,7 @@ export const firstOf =
 
 /**
  * A data ([field], do evento [what]) antes da data do evento de origem ([of], em [earliest]): "A data do estorno não pode
- * ser anterior à data da expedição (24/11/2026)." O servidor recusa o mesmo (Dia na fábrica, A1-37 e A1-42).
+ * ser anterior à data da expedição (24/11/2026)." O servidor recusa o mesmo.
  */
 export const notBefore =
   (field: string, what: string, earliest: string, of: string): Check =>

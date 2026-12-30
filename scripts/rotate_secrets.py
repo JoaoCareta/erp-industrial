@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Troca a senha de uma conta de banco da instalação (P6.7 da auditoria). Roda no servidor, como o dono dos serviços.
+"""Troca a senha de uma conta de banco da instalação. Roda no servidor, como o dono dos serviços.
 
     python3 rotate_secrets.py app|migrate|identity
 

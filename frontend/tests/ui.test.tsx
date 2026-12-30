@@ -28,7 +28,8 @@ const plant = {
   name: "Fábrica",
   groupName: "Mundo Eduk",
   actions: ["engineering.edit", "engineering.read", "engineering.publish", "account.suspend"],
-  sectors: [{ id: "corte", name: "Corte" }],
+  sectors: [{ id: "corte", name: "Corte", productionStep: true }],
+  accessRevision: "1",
 };
 const defaultContext = { accountId: "teste", units: [plant] };
 const useFetch = (handler: (p: string, m: string | undefined, v: any) => unknown) =>
@@ -64,10 +65,10 @@ test("estação de turno identifica o portal e o módulo em uso", async () => {
   const toggle = screen.getByRole("button", { name: "Menu · Engenharia", expanded: false });
   expect(document.activeElement).toBe(toggle);
   await click("Menu · Engenharia");
-  await click("Equipe");
-  expect(menu.getByRole("button", { name: "Equipe", current: "page" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Menu · Equipe", expanded: false })).toBeTruthy();
-  expect(document.title).toBe("Equipe · ERP Fábrica");
+  await click("Pessoas");
+  expect(menu.getByRole("button", { name: "Pessoas", current: "page" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Menu · Pessoas", expanded: false })).toBeTruthy();
+  expect(document.title).toBe("Pessoas · ERP Fábrica");
   fireEvent.click(screen.getByRole("link", { name: "Pular para o conteúdo" }));
   expect(document.activeElement).toBe(screen.getByRole("main"));
 });
@@ -82,7 +83,7 @@ test("a tela proibida aberta pelo endereço troca o endereço pelo da tela que a
   await waitFor(() => expect(window.location.search).toBe("?page=engineering"));
   expect(window.history).toHaveLength(entries);
   expect(screen.getByText("Você não tem acesso a Vendas. Peça ao administrador.")).toBeTruthy();
-  await click("Equipe");
+  await click("Pessoas");
   expect(screen.queryByText(/Você não tem acesso/)).toBeNull();
   expect(window.location.search).toBe("?page=team");
   expect(window.history).toHaveLength(entries + 1);
@@ -98,7 +99,7 @@ test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   window.history.replaceState(null, "", "/?page=team");
   useFetch(() => pendingTeam);
   render(<Workspace token={token} logout={logout} />);
-  await screen.findByText("Carregando equipe…");
+  await screen.findByText("Carregando pessoas…");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByRole("button", { name: "Acessos" })).toBeNull();
   await act(async () =>
@@ -116,15 +117,15 @@ test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   await act(async () => {
     window.dispatchEvent(new Event("focus"));
   });
-  expect(screen.getByText("Equipe vazia")).toBeTruthy();
+  expect(screen.getByText("Nenhuma pessoa nos setores")).toBeTruthy();
   useFetch(() => new Response("{}", { status: 500 }));
   await act(async () => {
     window.dispatchEvent(new Event("focus"));
   });
-  expect(screen.getByRole("alert").textContent).toContain("Não foi possível carregar a equipe.");
+  expect(screen.getByRole("alert").textContent).toContain("Não foi possível carregar as pessoas do setor.");
   useFetch(() => []);
   await click("Tentar novamente");
-  expect(screen.getByText("Equipe vazia")).toBeTruthy();
+  expect(screen.getByText("Nenhuma pessoa nos setores")).toBeTruthy();
   await click("Sair");
   expect(logout).toHaveBeenCalled();
   await settled();
@@ -348,8 +349,8 @@ test("a tela que falha ao desenhar mostra o aviso, mantém o menu e o Sair, e tr
   await click("Engenharia");
   expect(await screen.findByRole("heading", { name: "Engenharia", level: 1 })).toBeTruthy();
   expect(screen.queryByText(/Não foi possível abrir a tela/)).toBeNull();
-  await click("Equipe");
-  expect(await screen.findByText("Equipe vazia")).toBeTruthy();
+  await click("Pessoas");
+  expect(await screen.findByText("Nenhuma pessoa nos setores")).toBeTruthy();
   await settled();
 });
 test("inicialização OIDC, renovação e saída", async () => {
@@ -371,7 +372,7 @@ test("inicialização OIDC, renovação e saída", async () => {
   await act(async () => {
     await import("../packages/app/src/main");
   });
-  await screen.findByText("Equipe vazia");
+  await screen.findByText("Nenhuma pessoa nos setores");
   await click("Sair");
   expect(updateToken).toHaveBeenCalledWith(15);
   expect(logout).toHaveBeenCalled();

@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
 import { chosenLane, laneKey, lanesFor, journey, stageLabel, type Lane, type WorkTarget } from "../domain/kanban";
-import { ProductionError } from "./common";
 import { isCard, WorkCard } from "./WorkCard";
 import { RefreshButton } from "@erp/shared/ui/RefreshButton";
 import { LiveValue } from "@erp/shared/ui/LiveValue";
@@ -146,11 +146,11 @@ function phoneLane(lanes: Lane[], stage: string, left: WorkTarget | null): strin
 }
 
 function BoardContent(
-  props: Readonly<Props & { orders: Execution[] | "error" | null; lanes: Lane[]; reload: () => void }>,
+  props: Readonly<Props & { orders: Execution[] | "error" | null; lanes: Lane[]; problem: React.ReactNode }>,
 ) {
-  const { orders, lanes, reload } = props;
+  const { orders, lanes, problem } = props;
   if (orders === null) return <Loading>Carregando quadro…</Loading>;
-  if (orders === "error") return <ProductionError retry={reload} part="o quadro de produção" />;
+  if (orders === "error") return problem;
   if (!orders.length) return <p className="order-empty">Nenhuma OS liberada nesta unidade.</p>;
   const stage = chosenLane(lanes, props.stage);
   const phone = phoneLane(lanes, stage, props.left);
@@ -170,7 +170,8 @@ export function Board(props: Readonly<Props>) {
   /** A hora da leitura que está na tela. */
   const [seen, setSeen] = useState<{ orders: typeof orders; at: string | null }>({ orders: null, at: null });
   if (seen.orders !== orders) setSeen({ orders, at: Array.isArray(orders) ? new Date().toISOString() : null });
-  const lanes = Array.isArray(orders) ? lanesFor(orders.filter((order) => !orderId || order.orderId === orderId)) : [];
+  const { rows, problem } = useRows(read, "Não foi possível carregar o quadro de produção.");
+  const lanes = lanesFor(rows.filter((order) => !orderId || order.orderId === orderId));
   return (
     <div className="work-board">
       <div className="page-actions kanban-title">
@@ -182,7 +183,7 @@ export function Board(props: Readonly<Props>) {
         )}
         <RefreshButton at={seen.at} refresh={read.refresh} />
       </div>
-      <BoardContent {...props} orders={orders} lanes={lanes} reload={read.reload} />
+      <BoardContent {...props} orders={orders} lanes={lanes} problem={problem} />
     </div>
   );
 }

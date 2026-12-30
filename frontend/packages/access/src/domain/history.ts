@@ -34,14 +34,15 @@ const historyLabels: Record<string, string> = {
   "production.close": "Encerrou OS",
   "production.report.reverse": "Estornou apontamento",
   "production.report.worked": "Corrigiu tempo do apontamento",
-  // Terceiro dia, T1-18: a recontagem da conferência de kits, a divergência que a refeita substituiu e a conciliação.
+  // A recontagem da conferência de kits, a divergência que a refeita substituiu e a conciliação.
   "production.recount": "Corrigiu conferência",
   "production.recount.replace": "Substituiu recontagem",
   "production.recount.resolve": "Conciliou divergência",
-  // A1: a perda da unidade que terminou o roteiro do produto sem conferência, apontada na conferência.
+  // A perda da unidade que terminou o roteiro do produto sem conferência, apontada na conferência.
   "production.finished.loss": "Apontou perda depois do roteiro",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
+  "stock.adjust": "Ajustou o estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",
   "purchasing.reverse": "Estornou compra",
   "purchasing.price.change": "Alterou preço da matéria-prima",
@@ -68,7 +69,7 @@ function catalogLabel(key: string, modules: AccessModule[]): string | undefined 
     const permission = [...module.actions, ...module.fields].find((p) => p.key === key);
     if (permission) return `${module.name} · ${permission.label}`;
   }
-  // O guard da unidade grava a chave do módulo quando a pessoa não o tem aberto inteiro (Terceiro dia, Q1-10).
+  // O guard da unidade grava a chave do módulo quando a pessoa não o tem aberto inteiro.
   const module = modules.find((m) => m.id === key);
   return module && `Tentou acessar o módulo ${module.name} inteiro`;
 }
@@ -95,7 +96,7 @@ export type HistoryNames = {
 /** Palavras que o servidor grava no alvo e nas trocas do motivo, como a tela as mostra. */
 const words: Record<string, string> = {
   "*": "toda a unidade",
-  // Dia na fábrica, R1-03: a regra do perfil por setor.
+  // A regra do perfil por setor.
   "@teams": "só nos setores das equipes da pessoa",
   "-": "sem perfil",
   allow: "permitido",
@@ -128,9 +129,9 @@ function fraction(digits: string): string {
   return end > 1 ? "," + digits.slice(1, end) : "";
 }
 
-/** O registro antigo grava "{n} kits"; a tela de hoje diz "unidades" (PR 1 do kit). */
+/** O registro antigo grava "{n} kits"; a tela de hoje diz "unidades". */
 const OLD_UNITS = /(\d) kits\b/g;
-/** Uma unidade no singular: a venda e a separação canceladas gravam "{n} unidades" (revalidação R2AN02). */
+/** Uma unidade no singular: a venda e a separação canceladas gravam "{n} unidades". */
 const ONE_UNIT = /(?<!\d)1 unidades\b/g;
 
 /** O texto gravado como a tela mostra: `5.000000` vira `5`, `2026-12-11` vira `11/12/2026`, `OS 8` vira `OS-0008`. */
@@ -164,7 +165,7 @@ function phrase(text: string, names: HistoryNames): string {
   return whole === text ? shown(text).replace(ID, (id) => named(id, names)) : whole;
 }
 
-/** Ações cujo alvo termina na troca de valores em reais (`48.2->0`): a tela mostra `R$ 48,20 → R$ 0,00` (A1-46). */
+/** Ações cujo alvo termina na troca de valores em reais (`48.2->0`): a tela mostra `R$ 48,20 → R$ 0,00`. */
 const moneyTargets = new Set(["costs.estimate.correct"]);
 const MONEY_CHANGE = /^-?\d+(\.\d+)?->-?\d+(\.\d+)?$/;
 
@@ -174,7 +175,7 @@ const MONEY_CHANGE = /^-?\d+(\.\d+)?->-?\d+(\.\d+)?$/;
  * [action] com valores em reais, a troca sai em reais.
  */
 export function historyTarget(target: string, names: HistoryNames, action = ""): string {
-  // O servidor codifica o "/" e o "%" do nome num trecho do alvo (`auditSegment`): o nome sai inteiro (revalidação R2AN01).
+  // O servidor codifica o "/" e o "%" do nome num trecho do alvo (`auditSegment`): o nome sai inteiro.
   const parts = target.split("/").map((part) => part.replace(/%(25|2F)/g, (code) => (code === "%25" ? "%" : "/")));
   const own = parts[0] === names.plant ? parts.slice(1) : parts;
   const [area, kind = ""] = own;
@@ -187,8 +188,8 @@ export function historyTarget(target: string, names: HistoryNames, action = ""):
 }
 
 /**
- * Ações cujo motivo termina num valor em reais: a troca de preço (`Lixa: 1.20 -> 1.00`, dia na fábrica, R1-10) e o valor da
- * compra estornada (`1000 PL de Madeireira, compra de 2026-12-12: 40200.00`, Terceiro dia, T1-15).
+ * Ações cujo motivo termina num valor em reais: a troca de preço (`Lixa: 1.20 -> 1.00`) e o valor da
+ * compra estornada (`1000 PL de Madeireira, compra de 2026-12-12: 40200.00`).
  */
 const moneyReasons = new Set(["purchasing.price.change", "purchasing.reverse"]);
 const MONEY = /^-?\d+(\.\d+)?$/;
@@ -198,7 +199,7 @@ const NAMED = ": ";
 /** O começo como o resto da tela mostra (a data, a quantidade) e o valor depois do último ": " em reais. */
 function priceChange(reason: string): string {
   const named = reason.lastIndexOf(NAMED);
-  // O estorno gravado antes do T1-15 não tem o valor da compra.
+  // O estorno antigo foi gravado sem o valor da compra.
   if (named < 0) return shown(reason);
   const cut = named + NAMED.length;
   const sides = reason

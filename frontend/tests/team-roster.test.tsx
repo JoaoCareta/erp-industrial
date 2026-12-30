@@ -8,9 +8,9 @@ import { PlantSessionContext, type Action } from "../packages/shared/src/session
 afterEach(cleanup);
 
 const sectors = [
-  { id: "corte", name: "Corte" },
-  { id: "pintura", name: "Pintura" },
-  { id: "solda", name: "Solda" },
+  { id: "corte", name: "Corte", productionStep: true },
+  { id: "pintura", name: "Pintura", productionStep: true },
+  { id: "solda", name: "Solda", productionStep: true },
 ];
 const teams: Record<string, unknown[]> = {
   corte: [
@@ -30,7 +30,8 @@ const server = (broken: { sector: string }) =>
 /** A Equipe de uma unidade com os três setores. */
 function open(api: ReturnType<typeof server>, actions: Action[] = []) {
   const navigate = vi.fn();
-  const plant = { id: "plant", name: "Fábrica", groupName: "Grupo", actions, sectors };
+  const place = { id: "plant", name: "Fábrica", groupName: "Grupo", managed: false, accessRevision: "1" };
+  const plant = { ...place, actions, sectors };
   render(
     <PlantSessionContext value={{ plant, accountId: "account", api: api as ApiClient, navigate }}>
       <TeamRoster />
@@ -61,7 +62,7 @@ test("a Equipe junta os setores numa tabela, busca sem acento e resume os setore
 test("a equipe que falha é citada pelo nome, sem esconder as outras, e a nova tentativa a traz", async () => {
   const broken = { sector: "pintura" };
   open(server(broken));
-  expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível carregar a equipe de Pintura.");
+  expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível carregar as pessoas de Pintura.");
   expect(names()).toEqual(["Ana Souza", "João"]);
   broken.sector = "";
   fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));

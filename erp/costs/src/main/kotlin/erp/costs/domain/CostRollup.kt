@@ -2,11 +2,11 @@ package erp.costs.domain
 
 import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.UnitCost
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import java.math.BigDecimal
@@ -15,11 +15,12 @@ import java.math.RoundingMode
 import java.util.UUID
 
 /**
- * O que deixa o custo indeterminado: o preço de uma matéria-prima, o R$/hora de uma etapa ou a ficha publicada de um produto do
- * kit (ADR 0028).
+ * O que deixa o custo indeterminado: o preço de uma matéria-prima, ausente ou em unidade diferente da ficha, o R$/hora de uma
+ * etapa ou a ficha publicada de um produto do kit (ADR 0028).
  */
 enum class CostGap(override val key: String) : Keyed {
     PRICE("price"),
+    UNIT("unit"),
     RATE("rate"),
     SHEET("sheet"),
     ;
@@ -27,7 +28,7 @@ enum class CostGap(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** Lacuna do custo: [name] é a matéria-prima sem preço, a etapa sem R$/hora ou o produto sem ficha, como na ficha publicada. */
+/** Lacuna do custo: [name] é a matéria-prima sem preço na unidade da ficha, a etapa sem R$/hora ou o produto sem ficha, como na ficha publicada. */
 data class MissingCost(val gap: CostGap, val name: String)
 
 /**
@@ -72,24 +73,25 @@ data class ItemCost(
 data class CalculatedCost(val itemId: UUID, val total: BigDecimal?, val missing: List<MissingCost>, val version: Int? = null)
 
 /**
- * Custo calculado, nunca digitado (composição, decisão 6): as matérias-primas pelo preço em uso, no método da simulação, e a
+ * Custo calculado, nunca digitado: as matérias-primas pelo preço em uso, no método da simulação, e a
  * mão de obra pelos minutos por unidade de cada etapa ao R$/hora dela. Soma com precisão cheia e arredonda só na saída
- * (ADR 0008). Preço ou R$/hora ausente deixa o custo indeterminado e entra em [ItemCost.missing], nunca vale zero.
+ * (ADR 0008). Preço ou R$/hora ausente, ou preço em unidade diferente da ficha, deixa o custo indeterminado e entra em
+ * [ItemCost.missing], nunca vale zero.
  */
 object CostRollup {
     fun method(text: String?): PriceMethod = ensureNotNull(keyed<PriceMethod>(text)) { "Confira o método de preço" }
 
     /**
-     * O custo de [composition]. A peça sobe um nível (composição, 3.3): o produto intermediário com ficha publicada entre os insumos
+     * O custo de [composition]. A peça sobe um nível: o produto intermediário com ficha publicada entre os insumos
      * ([calculated]) entra pelo custo calculado dela, com a precisão cheia, e, indeterminado, deixa na peça o que falta nele. O
-     * kit sobe o último (4.4): cada peça, pela ficha congelada na versão ([ItemComposition.parts]), entra nos materiais pelos
-     * materiais dela, e os minutos dela, vezes a quantidade por kit, nas etapas do kit, porque a peça é cortada na OS do kit
-     * (correção 1 da Fase 4A). Os subtotais batem com a simulação da mesma versão.
+     * kit sobe o último: cada peça, pela ficha congelada na versão ([ItemComposition.parts]), entra nos materiais pelos
+     * materiais dela, e os minutos dela, vezes a quantidade por kit, nas etapas do kit, porque a peça é cortada na OS do kit. Os
+     * subtotais batem com a simulação da mesma versão.
      */
     fun of(
         composition: ItemComposition,
         method: PriceMethod,
-        prices: Map<UUID, UnitCost>,
+        prices: Map<UUID, UnitPrice>,
         rates: Map<String, BigDecimal>,
         calculated: List<CalculatedCost> = emptyList(),
     ): ItemCost {
@@ -129,7 +131,7 @@ object CostRollup {
      */
     fun products(
         composition: ItemComposition,
-        prices: Map<UUID, UnitCost>,
+        prices: Map<UUID, UnitPrice>,
         rates: Map<String, BigDecimal>,
         calculated: List<CalculatedCost> = emptyList(),
     ): List<CalculatedCost> = composition.products.map { product ->
@@ -144,7 +146,7 @@ object CostRollup {
      */
     fun calculated(
         intermediateProducts: Collection<ItemComposition>,
-        prices: Map<UUID, UnitCost>,
+        prices: Map<UUID, UnitPrice>,
         rates: Map<String, BigDecimal>,
     ): List<CalculatedCost> {
         val sheets = intermediateProducts.associateBy { it.itemId }
@@ -161,7 +163,7 @@ object CostRollup {
      */
     fun calculated(
         composition: ItemComposition,
-        prices: Map<UUID, UnitCost>,
+        prices: Map<UUID, UnitPrice>,
         rates: Map<String, BigDecimal>,
         nested: List<CalculatedCost> = emptyList(),
     ): CalculatedCost {
@@ -170,12 +172,16 @@ object CostRollup {
     }
 
     /**
-     * Preço por unidade de cada material da simulação do kit: o produto intermediário com ficha publicada ([calculated]) vale o custo
+     * Preço por unidade de cada material: o produto intermediário com ficha publicada ([calculated]) vale o custo
      * calculado dela, com a precisão cheia, nunca o preço de Compras ([purchased], que traz o digitado antes da ficha); o custo
      * calculado indeterminado deixa o produto intermediário sem preço, nunca zero.
      */
     fun priced(purchased: Map<UUID, BigDecimal>, calculated: List<CalculatedCost>): Map<UUID, BigDecimal> =
         purchased - calculated.map { it.itemId }.toSet() + calculated.mapNotNull { cost -> cost.total?.let { cost.itemId to it } }
+
+    /** O que falta ao [material] que ficou sem valor: um preço, ou o preço [prices] tem, mas em unidade diferente da ficha. */
+    private fun unpriced(material: UUID, name: String, prices: Map<UUID, UnitPrice>) =
+        MissingCost(if (material in prices) CostGap.UNIT else CostGap.PRICE, name)
 
     /**
      * As contas de [composition] com a precisão cheia: cada linha, cada etapa, os subtotais, o total e o que falta. No kit, cada
@@ -183,13 +189,16 @@ object CostRollup {
      */
     private class Sums(
         composition: ItemComposition,
-        prices: Map<UUID, UnitCost>,
+        prices: Map<UUID, UnitPrice>,
         rates: Map<String, BigDecimal>,
         calculated: List<CalculatedCost>,
     ) {
         private val parts: Map<UUID, Sums> = composition.parts.associate { it.itemId to Sums(it, prices, rates, calculated) }
         private val bundled: List<CalculatedCost> = products(composition, prices, rates, calculated)
-        val unit: Map<UUID, BigDecimal> = priced(prices.mapValues { it.value.amount }, calculated) +
+        private val purchased = composition.inputs.mapNotNull { line ->
+            prices[line.materialId]?.inUnit(line.unitId)?.let { line.materialId to it.amount }
+        }.toMap()
+        val unit: Map<UUID, BigDecimal> = priced(purchased, calculated) +
             parts.mapNotNull { (part, sums) -> sums.materials?.let { part to it } } +
             bundled.mapNotNull { cost -> cost.total?.let { cost.itemId to it } }
         private val all = composition.products.map { it.line } + composition.inputs
@@ -205,8 +214,8 @@ object CostRollup {
         val missing: List<MissingCost> = run {
             val nested = calculated.associate { it.itemId to it.missing } + parts.mapValues { it.value.missing } +
                 bundled.associate { it.itemId to it.missing }
-            val unpriced = all.filterIndexed { index, _ -> lines[index] == null }
-            val gaps = unpriced.flatMap { nested[it.materialId] ?: listOf(MissingCost(CostGap.PRICE, it.name)) } +
+            val open = all.filterIndexed { index, _ -> lines[index] == null }
+            val gaps = open.flatMap { nested[it.materialId] ?: listOf(unpriced(it.materialId, it.name, prices)) } +
                 steps.filterIndexed { index, _ -> weighted[index] == null }.map { MissingCost(CostGap.RATE, it.key) }
             gaps.distinct()
         }

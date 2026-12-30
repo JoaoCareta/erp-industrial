@@ -82,7 +82,7 @@ fun browserOffset(minutes: Int?, refusal: () -> String): ZoneOffset? {
 
 /**
  * Texto digitado por uma pessoa: NFKC, sem caracteres de controle ou invisíveis e sem espaços nas pontas. O "ª" e o "º" ficam
- * como digitados ("2ª conferência", A2-27): o NFKC os trocaria por "a" e "o".
+ * como digitados ("2ª conferência"): o NFKC os trocaria por "a" e "o".
  */
 object Text {
     private val invisible = Regex("""[\p{Cc}\p{Cf}]""")
@@ -98,7 +98,7 @@ object Text {
         return text
     }
 
-    /** A recusa como frase da tela, com ponto final (Dia na fábrica, R1-11); a que já termina com pontuação fica como está. */
+    /** A recusa como frase da tela, com ponto final; a que já termina com pontuação fica como está. */
     fun sentence(text: String): String = if (text.endsWith('.') || text.endsWith('!') || text.endsWith('?')) text else "$text."
 
     /** A lista de uma mensagem como a frase a escreve: "a", "a e b", "a, b e c". */

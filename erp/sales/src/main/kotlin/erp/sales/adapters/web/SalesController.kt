@@ -19,7 +19,6 @@ import erp.sales.domain.SaleDispatch
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Page
-import erp.shared.kernel.Reason
 import erp.shared.web.integerAtLeast
 import erp.stock.api.KitBalance
 import org.springframework.web.bind.annotation.GetMapping
@@ -43,8 +42,6 @@ data class SaleInput(
 )
 
 data class OpeningInput(val quantity: JsonNode)
-
-data class OpeningCorrectionInput(val quantity: JsonNode, val reason: String)
 
 data class DispatchInput(val date: LocalDate, val quantity: JsonNode)
 
@@ -99,16 +96,11 @@ class SalesController(private val sales: SalesService, private val authorizer: A
     @RequiresAction(Permission.SALES_OPEN)
     fun products(access: PlantAccess): List<ProductBalance> = sales.products(access.group, access.plant)
 
+    /** Só administrador lança o inventário inicial (ADR 0054). */
     @PutMapping("/products/{product}/opening/{id}")
-    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE)
+    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
     fun open(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody input: OpeningInput): KitBalance =
         sales.open(access.group, access.plant, product, id, input.quantity.kits(0), access.actor)
-
-    /** Só administrador corrige o inventário inicial (auditoria N6). */
-    @PutMapping("/products/{product}/opening/correction")
-    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
-    fun correctOpening(access: PlantAccess, @PathVariable product: UUID, @RequestBody input: OpeningCorrectionInput): KitBalance =
-        sales.correctOpening(access.group, access.plant, product, input.quantity.kits(0), Reason.of(input.reason), access.actor)
 
     @PutMapping("/{id}")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)
@@ -167,7 +159,7 @@ class SalesController(private val sales: SalesService, private val authorizer: A
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 
-    /** O estorno da inspeção tira kits do estoque e por isso exige, como ela, escrita no Estoque (Dia na fábrica, A1-36). */
+    /** O estorno da inspeção tira kits do estoque e por isso exige, como ela, escrita no Estoque. */
     @PutMapping("/{id}/dispatches/{dispatch}/inspections/{inspection}/reversals/{event}")
     @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE)
     fun reverseInspection(

@@ -14,7 +14,7 @@ Até aqui o ERP tinha uma pasta só (`db/migration`, V1–V72) e um histórico s
 
 **As regras para as próximas migrações.**
 
-- **M1. Dono e local.** Uma migração só cria ou altera tabelas do seu módulo: `access` em `db/platform`, o resto em `db/erp`. Nenhuma FK vai da plataforma para o ERP. `TableOwnershipTest` confere.
+- **M1. Dono e local.** Uma migração só cria ou altera tabelas do seu módulo: `access` e `plant` (a Fábrica, [ADR 0049](0049-a-fabrica-sai-do-acesso.md)) em `db/platform`, o resto em `db/erp`. Nenhuma FK vai da plataforma para o ERP. `TableOwnershipTest` confere.
 - **M2. Numeração** sequencial por módulo, sem repetir e sem pular. Duas branches com o mesmo número: a segunda a entrar renumera. `MigrationLayoutTest` confere.
 - **M3. Nome** `V<n>__<contexto>_<o_que_muda>.sql`, em inglês e snake_case (`V4__stock_add_reservation_reason.sql`).
 - **M4. Imutável depois do merge.** Correção ou desfazer é uma migração nova, que cita no cabeçalho a que corrige.

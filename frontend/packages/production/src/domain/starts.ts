@@ -1,10 +1,9 @@
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { formatTime, todayIn } from "@erp/shared/format/dates";
 import { displayHours, workedTime } from "@erp/shared/format/hours";
 import { moneyValue } from "@erp/shared/format/money";
 import type { StageReport, StageStart, StepProgress } from "./execution";
 
-/** O teto do tempo informado: 99 h 59 (`WORKED_MINUTES_MAX` da Produção). */
-export const WORKED_MINUTES_MAX = 5999;
 const HOUR_MINUTES = 60;
 /** Somada antes do `floor`, arredonda ao mais próximo (o `Math.round` é dos helpers de dinheiro). */
 const HALF = 0.5;
@@ -26,7 +25,7 @@ const sinceLabel = (instant: string, reference: Date, timeZone: string) =>
 
 /** A etapa sem peças do lote nem excedente: nada a apontar, nada a iniciar. */
 export const idleStep = (step: Pick<StepProgress, "available" | "excess">) =>
-  step.available === "0" && (step.excess ?? "0") === "0";
+  step.available === "0" && step.excess === "0";
 
 /**
  * O início aberto da própria conta, com a chave que o "Cancelar início" usa. É ele que o apontamento fecha: com ele, o tempo é
@@ -68,7 +67,7 @@ export function typedMinutes(hours: string, minutes: string): number | string {
   const h = Number(moneyValue(hours));
   const m = Number(minutes);
   const worked = Math.floor(h * HOUR_MINUTES + HALF) + m;
-  const valid = h >= 0 && m >= 0 && worked >= 1 && worked <= WORKED_MINUTES_MAX;
+  const valid = h >= 0 && m >= 0 && worked >= 1 && worked <= numberLimits.workedMinutes;
   return valid && Number.isInteger(worked) ? worked : TIME_RANGE;
 }
 

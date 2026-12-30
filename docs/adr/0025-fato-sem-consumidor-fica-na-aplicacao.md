@@ -17,9 +17,10 @@ O [ADR 0012](0012-modulos-por-contexto.md) pôs os fatos (`PlantEvent`) no `-api
 ## Consequências
 
 - Os 8 fatos da Produção (`OrderCreated`, `OrderReleased`, `OrderClosed`, `StageReported`, `StageReportReversed`, `KitsReceived`, `ReceiptRecounted`, `RecountResolved`) saíram da `production-api`, que foi de 250 para 235 linhas. Os novos do início e fim da tarefa nascem na `application`: `StageStarted`, `StageStartCancelled` e o `StageWorkedCorrected`, da correção do tempo pelo administrador.
+- Desde 30/12/2026, a decisão vale para todos os contextos: cada um guarda os seus na `application`, em `<Contexto>Facts.kt`, e o Acesso, em `AdministrationChanged.kt`. Nenhum tem ouvinte de fora pelo tipo. Vendas só publicava fatos, e a `sales-api` deixou de existir; volta no dia em que outro contexto precisar de algo de Vendas.
 - O `-api` guarda só o que outro contexto usa, e o limite de 250 linhas volta a medir contrato, não fato interno.
-- Fica mais difícil: quem procura os fatos de um contexto olha em dois lugares, o `-api` dos outros contextos e a `application` da Produção. O mapa de comportamento (`docs/comportamento/`, seção "Fatos publicados") continua listando todos.
-- Nenhum teste confere o lugar do fato. O ouvinte novo de outro contexto não compila importando um fato da `application`: pelas regras D2 e D4 do 0012, só o `erp/app` depende do módulo de implementação da Produção (`ModuleGraphTest`). É o sinal de que o fato tem de ir para o `-api`.
+- Quem procura os fatos de um contexto olha a `application` dele e, quando houver um com ouvinte de fora, o `-api`. O mapa de comportamento (`docs/comportamento/`, seção "Fatos publicados") continua listando todos.
+- `ModuleGraphTest.contractsHoldOnlyWhatOthersUse` ([ADR 0047](0047-contrato-por-consumidor.md)) reprova o fato no `-api` que nenhum outro contexto importa. No sentido contrário, o ouvinte novo de outro contexto não compila importando um fato da `application`: pelas regras D2 e D4 do 0012, só o `erp/app` depende do módulo de implementação da Produção (`ModuleGraphTest`). É o sinal de que o fato tem de ir para o `-api`.
 
 ## Justificativa na documentação
 

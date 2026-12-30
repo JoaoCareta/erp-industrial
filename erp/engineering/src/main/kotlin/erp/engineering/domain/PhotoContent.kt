@@ -1,18 +1,22 @@
 package erp.engineering.domain
 
-import erp.shared.kernel.DomainError
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
-import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.util.Base64
-import javax.imageio.ImageIO
-import javax.imageio.stream.MemoryCacheImageInputStream
+
+/** Decodifica e codifica de novo uma imagem. Se ela é aceita quem diz é o [PhotoContent], pelo cabeçalho (ADR 0048). */
+fun interface PhotoCodec {
+    /**
+     * Os [bytes] codificados de novo em [format], só com a imagem; nulo quando não se leem como uma. [accept] recebe o formato e
+     * a conta dos pixels do cabeçalho antes de a imagem ser decodificada, e a recusa dele sai daqui como veio.
+     */
+    fun recode(bytes: ByteArray, format: String, accept: (format: String, pixels: () -> Long) -> Unit): ByteArray?
+}
 
 /**
  * Foto de um material ou produto, guardada à parte do cadastro. Aceita somente PNG ou JPEG de até 512 KiB
  * e 4 megapixels; o formato declarado na URL de dados precisa coincidir com o conteúdo. O servidor decodifica a imagem
- * e grava uma codificação nova dela, sem metadados nem bytes extras do arquivo enviado (auditoria 2.9).
+ * e grava uma codificação nova dela, sem metadados nem bytes extras do arquivo enviado.
  */
 class PhotoContent private constructor(val mediaType: String, val bytes: ByteArray) {
     fun dataUrl(): String = "data:$mediaType;base64," + Base64.getEncoder().encodeToString(bytes)
@@ -21,13 +25,14 @@ class PhotoContent private constructor(val mediaType: String, val bytes: ByteArr
         private const val MAX_BYTES = 512 * 1024
         private const val MAX_PIXELS = 4_194_304L
 
-        /** Tamanho em base64 de [MAX_BYTES]: cada grupo de três bytes vira quatro caracteres. */
         private const val INVALID_FILE = "O arquivo da foto é inválido"
+
+        /** Tamanho em base64 de [MAX_BYTES]: cada grupo de três bytes vira quatro caracteres. */
         private const val BASE64_LIMIT = (MAX_BYTES + 2) / 3 * 4
 
         fun stored(mediaType: String, bytes: ByteArray) = PhotoContent(mediaType, bytes)
 
-        fun decode(url: String): PhotoContent {
+        fun decode(url: String, codec: PhotoCodec): PhotoContent {
             val format = ensureNotNull(listOf("jpeg", "png").find { url.startsWith("data:image/$it;base64,") }) {
                 "Escolha uma foto PNG ou JPEG"
             }
@@ -37,26 +42,11 @@ class PhotoContent private constructor(val mediaType: String, val bytes: ByteArr
                 INVALID_FILE
             }
             ensure(bytes.size <= MAX_BYTES) { "A foto deve ter até 512 KiB" }
-            val encoded = ByteArrayOutputStream()
-            try {
-                val image = MemoryCacheImageInputStream(bytes.inputStream()).use { stream ->
-                    val reader =
-                        ensureNotNull(ImageIO.getImageReaders(stream).asSequence().firstOrNull()) { INVALID_FILE }
-                    try {
-                        ensure(reader.formatName.equals(format, ignoreCase = true)) { "O formato da foto está incorreto" }
-                        reader.input = stream
-                        val pixels = reader.getWidth(0).toLong() * reader.getHeight(0)
-                        ensure(pixels in 1..MAX_PIXELS) { "A foto deve ter até 4 megapixels" }
-                        reader.read(0)
-                    } finally {
-                        reader.dispose()
-                    }
-                }
-                ensure(ImageIO.write(image, format, encoded)) { INVALID_FILE }
-            } catch (_: IOException) {
-                throw DomainError.Invalid(INVALID_FILE)
+            val encoded = codec.recode(bytes, format) { found, pixels ->
+                ensure(found.equals(format, ignoreCase = true)) { "O formato da foto está incorreto" }
+                ensure(pixels() in 1..MAX_PIXELS) { "A foto deve ter até 4 megapixels" }
             }
-            return PhotoContent("image/$format", encoded.toByteArray())
+            return PhotoContent("image/$format", ensureNotNull(encoded) { INVALID_FILE })
         }
     }
 }

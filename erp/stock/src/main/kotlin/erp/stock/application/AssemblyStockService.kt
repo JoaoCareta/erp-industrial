@@ -1,10 +1,11 @@
 package erp.stock.application
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.AssemblyStock
 import erp.stock.api.Separation
+import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleShift
 import erp.stock.domain.Bundles
 import erp.stock.domain.FinishedDebit
@@ -15,8 +16,12 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Service
-class AssemblyStockService(private val separations: Separations, private val accounts: BundleAccounts) : AssemblyStock {
-    override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = separations.effects(plant, parts)
+class AssemblyStockService(
+    private val separations: Separations,
+    private val accounts: BundleAccounts,
+    private val movedParts: MovedParts,
+) : AssemblyStock {
+    override fun used(plant: PlantId, order: UUID): Map<UUID, Long> = separations.used(plant, order)
 
     override fun forOrder(plant: PlantId, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()
 
@@ -42,12 +47,23 @@ class AssemblyStockService(private val separations: Separations, private val acc
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) = synced(plant, order) {
-        separations.cancel(plant, order, key, actor)
+    override fun cancel(group: GroupId, plant: PlantId, order: UUID, key: UUID, actor: Actor) {
+        val parts = separations.parts(plant, order, key)
+        lockParts(plant, parts)
+        synced(plant, order) { separations.cancel(plant, order, key, actor) }
+        movedParts.announce(group, plant, emptyList(), parts)
     }
 
+    /**
+     * Cancela as separações em aberto da OS que encerra, com as peças dela já travadas, e devolve as que elas soltaram, para quem
+     * chama oferecer; dali em diante, o que todas usaram conta só pelo total dela ([used]).
+     */
     @Transactional(propagation = MANDATORY)
-    override fun close(plant: PlantId, order: UUID) = synced(plant, order) { separations.cancelAll(plant, order) }
+    fun close(plant: PlantId, order: UUID): List<UUID> {
+        val parts = separations.openParts(plant, order)
+        synced(plant, order) { separations.settleAll(plant, order) }
+        return parts
+    }
 
     @Transactional(propagation = MANDATORY)
     override fun lose(plant: PlantId, order: UUID, lost: Map<UUID, Int>) = synced(plant, order) { separations.lose(plant, order, lost) }

@@ -12,7 +12,7 @@ from modules import ROOT, git_ref, main_roots, modules
 # Contexto do backend → (pacote em src/main/kotlin enquanto o código mora no erp:app, pastas dos módulos dele depois
 # da divisão). Contexto do front → pacotes em frontend/packages.
 CONTEXTS = {
-    "backend/vendas": ("erp/sales/", ["erp/sales", "erp/sales-api"]),
+    "backend/vendas": ("erp/sales/", ["erp/sales"]),
     "frontend/vendas": ["sales"],
     "backend/compras": ("erp/purchasing/", ["erp/purchasing", "erp/purchasing-api"]),
     "frontend/compras": ["purchasing"],
@@ -28,8 +28,9 @@ CONTEXTS = {
     "frontend/painel": ["dashboard"],
     "backend/fundacao": ("erp/", ["platform/kernel", "platform/persistence", "platform/web", "erp/app"]),
     "backend/acesso": ("erp/access/", ["platform/access", "platform/access-api"]),
+    "backend/fabrica": ("erp/plant/", ["platform/plant", "platform/plant-api"]),
     "backend/engenharia": ("erp/engineering/", ["erp/engineering", "erp/engineering-api"]),
-    "backend/estoque": ("erp/stock/", ["erp/stock", "erp/stock-api"]),
+    "backend/estoque": ("erp/stock/", ["erp/stock", "erp/stock-api", "erp/stock-production-api", "erp/stock-planning-api"]),
     "backend/producao": ("erp/production/", ["erp/production", "erp/production-api"]),
     "frontend/acesso": ["access", "app", "shared"],
     "frontend/engenharia": ["engineering"],
@@ -111,10 +112,14 @@ def changes(base):
 
 
 def executable(path):
-    """Declarations (`.d.ts`) and barrels that only re-export produce no coverage records."""
+    """Declarations (`.d.ts`), barrels that only re-export and Kotlin files with only abstract interfaces produce no coverage records."""
     if path.endswith(".d.ts"):
         return False
-    lines = [text.strip() for text in Path(path).read_text(encoding="utf8").splitlines() if text.strip()]
+    text = Path(path).read_text(encoding="utf8")
+    if path.endswith(".kt"):
+        code = re.sub(r"/\*.*?\*/|//[^\n]*|\binterface\s[^{\n]*\{", "", text, flags=re.DOTALL)
+        return re.search(r"[={]|\b(?:class|object)\b", code) is not None
+    lines = [text.strip() for text in text.splitlines() if text.strip()]
     return not all(text.startswith("export ") and " from " in text for text in lines)
 
 

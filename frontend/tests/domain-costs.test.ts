@@ -79,6 +79,8 @@ describe("formatação e unidades", () => {
     expect(plusLines("672.48", [{ quantity: "0.01", unitCost: "118.49" }])).toBe("673.66");
     expect(lineCents("0.03", "0.1666667")).toBe(1n);
     expect(lineCents("0.03", "0.166666")).toBe(0n);
+    // Da 13ª casa em diante o custo é cortado, como no servidor.
+    expect(lineCents("1", "0.0049999999999999")).toBe(0n);
   });
 
   test("bpsDecimal soma pontos-base no percentual decimal da API, o mesmo texto do centsDecimal da soma", () => {
@@ -129,6 +131,8 @@ describe("arredondamento", () => {
   test("as contas de dinheiro das telas moram no @erp/shared", () => {
     expect(totalCents(["10.50", "-2.25", "0.1"])).toBe(835n);
     expect(totalCents([])).toBe(0n);
+    // O que vem depois dos centavos é cortado, sem arredondar.
+    expect(totalCents(["0.129"])).toBe(12n);
     expect(priceOf("2.50", 4)).toBe(1000n);
     expect(netOf(1000n, [200n, 50n])).toBe(750n);
     expect(netOf(1000, [])).toBe(1000n);

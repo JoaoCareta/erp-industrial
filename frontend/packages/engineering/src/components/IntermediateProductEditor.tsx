@@ -1,5 +1,5 @@
 import React from "react";
-import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import { ItemSearch } from "./ItemSearch";
 import { stageName } from "@erp/shared/navigation/routes";
 import type { Catalog, Item, Kind } from "../domain/catalog";
 import type { Words } from "../domain/cycle";
@@ -35,8 +35,8 @@ type LineProps = Pick<Props, "all" | "words" | "onCatalog"> & {
 };
 
 /**
- * Um insumo do produto intermediário: matéria-prima ou outro produto intermediário (ADR 0027). Com o roteiro, ele diz a etapa que o consome (dia na
- * fábrica, A2-25).
+ * Um insumo do produto intermediário: matéria-prima ou outro produto intermediário (ADR 0027). Com o roteiro, ele diz a etapa que o
+ * consome.
  */
 function MaterialFields({ line, items, steps, legend, all, words, replace, remove, onCatalog }: Readonly<LineProps>) {
   return (

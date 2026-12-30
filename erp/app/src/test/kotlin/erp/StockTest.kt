@@ -3,18 +3,20 @@ package erp
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.harness.Command
 import erp.harness.Races
+import erp.harness.race
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AvailableMaterials
-import erp.stock.api.MaterialPosted
 import erp.stock.api.NegativeStock
-import erp.stock.api.OrderDebit
-import erp.stock.api.ReservationLine
-import erp.stock.api.StockReservations
-import erp.stock.api.StockWentNegative
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.ReservationLine
+import erp.stock.api.production.StockReservations
+import erp.stock.application.MaterialPosted
+import erp.stock.application.StockWentNegative
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
@@ -438,6 +441,13 @@ class StockTest @Autowired constructor(
         val expected = if (outcomes.first() == 200) listOf("100", "30", "70") else listOf("0", "0", "0")
         val balance = get(path(plate))
         assertEquals(expected, listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+        // Contra a própria repetição, o estorno entra uma vez.
+        val (again, sameUnit) = material()
+        val source = UUID.randomUUID()
+        put("${path(again)}/opening/$source", incoming(sameUnit))
+        val twice = Command(HttpMethod.PUT, "${path(again)}/reversals/${UUID.randomUUID()}", json.writeValueAsString(reverse(source)))
+        assertEquals(listOf(200, 200), mvc.race(admin, twice, twice))
+        assertEquals(2, get(path(again))["movements"].size())
     }
 
     @Test fun reconcilesReceiptsAndLinkedReversals() {
@@ -456,7 +466,7 @@ class StockTest @Autowired constructor(
         assertEquals(listOf("opening", "receipt", "reversal"), movements.map { it["kind"].stringValue() })
         assertEquals(opening.toString(), movements.last()["sourceId"].stringValue())
         // P5.1: totais no banco, marca de estorno e origem vêm prontas; o cursor é a sequência do último movimento lido.
-        assertEquals(3, after["movementCount"].intValue())
+        assertTrue(after["opened"].booleanValue())
         assertTrue(after["next"].isNull)
         assertEquals(listOf(true, false, false), movements.map { it["reversed"].booleanValue() })
         assertEquals("opening", movements.last()["sourceKind"].stringValue())
@@ -465,7 +475,7 @@ class StockTest @Autowired constructor(
         val older = get("$path?after=$newest")
         assertEquals(listOf("1.25", "100"), older["movements"].toList().map { it["quantity"].stringValue() })
         assertEquals("1.25", older["physical"].stringValue())
-        assertEquals(3, older["movementCount"].intValue())
+        assertTrue(older["opened"].booleanValue())
         get("$path?after=ontem", 400)
         assertEquals(after, put("$path/reversals/$reversal", reverse(opening)))
         assertEquals(after, put("$path/receipts/$receipt", incoming(unit, "1.25")))
@@ -505,9 +515,9 @@ class StockTest @Autowired constructor(
         // Remove the referencing material first during cleanup.
         createdItems.add(0, newUnit.id)
         assertThrows(DomainError.Conflict::class.java) {
-            catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(unitId = newUnit.id), id)
+            catalog.edit(GroupId(group), Kind.MATERIAL, original.value.copy(unitId = newUnit.id), id)
         }
-        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado"), id)
+        catalog.edit(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado"), id)
         // Dado anterior à trava do cadastro (auditoria 2.15): a unidade já tinha sido trocada com saldo.
         db.update("update item set unit_id=? where id=?", newUnit.id, id)
         put("$path/receipts/${UUID.randomUUID()}", incoming(newUnit.id), 409)
@@ -521,7 +531,7 @@ class StockTest @Autowired constructor(
         )
         assertEquals(before["unitCode"], changed["unitCode"])
         assertEquals("Renomeado", changed["name"].stringValue()) // o nome segue o cadastro; a unidade do saldo fica a histórica
-        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id, active = false), id)
+        catalog.edit(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id, active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
         put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)
         assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.99")))
@@ -529,7 +539,7 @@ class StockTest @Autowired constructor(
         assertEquals("0", put("$path/reversals/${UUID.randomUUID()}", reverse(entry))["physical"].stringValue())
         val (unused, unavailableUnit) = material()
         val stale = catalog.get(GroupId(group), unavailableUnit, Kind.UNIT)
-        catalog.save(GroupId(group), Kind.UNIT, stale.value.copy(active = false), unavailableUnit)
+        catalog.edit(GroupId(group), Kind.UNIT, stale.value.copy(active = false), unavailableUnit)
         assertTrue(get("/api/units/eduk/stock/materials").none { it["id"].stringValue() == unused.toString() })
         get(path(unused), 404)
         put("${path(unused)}/receipts/${UUID.randomUUID()}", incoming(unavailableUnit), 404)
@@ -579,7 +589,7 @@ class StockTest @Autowired constructor(
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
         assertTrue(get(path(id))["priceInUse"].isNull)
-        put("/api/units/eduk/purchases/prices/$id", mapOf("unitPrice" to "12.5"))
+        put("/api/units/eduk/purchases/prices/$id", mapOf("unitId" to unit, "unitPrice" to "12.5"))
         val member = "00000000-0000-4000-8000-000000000001"
         val ana = jwt().jwt { it.subject(member).issuer(System.getenv("OIDC_ISSUER")) }
         fun grant(key: String) = db.update(

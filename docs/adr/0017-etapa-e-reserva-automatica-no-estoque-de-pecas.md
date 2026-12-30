@@ -1,6 +1,6 @@
 # 0017: o estoque de peças guarda a etapa e reserva sozinho para a OS
 
-Data: 09/12/2026. Situação: aceita.
+Data: 09/12/2026. Situação: aceita. Revista pela [0054](0054-contar-o-estoque-e-do-administrador.md) quanto a quem lança o inventário inicial e o ajuste para mais, que é só o administrador, e pela [0055](0055-ajuste-do-estoque.md), em que o ajuste do estoque substitui o ajuste para mais.
 
 ## Contexto
 
@@ -28,6 +28,18 @@ O [ADR 0014](0014-estoque-de-pecas-no-estoque.md) levou o saldo de peças para o
 ## Nota de 11/12/2026: sobra da OS encerrada (A2-26 (2), dia na fábrica)
 
 Decisão do usuário, sem reescrever o que está acima: "as peças que outra OS concluiu no lote nunca são tomadas" vale enquanto essa OS está aberta. No encerramento, as concluídas na última etapa que os kits do roteiro dela não levaram e as prontas do estoque que ela ainda guardava entram na pronta como movimento de sistema `leftover` ("Sobra da OS", com a OS de origem), sem efeito físico e sem custo, e o oferecível de pronta passa a somá-las (movimentos de pronta − reservas automáticas + sobras, dentro do livre); a reserva automática as oferece depois do commit às OS liberadas, pela mesma regra. Isso também resolve a pronta dada a uma OS que encerra sem usá-la, que antes voltava ao livre sem voltar à oferta. Não há estorno do encerramento, e a OS encerrada antes desta nota não ganha sobra. Provas: `StockPartsRulesTest#closingLeavesWhatTheKitsDidNotTake`, `PartStageRulesTest#aClosedOrdersLeftoverIsOfferedWithoutTouchingThePhysical`, `ExcessStockFlowTest#aClosedOrdersLeftoverGoesToTheNextOrder`.
+
+## Nota de 30/12/2026: a oferta que falha
+
+O teto aceito na reserva automática foi substituído pelo [ADR 0044](0044-a-oferta-de-pecas-fica-gravada-ate-ser-feita.md): a oferta fica gravada com a entrada até ser feita, e a que falhou é refeita.
+
+## Nota de 30/12/2026: a peça concluída também fica com a OS aberta
+
+Decisão do usuário: a separação segue a mesma regra da reserva automática. O que a OS aberta concluiu na última etapa, e que nem os kits do roteiro dela nem a separação dela levaram, fica em Reservadas, para ela, como a pronta que ela recebeu do estoque (`ProductionOrder.heldParts`). Só a separação da própria OS e o estorno do apontamento dela contam com essas peças; para as outras OS, a capacidade e os lançamentos manuais, elas ficam livres no encerramento. A separação feita antes desta nota continua valendo: o Estoque reserva para a OS só o que resta (`PartBalance.unbacked`), e o livre não fica negativo por isso. Provas: `SeparationItemsTest#aSeparationNeverTakesPartsCutForAnOpenOrder`, `KitSeparationFlowTest#aSeparationNeverTakesPartsCutForAnOpenOrder`, `PartStockRulesTest#heldPartsAlreadyTakenReserveOnlyWhatIsLeft`.
+
+A peça que a OS guarda também quebra: a perda confirmada no Estoque sai de onde quem lança diz que a peça estava. Escolhida uma OS, a quantidade inteira sai do que ela guarda, e ela passa a guardar menos (`HeldParts`, `ProductionOrder.lostParts`), sem tocar nas livres nem nas outras OS e sem reposição automática; sem OS, sai só das livres. A escolha é de quem lança (decisão do usuário, 30/12/2026: a peça sai da OS a que está vinculada), porque só quem viu a quebra sabe de qual lote ela era. As demais saídas (reserva manual, montagem, separação de outra OS) seguem recusadas, e a recusa diz com qual OS a peça está. Provas: `PartStockRulesTest#aLossLeavesTheChosenOrderOrTheFreeOnes`, `KitSeparationFlowTest#aPartKeptByAnOpenOrderCanBeLostAndComesBack`, `KitSeparationFlowTest#aLostPartLeavesOnlyTheChosenOrder`.
+
+A separação feita antes desta nota só gravou as prontas do estoque que tirou da OS. As concluídas que ela levou são recalculadas na leitura, da hora da separação, dos apontamentos e das conferências (`TakenParts`), sem migração: os dados gravados bastam. Prova: `HeldPartsRulesTest#anOldSeparationTookThePartsTheOrderHadFinished`.
 
 ## Justificativa na documentação
 

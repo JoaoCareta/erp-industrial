@@ -2,12 +2,12 @@ package erp
 
 import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
-import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
 import erp.production.domain.SeparatedKits
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.stock.api.Separation
@@ -47,17 +47,17 @@ class BundleOrderTest {
 
     @Test fun aBundleOrderTakesUnitsOnlyFromItsSeparations() {
         assertTrue(order.bundle)
-        assertEquals(0L, RoutingProgress.balances(order, emptyList()).single().single().available)
-        assertEquals(30, SeparatedKits.room(order, emptyList(), emptyMap()))
-        val separated = order.withSeparations(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
+        assertEquals(0L, RoutingProgress.balances(order.inWork(), emptyList()).single().single().available)
+        assertEquals(30, SeparatedKits.room(order.inWork(), emptyList(), emptyMap()))
+        val separated = order.inWork(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
         assertEquals(10L, RoutingProgress.balances(separated, emptyList()).single().single().available)
         assertEquals(20, SeparatedKits.room(separated, emptyList(), emptyMap()))
         assertEquals(4L, RoutingProgress.finished(separated, listOf(report(4, 1))))
     }
 
     @Test fun aBundleOrderDebitsItsRawMaterialsAtTheLastStep() {
-        val separated = order.withSeparations(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
-        assertTrue(MaterialUse.isAutomatic(separated, carton))
+        val separated = order.inWork(listOf(Separation(UUID.randomUUID(), 10, 0, false)))
+        assertTrue(MaterialUse.isAutomatic(order, carton))
         assertEquals(
             mapOf(carton.materialId to "8.000000".toBigDecimal()),
             MaterialUse.planned(separated, emptyList(), StageCommand(0, 0, 8, lost = 2)),

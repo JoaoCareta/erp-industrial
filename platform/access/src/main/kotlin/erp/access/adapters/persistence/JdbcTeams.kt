@@ -1,23 +1,27 @@
 package erp.access.adapters.persistence
 
-import erp.access.api.PlantSector
 import erp.access.application.TeamRepository
 import erp.access.domain.AdminTeam
-import erp.access.domain.Sector
 import erp.access.domain.SectorUsage
+import erp.plant.api.ScheduleRegistry
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
-import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
 @Repository
-class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper, private val schedules: JdbcTeamSchedules) :
-    TeamRepository {
-    override fun teams(plant: PlantId): List<AdminTeam> = schedules.attach(plant, null, db.teams(plant, null))
+class JdbcTeams(private val db: JdbcTemplate, private val schedules: ScheduleRegistry) : TeamRepository {
+    override fun teams(plant: PlantId): List<AdminTeam> = scheduled(plant, null)
 
-    override fun team(plant: PlantId, id: UUID): AdminTeam? = schedules.attach(plant, id, db.teams(plant, id)).firstOrNull()
+    override fun team(plant: PlantId, id: UUID): AdminTeam? = scheduled(plant, id).firstOrNull()
+
+    /** As equipes da fábrica, ou só [id], com o último horário gravado de cada uma, que é da Fábrica. */
+    private fun scheduled(plant: PlantId, id: UUID?): List<AdminTeam> {
+        val teams = db.teams(plant, id)
+        val current = schedules.current(plant, id)
+        return teams.map { it.copy(schedule = current[it.id]) }
+    }
 
     override fun idTaken(id: UUID) = db.one("select count(*) from access_team where id=?", Int::class.java, id) > 0
 
@@ -65,34 +69,6 @@ class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper, pr
         db.update("delete from access_team where plant_id=? and id=?", plant.value, id)
     }
 
-    override fun createSector(plant: PlantId, sector: Sector, key: UUID?) {
-        db.update(
-            "insert into sector(plant_id,id,name,production_step,request_key) values(?,?,?,?,?)",
-            plant.value,
-            sector.id,
-            sector.name,
-            sector.productionStep,
-            key,
-        )
-    }
-
-    override fun sectorKey(plant: PlantId, id: String): UUID? = db.queryForList(
-        "select request_key from sector where plant_id=? and id=?",
-        UUID::class.java,
-        plant.value,
-        id,
-    ).singleOrNull()
-
-    override fun updateSector(plant: PlantId, sector: PlantSector) {
-        db.update(
-            "update sector set production_step=?,parameters=? where plant_id=? and id=?",
-            sector.productionStep,
-            json.writeValueAsString(sector.parameters),
-            plant.value,
-            sector.id,
-        )
-    }
-
     override fun sectorUsage(plant: PlantId): Map<String, SectorUsage> = db.query(
         """select sector_id,sum(teams) teams,sum(people) people,sum(links) links from (
                 select sector_id,count(*) teams,0 people,0 links from access_team where plant_id=? group by sector_id
@@ -112,10 +88,6 @@ class JdbcTeams(private val db: JdbcTemplate, private val json: ObjectMapper, pr
         plant.value,
         plant.value,
     ).toMap()
-
-    override fun removeSector(plant: PlantId, id: String) {
-        db.update("delete from sector where plant_id=? and id=?", plant.value, id)
-    }
 }
 
 /** As equipes da fábrica, ou só [id], com direitos e integrantes: três consultas, qualquer que seja o número de equipes. */

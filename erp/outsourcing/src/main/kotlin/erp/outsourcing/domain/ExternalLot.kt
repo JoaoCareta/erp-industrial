@@ -3,11 +3,13 @@ package erp.outsourcing.domain
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
-import erp.production.api.routeAt
+import erp.production.api.PartnerStep
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -20,7 +22,7 @@ import java.util.UUID
 
 /**
  * Unidade em que o serviço foi contratado. Kits voltam como kits prontos; peças voltam à etapa da OS que o terceiro fez, como
- * concluídas nela (dia na fábrica, R1-07; o lote antigo que fixou um material volta a ele).
+ * concluídas nela (o lote antigo que fixou um material volta a ele).
  */
 enum class ContractUnit(override val key: String, private val one: String, private val many: String) : Keyed {
     PIECE("piece", "peça", "peças"),
@@ -66,13 +68,29 @@ data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val 
 }
 
 /**
- * A peça da OS e a etapa dela que o terceiro faz, como chegam na remessa por peça (dia na fábrica, R1-07). No kit, só a etapa do
- * roteiro do produto, ou nenhuma quando o terceiro faz todas (achado 9 do manual, decisão de 22/12/2026).
+ * A peça da OS e a etapa dela que o terceiro faz, como chegam na remessa por peça. No kit, só a etapa do
+ * roteiro do produto, ou nenhuma quando o terceiro faz todas.
  */
 data class PieceService(val pieceIndex: Int?, val stepIndex: Int?)
 
-/** A etapa [stepIndex] da peça [pieceIndex], ou do produto em `pieces.size`, quando existe no roteiro congelado na OS. */
-private fun OrderView.stepAt(pieceIndex: Int, stepIndex: Int?) = stepIndex?.let { routeAt(pieces, productSteps, pieceIndex)?.getOrNull(it) }
+/** O kit inteiro na coluna `piece_index` do lote: o terceiro faz todas as etapas do produto. */
+private const val WHOLE_KIT = -1
+
+/**
+ * O que o terceiro faz num lote, das colunas `contract_unit`, `piece_index` e `step_index` dele, que só Terceiros lê; o lote antigo
+ * por peça não tem etapa. No kit por etapa, `piece_index` é o índice depois das peças da OS ([Dispatch.placed]).
+ */
+fun stepTarget(unit: ContractUnit, pieceIndex: Int, stepIndex: Int?): StepTarget? = when (unit) {
+    ContractUnit.KIT -> stepIndex?.let { StepTarget.Product(it) } ?: StepTarget.WholeKit
+    ContractUnit.PIECE -> stepIndex?.let { StepTarget.Piece(pieceIndex, it) }
+}
+
+/** A etapa [target], quando existe no roteiro congelado na OS; no kit inteiro e no lote antigo por peça, nenhuma. */
+private fun OrderView.stepAt(target: StepTarget?): RouteStep? = when (target) {
+    is StepTarget.Piece -> pieces.getOrNull(target.index)?.steps?.getOrNull(target.step)
+    is StepTarget.Product -> productSteps.getOrNull(target.step)
+    StepTarget.WholeKit, null -> null
+}
 
 /**
  * Nome do lote: a peça, ou o produto da OS em kits, e a etapa feita pelo terceiro ("Porta · Pintura"); sem etapa (o lote antigo
@@ -80,7 +98,7 @@ private fun OrderView.stepAt(pieceIndex: Int, stepIndex: Int?) = stepIndex?.let 
  */
 fun lotName(order: OrderView, unit: ContractUnit, pieceIndex: Int, stepIndex: Int?): String {
     val name = if (unit == ContractUnit.KIT) order.productName else order.pieces[pieceIndex].name
-    return order.stepAt(pieceIndex, stepIndex)?.let { "$name · ${it.name}" } ?: name
+    return order.stepAt(stepTarget(unit, pieceIndex, stepIndex))?.let { "$name · ${it.name}" } ?: name
 }
 
 /** Kits que a OS ainda pode mandar a terceiros: os ainda a receber ([toReceive]) menos os que já estão com eles. */
@@ -88,7 +106,7 @@ fun kitsRoom(toReceive: Long, withPartners: Long): Long = toReceive - withPartne
 
 /**
  * O limite da etapa [step] da OS na recusa que começa por [over] ("Quantidade acima", "O complemento passa"): sem nenhuma peça
- * (ou produto, pela [unit]) esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças" (Terceiro dia, T1-12).
+ * (ou produto, pela [unit]) esperando nela ([waiting]), a recusa diz isso em vez de "até 0 peças".
  */
 private fun stepLimit(over: String, unit: ContractUnit, step: String, waiting: Long) = when {
     waiting > 0 -> "$over do que espera na etapa $step desta OS: até ${unit.count(waiting)}"
@@ -103,7 +121,7 @@ private fun orderLimit(limit: Long) = when {
 }
 
 /**
- * Pedido de envio a um terceiro. [stepIndex] é a etapa feita por ele; em kits, sem ela, ele faz todas e `pieceIndex` é -1, e com
+ * Pedido de envio a um terceiro. [stepIndex] é a etapa feita por ele; em kits, sem ela, ele faz todas ([WHOLE_KIT]), e com
  * ela a remessa passa ao roteiro do produto ([placed]).
  */
 data class Dispatch(
@@ -130,12 +148,15 @@ data class Dispatch(
             val refusal = { "Confira o terceiro e o preço unitário (até ${Caps.text(Caps.UNIT_PRICE)})" }
             ensure(name.length in 1..Limits.NAME, refusal)
             val price = moneyText(unitPrice, Caps.UNIT_PRICE, refusal)
-            if (unit == ContractUnit.KIT) return Dispatch(orderId, -1, name, date, quantity, price, unit, service.stepIndex)
+            if (unit == ContractUnit.KIT) return Dispatch(orderId, WHOLE_KIT, name, date, quantity, price, unit, service.stepIndex)
             val index = ensureNotNull(service.pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
             val step = ensureNotNull(service.stepIndex?.takeIf { it >= 0 }) { "Selecione a etapa feita pelo terceiro" }
             return Dispatch(orderId, index, name, date, quantity, price, unit, step)
         }
     }
+
+    /** O que o terceiro faz na remessa; toda remessa nova por peça tem a etapa. */
+    fun target(): StepTarget = checkNotNull(stepTarget(unit, pieceIndex, stepIndex)) { "Remessa por peça sem etapa" }
 
     /** A remessa na [order]: a do kit por etapa vai no índice do roteiro do produto, o que vem depois das peças. */
     fun placed(order: OrderView): Dispatch =
@@ -152,7 +173,7 @@ data class Dispatch(
     fun step(order: OrderView): String? {
         val piece = piece(order)
         if (piece == null && (stepIndex == null || order.output != null)) return null
-        return ensureNotNull(order.stepAt(pieceIndex, stepIndex)) {
+        return ensureNotNull(order.stepAt(stepTarget(unit, pieceIndex, stepIndex))) {
             "Etapa ausente no roteiro ${if (piece == null) "do produto" else "da peça"}"
         }.name
     }
@@ -163,7 +184,7 @@ data class Dispatch(
     /**
      * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity]: em
      * kits, os a receber menos os que estão com terceiros; por etapa, as peças ou os kits que esperam na etapa feita pelo
-     * terceiro, já sem os que estão com eles nela (R1-07). Cada recusa diz o motivo e o limite; a capacidade só é lida depois das outras recusas.
+     * terceiro, já sem os que estão com eles nela. Cada recusa diz o motivo e o limite; a capacidade só é lida depois das outras recusas.
      */
     fun requireFits(order: OrderView, capacity: () -> Long) {
         ensureNoConflict(order.status == OrderStatus.RELEASED) { "A OS não está liberada: só OS liberada envia a terceiros" }
@@ -177,12 +198,12 @@ data class Dispatch(
     }
 }
 
-/** Material e unidade que recebiam as peças devolvidas, fixados no envio dos lotes antigos (antes do Dia na fábrica, A1-41). */
+/** Material e unidade que recebiam as peças devolvidas, fixados no envio dos lotes antigos. */
 data class ReturnTarget(val material: UUID, val unit: UUID) {
     companion object {
         /**
-         * Só vai a terceiros a peça da OS ligada a uma peça cadastrada ([part]); não precisa de material com o nome dela (Dia na
-         * fábrica, A1-41). As devolvidas voltam à etapa da OS (R1-07).
+         * Só vai a terceiros a peça da OS ligada a uma peça cadastrada ([part]); não precisa de material com o nome dela. As
+         * devolvidas voltam à etapa da OS.
          */
         fun requireRegistered(piece: String, part: UUID?) {
             if (part == null) conflict("A peça $piece desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros")
@@ -217,11 +238,11 @@ data class ExternalLot(
     val releaseOnCompletion: Boolean,
     /** Material do catálogo que recebe as peças devolvidas, fixado no envio. */
     val target: ReturnTarget? = null,
-    /** A etapa feita pelo terceiro (R1-07); nula em kits de que ele faz todas e nos lotes antigos por peça, fora do roteiro. */
+    /** A etapa feita pelo terceiro; nula em kits de que ele faz todas e nos lotes antigos por peça, fora do roteiro. */
     val stepIndex: Int? = null,
-    /** A última devolução, que liberou o lote (ADR 0011, M5); no encerramento com a perda, a última que trouxe peças. */
+    /** A última devolução, que liberou o lote (ADR 0011); no encerramento com a perda, a última que trouxe peças. */
     val releaseEvent: UUID? = null,
-    /** O comando que encerrou o lote com a perda (Terceiro dia, Q1-11), gravado em `external_closure` com o autor. */
+    /** O comando que encerrou o lote com a perda, gravado em `external_closure` com o autor. */
     val closure: UUID? = null,
 ) {
     val delivered get() = deliveries.sumOf { it.returned }
@@ -238,15 +259,22 @@ data class ExternalLot(
     }
     val serviceOnReturned: Money get() = unitPrice * delivered
 
+    /** O que o terceiro faz no lote; nulo no lote antigo por peça, fora do roteiro. */
+    private val step get() = stepTarget(unit, pieceIndex, stepIndex)
+
     /**
      * Material que recebe as peças desta devolução: só no lote antigo de peças, com peças devolvidas e o destino fixado no envio.
      * No lote por etapa, as devolvidas contam como concluídas na etapa da OS (a Produção as lê) e não entram em estoque nenhum;
-     * o lote antigo sem material só fecha o saldo dele (R1-07).
+     * o lote antigo sem material só fecha o saldo dele.
      */
     fun stocking(delivery: Delivery): ReturnTarget? = target.takeIf { unit == ContractUnit.PIECE && delivery.returned > 0 }
 
     /** Kits prontos que esta devolução entrega à OS: só em kits de que o terceiro fez todas as etapas, com kits devolvidos. */
     fun kitsIn(delivery: Delivery): Int? = delivery.returned.takeIf { unit == ContractUnit.KIT && stepIndex == null && it > 0 }
+
+    /** As peças que esta devolução traz à etapa da OS que o terceiro fez; em kits, no lote antigo e só com perda, nenhuma. */
+    fun piecesIn(delivery: Delivery): PartnerStep? = step.takeIf { unit == ContractUnit.PIECE && delivery.returned > 0 }
+        ?.let { PartnerStep(it, sent = 0, returned = delivery.returned.toLong(), lost = 0, service = Money.ZERO) }
 
     /** Kits da OS que se perderam no terceiro nesta devolução; na remessa por peça, nenhum. */
     fun kitsLostIn(delivery: Delivery): Int = if (unit == ContractUnit.KIT) delivery.lost else 0
@@ -280,7 +308,7 @@ data class ExternalLot(
     }
 
     /**
-     * Encerra com a perda (Terceiro dia, Q1-11): o terceiro devolveu o que pôde, nada está com ele e a reposição não vem, então o
+     * Encerra com a perda: o terceiro devolveu o que pôde, nada está com ele e a reposição não vem, então o
      * lote é liberado em [on] pelas peças devolvidas e o pendente zera. A recusa diz o que falta.
      */
     fun closeWithLoss(on: LocalDate, event: UUID): Closure {
@@ -302,18 +330,18 @@ data class ExternalLot(
 
     /**
      * Complementos repõem perdas, e só existem nos contratos que se encerram pela conclusão. No lote por etapa, o complemento
-     * sai da fila da etapa da OS [order] (R1-07): no máximo as peças que esperam nela ([waiting], lido por último).
+     * sai da fila da etapa da OS [order]: no máximo as peças que esperam nela ([waiting], lido por último).
      */
-    fun requireAccepts(supplement: Supplement, order: OrderView, waiting: (Int) -> Long) {
+    fun requireAccepts(supplement: Supplement, order: OrderView, waiting: (StepTarget) -> Long) {
         ensureNoConflict(releaseOnCompletion) { "Este lote não repõe perdas: o contrato paga só as peças devolvidas" }
         ensureNoConflict(releasedOn == null) { "Lote encerrado" }
         ensureNoConflict(supplement.date >= date) { "A data do complemento não pode ser anterior à data do envio" }
         val room = room(supplement.date, physical = false)
         ensureNoConflict(supplement.quantity <= room) { "O complemento passa das perdas a repor na data dele: até ${unit.count(room)}" }
-        val step = stepIndex ?: return
-        val queue = waiting(step)
+        val target = step?.takeUnless { it == StepTarget.WholeKit } ?: return
+        val queue = waiting(target)
         ensureNoConflict(supplement.quantity <= queue) {
-            stepLimit("O complemento passa", unit, checkNotNull(order.stepAt(pieceIndex, step)).name, queue)
+            stepLimit("O complemento passa", unit, checkNotNull(order.stepAt(target)).name, queue)
         }
     }
 

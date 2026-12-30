@@ -1,3 +1,4 @@
+import type { components } from "@erp/shared/api/schema";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 import { formatDate } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
@@ -5,16 +6,10 @@ import { displayInteger } from "@erp/shared/format/quantity";
 import { lost, unitOf, type Shipment } from "./lots";
 
 /** Lotes, enviadas (com os complementos), devolvidas e perdas são do período; `open` é o que falta entregar hoje. */
-export type UnitMovement = { lots: number; sent: number; returned: number; lost: number; open: number };
+export type UnitMovement = components["schemas"]["UnitMovement"];
 /** Peças e kits nunca se somam; a unidade sem lote no período nem em aberto vem `null`. `payable` é `null` sem ver preços. */
-export type PartnerTotals = {
-  lots: number;
-  openLots: number;
-  pieces: UnitMovement | null;
-  kits: UnitMovement | null;
-  payable: string | null;
-};
-export type Statement = { partners: { partner: string; totals: PartnerTotals }[]; total: PartnerTotals };
+export type PartnerTotals = components["schemas"]["PartnerTotals"];
+export type Statement = components["schemas"]["PartnerStatement"];
 
 /** `partner` vazio são todos; `by` é o dia que o período conta, o da liberação ou o do envio. As datas podem ficar vazias. */
 export type StatementFilter = { partner: string; by: "release" | "dispatch"; from: string; until: string };

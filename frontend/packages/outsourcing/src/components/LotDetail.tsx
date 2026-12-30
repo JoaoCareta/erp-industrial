@@ -1,6 +1,7 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
 import { counted } from "@erp/shared/domain/plural";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { formatDate, isoWeek, todayIn } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { useApi, useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
@@ -129,7 +130,7 @@ export function LotDetail({
               { name: "date", label: "Data do retorno", kind: "date", min: lot.date },
               { name: "returned", label: "Devolvidas", kind: "integer", min: "0" },
               { name: "lost", label: "Perda confirmada", kind: "integer", min: "0" },
-              { name: "note", label: "Observação", maxLength: 500 },
+              { name: "note", label: "Observação", maxLength: textLimits.note },
             ]}
             check={returnCheck(lot)}
             confirmation={"Retorno do lote " + lot.lotNumber + " registrado."}
@@ -158,7 +159,7 @@ export function LotDetail({
                   min: "1",
                   max: String(remainingLoss),
                 },
-                { name: "note", label: "Motivo do complemento", maxLength: 500 },
+                { name: "note", label: "Motivo do complemento", maxLength: textLimits.note },
               ]}
               check={supplementCheck(lot, remainingLoss)}
               confirmation={"Complemento do lote " + lot.lotNumber + " registrado."}

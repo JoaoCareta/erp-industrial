@@ -25,4 +25,12 @@ class BundleCapacityTest {
         assertEquals(30L, result.kits)
         assertEquals(listOf(30L, 100L), result.parts.map { it.kits })
     }
+
+    /** O ajuste abaixo do reservado (ADR 0055) deixa o livre negativo: ele aparece como é, e não se monta kit nenhum. */
+    @Test fun aNegativeBalanceMakesNoBundle() {
+        val balances = finishedBalances(mapOf(bandana to KitBalance(opening = 5, produced = 0, sold = 0, reserved = 8)))
+        val result = capacity(listOf(KitPart(bandana, "Bandana", 2)), balances)
+        assertEquals(listOf(-3L to 0L), result.parts.map { it.free to it.kits })
+        assertEquals(0L, result.kits)
+    }
 }

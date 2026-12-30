@@ -2,7 +2,7 @@ package erp.production.application
 
 import erp.access.api.Authorizer
 import erp.access.api.Permission
-import erp.production.api.Execution
+import erp.production.domain.Execution
 import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.ofReport
@@ -30,7 +30,7 @@ class ReportVisibility(
     }
 
     /**
-     * Dia na fábrica, A2-15: o estorno vale no setor da etapa do apontamento ("Estornar apontamento" nesse setor), para quem
+     * O estorno vale no setor da etapa do apontamento ("Estornar apontamento" nesse setor), para quem
      * vê a etapa no Kanban ou em Ordens; a resposta vem recortada pela tela em que a pessoa vê a etapa. Quem não vê a etapa
      * recebe a OS como inexistente.
      */
@@ -39,7 +39,7 @@ class ReportVisibility(
         val board = authorizer.availableScope(actor, ProductionView.BOARD.open, plant)
         val view = ProductionView.reversal(board, authorizer.availableScope(actor, ProductionView.ORDERS.open, plant), sector)
         val access = authorizer.require(actor, Permission.BOARD_REVERSE, plant, sector)
-        val result = reversals.reverse(access.group, plant, id, request, report, access.actor, access.actorName)
+        val result = reversals.reverse(access.group, plant, id, SignedRequest(request, access.actor, access.actorName), report)
         return visibility.execution(plant, visibility.viewing(actor, plant, view), view, result) ?: notFound("OS ausente nesta unidade")
     }
 }

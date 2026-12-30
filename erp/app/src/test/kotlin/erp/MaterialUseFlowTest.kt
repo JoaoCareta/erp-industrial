@@ -17,9 +17,9 @@ import erp.shared.kernel.StepParameter
 import erp.shared.kernel.TYPED_DECIMALS_REFUSAL
 import erp.shared.kernel.Text
 import erp.stock.api.NegativeStock
-import erp.stock.api.PartDemand
-import erp.stock.api.StockPart
-import erp.stock.api.StockWentNegative
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.StockPart
+import erp.stock.application.StockWentNegative
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -235,6 +235,11 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("16", "4", "12"), balance(painted))
     }
 
+    /** O previsto que o Kanban lê da OS, por material. */
+    private fun planned(order: String, query: String) = read("$order/planned-materials?$query").values().associate {
+        it["name"].stringValue() to it["quantity"].stringValue() + " " + it["unitCode"].stringValue()
+    }
+
     /**
      * Economia: o Kanban lê o previsto exato de N concluídas e M perdidas na etapa, com a mesma conta da baixa automática. Com
      * 30 Chalés já cortados (um corte de 2 PL cobre 66), mais 3 não abrem corte; mais 30 e 10 perdidos abrem o segundo.
@@ -247,14 +252,43 @@ class MaterialUseFlowTest @Autowired constructor(
         val order = create(100)
         ok(put("$order/release"))
         ok(report(order, 0, 0, 30))
-        fun planned(query: String) = read("$order/planned-materials?$query").values().associate {
-            it["name"].stringValue() to it["quantity"].stringValue() + " " + it["unitCode"].stringValue()
-        }
-        assertEquals(emptyMap<String, String>(), planned("pieceIndex=0&stepIndex=0&quantity=3"))
-        assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned("pieceIndex=0&stepIndex=0&quantity=30&lost=10"))
-        assertEquals(mapOf("Cola" to "5 G-$code"), planned("pieceIndex=0&stepIndex=1&quantity=10"))
+        assertEquals(emptyMap<String, String>(), planned(order, "pieceIndex=0&stepIndex=0&quantity=3"))
+        assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned(order, "pieceIndex=0&stepIndex=0&quantity=30&lost=10"))
+        assertEquals(mapOf("Cola" to "5 G-$code"), planned(order, "pieceIndex=0&stepIndex=1&quantity=10"))
         val outside = mvc.get("$order/planned-materials?pieceIndex=0&stepIndex=9&quantity=1") { with(admin) }.andReturn()
         assertEquals(404, outside.response.status)
+    }
+
+    /** Separa [kits] unidades para a OS [order], no Planejamento. */
+    private fun separate(order: String, kits: Int) = ok(
+        put("$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}", mapOf("quantity" to kits)),
+    )
+
+    /** As [quantity] peças [part] que o Estoque conta, no inventário inicial ou num ajuste ([kind]), entram livres na pronta. */
+    private fun countParts(part: Item, quantity: Int, kind: String = "opening") = ok(
+        put(
+            "$units/stock/parts/${part.id}/movements/${UUID.randomUUID()}",
+            mapOf("kind" to kind, "quantity" to quantity, "reason" to "Contagem"),
+        ),
+    )
+
+    /**
+     * A OS sem roteiro do produto separa 2 unidades: tira os 2 Chalés prontos que guarda e 4 Casinhas livres. Os Chalés da
+     * separação não fecham unidade da OS, então as 4 Casinhas apontadas não levam caixa, e os 2 Chalés montados depois levam
+     * as 2. Nos dois apontamentos o previsto lido antes é o que a baixa leva.
+     */
+    @Test fun thePlannedOfAnOrderWithASeparationIsWhatTheReportTakes() {
+        val order = releasedVillage()
+        receiveReady(order, 2, 0)
+        countParts(house, 4)
+        separate(order, 2)
+        assertEquals(mapOf("Placa branca pintada" to "2 PL-$code"), planned(order, "pieceIndex=1&stepIndex=0&quantity=4"))
+        ok(report(order, 1, 0, 4))
+        assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "2", "Cola" to "0"), used(order))
+        ok(report(order, 0, 0, 2))
+        assertEquals(mapOf("Cola" to "1 G-$code", "Caixa" to "2 CX-$code"), planned(order, "pieceIndex=0&stepIndex=1&quantity=2"))
+        ok(report(order, 0, 1, 2))
+        assertEquals(mapOf("Caixa" to "2", "Placa branca pintada" to "4", "Cola" to "1"), used(order))
     }
 
     /**
@@ -368,7 +402,7 @@ class MaterialUseFlowTest @Autowired constructor(
         stockOf(painted, plate, "10")
         stockOf(glue, gram, "50")
         stockOf(carton, box, "100")
-        ok(put("$units/purchases/prices/${glue.id}", mapOf("unitPrice" to "0.2")))
+        ok(put("$units/purchases/prices/${glue.id}", mapOf("unitId" to glue.value.unitId, "unitPrice" to "0.2")))
         val order = create(100)
         ok(put("$order/release"))
         val cut = UUID.randomUUID()
@@ -465,10 +499,7 @@ class MaterialUseFlowTest @Autowired constructor(
      * tinha na pronta: a pronta dada à OS segue no físico, reservada para ela (A2-26).
      */
     private fun receiveReady(order: String, chalets: Int, houses: Int) {
-        for ((part, quantity) in listOf(chalet to chalets, house to houses).filter { it.second > 0 }) {
-            val opening = mapOf("kind" to "opening", "quantity" to quantity, "reason" to "Contagem")
-            ok(put("$units/stock/parts/${part.id}/movements/${UUID.randomUUID()}", opening))
-        }
+        listOf(chalet to chalets, house to houses).filter { it.second > 0 }.forEach { (part, quantity) -> countParts(part, quantity) }
         val parts = listOf(StockPart(UUID.randomUUID(), 0, 2, chalets, null), StockPart(UUID.randomUUID(), 1, 1, houses, null))
         val id = UUID.fromString(order.substringAfterLast('/'))
         demand.receive(group, PlantId("eduk"), mapOf(id to parts.filter { it.quantity > 0 }), Actor("teste", "Estoque"))
@@ -490,6 +521,75 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("100", "10", "90"), balance(carton))
         receiveReady(order, 10, 0)
         assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /**
+     * O terceiro corta 4 Casinhas da OS de 10, e as 16 que faltam chegam prontas do estoque com os 10 Chalés: as unidades que
+     * elas completam contam as devolvidas, e saem as 10 caixas, sem reserva sobrando.
+     */
+    @Test fun theBoxLeavesWhenStockPartsCompleteWhatThePartnerReturned() {
+        val order = releasedVillage()
+        returnHouses(sendHouses(order, 4), 4)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        receiveReady(order, 10, 16)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /** O terceiro recebe [quantity] Casinhas da OS para cortar; devolve o endereço do lote. */
+    private fun sendHouses(order: String, quantity: Int): String {
+        val lot = "$units/outsourcing/${UUID.randomUUID()}"
+        val service = mapOf("pieceIndex" to 1, "stepIndex" to 0, "quantity" to quantity, "partner" to "Corte externo", "unitPrice" to "2")
+        ok(put(lot, service + mapOf("orderId" to order.substringAfterLast('/'), "date" to "2026-12-12")))
+        return lot
+    }
+
+    private fun returnHouses(lot: String, returned: Int, id: UUID = UUID.randomUUID()) =
+        ok(put("$lot/returns/$id", mapOf("date" to "2026-12-12", "returned" to returned, "lost" to 0, "note" to "Cortadas")))
+
+    /**
+     * Os 10 Chalés montados esperam as Casinhas do terceiro: cada devolução leva a caixa das unidades que completa (4 e depois
+     * 6), a repetida não leva de novo, e a OS fecha nas 10 caixas, sem reserva sobrando. O Chalé, que não levou caixa, não se
+     * estorna mais.
+     */
+    @Test fun theBoxLeavesWhenThePartnerReturnCompletesTheKit() {
+        val order = releasedVillage()
+        ok(report(order, 0, 0, 10))
+        val chalets = reported(order, 0, 1, 10)
+        val lot = sendHouses(order, 20)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        val first = UUID.randomUUID()
+        repeat(2) { returnHouses(lot, 8, first) }
+        assertEquals(listOf("96", "6", "90"), balance(carton))
+        returnHouses(lot, 12)
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        refused(reversal(order, chalets), "As peças devolvidas pelo terceiro$PAID_ON_ARRIVAL")
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+        assertEquals("0", leftoverOfCartons(order))
+    }
+
+    /** As Casinhas do terceiro voltam antes: quem completa as unidades é o Chalé montado, e saem as mesmas 10 caixas. */
+    @Test fun theBoxLeavesWithTheReportWhenThePartnerReturnsFirst() {
+        val order = releasedVillage()
+        returnHouses(sendHouses(order, 20), 20)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        ok(report(order, 0, 0, 10))
+        ok(report(order, 0, 1, 10))
+        assertEquals(listOf("90", "0", "90"), balance(carton))
+    }
+
+    /**
+     * A separação de 2 unidades tira 2 dos 10 Chalés prontos que a OS guarda. As 20 Casinhas que chegam depois completam só as 8
+     * unidades dos outros Chalés, e saem 8 caixas: a unidade separada não leva a dela na recepção.
+     */
+    @Test fun readyStockDoesNotTakeTheBoxOfTheSeparatedKits() {
+        val order = releasedVillage()
+        receiveReady(order, 10, 0)
+        val adjustment = "$units/stock/parts/${house.id}/adjustments/${UUID.randomUUID()}"
+        assertEquals(204, put(adjustment, mapOf("current" to 0, "target" to 4)).status)
+        separate(order, 2)
+        assertEquals(listOf("100", "10", "90"), balance(carton))
+        receiveReady(order, 0, 20)
+        assertEquals(listOf("92", "2", "90"), balance(carton))
     }
 
     /**
@@ -517,6 +617,10 @@ class MaterialUseFlowTest @Autowired constructor(
     }
 
     private fun reversal(order: String, report: UUID) = put("$order/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report))
+
+    /** O ajuste das caixas na OS: as que saem na chegada das peças não viram sobra. */
+    private fun leftoverOfCartons(order: String) =
+        read("$order/execution")["materials"].values().first { it["name"].stringValue() == "Caixa" }["adjusted"].stringValue()
 
     private fun refused(response: MockHttpServletResponse, message: String) {
         assertEquals(409, response.status, response.contentAsString)
@@ -550,14 +654,15 @@ class MaterialUseFlowTest @Autowired constructor(
         val chalets = reported(order, 0, 1, 10)
         receiveReady(order, 0, 20)
         assertEquals(listOf("90", "0", "90"), balance(carton))
-        refused(reversal(order, chalets), "As peças prontas do estoque já completaram unidades com este apontamento")
+        refused(reversal(order, chalets), "As peças prontas do estoque$PAID_ON_ARRIVAL")
         assertEquals(listOf("90", "0", "90"), balance(carton))
+        assertEquals("0", leftoverOfCartons(order))
     }
 
     /**
      * A2-31 (dia na fábrica): com roteiro do produto, os kits separados entram na Montagem (o Kanban os mostra "do estoque"), a
      * conferência espera a Embalagem, e os apontamentos baixam a cola da Montagem e a caixa e o manual dos kits embalados. As
-     * peças separadas são as que sobraram do lote de outra OS; cancelar a separação depois que a Montagem as usou é recusado.
+     * peças separadas são as que sobraram do lote de outra OS, encerrada; cancelar a separação depois que a Montagem as usou é recusado.
      */
     @Test fun separatedKitsGoThroughTheProductRouteAndTakeItsMaterials() {
         db.update("insert into sector(plant_id,id,name) values('eduk','embalagem','Embalagem')")
@@ -577,6 +682,7 @@ class MaterialUseFlowTest @Autowired constructor(
         val first = create(2).also { ok(put("$it/release")) }
         ok(report(first, 0, 0, 2))
         ok(report(first, 1, 0, 4))
+        ok(put("$first/closure", mapOf("reason" to "Lote encerrado")))
         val order = create(10).also { ok(put("$it/release")) }
         val separation = "$units/planning/orders/${order.substringAfterLast('/')}/separations/${UUID.randomUUID()}"
         ok(put(separation, mapOf("quantity" to 2)))
@@ -595,3 +701,7 @@ class MaterialUseFlowTest @Autowired constructor(
         refused(receipt(1), unfinished)
     }
 }
+
+/** A recusa do estorno cujas unidades a chegada das peças completou, depois de quem as trouxe. */
+private const val PAID_ON_ARRIVAL = " já completaram unidades com este apontamento, e essa entrada não se estorna: " +
+    "lance no estoque de peças as que faltam, como Perda confirmada, e a diferença de material como perda ao encerrar a OS"

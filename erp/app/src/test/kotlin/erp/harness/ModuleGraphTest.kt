@@ -26,6 +26,10 @@ class ModuleGraphTest {
 
     @Test fun everyModuleHoldsCodeOfItsOwnPackages() = assertEquals(emptyList<String>(), everyModuleHoldsCodeOfItsOwnPackages(graph))
 
+    @Test fun contractsHoldOnlyWhatOthersUse() = assertEquals(emptyList<String>(), contractsHoldOnlyWhatOthersUse(graph))
+
+    @Test fun wideContractsSplitByConsumer() = assertEquals(emptyList<String>(), wideContractsSplitByConsumer(graph))
+
     @Test fun contractsAndFilesStaySmall() = assertEquals(emptyList<String>(), contractsAndFilesStaySmall(graph))
 
     /** Um projeto Gradle: `path` como `:erp:stock`, a pasta e os projetos que o `build.gradle.kts` dele declara. */
@@ -34,6 +38,16 @@ class ModuleGraphTest {
         val api get() = path.endsWith("-api")
         val platformBase get() = path in PLATFORM
         val implementation get() = !tool && !api && !platformBase && path != APP
+
+        /** O contexto do pacote (`erp.stock.api` é `stock`); nulo no `erp:app`, que só monta os outros. */
+        val context get() = packageOf(path)?.split('.')?.get(1)
+    }
+
+    /** Uma declaração de topo de um `-api`: o nome completo, o código (sem KDoc nem textos) e as outras do `-api` que ele cita. */
+    data class Published(val module: Module, val name: String, val code: String, val cites: Set<String>) {
+        /** O fato não entra na divisão por consumidor ([wideContractsSplitByConsumer]). */
+        val fact get() = plantEvent.containsMatchIn(code)
+        val simpleName get() = name.substringAfterLast('.')
     }
 
     companion object {
@@ -50,6 +64,9 @@ class ModuleGraphTest {
             check(build.isFile) { "Módulo sem build.gradle.kts: $dir" }
             Module(path, dir, projectDependency.findAll(build.readText()).map { it.groupValues[1] }.toSet())
         }
+
+        /** Os contextos do produto: todo módulo, menos a plataforma, as ferramentas e o `erp:app`. */
+        fun contexts(graph: List<Module>): Set<String> = graph.filterNot { it.tool || it.platformBase }.mapNotNull { it.context }.toSet()
 
         /** D1. */
         fun platformNeverDependsOnErp(graph: List<Module>): List<String> = graph.filter { it.path.startsWith(":platform:") }
@@ -107,6 +124,81 @@ class ModuleGraphTest {
             }
         }
 
+        /**
+         * O nome de uma declaração na margem do arquivo; `fun interface` é uma interface, não uma função, e o receptor de uma
+         * extensão (`fun OrderStatus.isOpen()`) não é o nome dela.
+         */
+        private val declaration = Regex(
+            """^(?:[a-z]+ )*(?:class|interface|object|typealias|fun|val) (?:<[^>]+> )?(?:[\w.]+(?:<[^(=]+>)?\??\.)?(\w+)""",
+            RegexOption.MULTILINE,
+        )
+        private val plantEvent = Regex("""\)\s*:\s*(?:\w+,\s*)*PlantEvent\b""")
+
+        /**
+         * O contrato só guarda o que outro contexto usa (ADR 0047): a declaração de topo de um `-api` que nenhum outro contexto
+         * importa, nem alcança por outra que ele importa, mora no módulo dono, e o fato, na `application` dele (ADR 0025). O
+         * `erp:app` e os testes não contam como uso.
+         */
+        fun contractsHoldOnlyWhatOthersUse(graph: List<Module>): List<String> = consumers(graph)
+            .filterValues { it.isEmpty() }.keys
+            .map { "${it.module.path} publica ${it.simpleName}, que nenhum outro contexto usa" }
+
+        /** Linhas de código, contadas como em [NCLOC_MAX], acima das quais o contrato de mais de um consumidor se divide. */
+        const val SHARED_CONTRACT_MAX = 200
+
+        /**
+         * O contrato largo se divide por quem o usa, antes do teto (ADR 0047): o `-api` acima de [SHARED_CONTRACT_MAX] linhas
+         * que serve a mais de um contexto, ainda que a um deles só por um fato, reprova e diz quais tipos têm um consumidor
+         * só, os candidatos a `erp/<contexto>-<consumidor>-api`. O fato não entra nessa lista: fica no contrato comum.
+         */
+        fun wideContractsSplitByConsumer(graph: List<Module>): List<String> = consumers(graph).entries
+            .groupBy { (type, _) -> type.module }
+            .filterValues { types -> types.flatMap { it.value }.toSet().size > 1 }
+            .map { (module, types) -> Triple(module, mainFiles(module).sumOf { ncloc(it.readText()) }, types) }
+            .filter { (_, lines) -> lines > SHARED_CONTRACT_MAX }
+            .map { (module, lines, types) ->
+                val single = types.filter { (type, contexts) -> contexts.size == 1 && !type.fact }
+                    .groupBy({ it.value.single() }, { it.key.simpleName }).toSortedMap()
+                "${module.path} tem $lines linhas; com um consumidor só: " +
+                    single.map { (context, names) -> "$context (${names.sorted().joinToString(", ")})" }.joinToString("; ")
+            }
+
+        /** Os outros contextos que chegam a cada declaração dos `-api`: pelo `import` ou por outra declaração que a cita. */
+        private fun consumers(graph: List<Module>): Map<Published, Set<String>> {
+            val published = published(graph.filter(Module::api))
+            val imported = graph.filterNot(Module::tool).flatMap { module ->
+                mainFiles(module).flatMap { file -> import.findAll(file.readText()).mapNotNull { module.context?.to(it.groupValues[1]) } }
+            }
+            val reached = published.associate { type ->
+                val direct = imported.filter { (_, name) -> name == type.name || name.startsWith("${type.name}.") }.map { it.first }
+                type.name to (direct - setOfNotNull(type.module.context)).toMutableSet()
+            }
+            do {
+                val grew = published.flatMap { type ->
+                    type.cites.map { reached.getValue(it).addAll(reached.getValue(type.name) - setOfNotNull(type.module.context)) }
+                }.any { it }
+            } while (grew)
+            return published.associateWith { reached.getValue(it.name) }
+        }
+
+        private fun published(contracts: List<Module>): List<Published> {
+            val found = contracts.flatMap { module ->
+                mainFiles(module).flatMap { file ->
+                    val code = KotlinText.code(file.readText())
+                    val imports = import.findAll(code).map { it.groupValues[1] }.associateBy { it.substringAfterLast('.') }
+                    val starts = declaration.findAll(code).toList()
+                    starts.mapIndexed { index, match ->
+                        val body = code.substring(match.range.first, starts.getOrNull(index + 1)?.range?.first ?: code.length)
+                        val pkg = RepoFiles.packageOf(file)
+                        val cited = Regex("""\w+""").findAll(body).map { imports[it.value] ?: "$pkg.${it.value}" }.toSet()
+                        Published(module, "$pkg.${match.groupValues[1]}", body, cited)
+                    }
+                }
+            }
+            val names = found.map { it.name }.toSet()
+            return found.map { it.copy(cites = it.cites.intersect(names) - it.name) }
+        }
+
         /** Linhas de código, sem brancos nem comentários: um contrato ou arquivo maior que isso pede divisão (ADR 0013). */
         const val NCLOC_MAX = 250
 
@@ -125,19 +217,27 @@ class ModuleGraphTest {
         fun ncloc(text: String): Int = Regex("""/\*[\s\S]*?\*/""").replace(text) { match -> "\n".repeat(match.value.count { it == '\n' }) }
             .lines().count { it.isNotBlank() && !it.trimStart().startsWith("//") }
 
-        /** O pacote raiz de cada módulo; `null` para o `erp:app`, dono de tudo que nenhum outro módulo tem. */
+        /**
+         * O pacote raiz de cada módulo; `null` para o `erp:app`, dono de tudo que nenhum outro módulo tem. O contrato de um
+         * consumidor só (`stock-production-api`) é subpacote do contrato do contexto: `erp.stock.api.production`.
+         */
         fun packageOf(path: String): String? = when (path) {
             APP -> null
             ":platform:kernel" -> "erp.shared.kernel"
             ":platform:persistence" -> "erp.shared.adapters.persistence"
             ":platform:web" -> "erp.shared.web"
-            else -> path.substringAfterLast(':').let { if (it.endsWith("-api")) "erp.${it.removeSuffix("-api")}.api" else "erp.$it" }
+            else -> path.substringAfterLast(':').let { name ->
+                val (context, consumer) = name.removeSuffix("-api").let { it.substringBefore('-') to it.substringAfter('-', "") }
+                if (name.endsWith("-api")) "erp.$context.api.$consumer".removeSuffix(".") else "erp.$name"
+            }
         }
 
         /** O módulo do pacote mais longo que prefixa o nome; sem nenhum, o `erp:app`. */
         private fun ownerOf(name: String, graph: List<Module>): String = graph
             .mapNotNull { module -> packageOf(module.path)?.takeIf { name == it || name.startsWith("$it.") }?.let { it to module.path } }
             .maxByOrNull { it.first.length }?.second ?: APP
+
+        private fun mainFiles(module: Module) = kotlinFiles(module.dir.resolve("src/main/kotlin"))
 
         private fun sources(module: Module) = listOf("src/main/kotlin", "src/test/kotlin").flatMap { kotlinFiles(module.dir.resolve(it)) }
 

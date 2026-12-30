@@ -70,7 +70,7 @@ function ProfileSelect({
   );
 }
 
-/** "Tipo de acesso" é o único controle de administrador: a caixa repetida do pé do formulário saiu (dia na fábrica, A1-21). */
+/** "Tipo de acesso" é o único controle de administrador: a caixa repetida do pé do formulário saiu. */
 function AccessType({
   administrator,
   canDelegate,

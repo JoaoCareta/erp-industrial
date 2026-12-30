@@ -19,7 +19,8 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-data class MachineInput(val name: String, val sectorId: String)
+/** A [revision] é a que a tela mostrava, na edição; o cadastro novo vai sem ela (ADR 0043). */
+data class MachineInput(val name: String, val sectorId: String, val revision: Int? = null)
 
 @RestController
 @RequestMapping("/api/units/{plant}/productivity/machines")
@@ -33,7 +34,7 @@ class MachineController(private val machines: MachineService) {
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun save(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: MachineInput) =
-        machines.save(currentActor(), PlantId(plant), id, input.name, input.sectorId)
+        machines.save(currentActor(), PlantId(plant), id, input.name, input.sectorId, input.revision)
 
     @ScopedProjection
     @DeleteMapping("/{id}")

@@ -15,7 +15,7 @@ import erp.production.api.ProductionOrders
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.FinishedStock
-import erp.stock.api.PartStock
+import erp.stock.api.planning.PartStock
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -29,7 +29,7 @@ class PartPlanning(
     private val orders: ProductionOrders,
     private val finished: FinishedStock,
 ) : PlanningQueries {
-    /** As fichas publicadas que montam kits (composição, 6.1: a do produto intermediário fica de fora) e as excluídas ainda em OS liberada. */
+    /** As fichas publicadas que montam kits (a do produto intermediário fica de fora) e as excluídas ainda em OS liberada. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun products(group: GroupId, plant: PlantId): List<PlannedProduct> {
         val inUse = orders.released(plant).mapTo(HashSet()) { SheetVersion(it.productId, it.version) }

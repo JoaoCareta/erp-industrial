@@ -1,5 +1,7 @@
 # Plano: estoque de peças no Estoque
 
+> **Registro.** Este plano já foi executado ou substituído, e os nomes de classe e de arquivo são os da época. O que o ERP faz hoje está no [mapa de comportamento](comportamento/), e as decisões que valem, nos [ADRs](adr/README.md); onde este texto disser outra coisa, valem eles.
+
 > **Para quem executa:** use `superpowers:subagent-driven-development` (recomendado) ou `superpowers:executing-plans`, tarefa por tarefa. Os passos usam caixas (`- [ ]`).
 
 **Objetivo:** o Estoque ganha a aba **Peças**. Quem tem acesso ao Estoque vê quantas peças de cada kit (por exemplo, as da Vila Natalina 2) estão em estoque, reservadas e livres, e de onde veio esse saldo. Só administradores lançam movimentos.

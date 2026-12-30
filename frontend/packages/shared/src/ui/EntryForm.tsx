@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { refusalDetail, unansweredText } from "../api/http";
-import { isRecord } from "../commands/intent";
 import { ENTRY_PREFIX, useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { usePlantSession } from "../session/PlantSession";
 import { useAreaReport, useLastAction } from "./EntryArea";
 import { EntryInput } from "./EntryInput";
+import { fieldsAt, parser, withValues, type Fields, type Intent } from "./entryIntent";
 import { entryRefusals, focusRefused } from "./entryRefusals";
 import {
   convertEntry,
@@ -22,31 +22,6 @@ import { useKeptFocus } from "./useKeptFocus";
 
 export type { EntryField, EntryRefusal, EntryValues } from "./entryValues";
 
-/** `payload`: carga congelada no primeiro envio por `capture`; `draftKey`: rascunho que originou a entrada. */
-type Intent = { id: string; values: Raw; payload?: Raw; draftKey?: string };
-
-const isRaw = (value: unknown): value is Raw =>
-  isRecord(value) && Object.values(value).every((v) => typeof v === "string");
-
-/** Os campos conforme os valores, como uma operação que pede um campo a mais; na tela, os do envio pendente. */
-type Fields = EntryField[] | ((values: Raw) => EntryField[]);
-const fieldsAt = (fields: Fields, values: Raw) => (typeof fields === "function" ? fields(values) : fields);
-const fieldsShown = (fields: Fields, pending: Intent | null | undefined, values: Raw) =>
-  fieldsAt(fields, pending?.values ?? values);
-
-function parser(fields: Fields) {
-  return (raw: unknown): Intent | null =>
-    isRecord(raw) &&
-    typeof raw.id === "string" &&
-    /^[a-f0-9-]{36}$/i.test(raw.id) &&
-    isRaw(raw.values) &&
-    fieldsAt(fields, raw.values).every((f) => typeof (raw.values as Raw)[f.name] === "string") &&
-    (raw.payload === undefined || isRaw(raw.payload)) &&
-    (raw.draftKey === undefined || typeof raw.draftKey === "string")
-      ? (raw as Intent)
-      : null;
-}
-
 function read(form: HTMLFormElement, fields: EntryField[]): Raw {
   const data = new FormData(form);
   return Object.fromEntries(fields.map((f) => [f.name, formText(data, f.name)]));
@@ -59,8 +34,11 @@ type Props = {
   fields: Fields;
   /** Texto de apoio. Num envio pendente, `submitted` é a carga guardada (a de `capture`, quando houver). */
   preview?: (values: Raw, submitted?: Raw) => string;
-  /** Campo só de leitura, calculado dos valores, mostrado logo depois do campo `after`; não é enviado. */
-  shown?: { after: string; label: string; value: (values: Raw) => string };
+  /**
+   * Campo só de leitura, calculado dos valores (num envio pendente, os da carga guardada), mostrado logo antes do campo `before`
+   * ou depois do campo `after`; não é enviado.
+   */
+  shown?: { before?: string; after?: string; label: string; value: (values: Raw) => string };
   /**
    * Congela dados derivados no primeiro envio, como o nome do canal e o preço de referência. Os reenvios
    * repetem essa carga mesmo que as opções mudem. `null` recusa a entrada sem enviar nada: a tela que recusa já mostra o
@@ -123,10 +101,29 @@ export function EntryForm(props: Readonly<Props>) {
 /** Só formulários com campos viram cartão; um comando de botão único fica solto na seção. */
 const formClass = (fields: unknown[]) => (fields.length > 0 ? "entry-form" : undefined);
 
+type CalculatedProps = Pick<Props, "shown"> & {
+  side: "before" | "after";
+  field: string;
+  values: Raw;
+  pending: Intent | null;
+};
+
+/** O campo só de leitura ([Props.shown]) no lado pedido do campo [field]. */
+function Calculated({ shown, side, field, values, pending }: Readonly<CalculatedProps>) {
+  if (shown?.[side] !== field) return null;
+  return (
+    <label>
+      {shown.label}
+      <input readOnly tabIndex={-1} value={shown.value(pending?.payload ?? values) || "—"} />
+    </label>
+  );
+}
+
 export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
-  const { pending, busy } = command;
+  const { busy } = command;
+  const pending = withValues(fields, command.pending);
   const button = useKeptFocus(busy);
   const [message, setMessage] = useState<{ text: string; tone?: "refused" | "confirmed" }>({ text: "" });
   /** As recusas de antes do envio, cada uma sob o seu campo, até o valor servir. */
@@ -141,8 +138,11 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     action.claim(text);
   };
   const [values, setValues] = useState<Raw>(pending?.values ?? {});
-  const hint = preview?.(values, pending?.payload ?? pending?.values);
-  const shownFields = fieldsShown(fields, pending, values);
+  /** Os valores na tela: os do envio pendente ou os que estão sendo digitados. */
+  const current = pending?.values ?? values;
+  const hint = preview?.(current, pending?.payload ?? pending?.values);
+  const shownFields = fieldsAt(fields, current);
+  const calculated = { shown, pending, values: current };
   function confirmed(form: HTMLFormElement, intent: Intent) {
     resetForm(form, shownFields);
     setRefusals([]);
@@ -156,8 +156,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
     decimalRefusal(fieldsAt(fields, base), base) ?? textRefusal(fieldsAt(fields, base), base) ?? props.check?.(base);
   /**
    * O navegador barra o envio (campo vazio, `min`, `max`, formato) antes do `onSubmit`, só com a bolha do primeiro campo
-   * inválido. No lugar dela, cada campo recusado mostra o porquê, todos de uma vez, e o foco vai ao primeiro (Terceiro
-   * dia, T1-11 e Q1-08; auditoria de UI, item 8).
+   * inválido. No lugar dela, cada campo recusado mostra o porquê, todos de uma vez, e o foco vai ao primeiro.
    */
   const explain = (e: React.SyntheticEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { form, name } = e.currentTarget;
@@ -218,6 +217,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
           <legend>{label}</legend>
           {shownFields.map((f) => (
             <React.Fragment key={f.name}>
+              <Calculated {...calculated} side="before" field={f.name} />
               <EntryInput
                 field={f}
                 stored={pending?.values[f.name]}
@@ -225,12 +225,7 @@ export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
                 refusal={refusalOf(f.name)}
                 onInvalid={explain}
               />
-              {shown?.after === f.name && (
-                <label>
-                  {shown.label}
-                  <input readOnly tabIndex={-1} value={shown.value(pending?.values ?? values) || "—"} />
-                </label>
-              )}
+              <Calculated {...calculated} side="after" field={f.name} />
             </React.Fragment>
           ))}
         </fieldset>

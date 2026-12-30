@@ -106,6 +106,9 @@ class ItemCostTest @Autowired constructor(
         return json.readTree(response.contentAsString.ifEmpty { "null" })
     }
 
+    private fun price(material: Item, unitPrice: String, status: Int = 200) =
+        send("$units/purchases/prices/${material.id}", mapOf("unitId" to material.value.unitId, "unitPrice" to unitPrice), status)
+
     private fun cost(query: String, actor: RequestPostProcessor = admin, status: Int = 200, item: UUID = painted.id): JsonNode {
         val response = mvc.get("$units/costs/items/$item?$query") { with(actor) }.andReturn().response
         assertEquals(status, response.status, response.contentAsString)
@@ -114,8 +117,8 @@ class ItemCostTest @Autowired constructor(
 
     /** Os preços do plano (R$ 39,60 a placa crua e R$ 30,00 o litro de tinta) e R$ 30,00 a hora de pintura. */
     private fun prices() {
-        send("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60"))
-        send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "30"))
+        price(raw, "39.60")
+        price(paint, "30")
         send("$units/costs/stage-rates", mapOf("Pintura" to "30"))
     }
 
@@ -161,12 +164,12 @@ class ItemCostTest @Autowired constructor(
         val (green, striped) = listOf("Placa verde", "Placa listrada").map { item(Kind.MATERIAL, it, plate, intermediateProduct = true) }
         fun painting(vararg inputs: IntermediateProductMaterial) = sheet().copy(materials = inputs.toList())
         prices()
-        send("$units/purchases/prices/${greenPaint.id}", mapOf("unitPrice" to "60"))
+        price(greenPaint, "60")
         publish(green, painting(line(painted, "1"), line(greenPaint, "0.10")))
         publish(striped, painting(line(green, "1")))
         fun total(item: Item) = cost("method=last", item = item.id)["cost"]
         assertEquals("""[{"gap":"price","name":"Placa branca pintada"}]""", total(striped)["missing"].toString())
-        send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
+        price(painted, "44")
         assertEquals("55.00", total(green)["total"].stringValue())
         publish()
         assertEquals(listOf("49.10", "6.00"), total(green)["inputs"].values().map { it["amount"].stringValue() })
@@ -197,8 +200,8 @@ class ItemCostTest @Autowired constructor(
     /** Sem R$/hora da etapa o custo fica indeterminado, nunca zero; sem o campo de custos, a rota nem lê os preços. */
     @Test fun aMissingRateOrAHiddenCostShowsNoValue() {
         publish()
-        send("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60"))
-        send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "30"))
+        price(raw, "39.60")
+        price(paint, "30")
         val cost = cost("method=last")["cost"]
         assertEquals("44.10", cost["materials"].stringValue())
         assertTrue(cost["labor"].isNull)
@@ -209,17 +212,90 @@ class ItemCostTest @Autowired constructor(
         cost("method=last", person("engineering.open"), 403)
     }
 
+    /** Dado anterior à trava do cadastro: a unidade de [material] já tinha sido trocada. */
+    private fun swapUnit(material: Item, unit: Item) = db.update("update item set unit_id=? where id=?", unit.id, material.id)
+
+    private fun buy(material: Item, unit: Item) = send(
+        "$units/purchases/${UUID.randomUUID()}",
+        mapOf(
+            "materialId" to material.id,
+            "unitId" to unit.id,
+            "quantity" to "10",
+            "amount" to "396",
+            "date" to "2026-11-05",
+            "supplier" to "Madeireira",
+        ),
+    )
+
+    /**
+     * A placa comprada em PL antes de o cadastro passar a KG, numa ficha em KG: o preço está em outra unidade, e o custo fica
+     * ausente, com o motivo, nunca um número. O preço digitado depois segue a unidade da conta de estoque, PL, e também não vale.
+     */
+    @Test fun aPurchaseMadeBeforeTheUnitChangedIsNoPrice() {
+        val kilo = item(Kind.UNIT, "KG")
+        buy(raw, plate)
+        swapUnit(raw, kilo)
+        price(paint, "30")
+        send("$units/costs/stage-rates", mapOf("Pintura" to "30"))
+        publish(sheet = sheet().copy(materials = listOf(line(paint, "0.15"), IntermediateProductMaterial(raw.id, kilo.id, BigDecimal.ONE))))
+        fun checkAbsent() {
+            for (method in listOf("last", "average")) {
+                val cost = cost("method=$method")["cost"]
+                assertEquals(listOf("4.50", null), cost["inputs"].values().map { it["amount"].takeUnless(JsonNode::isNull)?.stringValue() })
+                assertTrue(cost["total"].isNull)
+                assertEquals("""[{"gap":"unit","name":"Placa crua"}]""", cost["missing"].toString())
+            }
+        }
+        checkAbsent()
+        price(raw, "39.60")
+        checkAbsent()
+    }
+
+    /** Sem conta de estoque, o preço digitado está na unidade do cadastro: a ficha publicada na unidade anterior não o usa. */
+    @Test fun aTypedPriceDoesNotServeASheetInTheFormerUnit() {
+        publish()
+        prices()
+        swapUnit(paint, item(Kind.UNIT, "ML"))
+        assertEquals("""[{"gap":"unit","name":"Tinta branca"}]""", cost("method=last")["cost"]["missing"].toString())
+    }
+
+    /** A simulação do produto também diz o motivo do material direto cujo preço está em outra unidade. */
+    @Test fun theSimulationSaysThePriceIsInAnotherUnit() {
+        buy(raw, plate)
+        val kilo = item(Kind.UNIT, "KG")
+        swapUnit(raw, kilo)
+        val kit = item(Kind.PRODUCT, "Painel")
+        val sheet = Sheet(
+            listOf(PieceLine(item(Kind.PART, "Moldura").id, 1, listOf(RouteStep("Montagem")))),
+            listOf(MaterialLine(raw.id, kilo.id, BigDecimal.ONE)),
+        )
+        val draft = productSheets.create(GroupId(group), kit.id, sheet)
+        val version = productSheets.publish(GroupId(group), kit.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
+        val response = mvc.post("$units/costs/products/${kit.id}/versions/$version/simulation") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(
+                mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Montagem", "rate" to "0")), "external" to "0"),
+            )
+        }.andReturn().response
+        assertEquals(200, response.status, response.contentAsString)
+        val quote = json.readTree(response.contentAsString)
+        assertTrue(quote["materials"].values().single()["amount"].isNull)
+        assertTrue(quote["direct"].isNull)
+        assertEquals("""[{"gap":"unit","name":"Placa crua"}]""", quote["missing"].toString())
+    }
+
     /**
      * Composição, decisão 6: publicada a ficha, o custo do produto intermediário é calculado e o preço digitado em Compras é recusado.
      * O produto intermediário ainda sem ficha publicada continua aceitando o preço digitado, como o copiado do inventário.
      */
     @Test fun anIntermediateProductWithAPublishedSheetTakesNoTypedPrice() {
-        send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
+        price(painted, "44")
         publish()
-        val refused = send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "45"), 409)
+        val refused = price(painted, "45", 409)
         val calculated = "O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado."
         assertEquals(calculated, refused["error"].stringValue())
-        send("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60"))
+        price(raw, "39.60")
     }
 
     private fun read(path: String): JsonNode {
@@ -234,7 +310,7 @@ class ItemCostTest @Autowired constructor(
      * esse preço como em uso.
      */
     @Test fun theKitPricesThePaintedPlateByItsCalculatedCost() {
-        send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
+        price(painted, "44")
         publish()
         prices()
         val kit = item(Kind.PRODUCT, "Vila Natalina")
@@ -264,7 +340,7 @@ class ItemCostTest @Autowired constructor(
 
     /** O custo médio para a Produção troca o produto intermediário com ficha publicada pelo custo calculado (R$ 49,10), como a simulação do kit. */
     @Test fun averageCostForProductionPricesTheIntermediateProductByItsCalculatedCost() {
-        send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
+        price(painted, "44")
         publish()
         prices()
         val average = materialCosts.average(GroupId(group), PlantId(plant), setOf(painted.id, raw.id))

@@ -75,13 +75,13 @@ class BundleSheetFlowTest @Autowired constructor(
         val created = ok(post("$units/catalog/product", mapOf("code" to "KIT-$code", "name" to "Kit Ninja", "isBundle" to true)))
         assertTrue(created["value"]["isBundle"].booleanValue())
         val path = "$units/catalog/product/${created["id"].stringValue()}"
-        assertTrue(ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2")))["value"]["isBundle"].booleanValue())
+        val renamed = mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2")
+        assertTrue(ok(put(path, renamed + ("revision" to created["revision"])))["value"]["isBundle"].booleanValue())
         val listed = read("$units/catalog/product").values().single { it["id"] == created["id"] }
         assertEquals("Kit Ninja 2", listed["value"]["name"].stringValue())
         assertTrue(listed["value"]["isBundle"].booleanValue())
-        assertFalse(
-            ok(put(path, mapOf("code" to "KIT-$code", "name" to "Kit Ninja 2", "isBundle" to false)))["value"]["isBundle"].booleanValue(),
-        )
+        val unmarked = renamed + mapOf("isBundle" to false, "revision" to listed["revision"])
+        assertFalse(ok(put(path, unmarked))["value"]["isBundle"].booleanValue())
         refused(
             post("$units/catalog/part", mapOf("code" to "P-$code", "name" to "Peça", "isBundle" to true)),
             400,
@@ -169,20 +169,19 @@ class BundleSheetFlowTest @Autowired constructor(
         assertEquals(listOf("bundle Kit Ninja"), usedIn.values().map { it["kind"].stringValue() + " " + it["name"].stringValue() })
     }
 
+    /** O corpo da edição de [product] com a descrição [name], sobre a revisão em que ele foi lido. */
+    private fun edited(product: Item, name: String) = mapOf("code" to product.value.code, "name" to name, "revision" to product.revision)
+
     /** Decisão 4 do plano e Review Focus 5: com ficha publicada, nem o produto vira kit nem o kit volta a produto. */
     @Test fun aPublishedProductOrBundleKeepsWhatItIs() {
         publish(shuriken, cut())
         publish(ninja, kit(BundleLine(shuriken.id, 2)))
         val message = "Este produto já tem ficha publicada: para trocar entre produto e kit, cadastre outro item"
         val shurikenPath = "$units/catalog/product/${shuriken.id}"
-        refused(put(shurikenPath, mapOf("code" to shuriken.value.code, "name" to "Shuriken", "isBundle" to true)), 409, message)
-        refused(
-            put("$units/catalog/product/${ninja.id}", mapOf("code" to ninja.value.code, "name" to "Kit", "isBundle" to false)),
-            409,
-            message,
-        )
+        refused(put(shurikenPath, edited(shuriken, "Shuriken") + ("isBundle" to true)), 409, message)
+        refused(put("$units/catalog/product/${ninja.id}", edited(ninja, "Kit") + ("isBundle" to false)), 409, message)
         val draft = ok(drafting(ninja, kit()))["id"].stringValue()
-        ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "isBundle" to true)))
+        ok(put("$units/catalog/product/${bandana.id}", edited(bandana, "Bandana") + ("isBundle" to true)))
         refused(
             post("$units/products/${ninja.id}/drafts/$draft/publication", mapOf("revision" to 1)),
             400,
@@ -199,12 +198,12 @@ class BundleSheetFlowTest @Autowired constructor(
         refused(drafting(ninja, kit().copy(pieces = cut().pieces)), 400, "A ficha do kit leva produtos, não peças")
         refused(drafting(ninja, kit().copy(productSteps = emptyList())), 400, "Inclua uma etapa no roteiro do kit")
         refused(drafting(bandana, kit()), 400, "Só a ficha do kit leva produtos")
-        ok(put("$units/catalog/product/${bandana.id}", mapOf("code" to bandana.value.code, "name" to "Bandana", "active" to false)))
+        ok(put("$units/catalog/product/${bandana.id}", edited(bandana, "Bandana") + ("active" to false)))
         refused(drafting(ninja, kit(BundleLine(bandana.id, 1))), 400, "Cadastro inativo: ${bandana.value.code}")
     }
 
     private fun price(material: Item, unitPrice: String) =
-        ok(put("$units/purchases/prices/${material.id}", mapOf("unitPrice" to unitPrice)))
+        ok(put("$units/purchases/prices/${material.id}", mapOf("unitId" to material.value.unitId, "unitPrice" to unitPrice)))
     private fun cost(item: Item): JsonNode = read("$units/costs/items/${item.id}?method=last")["cost"]
     private fun steel(kg: Item, perUnit: String) = MaterialLine(item(Kind.MATERIAL, "Aço $perUnit", kg).id, kg.id, perUnit.toBigDecimal())
 
@@ -215,7 +214,9 @@ class BundleSheetFlowTest @Autowired constructor(
     @Test fun aBundleCostsItsProductsAndPackaging() {
         val kg = item(Kind.UNIT, "KG")
         val (forShuriken, forBandana) = steel(kg, "1") to steel(kg, "0.5")
-        listOf(forShuriken, forBandana).forEach { line -> ok(put("$units/purchases/prices/${line.materialId}", mapOf("unitPrice" to "2"))) }
+        listOf(forShuriken, forBandana).forEach { line ->
+            ok(put("$units/purchases/prices/${line.materialId}", mapOf("unitId" to line.unitId, "unitPrice" to "2")))
+        }
         price(carton, "1.50")
         publish(shuriken, cut().copy(materials = listOf(forShuriken)))
         val draft = ok(drafting(ninja, kit()))["id"].stringValue()

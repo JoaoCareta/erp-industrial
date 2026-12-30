@@ -217,7 +217,7 @@ test("Alterar preço grava o preço digitado em reais e relê o preço em uso", 
   fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
   expect(await screen.findByText("Preço salvo.")).toBeTruthy();
   expect(price()).toBe("false");
-  expect(fn).toHaveBeenCalledWith("purchases/prices/mdf", "PUT", { unitPrice: "12.5" });
+  expect(fn).toHaveBeenCalledWith("purchases/prices/mdf", "PUT", { unitId: "un", unitPrice: "12.5" });
   expect(await screen.findByText("Preço em uso: R$ 12,50 por PL · digitado em 07/12/2026")).toBeTruthy();
   await settled();
 });
@@ -254,7 +254,7 @@ test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez 
 test("o aviso de que a compra continua valendo some quando o preço em uso muda, como depois do estorno dela", async () => {
   const sameDay = { unitPrice: "13.00", source: "purchase", date: "2026-12-07" } as const;
   const price = (current: React.ComponentProps<typeof MaterialPrice>["price"]) => (
-    <MaterialPrice materialId="mdf" unit="PL" price={current} saved={() => {}} />
+    <MaterialPrice materialId="mdf" unitId="un" unit="PL" price={current} saved={() => {}} />
   );
   const view = renderWithPlant(price(sameDay), { api: api(undefined, () => sameDay), actions: ["purchases.write"] });
   fireEvent.click(screen.getByText("Alterar preço"));

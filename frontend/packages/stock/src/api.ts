@@ -1,6 +1,5 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
-import type { EntryValues } from "@erp/shared/ui/entryValues";
 import type { Balance, StockIntent } from "./domain/movements";
 
 export const stockPaths = {
@@ -39,6 +38,11 @@ export const movePart = (api: ApiClient, partId: string, key: string, body: Part
 export const registerOpening = (api: ApiClient, productId: string, id: string, quantity: unknown) =>
   api(urlPath("sales", "products", productId, "opening", id), "PUT", { quantity });
 
-/** Só administrador: troca o inventário inicial já lançado, com motivo. */
-export const correctOpening = (api: ApiClient, productId: string, body: EntryValues) =>
-  api(urlPath("sales", "products", productId, "opening", "correction"), "PUT", body);
+export type StockAdjustmentBody =
+  | components["schemas"]["MaterialAdjustmentInput"]
+  | components["schemas"]["PartAdjustmentInput"]
+  | components["schemas"]["ProductAdjustmentInput"];
+
+/** O ajuste do administrador no saldo de [path], o caminho do material, da peça ou do produto em `stockPaths` (ADR 0055). */
+export const adjustStock = (api: ApiClient, path: string, key: string, body: StockAdjustmentBody) =>
+  api(path + "/" + urlPath("adjustments", key), "PUT", body);

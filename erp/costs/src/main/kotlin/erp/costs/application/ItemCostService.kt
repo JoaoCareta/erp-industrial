@@ -8,16 +8,16 @@ import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.UnitCost
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Custo por unidade calculado da ficha do item (composição, decisão 6), pelo preço em uso no método da simulação. */
+/** Custo por unidade calculado da ficha do item, pelo preço em uso no método da simulação. */
 @Service
 class ItemCostService(
     private val compositions: CompositionCatalog,
@@ -57,12 +57,12 @@ class ItemCostService(
         val frozen = sheets.flatMap { it.parts }
         val used = (frozen + sheets).flatMap { it.inputs }.map { it.materialId }.toSet() - frozen.map { it.itemId }.toSet()
         val nested = compositions.nested(group, used)
-        val unitCosts = prices.unitCosts(plant, method, used + nested.flatMap { it.inputs }.map { it.materialId })
+        val unitCosts = prices.unitCosts(group, plant, method, used + nested.flatMap { it.inputs }.map { it.materialId })
         val stored = rates.stored(plant)
         return Basis(unitCosts, stored, CostRollup.calculated(nested, unitCosts, stored))
     }
 
-    private class Basis(val prices: Map<UUID, UnitCost>, val rates: Map<String, BigDecimal>, val calculated: List<CalculatedCost>)
+    private class Basis(val prices: Map<UUID, UnitPrice>, val rates: Map<String, BigDecimal>, val calculated: List<CalculatedCost>)
 
     /**
      * O custo calculado, com a precisão cheia, de cada produto intermediário com ficha publicada entre [items], que a simulação do kit
@@ -72,7 +72,7 @@ class ItemCostService(
     fun calculated(group: GroupId, plant: PlantId, method: PriceMethod, items: Set<UUID>): List<CalculatedCost> {
         val found = compositions.nested(group, items)
         if (found.isEmpty()) return emptyList()
-        val unitCosts = prices.unitCosts(plant, method, found.flatMap { it.inputs }.map { it.materialId }.toSet())
+        val unitCosts = prices.unitCosts(group, plant, method, found.flatMap { it.inputs }.map { it.materialId }.toSet())
         val stored = rates.stored(plant)
         return CostRollup.calculated(found, unitCosts, stored).filter { it.itemId in items }
     }

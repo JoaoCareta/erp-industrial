@@ -341,7 +341,9 @@ class IntermediateProductSheetFlowTest @Autowired constructor(
     /** Salva o cadastro de [material] com a classificação e a situação pedidas. */
     private fun register(material: Item, intermediateProduct: Boolean, active: Boolean = true) {
         val value = material.value
-        val body = mapOf("code" to value.code, "name" to value.name, "categoryId" to value.categoryId, "unitId" to value.unitId)
+        val references = mapOf("categoryId" to value.categoryId, "unitId" to value.unitId)
+        val revision = catalog.get(group, material.id, Kind.MATERIAL).revision
+        val body = references + mapOf("code" to value.code, "name" to value.name, "revision" to revision)
         ok(
             put(
                 "/api/units/eduk/catalog/material/${material.id}",
@@ -359,6 +361,18 @@ class IntermediateProductSheetFlowTest @Autowired constructor(
         val pigment = item(Kind.MATERIAL, "Pigmento", liter)
         assertEquals("1", ok(publishing(paint, line(pigment, "1"))))
         assertEquals(setOf(painted.id, paint.id), compositions.nested(group, setOf(painted.id)).map { it.itemId }.toSet())
+    }
+
+    /** Os insumos da ficha publicada e o produto intermediário dono dela guardam a unidade: o custo por unidade sai dela. */
+    @Test fun aPublishedIntermediateProductAndItsInputsKeepTheirUnits() {
+        val kept = "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo"
+        assertEquals(1, publish())
+        for (material in listOf(painted, paint)) {
+            val other = if (material == paint) plate else liter
+            val read = mapOf("revision" to material.revision, "categoryId" to material.value.categoryId)
+            val body = read + mapOf("code" to material.value.code, "name" to material.value.name, "unitId" to other.id)
+            refused(put("/api/units/eduk/catalog/material/${material.id}", body), 409, kept)
+        }
     }
 
     /**
@@ -392,14 +406,13 @@ class IntermediateProductSheetFlowTest @Autowired constructor(
      */
     @Test fun anIntermediateProductReclassifiedAsRawKeepsItsSheetStoredButUnused() {
         assertEquals(1, publish())
-        val catalogPath = "/api/units/eduk/catalog/material/${painted.id}"
-        val body = with(painted.value) { mapOf("code" to code, "name" to name, "categoryId" to categoryId, "unitId" to plate.id) }
-        ok(put(catalogPath, body + ("isIntermediateProduct" to false)))
+        register(painted, false)
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(painted.id)))
         refused(mvc.get("/api/units/eduk/costs/items/${painted.id}?method=last") { with(actor) }, 404, "Ficha publicada ausente")
-        val price = json.readTree(ok(put("/api/units/eduk/purchases/prices/${painted.id}", mapOf("unitPrice" to "50"))))
+        val typed = mapOf("unitId" to painted.value.unitId, "unitPrice" to "50")
+        val price = json.readTree(ok(put("/api/units/eduk/purchases/prices/${painted.id}", typed)))
         assertEquals("typed", price["source"].stringValue())
-        ok(put(catalogPath, body + ("isIntermediateProduct" to true)))
+        register(painted, true)
         assertEquals(setOf(painted.id), compositions.compositions(group, setOf(painted.id)).keys)
         assertEquals("[1]", read("$path/versions").toString())
     }

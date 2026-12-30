@@ -1,6 +1,5 @@
 package erp.access.application
 
-import erp.access.api.PlantSector
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditEntry
@@ -13,18 +12,16 @@ import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
 import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionFacts
-import erp.access.domain.Sector
-import erp.access.domain.SectorSchedule
 import erp.access.domain.SectorUsage
 import erp.access.domain.TeamMember
 import erp.access.domain.TenantAddress
 import erp.access.domain.TenantRealm
+import erp.plant.api.Sector
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Shown
-import java.time.LocalDate
 import java.util.UUID
 
 interface TenantRepository {
@@ -82,7 +79,7 @@ interface AccountReader {
     fun plants(group: GroupId): List<PlantId>
 }
 
-/** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]). */
+/** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]): a linha de `plant_lock`, criada no 1º uso. */
 fun interface PlantLockRepository {
     fun lockPlant(plant: PlantId)
 }
@@ -164,28 +161,8 @@ interface TeamRepository {
     /** Remove a equipe, avançando a revisão da política dos seus integrantes. */
     fun removeTeam(plant: PlantId, id: UUID)
 
-    /** Grava o setor com a chave do pedido que o criou, para o reenvio dele devolver o setor (ADR 0010). */
-    fun createSector(plant: PlantId, sector: Sector, key: UUID?)
-
-    /** A chave do pedido que criou o setor; nula no setor antigo ou criado sem chave. */
-    fun sectorKey(plant: PlantId, id: String): UUID?
-
-    /** Grava as marcas e os parâmetros do setor. */
-    fun updateSector(plant: PlantId, sector: PlantSector)
-
     /** O uso de cada setor que equipes, regras pessoais ou vínculos antigos ainda apontam, numa consulta só. */
     fun sectorUsage(plant: PlantId): Map<String, SectorUsage>
-
-    fun removeSector(plant: PlantId, id: String)
-}
-
-/** Os horários de trabalho das equipes, com vigência; os da equipe excluída ficam. */
-interface TeamScheduleRepository {
-    /** Os horários de todas as equipes da fábrica que começaram até [until]. */
-    fun startedUntil(plant: PlantId, until: LocalDate): List<SectorSchedule>
-
-    /** Grava os horários de uma equipe, em ordem de data, no lugar dos que começavam no dia do primeiro ou depois. */
-    fun replace(plant: PlantId, schedules: List<SectorSchedule>)
 }
 
 /** Perfis de acesso da fábrica e seus direitos. */
@@ -225,7 +202,7 @@ interface AuditLog {
     /** O alvo começa pela fábrica quando há uma; o registro completa emissor, nome, grupo, fábrica e IP. */
     fun record(actor: Actor, action: String, target: String, result: String, reason: String)
 
-    /** Negativas iguais (mesma pessoa, ação e alvo) dentro de um minuto somam num contador em vez de criar linhas (P4.8). */
+    /** Negativas iguais (mesma pessoa, ação e alvo) dentro de um minuto somam num contador em vez de criar linhas. */
     fun denied(actor: Actor, action: String, target: String, reason: String)
 
     /**
@@ -235,7 +212,7 @@ interface AuditLog {
     fun history(group: GroupId, plant: PlantId, filter: AuditFilter, before: Long?, limit: Int): List<AuditEntry>
 
     /**
-     * O nome dos perfis e equipes excluídos entre [ids] (o arquivo em `removed_record`) e dos setores excluídos entre
+     * O nome dos perfis e equipes excluídos entre [ids] (o arquivo em `removed_record`) e dos setores já excluídos em
      * [sectors] (o nome com que o histórico registrou a criação); o que ainda existe a tela nomeia pelo diretório.
      */
     fun removedNames(plant: PlantId, ids: Set<UUID>, sectors: Set<String>): Map<String, String>

@@ -97,6 +97,8 @@ test("o texto em reais corta o sinal de menos, a não ser que o campo peça para
   expect(moneyText("5-", 2, true)).toBe("5");
   expect(moneyText("-", 2, true)).toBe("-");
   expect(moneyText("-1.234", 2, true)).toBe("-1,23");
+  // A segunda vírgula sai, e os dígitos seguem.
+  expect(moneyText("1,2,3")).toBe("1,23");
 });
 
 describe("preço em uso", () => {

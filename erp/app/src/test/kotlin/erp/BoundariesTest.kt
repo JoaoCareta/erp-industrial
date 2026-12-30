@@ -1,6 +1,7 @@
 package erp
 
 import com.tngtech.archunit.core.domain.Dependency
+import com.tngtech.archunit.core.domain.JavaAccess
 import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.domain.JavaCodeUnit
@@ -15,7 +16,9 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
+import erp.access.api.Correction
 import erp.access.api.PersonScopes
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -23,11 +26,16 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
+import erp.access.domain.AuditAction
 import erp.access.domain.PermissionCatalog
 import erp.dashboard.application.ReportGate
 import erp.harness.KotlinText
 import erp.harness.LoopCalls
+import erp.harness.ModuleGraphTest
 import erp.harness.RepoFiles
+import erp.harness.StrayDocs
+import erp.plant.api.ScheduleRegistry
+import erp.plant.api.SectorRegistry
 import erp.shared.kernel.Keyed
 import erp.shared.web.PUBLIC_ROUTES
 import erp.shared.web.PublicRoute
@@ -38,6 +46,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.annotation.AnnotatedElementUtils
+import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -86,6 +95,11 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), enumsCarryAStableKey(classes))
     }
 
+    @Test fun auditedKeysBelongToOneContext() {
+        assertTrue(auditedKeys(classes).size > 20)
+        assertEquals(emptyList<String>(), auditedKeysBelongToOneContext(classes))
+    }
+
     @Test fun routesReceiveEnumKeysAsText() {
         assertEquals(emptyList<String>(), routesReceiveEnumKeysAsText(classes))
     }
@@ -104,6 +118,10 @@ class BoundariesTest {
 
     @Test fun onlyTheGatePublishesAccessFacts() {
         assertEquals(emptyList<String>(), onlyTheGatePublishesAccessFacts(classes))
+    }
+
+    @Test fun onlyTheAccessWritesTheFactory() {
+        assertEquals(emptyList<String>(), onlyTheAccessWritesTheFactory(classes))
     }
 
     @Test fun everyRouteDeclaresItsAuthorization() {
@@ -168,18 +186,27 @@ class BoundariesTest {
 
     @Test fun debitsHaveACeiling() = assertEquals(emptyList<String>(), debitsHaveACeiling(RepoFiles.kotlinMain()))
 
+    @Test fun onlyTheLedgerMovesTheBalance() = assertEquals(emptyList<String>(), onlyTheLedgerMovesTheBalance(RepoFiles.kotlinMain()))
+
+    @Test fun partTotalsHaveOneWriter() = assertEquals(emptyList<String>(), partTotalsHaveOneWriter(RepoFiles.kotlinMain()))
+
     @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
     @Test fun kernelHelpersAreReused() = assertEquals(emptyList<String>(), kernelHelpersAreReused(RepoFiles.kotlinMain()))
 
     @Test fun balancesAreCountedInTheDomain() = assertEquals(emptyList<String>(), balancesAreCountedInTheDomain(RepoFiles.kotlinMain()))
 
+    @Test fun contractMethodsServeOtherContexts() = assertEquals(emptyList<String>(), contractMethodsServeOtherContexts(classes))
+
+    /** Os dois arquivos exatos: se o tipo mudar de nome, a regra acusa em vez de passar calada. */
+    @Test fun onlyOrderProgressBuildsTheOrderInWork() =
+        assertEquals(listOf("OrderInWork.kt", "OrderProgress.kt"), buildersOfTheOrderInWork(RepoFiles.kotlinMain()))
+
+    @Test fun theOrderHasOnlyWhatItsRowKeeps() = assertEquals(emptyList<String>(), theOrderHasOnlyWhatItsRowKeeps(RepoFiles.kotlinMain()))
+
     companion object {
-        private val contexts =
-            setOf(
-                "access", "costs", "dashboard", "engineering", "outsourcing", "planning", "production", "productivity", "purchasing",
-                "sales", "stock",
-            )
+        /** Saem dos módulos do `settings.gradle.kts`: o contexto novo entra nas regras sem passar por uma lista. */
+        private val contexts = ModuleGraphTest.contexts(ModuleGraphTest.graph(RepoFiles.root))
 
         private fun JavaClass.context() = packageName.split('.').getOrNull(1)?.takeIf { it in contexts }
 
@@ -212,6 +239,8 @@ class BoundariesTest {
                     "erp.*.application..",
                     "erp.*.adapters..",
                     "tools.jackson..",
+                    "com.fasterxml..",
+                    "javax.imageio..",
                     "jakarta..",
                 ),
             noClasses().that().resideInAPackage("erp.*.application..").should().dependOnClassesThat()
@@ -243,6 +272,28 @@ class BoundariesTest {
         /** Enums trafegam pela chave: o nome Kotlin em maiúsculas nunca chega ao JSON, às rotas ou ao banco (glossário). */
         fun enumsCarryAStableKey(classes: JavaClasses): List<String> =
             classes().that().areEnums().should().implement(Keyed::class.java).violations(classes)
+
+        /** Cada operação auditada, com o contexto do enum que a declara e a chave gravada na auditoria. */
+        fun auditedKeys(classes: JavaClasses): List<Pair<String?, String>> = classes.keysOf(AuditedOperation::class.java)
+
+        /**
+         * A chave da operação auditada começa pelo contexto que a declara, e nenhuma se repete, nem com as das correções
+         * ([Correction]) e as do Acesso ([AuditAction]), que vão para a mesma coluna: dois contextos nunca gravam a mesma
+         * chave. Só um enum implementa [AuditedOperation]: fora dele, a chave escaparia desta conferência.
+         */
+        fun auditedKeysBelongToOneContext(classes: JavaClasses): List<String> {
+            val operations = auditedKeys(classes)
+            val misplaced = operations.filter { (context, key) -> key.substringBefore('.') != context }
+                .map { (context, key) -> "$key declarada em $context" }
+            val loose = classes.filter { it.isAssignableTo(AuditedOperation::class.java) && !it.isEnum && !it.isInterface }
+                .map { "${it.name} não é enum" }
+            val recorded = (operations + classes.keysOf(Correction::class.java) + classes.keysOf(AuditAction::class.java))
+                .groupBy { it.second }
+            return misplaced + loose + recorded.filterValues { it.size > 1 }.keys.map { "$it repetida" }
+        }
+
+        private fun JavaClasses.keysOf(type: Class<out Keyed>) = filter { it.isEnum && it.isAssignableTo(type) }
+            .flatMap { found -> found.reflect().enumConstants.map { found.context() to (it as Keyed).key } }
 
         /** A conversão do Spring aceita também o nome da constante (`PART`): a rota recebe o texto e chama o `parse` do enum. */
         fun routesReceiveEnumKeysAsText(classes: JavaClasses): List<String> =
@@ -298,13 +349,21 @@ class BoundariesTest {
                 .filter { it.targetOwner.isAssignableTo(ApplicationEventPublisher::class.java) }
                 .map { it.originOwner.simpleName }.distinct()
 
+        /**
+         * O cadastro da Fábrica se grava pelo comando do Acesso, que trava o grupo, exige o administrador, confere o uso e
+         * audita (ADR 0049). Os outros contextos leem setor e horário pelas portas de leitura da `plant-api`.
+         */
+        fun onlyTheAccessWritesTheFactory(classes: JavaClasses): List<String> =
+            noClasses().that().resideOutsideOfPackages("erp.access..", "erp.plant..").should().dependOnClassesThat()
+                .belongToAnyOf(SectorRegistry::class.java, ScheduleRegistry::class.java).violations(classes)
+
         private fun handlers(classes: JavaClasses) = classes.filter { it.isAnnotatedWith(RestController::class.java) }
             .flatMap { it.methods }
             .filter { method -> routeAnnotations.any { method.isAnnotatedWith(it) } }
 
         /**
-         * Toda rota declara a autorização: `@RequiresAction`, uma chamada ao `Authorizer` alcançável a partir do handler
-         * (no controller ou no serviço), `@SignedInRoute` (só a própria conta) ou `@PublicRoute`. Sem nada disso, o
+         * Toda rota declara a autorização: `@RequiresAction`, uma verificação que nega ([refusing]) alcançável a partir do
+         * handler (no controller ou no serviço), `@SignedInRoute` (só a própria conta) ou `@PublicRoute`. Sem nada disso, o
          * interceptador deixa passar qualquer token válido. As rotas públicas são exatamente as do `permitAll`.
          */
         fun everyRouteDeclaresItsAuthorization(classes: JavaClasses): List<String> {
@@ -357,12 +416,26 @@ class BoundariesTest {
 
         private val authorizers = listOf(Authorizer::class.java, PersonScopes::class.java, AuthorizationService::class.java)
 
+        /** As verificações que negam a ação. `managed`, `availableScope` e `scopeOf` só informam o alcance, que pode ser nenhum. */
+        private val refusing = setOf(
+            "require",
+            "scope",
+            "unitScope",
+            "requireAdministrator",
+            "requireAdmin",
+            "requireGroup",
+            "requireWholeRecords",
+        )
+
         /** Segue também as referências: o corpo de uma lambda do Kotlin é um método à parte, que a chamada só referencia. */
         private fun authorizes(method: JavaCodeUnit, seen: MutableSet<JavaCodeUnit> = mutableSetOf()): Boolean = seen.add(method) &&
             (method.methodCallsFromSelf + method.methodReferencesFromSelf).any { access ->
                 val owner = access.targetOwner
-                authorizers.any { owner.isAssignableTo(it) } ||
+                if (authorizers.any { owner.isAssignableTo(it) }) {
+                    access.name.substringBefore('-') in refusing // `PlantId` é value class: o nome JVM leva um sufixo.
+                } else {
                     owner.packageName.startsWith("erp.") && access.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
+                }
             }
 
         private fun lines(files: List<File>, pattern: Regex) = files.flatMap { file ->
@@ -382,9 +455,9 @@ class BoundariesTest {
             }
 
         /**
-         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`, lista juntada com `", "`) não é
-         * montado em `domain` nem em `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e da web, ou pelo
-         * front. Um teto citado numa mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um
+         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`, caminho de tela com ` › `, lista juntada
+         * com `", "`) não é montado em `domain` nem em `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e
+         * da web, ou pelo front. Um teto citado numa mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um
          * `Shown.Label`, nunca um texto fixo embrulhado em `Shown.Plain`.
          */
         fun screenTextStaysOutOfTheBack(files: List<File>): List<String> {
@@ -399,7 +472,7 @@ class BoundariesTest {
         private val joinedList = Regex("""\bjoinToString\(\s*["], ["]""")
 
         private val contextCore = Regex("""erp\.\w+\.(domain|application)""")
-        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$""")
+        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$| › """)
 
         private val plantTypes = Regex("""class (PlantUnit|WorkUnit)\(\s*val id: String\b""")
 
@@ -486,10 +559,12 @@ class BoundariesTest {
         /**
          * O comentário de documentação descreve a declaração logo abaixo dele. Seguido de linha em branco ou de outro
          * comentário de documentação, ficou órfão: a declaração mudou de lugar ou um teste novo entrou no meio. O comentário
-         * comum, de uma estrela só, pode ficar solto (o cabeçalho de um arquivo).
+         * comum, de uma estrela só, pode ficar solto (o cabeçalho de um arquivo). O colado na declaração errada também reprova
+         * ([StrayDocs]).
          */
         fun docsSitOnTheirDeclaration(files: List<File>): List<String> = files.flatMap { file ->
-            orphanDoc.findAll(file.readText().replace("\r\n", "\n")).map { "${file.name}: ${firstLine(it.value)}" }.toList()
+            val text = file.readText().replace("\r\n", "\n")
+            (orphanDoc.findAll(text).map { it.value } + StrayDocs.of(text)).map { "${file.name}: ${firstLine(it)}" }.toList()
         }
 
         private val orphanDoc = Regex("""/\*\*(?:(?!\*/)[\s\S])*\*/[ \t]*\n[ \t]*(?=\n|/\*\*)""")
@@ -529,16 +604,25 @@ class BoundariesTest {
         private val rewrittenHelper =
             Regex("""throw DomainError\.(?:NotFound|Conflict|Forbidden)\b|stripTrailingZeros\(\)\s*\.toPlainString\(\)""")
 
-        /** Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. */
-        fun batchesUseInChunk(files: List<File>): List<String> =
-            cases(outsideTheKernel(files), Regex("""\.chunked\(\s*\d|const val \w*CHUNK"""))
+        /**
+         * Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. O
+         * teto conta valores: com pares ou trios, o lote é a metade ou um terço.
+         */
+        fun batchesUseInChunk(files: List<File>): List<String> = outsideTheKernel(files).let { sources ->
+            cases(sources, Regex("""\.chunked\(\s*\d|const val \w*CHUNK""")) + sources.flatMap { file ->
+                tuplesInAFullBatch.findAll(file.readText()).map { "${file.name}: lote de IN_CHUNK com ${it.groupValues[1]}" }
+            }
+        }
+
+        private val tuplesInAFullBatch = Regex("""\.chunked\(IN_CHUNK\)(?:(?!\.chunked\()[\s\S]){0,600}?"(\(\?(?:,\?)+\))"""")
 
         /**
          * Leitura dentro de laço é N+1: a consulta roda uma vez por elemento. Reprova, em `application`, a chamada a uma
-         * porta (interface de `application` ou da `api` de um contexto) e, nos `adapters`, a leitura do `JdbcTemplate` ou o
-         * `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro método da classe ([LoopCalls]). Vale com uma linha
-         * só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em laço não são leituras, e o laço sobre os lotes
-         * de um `chunked` lê um lote inteiro por volta: ficam fora.
+         * porta (interface de `application` ou da `api` de um contexto) ou a outra classe do Spring (`@Service`, `@Component`)
+         * e, nos `adapters`, a leitura do `JdbcTemplate` ou o `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro
+         * método da classe ([LoopCalls]). Vale com uma linha só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em
+         * laço não são leituras, o `require` do [AuthorizationService] confere as poucas permissões declaradas na rota, uma por
+         * vez, e o laço sobre os lotes de um `chunked` lê um lote inteiro por volta: ficam fora.
          */
         fun noQueryInALoop(classes: JavaClasses): List<String> = classes
             .filter { type -> listOf(useCases, adapters).any { it.matches(type.packageName) } }
@@ -560,7 +644,7 @@ class BoundariesTest {
             refusal,
         )
 
-        private val contracts = Regex("""erp\.\w+\.api""")
+        private val contracts = Regex("""erp\.\w+\.api(?:\.\w+)*""")
 
         private val adapters = Regex("""erp\.\w+\.adapters(?:\.\w+)*""")
 
@@ -569,15 +653,86 @@ class BoundariesTest {
          * serviço não subtrai saldos, chama a regra com nome do domínio ou do tipo da `api` (`MaterialLedger.available`,
          * `KitBalance.unreserved`, `ReceiptPolicy.balance`, `ProductionOrder.receivable`). Vale também o nome com prefixo ou
          * sufixo (`totalReceived`, `reservedKits`), o `minus` escrito por extenso e a soma (`sumOf { }`) seguida de subtração.
+         * O hífen de um texto não é conta; a conta dentro de `${…}` é.
          */
         fun balancesAreCountedInTheDomain(files: List<File>): List<String> =
-            cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, balanceArithmetic)
+            files.filter { useCases.matches(RepoFiles.packageOf(it)) }.flatMap { file ->
+                file.readLines().filter { balanceArithmetic.containsMatchIn(KotlinText.withoutText(it)) }
+                    .map { "${file.name}: ${it.trim()}" }
+            }
 
         private val balanceArithmetic = Regex(
             """(?:physical|reserved|available|received|quantity|delivered|lost|sold|produced|consumed|held|opening|returned|""" +
                 """ordered|remaining|shipped|pending)\w*\)?\s*(?:-\s*[\w(]|\.minus\()|\bsumOf\s*\{[^{}]*}\s*-\s*[\w(]""",
             RegexOption.IGNORE_CASE,
         )
+
+        /**
+         * ADR 0041: a OS com o andamento (`OrderInWork`) tem um leitor só, o `OrderProgress`, que lê as quatro partes dela.
+         * Devolve os arquivos que a constroem: ele e o do próprio tipo, que devolve a OS alterada (`with`, `receiving`).
+         */
+        fun buildersOfTheOrderInWork(files: List<File>): List<String> =
+            files.filter { orderInWorkBuilt.containsMatchIn(KotlinText.code(it.readText())) }.map { it.name }.sorted()
+
+        private val orderInWorkBuilt = Regex("""\bOrderInWork\s*\(|::OrderInWork\b""")
+
+        /**
+         * ADR 0041: a `ProductionOrder` só tem o que a linha dela guarda, e quem lê a linha preenche cada campo com o que veio dela. O
+         * que o `RowMapper` deixa de fora, ou preenche com outra coisa, depende de quem carrega a OS, e a conta que o lê sai errada
+         * quando ninguém o preenche: o lugar dele é o `OrderInWork`. A `var` no corpo da classe também não sai da linha.
+         */
+        fun theOrderHasOnlyWhatItsRowKeeps(files: List<File>): List<String> {
+            val code = files.map { KotlinText.code(it.readText()) }
+            val (constructor, body) = code.firstNotNullOf { text ->
+                orderFields.find(text)?.let { found ->
+                    KotlinText.enclosed(text, found.range.last).let { it to text.substring(found.range.last + it.length) }
+                }
+            }
+            val fields = Regex("""\bva[lr] (\w+)""").findAll(constructor).map { it.groupValues[1] }.toList()
+            val changed = Regex("""(?m)^ {4}(?:\w+ )*var (\w+)""").findAll(body).map { it.groupValues[1] }
+            val (text, reader) = code.firstNotNullOf { text -> orderReader.find(text)?.let { text to it } }
+            val (row, before) = reader.destructured
+            val read = Regex("""\bval (\w+) = [^\n]*\b$row\b""").findAll(before).map { it.groupValues[1] } + row
+            val fromTheRow = Regex("""\b(?:${read.joinToString("|")})\b""")
+            val filled = KotlinText.arguments(KotlinText.enclosed(text, reader.range.last)).mapIndexed { index, argument ->
+                val named = Regex("""(\w+) = ([\s\S]*)""").matchEntire(argument)?.destructured
+                (named?.component1() ?: fields[index]) to (named?.component2() ?: argument)
+            }.filter { (_, value) -> fromTheRow.containsMatchIn(value) }.map { it.first }
+            return (fields - filled.toSet() + changed).map { "$it não sai da linha da OS" }
+        }
+
+        private val orderFields = Regex("""\bclass ProductionOrder\(""")
+        private val orderReader = Regex("""\bRowMapper \{ (\w+), _ ->((?:(?!\bRowMapper\b)[\s\S])*?)\bProductionOrder\(""")
+
+        /**
+         * O contrato só oferece o que outro contexto chama (ADR 0047): o método de uma interface de `api` que só o próprio contexto
+         * chama mora no módulo dono. A chamada de dentro da `api` conta (o método pronto que chama outro), e a interface que outro
+         * contexto implementa fica de fora: quem a chama é o dono.
+         */
+        fun contractMethodsServeOtherContexts(classes: JavaClasses): List<String> {
+            val calls = classes.flatMap<JavaClass, JavaAccess<*>> { it.methodCallsFromSelf + it.methodReferencesFromSelf }
+                .groupBy { baseName(it.target.name) }
+            return classes.filter { it.isInterface && !it.isAnnotation && it.layer() == "api" && it.context() != null }
+                .filter { contract -> classes.none { it.isAssignableTo(contract.name) && it.servesAnother(contract) } }
+                .flatMap { contract ->
+                    contract.methods.map { it.name }.filterNot { '$' in it }.distinct().filter { method ->
+                        calls[method].orEmpty().none { call ->
+                            val caller = call.originOwner
+                            val own = caller.context() == contract.context() && caller.layer() == "api"
+                            call.targetOwner.belongsTo(contract) &&
+                                (caller.servesAnother(contract) || own && baseName(call.origin.name) != method)
+                        }
+                    }.map { "${contract.simpleName}.${it.substringBefore('-')} só serve ao próprio contexto" }
+                }
+        }
+
+        private fun JavaClass.servesAnother(contract: JavaClass) = context().let { it != null && it != contract.context() }
+
+        /** O Kotlin guarda o corpo pronto de um método de interface também em `DefaultImpls`. */
+        private fun JavaClass.belongsTo(contract: JavaClass) = isAssignableTo(contract.name) || name == "${contract.name}\$DefaultImpls"
+
+        /** O nome de um método chamado com os valores padrão, sem o sufixo que o Kotlin lhe dá. */
+        private fun baseName(method: String) = method.removeSuffix("\$default")
 
         private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
 
@@ -635,8 +790,9 @@ class BoundariesTest {
         )
 
         /**
-         * ADR 0010: saldo baixa com teto. Todo `update ... set x = x - ?` tem `x >= ?` no mesmo comando, e a chamada que o
-         * executa confere a contagem (`db.update(...) == 1`): sem a conferência, a baixa recusada pelo teto passaria calada.
+         * ADR 0010: saldo baixa com teto. Todo `update ... set x = x - ?` tem `x >= ?` no mesmo comando, com ou sem apelido da
+         * tabela e também quando o que sai é outra coluna (`x = x - y` pede `x >= y`), e a chamada que o executa confere a
+         * contagem (`db.update(...) == 1`): sem a conferência, a baixa recusada pelo teto passaria calada.
          * Nem baixa disfarçada de soma: a função do adaptador não recebe delta com sinal (`delta`, `…Change`), que somado
          * (`x = x + ?`) tiraria saldo sem teto; quem tira chama a baixa.
          */
@@ -644,13 +800,57 @@ class BoundariesTest {
             .flatMap { file ->
                 val text = file.readText().replace("\r\n", "\n")
                 KotlinText.literals(text).filter { "update" in it.value.lowercase() }.flatMap { sql ->
-                    debit.findAll(sql.value).map { it.groupValues[1] }.filter { column ->
-                        !Regex("""\b$column\s*>=\s*\?""").containsMatchIn(sql.value) || !counted(text, sql.range.first)
+                    debit.findAll(sql.value).filter { match ->
+                        val (column, taken) = match.destructured
+                        val ceiling = Regex("""\b$column\s*>=\s*(?:\w+\.)?${Regex.escape(taken)}(?!\w)""")
+                        !ceiling.containsMatchIn(sql.value) || !counted(text, sql.range.first)
                     }.map { "${file.name}: ${sql.value.lines().first().trim()}" }
                 }.distinct() + signedDelta.findAll(text).map { "${file.name}: ${it.groupValues[1]} recebe delta com sinal" }
             }
 
-        private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")
+        /**
+         * ADR 0046: o físico da conta de material (`stock_account.physical`) só muda pelo gatilho do lançamento, que soma toda linha
+         * do razão, venha de onde vier. Um comando do código que o gravasse contaria duas vezes, ou sem lançamento.
+         */
+        fun onlyTheLedgerMovesTheBalance(files: List<File>): List<String> = files.flatMap { file ->
+            KotlinText.codeLiterals(file.readText()).filter(balanceWritten::containsMatchIn)
+                .map { "${file.name}: ${it.lines().first().trim()}" }
+        }
+
+        /** A conta pode vir em qualquer posição do `update`, inclusive numa junção. */
+        private val balanceWritten = Regex(
+            """\b(?:insert\s+(?:ignore\s+)?into|replace\s+into)\s+stock_account\b[^;]*\bphysical\b""" +
+                """|\bupdate\b[^;]*\bstock_account\b[^;]*\bset\b[^;]*\bphysical\s*=""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /**
+         * ADR 0045: o total dos movimentos de peças (`piece_movement_total`) só muda pelo gatilho do movimento, e nenhum comando do
+         * código o grava; o das OS encerradas (`production_settled_part` e a marca `parts_settled_at`), só no `JdbcSettledParts`,
+         * atrás do `SettledParts`, que soma e tira a mesma conta; e a marca das separações que ele já inclui
+         * (`assembly_separation.settled`), só no `JdbcSeparations`. O que as baixas usaram de cada entrada do intermediário
+         * (`internal_receipt.consumed`, ADR 0052) também é só dos gatilhos. Um segundo escritor deixaria o saldo diferente da
+         * história.
+         */
+        fun partTotalsHaveOneWriter(files: List<File>): List<String> = files.flatMap { file ->
+            val foreign = storedPartTotals.filterValues { it != file.name }.keys
+            KotlinText.codeLiterals(file.readText()).filter { sql -> foreign.any { it.containsMatchIn(sql) } }
+                .map { "${file.name}: ${it.lines().first().trim()}" }
+        }
+
+        private const val WRITE = """\b(?:insert\s+(?:ignore\s+)?into|replace\s+into|update|delete\s+from)\s+"""
+
+        /** O que cada comando grava e o único arquivo que pode; nulo, nenhum. */
+        private val storedPartTotals = mapOf(
+            "piece_movement_total\\b" to null,
+            "production_settled_part\\b" to "JdbcSettledParts.kt",
+            "production_order\\b[^;]*\\bparts_settled_at\\b" to "JdbcSettledParts.kt",
+            "assembly_separation\\b[^;]*\\bsettled\\b" to "JdbcSeparations.kt",
+            "internal_receipt\\b[^;]*\\bconsumed\\b" to null,
+        ).mapKeys { (table, _) -> Regex(WRITE + table, RegexOption.IGNORE_CASE) }
+
+        /** A coluna, com ou sem o apelido da tabela e o piso do `greatest`, e o que sai dela: o parâmetro, outra coluna ou uma conta. */
+        private val debit = Regex("""\b(\w+)\s*=\s*(?:greatest\(\s*)?(?:\w+\.)?\1\s*-\s*(?:\w+\.)?([\w?(]+)""")
         private val signedDelta = Regex("""fun (\w+)\([^)]*\b(?:delta|\w+Change)\s*:\s*(?:Int|Long|BigDecimal)\b""")
 
         /** A chamada `.update(` que contém a posição [at] é comparada com 1 logo depois de fechar. */
@@ -663,7 +863,7 @@ class BoundariesTest {
         }
 
         private val useCases = Regex("""erp\.\w+\.application""")
-        private val port = Regex("""erp/\w+/(application|api)/\w+""")
+        private val port = Regex("""erp/\w+/(application|api(?:/\w+)?)/\w+""")
 
         /**
          * O verbo de gravação inteiro, no começo do nome: `reserve` e `reserveAll` gravam; `reserved`, `released`, `stored` e
@@ -674,12 +874,18 @@ class BoundariesTest {
                 """release|relinquish|consume|register|close|cancel|link|assign|advance|changed|notify)(?![a-z])""",
         )
 
-        /** Leitura é a chamada a uma porta que devolve algo e cujo nome não é de gravação nem de trava. */
+        /** Leitura é a chamada a uma porta ou a outra classe do Spring que devolve algo e cujo nome não é de gravação nem de trava. */
         private fun isRead(owner: String, name: String, descriptor: String) = isReadPort(owner, name, descriptor) ||
             owner.startsWith("org/springframework/jdbc/core/") && name.startsWith("query") ||
             owner == "erp/shared/adapters/persistence/JdbcKt" && name == "one"
 
-        private fun isReadPort(owner: String, name: String, descriptor: String) = port.matches(owner) && !descriptor.endsWith(")V") &&
-            !writes.containsMatchIn(name) && runCatching { Class.forName(owner.replace('/', '.')).isInterface }.getOrDefault(false)
+        /** A conferência (`require…`) lê para recusar, mesmo sem devolver nada; só a do [AuthorizationService] fica de fora. */
+        private fun isReadPort(owner: String, name: String, descriptor: String): Boolean {
+            val checks = name.startsWith("require")
+            if (!port.matches(owner) || writes.containsMatchIn(name) || descriptor.endsWith(")V") && !checks) return false
+            val type = runCatching { Class.forName(owner.replace('/', '.')) }.getOrNull() ?: return false
+            return type.isInterface ||
+                AnnotatedElementUtils.hasAnnotation(type, Component::class.java) && !(checks && type == AuthorizationService::class.java)
+        }
     }
 }

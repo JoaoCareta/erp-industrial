@@ -1,12 +1,11 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
-import type { SavedPrice } from "@erp/shared/domain/priceInUse";
-import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
-import { currentProduct } from "./domain/legacyCut";
-import { toSheet, type EditableSheet, type PublishedSheet, type RouteSector, type Snapshot } from "./domain/sheet";
+import type { components } from "@erp/shared/api/schema";
+import { kinds, type Catalog, type Item, type ItemSubmission, type Kind } from "./domain/catalog";
+import type { RouteSector } from "./domain/sheet";
 import type { conversionRequest } from "./domain/conversion";
-import type { Reference } from "./domain/materialFile";
 
-export type DraftRef = { id: string; revision: number };
+type Schemas = components["schemas"];
+export type DraftRef = Pick<Schemas["Draft"], "id" | "revision">;
 
 /** Setores da fábrica que são etapa da produção; os administrativos ficam de fora. */
 export const loadSectorSteps = (api: ApiClient) => api<RouteSector[]>("route-steps");
@@ -17,7 +16,7 @@ export async function loadCatalog(api: ApiClient): Promise<Catalog> {
 }
 
 /** Sem `photo`, o servidor preserva a foto salva. */
-export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) {
+export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemSubmission) {
   return id
     ? api<Item>(urlPath("catalog", kind, id), "PUT", value)
     : api<Item>(urlPath("catalog", kind), "POST", value);
@@ -30,56 +29,23 @@ export async function removeItem(api: ApiClient, kind: Kind, id: string): Promis
 
 export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind, id, "photo");
 
-/** O preço por unidade da matéria-prima (`12.5`) vale para a fábrica em uso e é gravado em Compras. */
-export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
-  api<SavedPrice>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
-
 /** O resumo de Compras da matéria-prima, que traz o preço em uso para o campo de preço do cadastro. */
 export const materialPricePath = (materialId: string) => "purchases/summary?" + new URLSearchParams({ materialId });
 
-export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {
-  return Promise.all([api<Reference[]>("catalog/material"), api<Reference[]>("catalog/unit")]);
-}
-
-export const productVersions = (api: ApiClient, product: string) =>
-  api<number[]>(urlPath("products", product, "versions"));
-
-/** A versão vem com o corpo como foi gravado; o corte a laser das antigas chega pelos campos do cliente. */
-export const productVersion = async (api: ApiClient, product: string, version: number) =>
-  currentProduct(await api<Snapshot>(urlPath("products", product, "versions", version)));
-
-/** Cria o rascunho ou grava nova revisão dele. A revisão evita sobrescrever edição concorrente. */
-export function saveDraft(api: ApiClient, product: string, draft: DraftRef | null, editor: EditableSheet) {
-  const sheet = toSheet(editor);
-  return draft
-    ? api<DraftRef>(urlPath("products", product, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
-    : api<DraftRef>(urlPath("products", product, "drafts"), "POST", sheet);
+export function materialCatalogs(api: ApiClient): Promise<[Item[], Item[]]> {
+  return Promise.all([api<Item[]>("catalog/material"), api<Item[]>("catalog/unit")]);
 }
 
 /** O calculado do produto da versão publicada, o mesmo que o rascunho mostrava, das fichas das peças congeladas. */
 export const versionPreviewPath = (product: string, version: number) =>
   urlPath("products", product, "versions", version, "preview");
 
-/** O calculado do produto do rascunho salvo: materiais e minutos por etapa (composição, 4.8). */
+/** O calculado do produto do rascunho salvo: materiais e minutos por etapa. */
 export const draftPreviewPath = (product: string, draft: string) =>
   urlPath("products", product, "drafts", draft, "preview");
 
-/** O rascunho em aberto mais recente de uma ficha ([S]), gravado no servidor, e quando foi gravado. */
-type OpenDraft<S> = { draft: (DraftRef & { sheet: S }) | null; savedAt: string | null };
-
-/** Rascunho em aberto do produto: sobrevive a recarregar a página. */
-export const openDraft = (api: ApiClient, product: string) =>
-  api<OpenDraft<PublishedSheet>>(urlPath("products", product, "draft"));
-
-export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
-  api(urlPath("products", product, "drafts", draft.id) + "?revision=" + draft.revision, "DELETE");
-
-/** Publica o rascunho e devolve o número da versão publicada. */
-export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
-  api<number>(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
-
-/** Produto cuja última versão ([version]) congela uma ficha diferente da atual da peça ([partVersion]) (composição, 4.5). */
-export type OutdatedProduct = { productId: string; code: string; name: string; version: number; partVersion: number };
+/** Produto cuja última versão ([version]) congela uma ficha diferente da atual da peça ([partVersion]). */
+export type OutdatedProduct = Schemas["OutdatedProduct"];
 
 export const outdatedProductsPath = (part: string) => urlPath("parts", part, "outdated-products");
 
@@ -87,36 +53,51 @@ export const outdatedProductsPath = (part: string) => urlPath("parts", part, "ou
 export const republishProduct = (api: ApiClient, product: OutdatedProduct) =>
   api<number>(urlPath("products", product.productId, "versions", product.version, "republication"), "POST");
 
-/** A proposta da conversão do produto no formato antigo para as fichas das peças, lida e enviada (composição, 4.7). */
+/** A proposta da conversão do produto no formato antigo para as fichas das peças, lida e enviada. */
 export const conversionPath = (product: string) => urlPath("products", product, "conversion");
 
 /** Cria o rascunho da ficha de cada peça e o do produto; nada é publicado. */
 export const convertProduct = (api: ApiClient, product: string, request: ReturnType<typeof conversionRequest>) =>
-  api<{ productDraft: string; partDrafts: Record<string, string> }>(conversionPath(product), "POST", request);
+  api(conversionPath(product), "POST", request);
 
 /** O custo calculado da última versão publicada do item, pela média ponderada. */
 export const itemCostPath = (item: string) => urlPath("costs", "items", item) + "?method=average";
 
-/** Cadastro com ficha própria que não é produto: o produto intermediário e a peça, com as mesmas rotas de rascunho e versões. */
-export type SheetOwner = "intermediate-products" | "parts";
+/**
+ * Cadastro com ficha própria: o produto (ou kit), o produto intermediário e a peça, com as mesmas rotas de rascunho e
+ * versões.
+ */
+export type SheetOwner = "products" | "intermediate-products" | "parts";
 
 /** Exclui a versão publicada da ficha, só para administrador; as OS criadas com ela continuam (ADR 0020). */
-export async function removeVersion(
-  api: ApiClient,
-  owner: SheetOwner | "products",
-  id: string,
-  version: number,
-): Promise<void> {
+export async function removeVersion(api: ApiClient, owner: SheetOwner, id: string, version: number): Promise<void> {
   await api(urlPath(owner, id, "versions", version), "DELETE");
 }
 
 export const itemVersionsPath = (owner: SheetOwner, id: string) => urlPath(owner, id, "versions");
+const versionPath = (owner: SheetOwner, id: string, version: number) => urlPath(owner, id, "versions", version);
 
-/** As rotas da ficha do cadastro [owner]: versões publicadas, rascunho em aberto, gravação e publicação do rascunho. */
+/** Como cada cadastro lê a versão publicada e o rascunho em aberto mais recente, com o tipo dele no contrato. */
+export const productReads = {
+  version: (api: ApiClient, id: string, version: number) =>
+    api<Schemas["Publication"]>(versionPath("products", id, version)),
+  openDraft: (api: ApiClient, id: string) => api<Schemas["OpenDraft"]>(urlPath("products", id, "draft")),
+};
+export const intermediateProductReads = {
+  version: (api: ApiClient, id: string, version: number) =>
+    api<Schemas["IntermediateProductPublication"]>(versionPath("intermediate-products", id, version)),
+  openDraft: (api: ApiClient, id: string) =>
+    api<Schemas["OpenIntermediateProductDraft"]>(urlPath("intermediate-products", id, "draft")),
+};
+export const partReads = {
+  version: (api: ApiClient, id: string, version: number) =>
+    api<Schemas["PartPublication"]>(versionPath("parts", id, version)),
+  openDraft: (api: ApiClient, id: string) => api<Schemas["OpenPartDraft"]>(urlPath("parts", id, "draft")),
+};
+
+/** As rotas comuns às fichas, do cadastro [owner]: números das versões, gravação e publicação do rascunho. */
 export const itemSheetApi = (api: ApiClient, owner: SheetOwner) => ({
   versions: (id: string) => api<number[]>(itemVersionsPath(owner, id)),
-  version: <V>(id: string, version: number) => api<V>(urlPath(owner, id, "versions", version)),
-  openDraft: <S>(id: string) => api<OpenDraft<S>>(urlPath(owner, id, "draft")),
   /** Cria o rascunho ou grava nova revisão dele; [sheet] já é o pedido do contrato. */
   saveDraft: (id: string, draft: DraftRef | null, sheet: unknown) =>
     draft

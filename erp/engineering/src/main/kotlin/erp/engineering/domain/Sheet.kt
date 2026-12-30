@@ -1,8 +1,6 @@
 package erp.engineering.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
-import erp.access.api.PlantSector
-import erp.engineering.api.SHEET_LINES
+import erp.plant.api.PlantSector
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
@@ -17,7 +15,7 @@ import java.util.UUID
 
 /**
  * Linha de peça da ficha: quantidade por kit e, no formato antigo, roteiro em ordem e tempos por etapa. A linha sem roteiro é a
- * peça pela ficha publicada dela (composição, 4.1): etapas, minutos e insumos vêm da ficha da peça.
+ * peça pela ficha publicada dela: etapas, minutos e insumos vêm da ficha da peça.
  */
 data class PieceLine(
     val partId: UUID,
@@ -61,9 +59,9 @@ data class BundleLine(val productId: UUID, val quantity: Int) {
 /** Material intermediário que recebe a produção da ficha no estoque, no lugar de kits acabados. */
 data class StockOutput(val materialId: UUID, val unitId: UUID)
 
-/** Tetos da ficha (auditoria N4 e N9): acima deles o valor é erro de digitação ou abuso. */
+/** Tetos da ficha: acima deles o valor é erro de digitação ou abuso. */
 object SheetLimits {
-    const val LINES = SHEET_LINES
+    const val LINES = 200
     const val STEPS = 50
     const val INFO = 80
     const val PIECES_PER_KIT = 100_000
@@ -85,7 +83,7 @@ data class Sheet(
     val output: StockOutput? = null,
     val productSteps: List<RouteStep> = emptyList(),
     /** Vazia, fora do corpo: as fichas de produto gravadas antes do kit continuam iguais. */
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<BundleLine> = emptyList(),
+    val bundleLines: List<BundleLine> = emptyList(),
 ) {
     private fun allSteps(): List<RouteStep> = pieces.flatMap { it.steps } + productSteps
 
@@ -173,7 +171,7 @@ object Routing {
         return { step -> step.sectorId in ids || step.name.trim().lowercase(Locale.ROOT) in byName }
     }
 
-    /** Recusa [steps] com uma etapa sem setor conhecido ([known]), nomeando a primeira; vale para toda ficha (D3). */
+    /** Recusa [steps] com uma etapa sem setor conhecido ([known]), nomeando a primeira; vale para toda ficha. */
     fun requireSectors(steps: List<RouteStep>, known: (RouteStep) -> Boolean) {
         steps.firstOrNull { !known(it) }?.let { conflict("Escolha o setor da etapa ${it.name}") }
     }
@@ -181,13 +179,12 @@ object Routing {
 
 /**
  * Composição entre fichas publicadas: cada material consumido aponta para o material que a ficha produz. Publicar
- * uma ficha que fecha um ciclo faria uma OS gerar material do nada (auditoria N2).
+ * uma ficha que fecha um ciclo faria uma OS gerar material do nada.
  */
 object Composition {
     /**
      * [uses] liga cada material consumido às saídas das fichas que o consomem, sem a ficha sendo publicada. [inputs] são os
-     * materiais que a ficha consome: os itens diretos, os das etapas e, na peça pela ficha dela, os insumos da peça
-     * (composição, 4.2).
+     * materiais que a ficha consome: os itens diretos, os das etapas e, na peça pela ficha dela, os insumos da peça.
      */
     fun requireAcyclic(
         sheet: Sheet,

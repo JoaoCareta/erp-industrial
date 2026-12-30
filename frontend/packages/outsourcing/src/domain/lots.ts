@@ -8,49 +8,20 @@ import { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /**
  * `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. `steps`: as etapas da peça
- * na OS, uma das quais o terceiro faz (Dia na fábrica, R1-07). `kits`: a OS produz kits; a de produto intermediário não, e só manda
- * peças (A1-42). `productSteps`: as etapas do produto na OS, uma das quais, ou todas, o terceiro faz (achado 9 do manual).
+ * na OS, uma das quais o terceiro faz. `kits`: a OS produz kits; a de produto intermediário não, e só manda
+ * peças. `productSteps`: as etapas do produto na OS, uma das quais, ou todas, o terceiro faz.
  */
-export type SourceOrder = {
-  id: string;
-  number: number;
-  productName: string;
-  pieces: { name: string; registered: boolean; steps: string[] }[];
-  kits: boolean;
-  productSteps: string[];
-};
-export type ContractUnit = "piece" | "kit";
+export type SourceOrder = components["schemas"]["DispatchOrder"];
+export type ContractUnit = Shipment["contractUnit"];
 /** `open`: nada voltou; `partial`: voltou parte e ainda há pendente; `closed`: completo, liberado ou encerrado com a perda. */
-export type LotState = "open" | "partial" | "closed";
+export type LotState = Shipment["state"];
 export const stateLabels: Record<LotState, string> = { open: "Em aberto", partial: "Parcial", closed: "Encerrado" };
 
 /** A lista de lotes: `state` são as situações separadas por vírgula, como o servidor as recebe; vazio são todas. */
 export type LotFilter = { q: string; state: string };
 /** Os lotes que ainda têm o que receber: é com eles que a tela abre. */
 export const OPEN_LOTS = "open,partial";
-export type Shipment = {
-  id: string;
-  state: LotState;
-  number: number;
-  lotNumber: number;
-  piece: string;
-  partner: string;
-  date: string;
-  quantity: number;
-  /** Valores ficam `null` quando o perfil não libera os custos. */
-  unitPrice: string | null;
-  contractUnit: ContractUnit;
-  delivered: number;
-  pending: number;
-  withPartner: number;
-  releaseOnCompletion: boolean;
-  releasedOn: string | null;
-  serviceOnReturned: string | null;
-  deliveries: { id: string; date: string; returned: number; lost: number; note: string }[];
-  supplements: { id: string; date: string; quantity: number; note: string }[];
-  /** Quem mandou o lote; ausente para quem não vê os nomes nas ordens de produção. */
-  actorName?: string | null;
-};
+export type Shipment = components["schemas"]["Shipment"];
 
 const unitWords: Record<ContractUnit, readonly [string, string]> = {
   piece: ["peça", "peças"],
@@ -62,7 +33,7 @@ export const unitOf = (unit: ContractUnit, count: number) => pluralOf(count, ...
 
 /**
  * As remessas por produto da OS: todas as etapas dele (a unidade volta pronta) e cada etapa (ela volta à etapa seguinte da
- * fábrica); sem etapas do produto, só a montagem (achado 9 do manual, decisão de 22/12/2026).
+ * fábrica); sem etapas do produto, só a montagem.
  */
 function productOptions(order: SourceOrder, label: string) {
   if (!order.kits) return [];
@@ -78,7 +49,7 @@ function productOptions(order: SourceOrder, label: string) {
 
 /**
  * Serviço da remessa: `orderId|kit` para todas as etapas do produto, `orderId|kit|etapa` para uma delas ou `orderId|peça|etapa`
- * para a etapa de uma peça que o terceiro faz (R1-07). O valor volta ao servidor como `contractUnit` ou `pieceIndex` e
+ * para a etapa de uma peça que o terceiro faz. O valor volta ao servidor como `contractUnit` ou `pieceIndex` e
  * `stepIndex`.
  */
 export function serviceOptions(orders: SourceOrder[], label: (number: number) => string) {
@@ -103,7 +74,7 @@ export function sheetOfOrder(order: Pick<components["schemas"]["ProductionOrder"
   return routes.engineeringSheet(order.bundleLines?.length ? "bundle" : "product", order.productId);
 }
 
-/** As OS com peça sem vínculo com o cadastro. A de produto intermediário fica de fora: a ficha dele não tem esse vínculo (achado 10). */
+/** As OS com peça sem vínculo com o cadastro. A de produto intermediário fica de fora: a ficha dele não tem esse vínculo. */
 export const unlinkedOrders = (orders: SourceOrder[]) =>
   orders.filter((o) => o.kits && o.pieces.some((p) => !p.registered));
 
@@ -113,7 +84,7 @@ export function unregisteredPieces(orders: SourceOrder[], label: (number: number
 }
 
 /**
- * O retorno não vem antes do envio nem passa do que está com o terceiro, como o servidor recusa (A1-42); o servidor ainda
+ * O retorno não vem antes do envio nem passa do que está com o terceiro, como o servidor recusa; o servidor ainda
  * confere o saldo de cada dia no retorno retroativo.
  */
 export const returnCheck = (lot: Shipment) =>
@@ -133,7 +104,7 @@ export const returnCheck = (lot: Shipment) =>
 
 /**
  * O complemento não vem antes do envio nem passa das perdas ainda a repor ([remaining]), como o servidor recusa; o servidor
- * ainda confere as perdas a repor na data do complemento retroativo (Terceiro dia, T1-11).
+ * ainda confere as perdas a repor na data do complemento retroativo.
  */
 export const supplementCheck = (lot: Shipment, remaining: number) =>
   firstOf(
@@ -159,14 +130,7 @@ export function serviceOf(choice: string): {
 }
 
 /** Totais de uma unidade de contrato somando todos os lotes da fábrica (servidor). */
-export type LotSummary = {
-  contractUnit: string;
-  lots: number;
-  planned: number;
-  delivered: number;
-  pending: number;
-  lost: number;
-};
+export type LotSummary = components["schemas"]["LotSummary"];
 
 /** Peças perdidas pelo terceiro, somadas dos retornos registrados. */
 export function lost(lot: Shipment): number {
@@ -183,12 +147,12 @@ export function completion(lot: Shipment): string {
   return shareOf(lot.delivered, lot.quantity);
 }
 
-/** O lote liberado antes de voltar tudo: encerrado com a perda (Terceiro dia, Q1-11). */
+/** O lote liberado antes de voltar tudo: encerrado com a perda. */
 const closedWithLoss = (lot: Shipment) => lot.releasedOn !== null && lot.delivered < lot.quantity;
 
 /**
- * "Encerrar com a perda" vale para o lote por conclusão ainda aberto em que nada está com o terceiro e ao menos uma peça voltou
- * (Terceiro dia, Q1-11); é a regra de `ExternalLot.closeWithLoss`, que o servidor confere.
+ * "Encerrar com a perda" vale para o lote por conclusão ainda aberto em que nada está com o terceiro e ao menos uma peça
+ * voltou; é a regra de `ExternalLot.closeWithLoss`, que o servidor confere.
  */
 export const canCloseWithLoss = (lot: Shipment) =>
   lot.releaseOnCompletion &&

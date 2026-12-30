@@ -1,7 +1,11 @@
 import React, { useState } from "react";
+import type { components } from "@erp/shared/api/schema";
 import { parseDecimal } from "@erp/shared/domain/decimal";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { money, moneyText, plusLines } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -23,13 +27,10 @@ import {
 /** A perda de cada material, congelada no primeiro envio para que o reenvio repita a mesma carga. */
 const LOSSES = "losses";
 
-const noEconomy: ConsumptionSummary = { saving: null, excess: null, net: null, materials: [] };
-
-/** Sem o consumo (leitura recusada), a conferência abre com previsto zero; sem as reservas, ela espera. */
+/** A conferência só abre com o consumo e as reservas lidos: sem um deles, o previsto ou a sobra sairiam zerados. */
 export function closureRows(summary: ConsumptionSummary | "error" | null, progress: Execution | "error" | null) {
-  const known = summary === "error" ? noEconomy : summary;
-  const materials = progress === "error" ? [] : progress?.materials;
-  return known && materials ? closureDefaults(known, materials) : null;
+  if (!summary || summary === "error" || !progress || progress === "error") return null;
+  return closureDefaults(summary, progress.materials);
 }
 
 function ReviewRow({ row, change }: Readonly<{ row: ClosureRow; change: (id: string, loss: string) => void }>) {
@@ -79,10 +80,10 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
 }
 
 /**
- * O custo calculado do encerramento, o custo médio de cada material da OS (dia na fábrica, A2-24) e o serviço reconhecido dos
- * terceiros, que já está no total (R1-07).
+ * O custo calculado do encerramento, o custo médio de cada material da OS e o serviço reconhecido dos
+ * terceiros, que já está no total.
  */
-type ClosureCost = { total: string; unitCosts: Record<string, string>; service: string };
+type ClosureCost = components["schemas"]["ClosureCost"];
 
 /** O custo calculado pelo servidor mais a perda digitada pelo custo médio, com duas casas. */
 function withLosses(estimate: ClosureCost, losses: Consumption[] | string): string {
@@ -93,8 +94,8 @@ function withLosses(estimate: ClosureCost, losses: Consumption[] | string): stri
 
 /**
  * O custo total apurado do intermediário, já com o que o ERP calcula (material baixado ao custo médio, perda do encerramento,
- * minutos × R$/hora das etapas e serviço dos terceiros, R1-07), que acompanha a perda digitada até a pessoa alterá-lo (dia na
- * fábrica, A2-24). A parcela do serviço aparece depois que o calculado chega.
+ * minutos × R$/hora das etapas e serviço dos terceiros), que acompanha a perda digitada até a pessoa alterá-lo. A parcela do
+ * serviço aparece depois que o calculado chega.
  */
 function ClosureCostField({
   orderId,
@@ -114,6 +115,9 @@ function ClosureCostField({
         Calculado pelo ERP: material baixado ao custo médio, perda do encerramento, minutos × R$/hora das etapas e
         serviço reconhecido dos terceiros{cost && ` (${money(cost.service)})`}.
       </small>
+      {read.value === "error" && (
+        <ReadError retry={read.reload} refusal={read.refusal} message="Não foi possível calcular o custo desta OS." />
+      )}
     </div>
   );
 }
@@ -127,12 +131,17 @@ function OutputCost(props: Readonly<Parameters<typeof ClosureCostField>[0] & { c
 /** A perda maior que o estoque é aceita: a conferência só avisa, antes de confirmar, como o saldo vai ficar. */
 function NegativeNotice({ orderId, rows }: Readonly<{ orderId: string; rows: ClosureRow[] }>) {
   const read = useRead<MaterialAvailability[]>(useApi(), productionPaths.materials(orderId));
-  const negatives = Array.isArray(read.value) ? closureNegatives(rows, read.value) : [];
-  return negatives.map(({ materialId, name, balance }) => (
-    <StatusLine key={materialId} refusal>
-      {`O estoque de ${name} vai ficar em ${balance}.`}
-    </StatusLine>
-  ));
+  const { rows: stock, problem } = useRows(read, "Não foi possível conferir o estoque dos materiais.");
+  return (
+    <>
+      {problem}
+      {closureNegatives(rows, stock).map(({ materialId, name, balance }) => (
+        <StatusLine key={materialId} refusal>
+          {`O estoque de ${name} vai ficar em ${balance}.`}
+        </StatusLine>
+      ))}
+    </>
+  );
 }
 
 /**
@@ -153,7 +162,7 @@ export function ClosureReview({
   const [typed, setTyped] = useState<string | null>(null);
   const losses = closureLosses(rows);
   const totalCost = typed ? parseDecimal(typed) : null;
-  const fields: EntryField[] = [{ name: "reason", label: "Motivo do encerramento", maxLength: 500 }];
+  const fields: EntryField[] = [{ name: "reason", label: "Motivo do encerramento", maxLength: textLimits.note }];
   function close(body: Record<string, string | number>) {
     const { [LOSSES]: frozen, ...rest } = body;
     const materials = JSON.parse(String(frozen)) as Consumption[];

@@ -13,57 +13,13 @@ export type PlannedMaterial = components["schemas"]["PlannedMaterial"];
  * Campos da etapa liberados pelo perfil (`fields`), se o setor pode apontá-la (`canReport`) e estornar o apontamento dela
  * (`canReverse`).
  */
-export type StepProgress = {
-  stepIndex: number;
-  name: string;
-  completed: string;
-  available: string;
-  canReport?: boolean;
-  canReverse?: boolean;
-  fields?: { label: string; value: string }[];
-  /** Setor gravado na etapa; omitido na etapa antiga, que resolve o setor pelo nome. */
-  sectorId?: string;
-  parameters?: StepParameter[];
-  planned?: PlannedMaterial[];
-  /** Excedente disponível na etapa, além do lote (`available`); nunca vira kit (estoque de peças). */
-  excess?: string;
-  /** Peças do estoque que a OS recebeu nesta etapa, já contadas em `available`. */
-  fromStock?: string;
-  /** Peças do lote que o estoque já entregou adiante desta etapa: não passam por ela e já saíram de `available`. */
-  coveredByStock?: string;
-  /** Peças do lote com terceiros nesta etapa (Dia na fábrica, R1-07), já fora de `available`. */
-  withPartner?: string;
-  /** Peças perdidas nesta etapa (as do terceiro entram aqui sem apontamento). */
-  lost?: string;
-  /** Os inícios abertos na etapa, do mais antigo (início e fim da tarefa); omitido quando não há. */
-  starts?: StageStart[];
-};
+export type StepProgress = components["schemas"]["OrderStage"];
 /** Destino do excedente concluído: segue para a próxima etapa ou entra no estoque de peças daquela etapa. */
-export type ExcessTo = "next" | "stock";
+export type ExcessTo = NonNullable<StageReport["excessTo"]>;
 /** `includesLastStep: false`: o setor vê só parte do roteiro, então a peça não entra em Concluído. */
-export type PieceProgress = {
-  pieceIndex: number;
-  name: string;
-  total: string;
-  includesLastStep?: boolean;
-  /** Roteiro do produto: vem por último, com o nome do produto e o lote em kits como total. */
-  product?: boolean;
-  steps: StepProgress[];
-};
-export type MaterialUse = {
-  materialId: string;
-  name: string;
-  unitCode: string;
-  initial: string;
-  consumed: string;
-  remaining: string;
-  /** Composição, 7.4: a baixa automática dos insumos das peças e os ajustes do operador, em separado. */
-  automatic?: string;
-  adjusted?: string;
-  /** A falta que resta na OS liberada com falta, enquanto ela espera; aí `initial` é o que a reserva cobriu. */
-  shortage?: string;
-};
-export type Consumption = { materialId: string; quantity: string };
+export type PieceProgress = components["schemas"]["ExecutionPiece"];
+export type MaterialUse = components["schemas"]["ExecutionMaterial"];
+export type Consumption = components["schemas"]["ReportedConsumption"];
 export type ReportData = {
   pieceIndex: number;
   stepIndex: number;
@@ -83,33 +39,8 @@ export type ReportData = {
   minutes?: number;
 };
 /** O apontamento gravado traz o consumo real de cada material que ele baixou (Economia). */
-export type StageReport = Omit<ReportData, "consumption" | "minutes"> & {
-  consumption: Consumption[];
-  requestId: string;
-  actor?: string;
-  occurredAt: string;
-  /** Estornado: as peças voltaram à etapa e o consumo ao estoque. */
-  reversed?: boolean;
-  /** O tempo do apontamento: início medido (ausente se informado), minutos (os da correção, se houver) e a origem. */
-  startedAt?: string;
-  workedMinutes?: number;
-  workedTyped?: boolean;
-  workedFixed?: boolean;
-};
-export type Execution = {
-  orderId: string;
-  number: number;
-  productName: string;
-  quantity: number;
-  version: number;
-  /** Visão parcial do setor: sem os materiais da ordem. */
-  partial?: boolean;
-  /** OS de produto intermediário: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
-  intermediateProduct?: boolean;
-  pieces: PieceProgress[];
-  materials: MaterialUse[];
-  reports: StageReport[];
-};
+export type StageReport = components["schemas"]["StageReport"];
+export type Execution = components["schemas"]["OrderExecution"];
 
 /** `OS-0007`: o número sequencial da OS na unidade, com a regra única do `@erp/shared`. */
 export { orderNumber } from "@erp/shared/format/order";
@@ -153,7 +84,7 @@ const SHARE_DIGITS = 3;
 /** A base decimal das casas. */
 const TEN = 10n;
 
-/** O real acima de duas vezes o previsto pede confirmação (A2-16). */
+/** O real acima de duas vezes o previsto pede confirmação. */
 const DOUBLE = 2n;
 
 /** Uma quantidade com ponto em milionésimos, as casas do razão, sem ponto flutuante. */
@@ -186,9 +117,9 @@ export function prefilledConsumption(step: StepProgress, pieces: number): Planne
 }
 
 /**
- * Dia na fábrica, A2-16: o consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear: "2 GL de
+ * O consumo real acima do dobro do previsto pede confirmação antes de gravar, sem bloquear: "2 GL de
  * Tinta é mais que o dobro do previsto, 0,03 GL. Confirma?". O material sem previsto (o incluído) não tem com o que comparar.
- * O aviso do excedente que nasce ([excess], terceiro dia, T2-06) vem antes, na mesma pergunta.
+ * O aviso do excedente que nasce ([excess]) vem antes, na mesma pergunta.
  */
 export function overrunQuestion(
   lines: { name: string; unitCode: string; planned?: string; real: string }[],

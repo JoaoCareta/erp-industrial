@@ -1,12 +1,12 @@
 package erp
 
-import erp.access.api.WorkWindow
+import erp.plant.api.WorkWindow
 import erp.production.api.OrderPiece
-import erp.production.api.StageReport
 import erp.production.api.StageSectors
 import erp.production.domain.PlantHours
 import erp.production.domain.ProductionOrder
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StageStart
 import erp.production.domain.WORKED_MINUTES_MAX
 import erp.production.domain.Worked

@@ -198,7 +198,7 @@
   font-size: var(--text-xl);
   font-weight: 650;
 }
-/* Dia na fábrica, A2-21: os valores da OS ficam abaixo dos totais da etapa, separados deles. */
+/* Os valores da OS ficam abaixo dos totais da etapa, separados deles. */
 .order-values {
   display: grid;
   gap: 0.6rem;

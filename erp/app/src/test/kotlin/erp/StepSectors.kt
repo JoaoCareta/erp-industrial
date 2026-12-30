@@ -1,9 +1,9 @@
 package erp
 
-import erp.access.api.PlantSector
 import erp.engineering.application.SheetService
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Routing
+import erp.plant.api.PlantSector
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId

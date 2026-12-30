@@ -9,10 +9,10 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.moneyText
-import erp.stock.api.PartBalance
-import erp.stock.api.StageTarget
-import erp.stock.api.StockNeed
-import erp.stock.api.StockedParts
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.production.StageTarget
+import erp.stock.api.production.StockNeed
+import erp.stock.api.production.StockedParts
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
@@ -59,7 +59,7 @@ object PartStages {
     /**
      * Quanto da peça·etapa pode ir para uma OS: na pronta, só o que os movimentos trouxeram e ainda não foi reservado
      * ([PartStageTotal.unreserved]), dentro do livre; as peças que outra OS concluiu no lote só entram pela sobra do encerramento
-     * dela (Decisão 4; A2-26 (2), decisão de 11/12/2026).
+     * dela.
      */
     fun offerable(stage: String?, free: Long, moved: Long): Long = if (stage == null) minOf(free, moved) else free
 
@@ -97,21 +97,29 @@ object PartStages {
      */
     fun requireStage(move: PartMove, names: List<String>) = ensureNoConflict(
         move.stage == null || move.kind == PartMoveKind.REVERSAL || move.stage in names,
-    ) { "Etapa ausente no roteiro da peça" }
+    ) { ABSENT_STAGE }
 
     /** As peças que o estorno de um apontamento tira do estoque: as concluídas e a do excedente. */
     fun reversed(completed: Map<UUID, Long>, excess: StockedParts?): Set<UUID> = completed.keys + listOfNotNull(excess?.partId)
 
     /**
      * O estorno de um apontamento tira das prontas as [completed] (peça → quantidade) e desfaz o [excess] que ele pôs no
-     * estoque: o livre da pronta ([ready]) cobre as concluídas mais o excedente pronto, contado uma vez, senão as peças já
-     * seguiram (separadas ou montadas); o livre da peça·etapa ([staged]) cobre o excedente de fora da pronta.
+     * estoque: o livre da pronta ([ready]), com as que a OS do apontamento guarda ([held]), cobre as concluídas mais o excedente
+     * pronto, contado uma vez, senão as peças já seguiram (separadas ou montadas); o livre da
+     * peça·etapa ([staged]) cobre o excedente de fora da pronta.
      */
-    fun requireReversible(completed: Map<UUID, Long>, excess: StockedParts?, ready: Map<UUID, PartBalance>, staged: List<PartStageTotal>) {
+    fun requireReversible(
+        completed: Map<UUID, Long>,
+        excess: StockedParts?,
+        ready: Map<UUID, PartBalance>,
+        staged: List<PartStageTotal>,
+        held: Map<UUID, Long> = emptyMap(),
+    ) {
         requireNotGiven(excess, staged)
         val readyExcess = excess?.takeIf { it.stage == null }?.let { mapOf(it.partId to (completed[it.partId] ?: 0) + it.quantity) }
         (completed + readyExcess.orEmpty()).forEach { (part, quantity) ->
-            ensureNoConflict((ready[part]?.free ?: 0) >= quantity) { "As peças deste apontamento já seguiram no roteiro" }
+            val left = ready[part]?.let { it.free + it.backed(held[part] ?: 0) } ?: 0
+            ensureNoConflict(left >= quantity) { "As peças deste apontamento já seguiram no roteiro" }
         }
         val stagedExcess = excess?.takeIf { it.stage != null } ?: return
         ensureNoConflict(current(stagedExcess.partId, stagedExcess.stage, null, staged).free >= stagedExcess.quantity) {
@@ -121,7 +129,7 @@ object PartStages {
 
     /**
      * O excedente pronto não volta se a reserva automática já o deu a uma OS ([takesGivenParts]): conferido antes do livre, que
-     * já não conta a pronta dada a uma OS aberta (A2-26).
+     * já não conta a pronta dada a uma OS aberta.
      */
     private fun requireNotGiven(excess: StockedParts?, staged: List<PartStageTotal>) {
         val ready = excess?.takeIf { it.stage == null } ?: return
@@ -142,10 +150,19 @@ object PartStages {
 
 /**
  * Soma dos movimentos de uma peça·etapa ([stage] nulo é a pronta); [allocated], as peças da reserva automática menos as que a
- * sobra das OS encerradas devolveu à oferta ([PartMoveKind.given]).
+ * sobra das OS encerradas devolveu à oferta ([PartMoveKind.given]); [opened], se o inventário inicial já foi registrado;
+ * [writtenOff], as que os ajustes do estoque tiraram ([PartMoveKind.ADJUST]).
  */
-data class PartStageTotal(val partId: UUID, val stage: String?, val physical: Long, val reserved: Long, val allocated: Long) {
-    /** O que os movimentos trouxeram menos as reservas manuais (achado 14 do manual) e as automáticas. */
+data class PartStageTotal(
+    val partId: UUID,
+    val stage: String?,
+    val physical: Long,
+    val reserved: Long,
+    val allocated: Long,
+    val opened: Boolean = false,
+    val writtenOff: Long = 0,
+) {
+    /** O que os movimentos trouxeram menos as reservas manuais e as automáticas. */
     val unreserved: Long get() = physical - reserved - allocated
 }
 

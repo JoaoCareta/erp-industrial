@@ -1,7 +1,7 @@
 /** Casas de todo decimal digitado: dinheiro, tempo, peso, quantidade (ADR 0016), o `Limits.TYPED_SCALE` do back. */
 const TYPED_DIGITS = 2;
 
-/** A recusa do decimal com mais de duas casas, com o texto do kernel (`TYPED_DECIMALS_REFUSAL`) e o ponto final da recusa (R1-11). */
+/** A recusa do decimal com mais de duas casas, com o texto do kernel (`TYPED_DECIMALS_REFUSAL`) e o ponto final da recusa. */
 export const TYPED_DECIMALS_REFUSAL = "Informe no máximo 2 casas decimais.";
 
 /**

@@ -1,7 +1,6 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionSheet
-import erp.production.api.ExternalKitBacklog
 import erp.production.api.OrderBundleLine
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -11,29 +10,31 @@ import erp.production.api.PieceInput
 import erp.production.api.ProductionOrders
 import erp.production.api.SeparableOrder
 import erp.production.api.SeparationRoute
-import erp.production.api.StageReport
 import erp.production.domain.MaterialNeed
 import erp.production.domain.OrderFilter
+import erp.production.domain.OrderInWork
 import erp.production.domain.PartnerWork
 import erp.production.domain.ProductionOrder
 import erp.production.domain.SeparatedKits
-import erp.production.domain.withFinishedLoss
+import erp.production.domain.StageReport
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.StepTarget
 import erp.stock.api.AssemblyStock
 import erp.stock.api.InternalProductionStock
-import erp.stock.api.OrderNumbers
-import erp.stock.api.StockReservations
-import erp.stock.api.WaitingOrders
-import erp.stock.api.WaitingReservation
+import erp.stock.api.production.OrderNumbers
+import erp.stock.api.production.StockReservations
+import erp.stock.api.production.WaitingOrders
+import erp.stock.api.production.WaitingReservation
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
-/** Os materiais de [quantity] kits da ficha publicada, com o insumo que rende peças pelo ciclo inteiro (composição, decisão 2). */
+/** Os materiais de [quantity] kits da ficha publicada, com o insumo que rende peças pelo ciclo inteiro. */
 internal fun ProductionSheet.orderMaterials(quantity: Int): List<OrderMaterial> = ProductionOrder.materials(
     materials.map { MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts) },
     quantity,
@@ -82,7 +83,8 @@ class OrderService(
 
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 
-    /** A página com o andamento de cada OS: o que já foi conferido dela ([OrderView.checked]), numa leitura por destino. */
+    /** A página com o andamento de cada OS: o que já foi conferido dela ([OrderView.checked]), tudo do mesmo instante. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun page(plant: PlantId, filter: OrderFilter, before: Long?, limit: Int): List<OrderView> {
         val page = orders.page(plant, filter, before, limit)
         val (intermediate, kits) = page.partition { it.producesIntermediate }
@@ -93,7 +95,7 @@ class OrderService(
 
     override fun get(plant: PlantId, id: UUID): OrderView = views(plant, listOf(aggregate(plant, id))).single()
 
-    /** A falta que resta das OS liberadas com falta, pelo reservado de agora, lido de uma vez (composição, 5.7). */
+    /** A falta que resta das OS liberadas com falta, pelo reservado de agora, lido de uma vez. */
     fun views(plant: PlantId, list: List<ProductionOrder>): List<OrderView> {
         val waiting = list.filter { it.waits }.map { it.id }
         val reserved = reservations.reserved(plant, waiting)
@@ -107,19 +109,19 @@ class OrderService(
     @Transactional(propagation = Propagation.MANDATORY)
     override fun lock(plant: PlantId, id: UUID): OrderView = aggregate(plant, id, lock = true).view()
 
-    override fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder> = parts.separable(group, plant)
+    override fun separable(group: GroupId, plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder> = parts.separable(plant, ids)
 
     override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
-    override fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int?): Long =
-        PartnerWork.waiting(progress.order(plant, id), reports.forOrder(plant, id), pieceIndex, stepIndex)
+    override fun waitingAt(plant: PlantId, id: UUID, target: StepTarget): Long =
+        PartnerWork.waiting(progress.order(plant, id), reports.forOrder(plant, id), target)
 }
 
-/** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação (composição, 5.7). */
+/** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação. */
 @Service
 class OrderWaitingList(private val orders: OrderRepository, private val reports: StageReports) : WaitingOrders {
-    /** O necessário de cada OS soma a perda líquida dela, para o que chega cobrir também a perda (Correção 1 da Fase 7). */
+    /** O necessário de cada OS soma a perda líquida dela, para o que chega cobrir também a perda. */
     override fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation> {
         val among = materials.toSet()
         val waiting = orders.waiting(plant, among)
@@ -134,33 +136,29 @@ class StockOrderNumbers(private val orders: OrderRepository) : OrderNumbers {
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 }
 
-/** A separação do Planejamento na OS com roteiro do produto ([SeparatedKits], A2-31), sobre os apontamentos da OS. */
+/** A separação do Planejamento na OS com roteiro do produto ([SeparatedKits]), sobre os apontamentos da OS. */
 @Service
 class SeparatedKitRoute(
-    private val orders: OrderRepository,
+    private val progress: OrderProgress,
     private val reports: StageReports,
     private val assembly: AssemblyStock,
-    private val external: ExternalKitBacklog,
     private val receipts: KitReceiptRepository,
 ) : SeparationRoute {
-    /** A OS com as separações e as etapas feitas por terceiros (R1-07): as devolvidas na última etapa das peças fecham kits. */
-    private fun routed(plant: PlantId, id: UUID) = external.routed(plant, assembly.separated(plant, orders.required(plant, id)))
-
     override fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>) =
-        SeparatedKits.requireSeparable(routed(plant, id), reports.forOrder(plant, id), kits, held)
+        SeparatedKits.requireSeparable(progress.order(plant, id), reports.forOrder(plant, id), kits, held)
 
     override fun requireCancellable(plant: PlantId, id: UUID, separation: UUID) =
-        SeparatedKits.requireCancellable(routed(plant, id), reports.forOrder(plant, id), separation)
+        SeparatedKits.requireCancellable(progress.order(plant, id), reports.forOrder(plant, id), separation)
 
     /**
-     * Depois do apontamento, do estorno ou da perda depois do roteiro ([reports], os da [order] já com ele) e antes do fato:
-     * grava em cada separação ativa os kits perdidos no roteiro do produto, depois dele (A1) e no terceiro que saem dela
-     * ([SeparatedKits.lost], R2-03); sem separação ativa, nada lê.
+     * Depois do apontamento, do estorno ou da perda depois do roteiro ([reports], os da OS [work] já com ele) e antes do fato:
+     * grava em cada separação ativa os kits perdidos no roteiro do produto, depois dele e no terceiro que saem dela
+     * ([SeparatedKits.lost]); sem separação ativa, nada lê.
      */
-    fun lose(plant: PlantId, order: ProductionOrder, reports: List<StageReport>) {
-        if (order.separations.all { it.cancelled }) return
-        val routed = order.withFinishedLoss { receipts.finishedLost(plant, order.id) }
-        val lost = SeparatedKits.lost(routed, reports, receipts.received(plant, order.id))
-        if (lost.isNotEmpty()) assembly.lose(plant, order.id, lost)
+    fun lose(plant: PlantId, work: OrderInWork, reports: List<StageReport>) {
+        if (work.separations.all { it.cancelled }) return
+        val id = work.order.id
+        val lost = SeparatedKits.lost(work, reports, receipts.received(plant, id))
+        if (lost.isNotEmpty()) assembly.lose(plant, id, lost)
     }
 }

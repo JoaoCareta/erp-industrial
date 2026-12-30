@@ -74,7 +74,7 @@ function State({ reversed, reverse, busy }: Readonly<{ reversed: boolean; revers
   );
 }
 
-/** Por que não há compra na lista: o link, o filtro ou a fábrica que ainda não comprou nada (Dia na fábrica, R1-05). */
+/** Por que não há compra na lista: o link, o filtro ou a fábrica que ainda não comprou nada. */
 function emptyText(selected: boolean, searched: boolean, canWrite: boolean) {
   if (selected) return "Compra não encontrada.";
   if (searched) return "Nenhuma compra encontrada.";

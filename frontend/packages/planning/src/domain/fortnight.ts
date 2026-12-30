@@ -1,31 +1,12 @@
+import type { components } from "@erp/shared/api/schema";
 import { itemAt } from "@erp/shared/domain/itemAt";
 import { displayRounded, signedPercent, subtract } from "@erp/shared/format/quantity";
 
 export type FortnightArea = "materials" | "intermediateProducts" | "parts" | "products" | "bundles";
-export type Source = { id: string; name: string; quantity: string };
-export type FortnightTrend = { direction: "up" | "down" | "steady"; change: string; slope: string };
-export type FortnightItem = {
-  id: string;
-  name: string;
-  unit: string | null;
-  daily: string[];
-  total: string;
-  trend: FortnightTrend;
-  forecast: string | null;
-  demand: string;
-  free: string;
-  inProduction: string | null;
-  suggestion: string;
-  sources: Source[];
-  lines: Source[];
-};
-export type FortnightView = {
-  asOf: string;
-  expiresAt: string;
-  from: string;
-  until: string;
-  next: string;
-} & Record<FortnightArea, FortnightItem[]>;
+export type Source = components["schemas"]["FortnightSource"];
+export type FortnightTrend = components["schemas"]["FortnightTrend"];
+export type FortnightItem = components["schemas"]["FortnightItem"];
+export type FortnightView = components["schemas"]["FortnightView"];
 
 type AreaText = { title: string; item: string; verb: string; pending: string; outflow: string; sale: boolean };
 

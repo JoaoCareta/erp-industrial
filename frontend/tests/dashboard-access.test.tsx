@@ -45,15 +45,15 @@ test("uma sessão aberta recebe e perde módulos e campos quando o administrador
     fireEvent.focus(window);
   }
   apply(1);
-  await screen.findByText("Equipe vazia");
+  await screen.findByText("Nenhuma pessoa nos setores");
   apply(2);
   await screen.findByText("Pessoa autorizada");
   apply(3);
-  await screen.findByText("Equipe vazia");
+  await screen.findByText("Nenhuma pessoa nos setores");
   expect(screen.queryByText("Pessoa autorizada")).toBeNull();
   apply(4);
   await screen.findByRole("heading", { name: "Nenhum módulo liberado" });
-  expect(screen.queryByRole("heading", { name: "Equipe" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Pessoas" })).toBeNull();
   await settled();
 });
 
@@ -66,7 +66,7 @@ test("painel acompanha concessões de módulo, setor e valores financeiros", asy
     return [];
   });
   const session = (actions: Action[]): PlantSession => ({
-    plant: { id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [], managed: true },
+    plant: { id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [], managed: true, accessRevision: "1" },
     accountId: "maria",
     api: api as unknown as ApiClient,
     navigate: vi.fn(),
@@ -116,7 +116,15 @@ test("sem nenhum movimento liberado, o painel avisa no lugar das datas e não co
   render(
     <PlantSessionContext
       value={{
-        plant: { id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [], managed: true },
+        plant: {
+          id: "f",
+          name: "Fábrica",
+          groupName: "Grupo",
+          actions,
+          sectors: [],
+          managed: true,
+          accessRevision: "1",
+        },
         accountId: "carla",
         api: api as unknown as ApiClient,
         navigate: vi.fn(),

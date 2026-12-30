@@ -1,15 +1,16 @@
 package erp
 
-import erp.production.api.ExcessDestination
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
-import erp.production.api.StageReport
 import erp.production.domain.ExcessCost
+import erp.production.domain.ExcessDestination
 import erp.production.domain.ExcessLabor
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
+import erp.production.domain.ReportMaterials
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.shared.kernel.Money
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
@@ -169,6 +170,53 @@ class ExcessCostTest {
         )
         assertEquals(unit("4.5"), cost(reports, 1, on = boxed))
         assertEquals(unit("5.5"), cost(reports, 2, on = boxed))
+    }
+
+    /** O Quadro leva 2 kg de aço por peça e o kit, 8 kg do mesmo aço, direto: a OS de 2 tem uma etapa só, que termina os kits. */
+    private val steel = OrderMaterial(UUID.randomUUID(), "Aço", UUID.randomUUID(), "KG", q("10"), q("20"))
+    private val frame = OrderPiece("Quadro", 1, listOf(RouteStep("Corte")), inputs = listOf(PieceInput(steel.materialId, "Corte", q("2"))))
+    private val framed = order.copy(quantity = 2, pieces = listOf(frame), materials = listOf(steel))
+
+    /** O custo da entrada do [command], com o previsto da OS e o real que o operador informa ([typed]). */
+    private fun entering(
+        on: ProductionOrder,
+        command: StageCommand,
+        before: List<Pair<StageReport, List<ReportMaterial>>> = emptyList(),
+        typed: String? = null,
+    ): UnitCost? {
+        val reports = before.map { it.first }
+        val materials = ReportMaterials.of(on.inWork(), reports, command)
+            .map { it.copy(actual = typed?.let(::q) ?: it.actual, unitCost = unit("1")) }
+        val used = before.associate { (report, lines) -> report.requestId to lines }
+        return ExcessCost.entering(on, reports, used, materials, UUID.randomUUID(), command, ExcessLabor(emptyMap()))
+    }
+
+    private fun steel(planned: String) = ReportMaterial(steel.materialId, q(planned), q(planned), unit("1"))
+
+    /**
+     * O mesmo aço na peça e no kit: 2 Quadros do lote e 1 de excedente levam 6 kg nas peças e 16 kg nos 2 kits. A R$ 1,00 o quilo,
+     * o excedente entra a 2,00. Vale também com o lote apontado antes. O real diferente do previsto se reparte entre os dois usos:
+     * metade dos 22 kg, metade do custo.
+     */
+    @Test fun aDirectItemOfTheSameMaterialNeverEntersTheExcessCost() {
+        val together = StageCommand(0, 0, 2, excess = 1)
+        assertEquals(q("22"), ReportMaterials.of(framed.inWork(), emptyList(), together).single().planned)
+        assertEquals(unit("2"), entering(framed, together))
+        assertEquals(unit("2"), entering(framed, StageCommand(0, 0, 0, excess = 1), listOf(report(0, 2) to listOf(steel("20")))))
+        assertEquals(unit("1"), entering(framed, together, typed = "11"))
+    }
+
+    /**
+     * Com rendimento, 1 unidade rende 4 peças e sai no ciclo inteiro: o lote de 2 a abriu, e o excedente que cabe nela não pede
+     * outra. As 3 peças dividem 1 unidade, sem os 16 kg dos kits, também quando o segundo apontamento do lote só termina kits.
+     */
+    @Test fun aYieldedInputPaidByAnEarlierReportIsNotTheDirectItem() {
+        val yielded = frame.copy(inputs = listOf(PieceInput(steel.materialId, "Corte", piecesPerPlate = 4, platesPerCut = 1)))
+        val on = framed.copy(pieces = listOf(yielded), materials = listOf(steel.copy(required = q("17"))))
+        val third = UnitCost.of("0.333333333333".toBigDecimal())
+        assertEquals(third, entering(on, StageCommand(0, 0, 0, excess = 1), listOf(report(0, 2) to listOf(steel("17")))))
+        val halves = listOf(report(0, 1) to listOf(steel("8")), report(0, 1) to listOf(steel("9")))
+        assertEquals(third, entering(on, StageCommand(0, 0, 0, excess = 1), halves))
     }
 
     private fun uses(material: OrderMaterial) = StepParameter(

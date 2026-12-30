@@ -33,7 +33,7 @@
   gap: 1rem;
   align-items: start;
 }
-/* Revalidação RAN03: o nome longo sem espaço (pessoa, equipe) quebra dentro do cartão e do formulário, sem esticar a página. */
+/* O nome longo sem espaço (pessoa, equipe) quebra dentro do cartão e do formulário, sem esticar a página. */
 .ua-card,
 .ua-form {
   min-width: 0;
@@ -95,7 +95,7 @@
   gap: 0.5rem;
   text-align: start;
 }
-/* Dia na fábrica A1-14: as outras linhas do mesmo módulo (ações com outros setores) ficam na coluna do acesso. */
+/* As outras linhas do mesmo módulo (ações com outros setores) ficam na coluna do acesso. */
 .ua-effective dd + dd {
   grid-column: 2;
 }
@@ -247,7 +247,7 @@
   .ua-directory {
     grid-template-columns: 1fr;
   }
-  /* Revalidação RAN04: coluna larga o bastante para o nome caber sem partir palavra ("Administrativo"). */
+  /* Coluna larga o bastante para o nome caber sem partir palavra ("Administrativo"). */
   .ua-person-list {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   }
@@ -294,7 +294,7 @@
   border: 1px solid var(--edge);
   border-radius: 6px;
 }
-/* Varredura V21: o nome longo sem espaço quebra na própria coluna, sem cobrir a caixa nem o "Parâmetros". */
+/* O nome longo sem espaço quebra na própria coluna, sem cobrir a caixa nem o "Parâmetros". */
 .ua-sectors > li > span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;

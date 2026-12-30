@@ -143,7 +143,7 @@ export function ReportForm(props: Readonly<Props>) {
   const route = excessRoute(piece, step);
   const { sent, ...fields } = useConsumption(props, counts);
   const consumption = typedConsumption(sent);
-  // Terceiro dia, T2-06: o excedente que nasce na primeira etapa pede confirmação, com o destino que ele vai ter.
+  // O excedente que nasce na primeira etapa pede confirmação, com o destino que ele vai ter.
   const warning = excessWarning(counts, { lot, ...route, choice });
   const passes = counts !== null && counts.excess > 0 && !route.last;
   const unsettled = passes && !intermediateProduct && !choice;

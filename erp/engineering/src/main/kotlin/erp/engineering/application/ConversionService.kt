@@ -18,7 +18,7 @@ import java.util.UUID
 data class ConvertedDrafts(val productDraft: UUID, val partDrafts: Map<UUID, UUID>)
 
 /**
- * Conversão assistida do produto no formato antigo para as fichas das peças (composição, 4.7). Só cria rascunhos: a ficha
+ * Conversão assistida do produto no formato antigo para as fichas das peças. Só cria rascunhos: a ficha
  * de cada peça e a do produto; publicar continua com o cliente, peça por peça e depois o produto.
  */
 @Service

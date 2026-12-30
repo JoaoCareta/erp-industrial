@@ -21,7 +21,7 @@ function AccessIcon({ denied }: Readonly<{ denied: boolean }>) {
 
 /**
  * O acesso por módulo: o servidor manda uma linha por conjunto de setores onde as ações valem, então a negação num setor
- * aparece como uma ação com menos setores (dia na fábrica, A1-14); as linhas do mesmo módulo ficam sob o nome dele.
+ * aparece como uma ação com menos setores; as linhas do mesmo módulo ficam sob o nome dele.
  */
 export function EffectiveAccess({ person, directory }: Readonly<{ person: Person; directory: Directory }>) {
   const effective = person.effective;

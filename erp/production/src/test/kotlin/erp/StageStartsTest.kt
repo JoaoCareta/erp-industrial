@@ -2,17 +2,17 @@ package erp
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
-import erp.production.api.ExcessDestination
 import erp.production.api.OrderPiece
-import erp.production.api.StageReport
 import erp.production.api.StageSectors
-import erp.production.api.StageStartView
+import erp.production.domain.ExcessDestination
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ProductionView
 import erp.production.domain.RoutingProgress
+import erp.production.domain.StageReport
 import erp.production.domain.StageStart
 import erp.production.domain.StageStartRules
 import erp.production.domain.StageStartRules.withStarts
+import erp.production.domain.StageStartView
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -53,7 +53,7 @@ class StageStartsTest {
         reports: List<StageReport> = emptyList(),
         open: List<StageStart> = emptyList(),
         on: ProductionOrder = order,
-    ) = StageStartRules.acceptsStart(on, RoutingProgress.of(on, reports), open, start)
+    ) = StageStartRules.acceptsStart(on, RoutingProgress.of(on.inWork(), reports), open, start)
 
     /** A etapa aceita início quando aceitaria apontamento: tem peças do lote ou excedente; a primeira etapa zerada também recusa. */
     @Test fun aStageWithoutPiecesCannotStart() {
@@ -96,7 +96,7 @@ class StageStartsTest {
         val late = start(0, 0, ana, morning.plusMinutes(30))
         val early = start(0, 0, bia, morning)
         val elsewhere = start(1, 0, bia, morning.minusHours(1))
-        val work = RoutingProgress.of(order, listOf(report(0, 40), report(1, 40))).withStarts(listOf(late, early, elsewhere), ana)
+        val work = RoutingProgress.of(order.inWork(), listOf(report(0, 40), report(1, 40))).withStarts(listOf(late, early, elsewhere), ana)
         val cut = work.pieces[0].steps[0]
         assertEquals(
             listOf(
@@ -112,7 +112,7 @@ class StageStartsTest {
     /** O nome de quem iniciou segue o campo de pessoas do setor da etapa (`board.data.people`), como o autor do apontamento. */
     @Test fun withoutPeopleTheNamesAreHidden() {
         val sectors = StageSectors(listOf("cut" to "Corte", "assembly" to "Montagem", "pack" to "Embalagem"))
-        val work = RoutingProgress.of(order, emptyList()).withStarts(listOf(start(0, 0, bia), start(0, 0)), ana)
+        val work = RoutingProgress.of(order.inWork(), emptyList()).withStarts(listOf(start(0, 0, bia), start(0, 0)), ana)
         fun scope(people: Boolean) = RecordScope(GroupId("grupo"), true, emptySet(), false) { field, _ ->
             people || field != Permission.BOARD_PEOPLE.key
         }

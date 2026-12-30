@@ -12,6 +12,7 @@ import erp.shared.web.integerAtLeast
 import erp.shared.web.optionalDecimalText
 import erp.stock.application.NumberedPartStock
 import erp.stock.application.PartStockService
+import erp.stock.application.StockCounting
 import erp.stock.domain.PartCost
 import erp.stock.domain.PartDetail
 import erp.stock.domain.PartMove
@@ -29,7 +30,8 @@ import java.util.UUID
 
 /**
  * Lançamento manual de peça: [kind] é a chave de um [PartMoveKind] manual; a quantidade, um inteiro JSON; [origin], só no
- * estorno; [stage], a etapa (nula é a pronta); [unitCost], texto em reais, só no inventário inicial.
+ * estorno; [stage], a etapa (nula é a pronta); [unitCost], texto em reais, só no inventário inicial; [orderId], a OS que
+ * guardava a peça pronta perdida (nula é das livres).
  */
 data class PartMoveInput(
     val kind: String,
@@ -38,6 +40,7 @@ data class PartMoveInput(
     val origin: UUID? = null,
     val stage: String? = null,
     val unitCost: JsonNode? = null,
+    val orderId: UUID? = null,
 )
 
 @RestController
@@ -46,6 +49,7 @@ data class PartMoveInput(
 class PartStockController(
     private val parts: PartStockService,
     private val numbered: NumberedPartStock,
+    private val counting: StockCounting,
     private val authorizer: Authorizer,
 ) {
     @ScopedProjection
@@ -59,7 +63,7 @@ class PartStockController(
     fun detail(access: PlantAccess, @PathVariable partId: UUID, @RequestParam(required = false) after: String?): PartDetail =
         numbered.detail(access.group, access.plant, partId, after, costs(access)).people(people(access))
 
-    /** Lança quem tem `stock.write` ou é administrador (o administrador passa em toda ação, ADR 0017). */
+    /** Lança quem tem `stock.write` (ADR 0017); inventário inicial, o estorno dele e o do antigo ajuste para mais, só o administrador (ADR 0054). */
     @ScopedProjection
     @PutMapping("/{partId}/movements/{key}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)
@@ -68,7 +72,9 @@ class PartStockController(
         val kind = PartMoveKind.parse(input.kind)
         val costs = costs(access)
         val unitCost = PartCost.typed(kind, input.unitCost.optionalDecimalText(PartCost.INVALID_COST), costs)
-        val move = PartMove(key, partId, kind, quantity, Reason.of(input.reason).text, input.origin, input.stage, unitCost)
+        val reason = Reason.of(input.reason).text
+        val move = PartMove(key, partId, kind, quantity, reason, input.origin, input.stage, unitCost, input.orderId)
+        counting.authorize(access, move)
         return numbered.move(access.group, access.plant, partId, move, access.actor, costs).people(people(access))
     }
 

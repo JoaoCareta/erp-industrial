@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { todayIn } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
@@ -33,11 +34,11 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
       label="Registrar compra"
       fields={[
         { name: "material", label: "Matéria-prima", options },
-        { name: "supplier", label: "Fornecedor", maxLength: 160 },
-        // Dia na fábrica, A1-30: a data começa em hoje, no calendário da fábrica.
+        { name: "supplier", label: "Fornecedor", maxLength: textLimits.name },
+        // A data começa em hoje, no calendário da fábrica.
         { name: "date", label: "Data da compra", kind: "date", defaultValue: todayIn(timeZone) },
         { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.01" },
-        // A compra de valor zero é recusada (decisão de 11/12): o valor total começa num centavo, como no servidor.
+        // A compra de valor zero é recusada: o valor total começa num centavo, como no servidor.
         { name: "amount", label: "Valor total (R$)", kind: "money", min: "0.01" },
       ]}
       submit={(id, { material, ...values }) => {
@@ -49,10 +50,12 @@ function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMateria
   );
 }
 
+type MaterialUnit = Pick<PurchaseMaterial, "unitId" | "unitCode">;
+
 type SummaryProps = {
   summary: ReturnType<typeof useRead<PurchaseSummary>>;
   material: string;
-  unit: string;
+  unit: MaterialUnit;
   revision: number;
 };
 
@@ -71,7 +74,7 @@ function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) 
   return (
     <>
       <p>
-        Quantidade: {displayQuantity(s.quantity, unit)}
+        Quantidade: {displayQuantity(s.quantity, unit.unitCode)}
         {s.amount != null && (
           <>
             {" "}
@@ -88,7 +91,8 @@ function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) 
         <MaterialPrice
           key={material + ":" + revision}
           materialId={material}
-          unit={unit}
+          unitId={unit.unitId}
+          unit={unit.unitCode}
           price={s.priceInUse ?? null}
           saved={summary.refresh}
         />
@@ -99,7 +103,7 @@ function Summary({ summary, material, unit, revision }: Readonly<SummaryProps>) 
 
 /**
  * O resumo do filtro e, enquanto o do filtro novo é lido, o último lido do mesmo material: o resumo, o preço em uso e o
- * Alterar preço não piscam a cada filtro (validação de 11/12/2026). Outro material começa sem resumo.
+ * Alterar preço não piscam a cada filtro. Outro material começa sem resumo.
  */
 function useSteadySummary(path: string | null, revision: number, material: string) {
   const summary = useRead<PurchaseSummary>(useApi(), path, revision);
@@ -115,11 +119,12 @@ const summaryPathOf = (filter: PurchaseFilter, refused: boolean) =>
   filter.material && !refused ? purchasePaths.summary(filter) : null;
 
 /** A unidade do material escolhido; vazio em Todos. */
-const unitOf = (materials: PurchaseMaterial[], id: string) => materials.find((m) => m.id === id)?.unitCode ?? "";
+const unitOf = (materials: PurchaseMaterial[], id: string): MaterialUnit =>
+  materials.find((m) => m.id === id) ?? { unitId: "", unitCode: "" };
 
 /**
  * Compras de matéria-prima com resumo de preço por material e estorno único. A compra aberta por link ([purchaseId]) vem do
- * endereço: "Ver todas as compras" volta ao endereço de Compras, e recarregar mostra o que se vê (Terceiro dia, T1-09).
+ * endereço: "Ver todas as compras" volta ao endereço de Compras, e recarregar mostra o que se vê.
  */
 export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchaseId?: string }>) {
   const api = useApi();
@@ -144,7 +149,7 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
   const all = materials.value;
   const searched = Object.values({ ...filter, supplier }).some(Boolean);
   const unit = unitOf(all, filter.material);
-  // O registro e cada estorno do histórico são ações da mesma tela: só a confirmação da última fica (V09).
+  // O registro e cada estorno do histórico são ações da mesma tela: só a confirmação da última fica.
   return (
     <LastAction>
       {canWrite && <PurchaseForm materials={all} done={reload} />}
@@ -158,7 +163,7 @@ export function PurchasesPage({ purchaseId: selected = "" }: Readonly<{ purchase
         filter={filter}
         materials={all}
         price={loaded(summary.value)?.priceInUse ?? null}
-        unit={unit}
+        unit={unit.unitCode}
         set={setFilter}
       />
       {summaryPath && <Summary summary={summary} material={filter.material} unit={unit} revision={revision} />}

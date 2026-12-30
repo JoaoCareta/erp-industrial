@@ -1,8 +1,9 @@
+import type { components } from "@erp/shared/api/schema";
 import { stageName } from "@erp/shared/navigation/routes";
 import { itemAt } from "@erp/shared/domain/itemAt";
 
 /** R$/hora gravado por nome de etapa, na grafia de cada ficha. */
-export type Rates = Record<string, string>;
+export type Rates = components["schemas"]["StageRates"];
 /** Um campo de R$/hora: as grafias da etapa que ele grava, o nome na tela e o valor salvo. */
 export type StageField = { names: string[]; label: string; rate?: string };
 

@@ -2,6 +2,7 @@ package erp.purchasing.adapters.persistence
 
 import erp.purchasing.application.MaterialPriceRepository
 import erp.purchasing.domain.MaterialPrice
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
@@ -25,6 +26,9 @@ class JdbcMaterialPrices(private val db: JdbcTemplate) : MaterialPriceRepository
             *chunk.toTypedArray(),
         )
     }.toMap()
+
+    override fun typed(material: UUID): Boolean =
+        db.one("select exists(select 1 from material_price where material_id=?)", Boolean::class.java, material)
 
     /** O instante é o do banco, em UTC, como o `created_at` das compras. */
     override fun store(plant: PlantId, material: UUID, price: Money, actor: Actor) {

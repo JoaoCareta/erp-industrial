@@ -1,7 +1,6 @@
 package erp.stock.domain
 
 import erp.shared.kernel.DomainError
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.KitBalance
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -68,12 +67,5 @@ class BundleStockTest {
         assertEquals(18, balance.physical)
         assertEquals(10, balance.available)
         assertEquals(11, balance.unreserved)
-    }
-
-    /** O inventário inicial não desce abaixo do que a separação do kit já tirou do disponível. */
-    @Test fun theOpeningCorrectionKeepsWhatABundleHolds() {
-        val current = KitBalance(opening = 20, produced = 0, sold = 0, bundleSeparated = 6, bundleUsed = 4)
-        FinishedOpening.requireCorrectable(current, 10)
-        assertThrows<DomainError.Conflict> { FinishedOpening.requireCorrectable(current, 9) }
     }
 }

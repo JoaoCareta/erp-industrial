@@ -24,6 +24,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 interface CatalogRepository {
+    /** Como [find] e [lock], traz a revisão do cadastro; [found] e [cited], que vão para as fichas, não. */
     fun list(group: GroupId, kind: Kind): List<Item>
 
     fun find(group: GroupId, id: UUID, kind: Kind): Item?
@@ -31,13 +32,16 @@ interface CatalogRepository {
     /** Os itens do grupo entre [ids], de qualquer tipo; o id que não existe no grupo fica de fora. */
     fun found(group: GroupId, ids: Collection<UUID>): List<Item>
 
+    /** Como [found], com a categoria de cada item junto. */
+    fun cited(group: GroupId, ids: Collection<UUID>): List<Item>
+
     /** Trava o item até o fim da transação; abrir uma conta de estoque espera (chave estrangeira para `item`). */
     fun lock(group: GroupId, id: UUID, kind: Kind): Item?
 
     /** Grava o item novo; `false`, sem gravar, quando o código já existe no grupo (`code_key`). */
     fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
-    /** Como [insert], para o item que já existe. */
+    /** Como [insert], para o item que já existe; avança a revisão. */
     fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
     /** Apaga o item e a foto; `false`, sem apagar nada, quando outro registro aponta para ele (chave estrangeira). */
@@ -150,7 +154,7 @@ interface ItemSheetRepository<S, P> {
 }
 
 interface IntermediateProductSheetRepository : ItemSheetRepository<IntermediateProductSheet, IntermediateProductSnapshot> {
-    /** As versões publicadas das fichas de produto intermediário do grupo, com os nomes da publicação e a unidade de agora (composição, 6.1). */
+    /** As versões publicadas das fichas de produto intermediário do grupo, com os nomes da publicação e a unidade de agora. */
     fun publishedIntermediateProducts(group: GroupId): List<PublishedProductRow>
 
     /** A última versão publicada de cada um dos [owners] e de cada produto intermediário que elas levam, em qualquer nível, uma vez cada. */
@@ -186,13 +190,16 @@ interface SheetRemovalRepository {
     fun removeAll(owner: UUID, actor: Actor): Boolean
 }
 
-/** Leituras da composição pelas fichas das peças (composição, 4.5 e 4.7). */
+/** Leituras da composição pelas fichas das peças. */
 interface CompositionReads {
     /** Os produtos ativos do grupo cuja última versão congela a ficha de [part], com a versão congelada, pelo código. */
     fun frozen(group: GroupId, part: UUID): List<FrozenPart>
 
     /** A última versão de cada produto ativo do grupo que tem alguma das [parts] numa linha, em lotes de `IN_CHUNK`. */
     fun citing(group: GroupId, parts: Collection<UUID>): List<SheetVersion>
+
+    /** Alguma versão publicada do grupo, também a excluída que as OS seguem, é a ficha de [item] ou o cita no corpo gravado. */
+    fun published(group: GroupId, item: UUID): Boolean
 }
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)

@@ -14,21 +14,22 @@ import java.util.UUID
 class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
         db.query(
-            """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned,
-                opening_request is not null,bundle_separated,bundle_used from finished_stock
+            """select product_id,opening,produced,sold+sale_returned shipped,disputed,sale_reserved,sale_returned,
+                opening_request is not null or $ADJUSTED opened,bundle_separated,bundle_used,adjusted from finished_stock
                 where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})""",
             { row, _ ->
-                row.getObject(1, UUID::class.java) to
+                row.getObject("product_id", UUID::class.java) to
                     KitBalance(
-                        row.getLong(2),
-                        row.getLong(3),
-                        row.getLong(4),
-                        row.getLong(5),
-                        row.getLong(6),
-                        row.getLong(7),
-                        row.getBoolean(8),
-                        row.getLong("bundle_separated"),
-                        row.getLong("bundle_used"),
+                        opening = row.getLong("opening"),
+                        produced = row.getLong("produced"),
+                        sold = row.getLong("shipped"),
+                        disputed = row.getLong("disputed"),
+                        reserved = row.getLong("sale_reserved"),
+                        returned = row.getLong("sale_returned"),
+                        opened = row.getBoolean("opened"),
+                        bundleSeparated = row.getLong("bundle_separated"),
+                        bundleUsed = row.getLong("bundle_used"),
+                        adjusted = row.getLong("adjusted"),
                     )
             },
             plant.value,
@@ -62,7 +63,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 
     override fun withdraw(plant: PlantId, product: UUID, kits: Int) = db.update(
         """update finished_stock set produced=produced-? where plant_id=? and product_id=?
-            and produced>=? and opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed>=?""",
+            and produced>=? and $AVAILABLE>=?""",
         kits,
         plant.value,
         product,
@@ -72,7 +73,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 
     override fun settle(plant: PlantId, product: UUID, kits: Int) = db.update(
         """update finished_stock set produced=produced-?,disputed=disputed-? where plant_id=? and product_id=?
-            and produced>=? and disputed>=? and opening+produced-sold-bundle_used-sale_reserved-bundle_separated>=?""",
+            and produced>=? and disputed>=? and $AVAILABLE+disputed>=?""",
         kits,
         kits,
         plant.value,
@@ -84,7 +85,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 
     override fun reserveSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
         """update finished_stock set sale_reserved=sale_reserved+? where plant_id=? and product_id=?
-            and opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed>=?""",
+            and $AVAILABLE>=?""",
         quantity,
         plant.value,
         product,
@@ -93,7 +94,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 
     override fun dispatchSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
         """update finished_stock set sale_reserved=sale_reserved-?,sold=sold+?
-            where plant_id=? and product_id=? and sale_reserved>=? and opening+produced-sold-bundle_used-bundle_separated-disputed>=?""",
+            where plant_id=? and product_id=? and sale_reserved>=? and $AVAILABLE+sale_reserved>=?""",
         quantity,
         quantity,
         plant.value,
@@ -122,7 +123,7 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     /** Desfaz a [inspectReturn]: os kits voltam a contar como vendidos, desde que ainda estejam no disponível. */
     override fun reverseInspection(plant: PlantId, product: UUID, good: Int) = db.update(
         """update finished_stock set sold=sold+?,sale_returned=sale_returned-? where plant_id=? and product_id=?
-            and sale_returned>=? and opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed>=?""",
+            and sale_returned>=? and $AVAILABLE>=?""",
         good,
         good,
         plant.value,
@@ -133,18 +134,11 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
 
     override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor) = db.update(
         """update finished_stock set opening=?,opening_request=?,opening_actor=?,opening_issuer=?,
-            opened_at=utc_timestamp(6) where plant_id=? and product_id=? and opening_request is null""",
+            opened_at=utc_timestamp(6) where plant_id=? and product_id=? and opening_request is null and not $ADJUSTED""",
         quantity,
         request,
         actor.subject,
         actor.issuer,
-        plant.value,
-        product,
-    ) > 0
-
-    override fun correctOpening(plant: PlantId, product: UUID, quantity: Int) = db.update(
-        "update finished_stock set opening=? where plant_id=? and product_id=? and opening_request is not null",
-        quantity,
         plant.value,
         product,
     ) > 0
@@ -159,5 +153,12 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
     ) == 1
 }
 
-/** O disponível da conta de acabados em SQL, o mesmo de `KitBalance.available` (ADR 0028). */
-internal const val AVAILABLE = "opening+produced-sold-bundle_used-sale_reserved-bundle_separated-disputed"
+/** O administrador já ajustou o produto (ADR 0055), mesmo que os ajustes somem zero. */
+private const val ADJUSTED = "exists(select 1 from finished_adjustment a where a.plant_id=finished_stock.plant_id " +
+    "and a.product_id=finished_stock.product_id)"
+
+/**
+ * O disponível da conta de acabados em SQL, o mesmo de `KitBalance.available` (ADR 0028) enquanto há o que tirar. A
+ * baixa que sai de uma parcela já descontada dele, como a reserva da venda, soma essa parcela de volta.
+ */
+internal const val AVAILABLE = "opening+produced+adjusted-sold-bundle_used-sale_reserved-bundle_separated-disputed"

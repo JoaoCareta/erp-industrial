@@ -2,9 +2,6 @@ package erp
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
-import erp.production.api.Consumption
-import erp.production.api.Execution
-import erp.production.api.MaterialProgress
 import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
@@ -12,13 +9,16 @@ import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.production.api.PieceInput
-import erp.production.api.PieceProgress
 import erp.production.api.ProtectedField
-import erp.production.api.StageProgress
-import erp.production.api.StageReport
 import erp.production.api.StageSectors
+import erp.production.domain.Consumption
+import erp.production.domain.Execution
+import erp.production.domain.MaterialProgress
+import erp.production.domain.PieceProgress
 import erp.production.domain.ProductionView
+import erp.production.domain.StageProgress
 import erp.production.domain.StageProjection
+import erp.production.domain.StageReport
 import erp.production.domain.finishing
 import erp.production.domain.ofReport
 import erp.production.domain.responsible

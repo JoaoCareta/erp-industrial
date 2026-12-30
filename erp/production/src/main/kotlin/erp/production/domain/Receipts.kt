@@ -2,7 +2,6 @@ package erp.production.domain
 
 import erp.production.api.FinishedBalance
 import erp.production.api.OrderStatus
-import erp.production.api.StageReport
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
@@ -24,14 +23,14 @@ private fun toCheck(left: Long) = when {
 }
 
 /**
- * A recusa da conferência de kits além do que a última etapa concluiu diz quantos ela ainda tem para conferir (R2-02) e, na OS
- * que mandou kits ao terceiro ([sent]), que eles não voltam a ela (T2-09).
+ * A recusa da conferência de kits além do que a última etapa concluiu diz quantos ela ainda tem para conferir e, na OS
+ * que mandou kits ao terceiro ([sent]), que eles não voltam a ela.
  */
 private fun unfinished(left: Long, sent: Boolean) = NOT_FINISHED + (if (sent) " e não foi ao terceiro: " else ": ") + toCheck(left)
 
 /**
- * A conferência de unidades (kits acabados) que chega numa chave: as conferidas e as perdidas depois do roteiro do produto
- * (A1), que se perderam depois da última etapa dele e antes da conferência.
+ * A conferência de unidades (kits acabados) que chega numa chave: as conferidas e as perdidas depois do roteiro do
+ * produto, que se perderam depois da última etapa dele e antes da conferência.
  */
 data class KitCheck(val quantity: Int, val lost: Int = 0) {
     companion object {
@@ -40,12 +39,6 @@ data class KitCheck(val quantity: Int, val lost: Int = 0) {
             if (quantity == null && lost == null) null else KitCheck(quantity ?: 0, lost ?: 0)
     }
 }
-
-/**
- * A OS com a perda depois do roteiro ([ProductionOrder.finishedLost], A1) que [read] traz; a OS que não a tem
- * ([ProductionOrder.finishedLossAllowed]) não lê nada.
- */
-fun ProductionOrder.withFinishedLoss(read: () -> Long) = if (finishedLossAllowed) copy(finishedLost = read()) else this
 
 /** Os kits do lote que ainda não foram recebidos, também os perdidos; o excedente conferido não deixa negativo. */
 fun ProductionOrder.toReceive(received: Int): Int = maxOf(0, quantity - received)
@@ -57,36 +50,36 @@ fun ProductionOrder.finishedProducts(): Set<UUID> = bundleLines.mapTo(mutableSet
 object ReceiptPolicy {
     /**
      * O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido, no roteiro ([lost]) ou fora dele
-     * ([lostOutside]: depois dele, A1, ou no terceiro); o excedente conferido não deixa negativo.
+     * ([lostOutside]: depois dele ou no terceiro); o excedente conferido não deixa negativo.
      */
     fun balance(ordered: Int, received: Int, stock: Quantity, lost: Int, lostOutside: Long = 0) =
         FinishedBalance(received, (ordered - received - lost - lostOutside).coerceAtLeast(0).toInt(), stock, lost, false)
 
     /**
      * O [balance] em que falta ao menos o que já existe e ninguém recebeu: os kits que estão com o terceiro ([away]) e os prontos
-     * sem conferência ([unchecked]). O complemento repõe a perda do terceiro, e ela deixa de sair do que falta (achado 8).
+     * sem conferência ([unchecked]). O complemento repõe a perda do terceiro, e ela deixa de sair do que falta.
      */
     fun withMade(balance: FinishedBalance, away: Long, unchecked: Long) =
         balance.copy(remaining = maxOf(balance.remaining.toLong(), away + unchecked).toInt())
 
-    /** Kits perdidos na fábrica, no roteiro do produto (R2-02): não chegam à conferência, e "Por conferir" não os conta. */
+    /** Kits perdidos na fábrica, no roteiro do produto: não chegam à conferência, e "Por conferir" não os conta. */
     fun routeLost(order: ProductionOrder, reports: List<StageReport>): Int =
         reports.filter { !it.reversed && it.pieceIndex == order.pieces.size }.sumOf { it.lost }
 
-    /** Kits que se perderam no terceiro, que fez todas as etapas do produto ou uma delas (achado 8 do manual). */
-    fun partnerLost(order: ProductionOrder): Long = order.partnerLostKits + PartnerWork.lost(order, order.pieces.size)
+    /** Kits que se perderam no terceiro, que fez todas as etapas do produto ou uma delas. */
+    fun partnerLost(work: OrderInWork): Long = work.partner.lostKits + PartnerWork.lost(work, work.order.pieces.size)
 
     /**
-     * Kits perdidos no roteiro do produto ([routeLost]), depois dele sem conferência ([ProductionOrder.finishedLost], A1) e no
+     * Kits perdidos no roteiro do produto ([routeLost]), depois dele sem conferência ([OrderInWork.finishedLost]) e no
      * terceiro que montou o produto ([partnerLost]): a perda depois do roteiro conta como uma perda na última
      * etapa dele.
      */
-    fun lostKits(order: ProductionOrder, reports: List<StageReport>): Long =
-        routeLost(order, reports) + order.finishedLost + partnerLost(order)
+    fun lostKits(work: OrderInWork, reports: List<StageReport>): Long =
+        routeLost(work.order, reports) + work.finishedLost + partnerLost(work)
 
     /**
      * Sem intermediário na ficha, a conferência registra kits aprovados a partir de 1. Com o roteiro do produto ([lossAllowed]),
-     * ela também aponta a perda depois dele (A1), e aí as aprovadas podem ser zero.
+     * ela também aponta a perda depois dele, e aí as aprovadas podem ser zero.
      */
     fun requireKitEntry(quantity: Int, lost: Int, lossAllowed: Boolean = false) {
         ensure(lost == 0 || lossAllowed) { "A perda depois do roteiro exige o roteiro do produto na ficha" }
@@ -95,20 +88,21 @@ object ReceiptPolicy {
 
     /**
      * Kits que o roteiro interno terminou ([finished]) e ainda não foram conferidos internamente: do conferido ([received]) saem
-     * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as separações da [order] montaram com
-     * peças do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([ProductionOrder.sentKits]), que levaram as prontas e
-     * os separados (T2-09: o perdido lá não volta a ser kit); com ele, os separados passam pelo roteiro e só contam embalados (A2-31), e os
-     * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]). A perda depois do roteiro ([ProductionOrder.finishedLost],
-     * A1) também sai. As separações são as que a [order] já traz, as mesmas do [finished]: a peça separada conta uma vez só.
+     * os kits que voltaram de terceiros ([returned]). Sem roteiro do produto, somam-se os que as separações da OS montaram com
+     * peças do estoque ([SeparatedKits.of]) e saem os mandados na remessa por kit ([PartnerProgress.sentKits]), que levaram as prontas e
+     * os separados (o perdido lá não volta a ser kit); com ele, os separados passam pelo roteiro e só contam embalados, e os
+     * mandados já saíram da 1ª etapa dele ([RoutingProgress.balances]). A perda depois do roteiro ([OrderInWork.finishedLost]) também sai.
+     * As separações são as que a [work] já traz, as mesmas do [finished]: a peça separada conta uma vez só.
      */
-    fun unchecked(order: ProductionOrder, received: Int, returned: Long, finished: Long): Long {
-        val formed = if (order.productSteps.isEmpty()) finished + SeparatedKits.of(order.separations) else finished
-        val sent = if (order.productSteps.isEmpty()) minOf(order.sentKits, formed) else 0
-        return formed - sent - (received - returned) - order.finishedLost
+    fun unchecked(work: OrderInWork, received: Int, returned: Long, finished: Long): Long {
+        val routeless = work.order.productSteps.isEmpty()
+        val formed = if (routeless) finished + SeparatedKits.of(work.separations) else finished
+        val sent = if (routeless) minOf(work.partner.sentKits, formed) else 0
+        return formed - sent - (received - returned) - work.finishedLost
     }
 
     /**
-     * O "Por conferir" da OS de kits (T2-12): o que a conferência interna aceita agora, o lote sem os recebidos ([remaining]) nem
+     * O "Por conferir" da OS de kits: o que a conferência interna aceita agora, o lote sem os recebidos ([remaining]) nem
      * os pendentes com terceiros ([withPartners]) e até o que o roteiro terminou e ninguém conferiu ([unchecked], sem os
      * perdidos). Como em [acceptsKits], a perda não sai do [remaining]: a do terceiro já conta nos pendentes.
      */
@@ -117,10 +111,10 @@ object ReceiptPolicy {
     /**
      * Kits que levam as peças do roteiro da OS, que saem do estoque de peças: os conferidos ([received]) sem os que voltaram de
      * terceiros ([returned]) e mais os mandados a terceiros na remessa por kit ([sent], lotes e complementos: levam as prontas da
-     * OS como os conferidos, R1-07, decisão de 11/12/2026), menos os que as conferências das [separations] levaram, que saem
+     * OS como os conferidos), menos os que as conferências das [separations] levaram, que saem
      * por elas, também os que o terceiro devolveu. Com roteiro do produto ([route]), vale o maior entre os conferidos e os que
      * saíram da fila da 1ª etapa dele, tomados por ela ([taken]) ou mandados: o kit tomado, conferido ou não, não volta a ser
-     * peças soltas, nem a conferência corrigida para menos as devolve (A2-30, R2-07); deles saem os das separações
+     * peças soltas, nem a conferência corrigida para menos as devolve; deles saem os das separações
      * ([SeparatedKits.used]), que levam as peças delas.
      */
     fun routed(received: Int, returned: Long, separations: List<Separation>, taken: Long, sent: Long, route: Boolean = taken > 0): Long {
@@ -131,39 +125,39 @@ object ReceiptPolicy {
 
     /**
      * Kits que a 1ª etapa do roteiro do produto tomou, pelo apontado em cada etapa ([progress]): os concluídos e os perdidos nela,
-     * que levam as peças junto (R2-03), e os que o terceiro recebeu para fazê-la (os devolvidos já vêm no apontado, pelo
+     * que levam as peças junto, e os que o terceiro recebeu para fazê-la (os devolvidos já vêm no apontado, pelo
      * [PartnerWork.progress]); sem roteiro do produto, nenhum: o kit se forma na conferência.
      */
-    fun taken(order: ProductionOrder, progress: List<StepTotal>): Long = progress
-        .filter { order.productSteps.isNotEmpty() && it.piece == order.pieces.size && it.step == 0 }.sumOf { it.amount + it.lost } +
-        PartnerWork.firstStep(order).sumOf { it.sent - it.returned }
+    fun taken(work: OrderInWork, progress: List<StepTotal>): Long = progress
+        .filter { work.order.productSteps.isNotEmpty() && it.piece == work.order.pieces.size && it.step == 0 }
+        .sumOf { it.amount + it.lost } +
+        PartnerWork.firstStep(work).sumOf { it.sent - it.returned }
 
     /**
      * Kits que saíram da fila da 1ª etapa do roteiro do produto: os que ela tomou ([taken]) e os que o terceiro levou; sem roteiro
      * do produto, nenhum.
      */
-    fun out(order: ProductionOrder, progress: List<StepTotal>): Long =
-        if (order.productSteps.isEmpty()) 0 else taken(order, progress) + order.sentKits
+    fun out(work: OrderInWork, progress: List<StepTotal>): Long =
+        if (work.order.productSteps.isEmpty()) 0 else taken(work, progress) + work.partner.sentKits
 
     /**
-     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]), os kits mandados a terceiros
-     * ([sent]), as [separations] e o apontado em cada etapa ([progress]) dela; a OS que falta num mapa conta zero nele.
+     * [routed] de cada uma das [orders], com o conferido ([received]), as devoluções ([returned]) e o apontado em cada etapa
+     * ([progress]) dela; a OS que falta num mapa conta zero nele.
      */
     fun routed(
-        orders: List<ProductionOrder>,
+        orders: List<OrderInWork>,
         received: Map<UUID, Int>,
         returned: Map<UUID, Long>,
-        sent: Map<UUID, Long>,
-        separations: Map<UUID, List<Separation>>,
         progress: Map<UUID, List<StepTotal>>,
-    ): Map<UUID, Long> = orders.associate { order ->
-        order.id to routed(
-            received.getOrDefault(order.id, 0),
-            returned.getOrDefault(order.id, 0L),
-            separations.getOrDefault(order.id, emptyList()),
-            taken(order, progress.getOrDefault(order.id, emptyList())),
-            sent.getOrDefault(order.id, 0L),
-            route = order.productSteps.isNotEmpty(),
+    ): Map<UUID, Long> = orders.associate { work ->
+        val id = work.order.id
+        id to routed(
+            received.getOrDefault(id, 0),
+            returned.getOrDefault(id, 0L),
+            work.separations,
+            taken(work, progress.getOrDefault(id, emptyList())),
+            work.partner.sentKits,
+            route = work.order.productSteps.isNotEmpty(),
         )
     }
 
@@ -174,10 +168,10 @@ object ReceiptPolicy {
      * Kits acabados: os conferidos e os perdidos depois do roteiro do [entry] somam. Devolve falso quando a mesma chave já
      * gravou o mesmo [entry] ([previous], as duas partes). Entradas internas não ocupam o saldo reservado para os kits que ainda
      * estão com terceiros e não passam de [unchecked], os kits que o roteiro interno terminou ou que a separação montou com peças
-     * do estoque e ainda não foram conferidos (auditoria N1); com perda, a recusa diz o "Por conferir" (A1).
+     * do estoque e ainda não foram conferidos; com perda, a recusa diz o "Por conferir".
      */
     fun acceptsKits(
-        order: ProductionOrder,
+        work: OrderInWork,
         entry: KitCheck,
         previous: KitCheck?,
         remaining: Int,
@@ -185,6 +179,7 @@ object ReceiptPolicy {
         external: Boolean,
         unchecked: () -> Long = { Long.MAX_VALUE },
     ): Boolean {
+        val order = work.order
         val checked = entry.quantity + entry.lost
         ensureNoConflict(!order.producesIntermediate && entry.quantity >= 0 && checked >= 1) { RECEIPT_CONFLICT }
         if (previous != null) {
@@ -199,7 +194,7 @@ object ReceiptPolicy {
             val left = unchecked()
             ensureNoConflict(entry.lost == 0 || checked <= minOf(room, left)) { "$LOSS_BEYOND: ${toCheck(minOf(room, left))}" }
             ensureNoConflict(checked <= room) { RECEIPT_CONFLICT }
-            ensureNoConflict(checked <= left) { unfinished(left, order.sentKits > 0) }
+            ensureNoConflict(checked <= left) { unfinished(left, work.partner.sentKits > 0) }
         }
         ensureNoConflict(checked <= remaining) { RECEIPT_CONFLICT }
         return true
@@ -235,7 +230,7 @@ enum class RecountState(override val key: String) : Keyed {
     PENDING("pending"),
     APPLIED("applied"),
 
-    /** A divergência aberta que a recontagem refeita da mesma conferência substituiu, sem mexer no saldo (T2-11). */
+    /** A divergência aberta que a recontagem refeita da mesma conferência substituiu, sem mexer no saldo. */
     REPLACED("replaced"),
     ;
 
@@ -279,12 +274,12 @@ data class KitRecount(
         this.receiptId == receiptId && this.revision == revision && this.counted == counted && this.reason == reason,
     ) { RECOUNT_CONFLICT }
 
-    /** Os kits que a divergência aberta ainda espera no saldo sem reserva ([unreserved]) do produto para conciliar (A2-27). */
+    /** Os kits que a divergência aberta ainda espera no saldo sem reserva ([unreserved]) do produto para conciliar. */
     fun missing(unreserved: Long): Long = if (state == RecountState.PENDING) maxOf(0, removed() - unreserved) else 0
 
     /**
      * Devolve falso quando a recontagem já foi aplicada com a mesma resolução; a recusa diz quantos kits faltam no saldo, ou que
-     * a recontagem refeita já fechou a divergência (T2-11).
+     * a recontagem refeita já fechou a divergência.
      */
     fun resolves(reason: String, unreserved: Long): Boolean {
         ensureNoConflict(state != RecountState.REPLACED) { "A recontagem foi refeita, e esta divergência já está fechada" }
@@ -303,7 +298,8 @@ data class KitRecount(
     companion object {
         /**
          * Abre a recontagem da conferência na revisão informada, sem ultrapassar o lote menos os kits com terceiros
-         * ([capacity]); cada recusa diz o motivo.
+         * ([capacity]); cada recusa diz o motivo. Só a redução que o disponível não cobre fica retida: o que soma entra, mesmo com o
+         * disponível já negativo (ADR 0055).
          */
         fun open(
             line: ReceiptRevision,
@@ -320,7 +316,7 @@ data class KitRecount(
             ensureNoConflict(receivedTotal + delta <= capacity) {
                 "A correção passa do lote da OS: as conferências somariam ${receivedTotal + delta} de no máximo $capacity unidades"
             }
-            val state = if (available + delta < 0) RecountState.PENDING else RecountState.APPLIED
+            val state = if (delta < 0 && available + delta < 0) RecountState.PENDING else RecountState.APPLIED
             return KitRecount(line.id, revision, line.effective, counted, reason, state, null)
         }
     }
@@ -341,6 +337,6 @@ data class ReceiptRevision(
     val actor: String? = null,
     val receivedAt: String? = null,
 ) {
-    /** A recontagem na [revision] vista que volta ao número vigente: com a divergência aberta, só a fecha (T2-11). */
+    /** A recontagem na [revision] vista que volta ao número vigente: com a divergência aberta, só a fecha. */
     fun restoredBy(revision: Int, counted: Int) = this.revision == revision && effective == counted
 }

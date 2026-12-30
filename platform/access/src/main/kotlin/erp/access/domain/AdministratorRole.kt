@@ -11,7 +11,7 @@ import java.util.UUID
  */
 fun AdminPerson.requireRoleKept(input: PersonInput, own: () -> Boolean, administrators: () -> Map<PlantId, Set<UUID>>) {
     if (!administrator || input.administrator) return
-    ensureNoConflict(own()) { "Um administrador não tira o papel de outro administrador" }
+    ensureNoConflict(own()) { "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela" }
     requireAnotherAdministrator(id, administrators())
 }
 

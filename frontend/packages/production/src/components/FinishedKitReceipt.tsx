@@ -11,7 +11,7 @@ import { parseReceipt, type ReceiptIntent } from "../domain/intents";
 import { ProductionError } from "./common";
 import { FinishedReceiptForm } from "./FinishedReceiptForm";
 
-/** [bundle]: a OS do kit de produtos, em que a perda devolve os produtos da unidade ao estoque de acabados (A1). */
+/** [bundle]: a OS do kit de produtos, em que a perda devolve os produtos da unidade ao estoque de acabados. */
 type Props = {
   orderId: string;
   canReceive: boolean;
@@ -24,12 +24,12 @@ type Props = {
   children?: ReactNode;
 };
 
-/** As perdas fora do roteiro da fábrica, só quando a OS as tem: depois dele (A1) e no terceiro (achado 8 do manual). */
+/** As perdas fora do roteiro da fábrica, só quando a OS as tem: depois dele e no terceiro. */
 const otherLosses = (totals: FinishedBalance): [string, number][] =>
   (
     [
-      ["Perdidas depois do roteiro", totals.finishedLost ?? 0],
-      ["Perdidas no terceiro", totals.partnerLost ?? 0],
+      ["Perdidas depois do roteiro", totals.finishedLost],
+      ["Perdidas no terceiro", totals.partnerLost],
     ] satisfies [string, number][]
   ).filter(([, count]) => count > 0);
 
@@ -43,23 +43,20 @@ function Rows({ rows }: Readonly<{ rows: [string, number][] }>) {
 }
 
 /**
- * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele (A1) ou
- * no terceiro e não produzido (R2-09): somam o lote com os recebidos. A perda no terceiro que o complemento repôs passa dele.
+ * Na OS encerrada, o que não entrou se separa em produzido e não recebido, perdido no roteiro, perdido depois dele ou
+ * no terceiro e não produzido: somam o lote com os recebidos. A perda no terceiro que o complemento repôs passa dele.
  */
 function ClosedTotals({ totals }: Readonly<{ totals: FinishedBalance }>) {
-  const lostAfter = totals.finishedLost ?? 0;
-  const unreceived = Math.max(0, (totals.produced ?? totals.received) - totals.received - lostAfter);
+  const lostAfter = totals.finishedLost;
+  const unreceived = Math.max(0, totals.produced - totals.received - lostAfter);
   const rows: [string, number][] = [
     ["Produzidas e não recebidas", unreceived],
-    ["Perdidas no roteiro", totals.lost ?? 0],
+    ["Perdidas no roteiro", totals.lost],
     ...otherLosses(totals),
     ["Unidades não produzidas", Math.max(0, totals.remaining - unreceived)],
   ];
   return <Rows rows={rows} />;
 }
-
-/** O "Por conferir": as unidades que a conferência interna aceita agora, e não o lote que falta (T2-09, T2-12). */
-const checkable = (totals: FinishedBalance) => totals.checkable ?? totals.remaining;
 
 function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
@@ -67,7 +64,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
       <progress
         aria-label="Unidades conferidas no lote"
         value={totals.received}
-        max={totals.received + totals.remaining + (totals.finishedLost ?? 0)}
+        max={totals.received + totals.remaining + totals.finishedLost}
       />
       <dl className="order-log">
         <div>
@@ -77,7 +74,7 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
         {closed ? (
           <ClosedTotals totals={totals} />
         ) : (
-          <Rows rows={[["Por conferir", checkable(totals)], ...otherLosses(totals)]} />
+          <Rows rows={[["Por conferir", totals.checkable], ...otherLosses(totals)]} />
         )}
         <div>
           <dt>Saldo do produto na fábrica</dt>
@@ -88,11 +85,11 @@ function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: 
   );
 }
 
-/** Na OS de kit, a perda devolve os produtos das unidades perdidas ao estoque de acabados (A1). */
+/** Na OS de kit, a perda devolve os produtos das unidades perdidas ao estoque de acabados. */
 const productsBack = (lost: number, bundle: boolean) =>
   bundle ? " Os produtos " + pluralOf(lost, "dela", "delas") + " voltaram ao estoque de acabados." : "";
 
-/** A confirmação diz as conferidas, a perda depois do roteiro ou as duas, como na conferência do intermediário (A1). */
+/** A confirmação diz as conferidas, a perda depois do roteiro ou as duas, como na conferência do intermediário. */
 function confirmation({ quantity, lost = 0 }: ReceiptIntent, bundle: boolean, missing: number | null | undefined) {
   if (!lost) return "Entrada confirmada de " + kits(quantity) + "." + receiptNote(missing);
   const back = productsBack(lost, bundle);
@@ -150,9 +147,9 @@ export function FinishedKitReceipt({
         totals && (
           <>
             <Totals totals={totals} closed={closed} />
-            {canReceive && (batch || checkable(totals) > 0) && (
+            {canReceive && (batch || totals.checkable > 0) && (
               <FinishedReceiptForm
-                max={checkable(totals)}
+                max={totals.checkable}
                 lossAllowed={!!totals.finishedLossAllowed}
                 batch={batch}
                 busy={command.busy}

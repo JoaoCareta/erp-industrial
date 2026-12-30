@@ -3,7 +3,7 @@ package erp.planning.domain
 import erp.planning.api.DaySale
 import erp.planning.api.Direction
 import erp.shared.kernel.Quantity
-import erp.stock.api.ItemUse
+import erp.stock.api.planning.ItemUse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag

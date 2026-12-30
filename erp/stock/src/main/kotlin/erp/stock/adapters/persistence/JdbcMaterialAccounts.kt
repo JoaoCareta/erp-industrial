@@ -6,13 +6,13 @@ import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.stored
-import erp.stock.api.Movement
-import erp.stock.api.MovementKind
-import erp.stock.api.ReservationRelease
 import erp.stock.application.MaterialAccounts
 import erp.stock.application.NewMovement
 import erp.stock.domain.LedgerEntry
+import erp.stock.domain.Movement
+import erp.stock.domain.MovementKind
 import erp.stock.domain.ReservableAccount
+import erp.stock.domain.ReservationRelease
 import erp.stock.domain.StockAccount
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -115,35 +115,36 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         limit,
     )
 
-    override fun movementCount(plant: PlantId, material: UUID): Long = db.one(
-        "select count(*) from stock_movement where plant_id=? and material_id=?",
-        Long::class.java,
+    override fun moved(plant: PlantId, material: UUID): Boolean = db.one(
+        "select exists(select 1 from stock_movement where plant_id=? and material_id=?)",
+        Boolean::class.java,
         plant.value,
         material,
     )
 
-    override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
+    override fun releases(plant: PlantId, material: UUID, after: UUID?, limit: Int): List<ReservationRelease> = db.query(
         """select order_id,relinquished-spared returned from stock_reservation
-            where plant_id=? and material_id=? and relinquished-spared>0 order by order_id""",
+            where plant_id=? and material_id=? and order_id>? and relinquished-spared>0 order by order_id limit ?""",
         { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), Quantity.of(row.getBigDecimal("returned"))) },
         plant.value,
         material,
+        after ?: UUID(0, 0),
+        limit,
     )
 
     override fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal> = db.query(
-        """select order_id,sum(quantity-consumed-relinquished) held from stock_reservation
-            where plant_id=? and material_id=? group by order_id having held<>0""",
-        { row, _ -> row.getObject("order_id", UUID::class.java) to row.getBigDecimal("held") },
+        "select order_id,remaining from stock_reservation where plant_id=? and material_id=? and remaining>0",
+        { row, _ -> row.getObject("order_id", UUID::class.java) to row.getBigDecimal("remaining") },
         plant.value,
         material,
     ).toMap()
 
-    override fun physical(plant: PlantId, material: UUID): BigDecimal = db.one(
-        "select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?",
+    override fun physical(plant: PlantId, material: UUID): BigDecimal = db.queryForList(
+        "select physical from stock_account where plant_id=? and material_id=?",
         BigDecimal::class.java,
         plant.value,
         material,
-    )
+    ).singleOrNull() ?: BigDecimal.ZERO
 
     override fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID) = db.one(
         "select exists(select 1 from stock_movement where plant_id=? and request_id=? and material_id<>?)",
@@ -153,15 +154,19 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         material,
     )
 
+    /** O estorno é do material do movimento que ele desfaz: é com o material que a chave única dele começa. */
     override fun reversedSources(plant: PlantId, among: Collection<UUID>): Set<UUID> = among.chunked(IN_CHUNK).flatMap { ids ->
         db.queryForList(
-            "select source_id from stock_movement where plant_id=? and source_id in (${ids.joinToString(",") { "?" }})",
+            """select r.source_id from stock_movement m
+            join stock_movement r on r.plant_id=m.plant_id and r.material_id=m.material_id and r.source_id=m.request_id
+            where m.plant_id=? and m.request_id in (${ids.joinToString(",") { "?" }})""",
             UUID::class.java,
             plant.value,
             *ids.toTypedArray(),
         )
     }.filterNotNull().toSet()
 
+    /** O gatilho `stock_movement_physical` soma o lançamento no físico da conta, na mesma instrução (ADR 0046). */
     override fun append(movement: NewMovement) = with(movement) {
         db.update(
             """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,

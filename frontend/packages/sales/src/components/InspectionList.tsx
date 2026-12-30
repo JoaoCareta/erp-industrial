@@ -20,7 +20,7 @@ const columns: TableColumn[] = [
 
 /**
  * As inspeções da remessa. A lançada errada é estornada: os kits aproveitáveis dela saem do estoque de acabados e a
- * remessa volta a aceitar inspeção (Dia na fábrica, A1-36). A estornada fica na tabela com a data do estorno.
+ * remessa volta a aceitar inspeção. A estornada fica na tabela com a data do estorno.
  */
 export function InspectionList({
   sale,

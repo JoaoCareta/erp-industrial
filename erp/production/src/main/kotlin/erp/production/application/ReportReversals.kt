@@ -1,19 +1,17 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
-import erp.engineering.api.ProductionCatalog
-import erp.production.api.Execution
-import erp.production.api.StageReport
 import erp.production.domain.ExcessCost
-import erp.production.domain.ProductionOrder
+import erp.production.domain.Execution
+import erp.production.domain.OrderInWork
 import erp.production.domain.RoutingProgress
+import erp.production.domain.StageReport
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.PartStockEntries
-import erp.stock.api.StockReservations
-import erp.stock.api.StockedParts
+import erp.stock.api.production.PartStockEntries
+import erp.stock.api.production.StockReservations
+import erp.stock.api.production.StockedParts
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
@@ -41,28 +39,31 @@ class ReportReversals(
      * travam depois da OS e antes dos materiais: o Estoque confere e tira as peças que o apontamento pôs nele ([ReversalGuard]).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun reverse(group: GroupId, plant: PlantId, id: UUID, request: UUID, report: UUID, actor: Actor, actorName: String): Execution {
-        val order = progress.order(plant, id, lock = true)
+    fun reverse(group: GroupId, plant: PlantId, id: UUID, signed: SignedRequest, report: UUID): Execution {
+        val actor = signed.actor
+        val work = progress.order(plant, id, lock = true)
+        val order = work.order
         val recorded = reports.forOrder(plant, id)
-        val parts = guard.accepts(group, plant, order, recorded, reports.reversals(plant, id), request, report)
-            ?: return progress.of(plant, order, recorded)
-        guard.unstock(group, plant, parts, request, actor)
+        val parts = guard.accepts(plant, work, recorded, reports.reversals(plant, id), signed.key, report)
+            ?: return progress.of(plant, work, recorded)
+        guard.unstock(group, plant, id, parts, signed.key, actor)
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         guard.restore(plant, id, report, actor, occurredAt)
-        reports.reverse(plant, id, request, report, actor, actorName, occurredAt)
+        reports.reverse(plant, id, signed, report, occurredAt)
         val after = reports.forOrder(plant, id)
-        route.lose(plant, order, after)
+        // O estorno da perda grava nas separações: a resposta sai do andamento relido.
+        route.lose(plant, work, after)
         // O histórico de acessos não lê a Produção: o motivo cita a etapa, a quantidade e a OS pelo número, não o id.
         val reversed = recorded.first { it.requestId == report }
         val step = checkNotNull(order.route(reversed.pieceIndex)?.getOrNull(reversed.stepIndex)) { "Apontamento fora do roteiro da OS" }
         audit.record(
             actor,
-            AuditedOperation.STAGE_REPORT_REVERSAL,
+            ProductionOperation.STAGE_REPORT_REVERSAL,
             "$plant/$id",
             "Estorno do apontamento de ${reversed.quantity} em ${step.name} na OS ${order.number}",
         )
         events.publishEvent(StageReportReversed(plant, id, report))
-        return progress.of(plant, order, after)
+        return progress.of(plant, progress.refreshed(plant, work), after)
     }
 }
 
@@ -75,9 +76,9 @@ data class ReversedParts(val completed: Map<UUID, Long>, val excess: StockedPart
 /** O que o estorno confere e desfaz fora dos apontamentos: a conferência da OS, as peças que ela já pôs no estoque e o consumo. */
 @Component
 class ReversalGuard(
-    private val catalog: ProductionCatalog,
     private val receipts: ReceiptQuery,
     private val entries: PartStockEntries,
+    private val completed: CompletedOrderParts,
     private val reservations: StockReservations,
 ) {
     /**
@@ -85,27 +86,30 @@ class ReversalGuard(
      * apontamento pôs no estoque, ou nulo na repetição.
      */
     fun accepts(
-        group: GroupId,
         plant: PlantId,
-        order: ProductionOrder,
+        work: OrderInWork,
         recorded: List<StageReport>,
         reversals: Map<UUID, UUID>,
         request: UUID,
         report: UUID,
     ): ReversedParts? {
-        if (!RoutingProgress.acceptsReversal(order, recorded, reversals, request, report, receipts.unchecked(plant, order))) return null
-        val sheet = { catalog.sheet(group, order.productId, order.version).pieces.map { it.partId } }
+        if (!RoutingProgress.acceptsReversal(work, recorded, reversals, request, report, receipts.unchecked(plant, work))) return null
+        val order = work.order
         val target = recorded.first { it.requestId == report }
         val excess = ExcessCost.stocked(order, target)?.let {
             val stage = ExcessCost.stage(order, target.pieceIndex, target.stepIndex)
-            StockedParts(report, order.id, order.partOf(target.pieceIndex, sheet), stage, it, null)
+            StockedParts(report, order.id, work.partOf(target.pieceIndex), stage, it, null)
         }
-        return ReversedParts(order.completedBy(target, sheet), excess)
+        return ReversedParts(work.completedBy(target), excess)
     }
 
-    /** O Estoque trava as peças, confere o livre e desfaz a entrada do excedente com o movimento [request] do estorno. */
-    fun unstock(group: GroupId, plant: PlantId, parts: ReversedParts, request: UUID, actor: Actor) {
-        entries.reverse(group, plant, parts.completed, parts.excess, request, actor)
+    /**
+     * O Estoque trava as peças, confere o livre mais as que a OS [id] guarda e desfaz a entrada do excedente com o movimento
+     * [request] do estorno.
+     */
+    fun unstock(group: GroupId, plant: PlantId, id: UUID, parts: ReversedParts, request: UUID, actor: Actor) {
+        val held = if (parts.completed.isEmpty()) emptyMap() else completed.held(plant, id)
+        entries.reverse(group, plant, parts.completed, parts.excess, request, actor, held)
     }
 
     /** Depois das peças ([unstock]), o consumo do apontamento [report] volta aos materiais. */

@@ -67,6 +67,8 @@ describe("números da quinzena", () => {
     expect(subtract("0.3", "0.1", "0.2")).toBe("0.000000");
     expect(subtract("2", "6")).toBe("-4.000000");
     expect(subtract("0.000001", "0.000002")).toBe("-0.000001");
+    // Da sétima casa em diante é cortado, como o saldo do estoque.
+    expect(subtract("1.1234567", "0")).toBe("1.123456");
   });
   test("datas do período no dia e mês, com a virada do ano", () => {
     expect(dayMonth("2026-12-07")).toBe("07/12");

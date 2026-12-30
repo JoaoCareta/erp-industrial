@@ -37,7 +37,7 @@ function releasedText(left: number, bundle = false) {
 }
 
 /**
- * "Cancelar separação" pede confirmação antes de liberar o saldo (A2-32): "Liberar saldo" envia, "Manter separação" não. O envio
+ * "Cancelar separação" pede confirmação antes de liberar o saldo: "Liberar saldo" envia, "Manter separação" não. O envio
  * confirmado volta ao formulário, que segue o caminho de sempre (como a venda grátis).
  */
 function CancelSeparation({ orderId, separation: s, bundle, cancelled, done }: Readonly<CancelProps>) {

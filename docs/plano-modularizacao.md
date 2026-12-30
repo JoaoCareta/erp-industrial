@@ -1,5 +1,7 @@
 # Plano de modularização do ERP por contexto
 
+> **Registro.** Este plano já foi executado ou substituído, e os nomes de classe e de arquivo são os da época. O que o ERP faz hoje está no [mapa de comportamento](comportamento/), e as decisões que valem, nos [ADRs](adr/README.md); onde este texto disser outra coisa, valem eles.
+
 > **Para quem executa:** use `superpowers:subagent-driven-development` (recomendado) ou `superpowers:executing-plans`, tarefa por tarefa. Os passos usam caixas (`- [ ]`) para acompanhar o andamento.
 
 **Objetivo:** primeiro aplicar as correções aprovadas no mapa de comportamento (Fase C). Depois, transformar o projeto Gradle único e o front em módulos que seguem os contextos do DDD, com o compilador e a resolução de pacotes garantindo as fronteiras, sem mudar nenhum comportamento em relação à ponta da Fase C, e provar essa equivalência antes de abrir o PR.

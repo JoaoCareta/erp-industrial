@@ -235,15 +235,15 @@ class VersionRemovalFlowTest @Autowired constructor(
         publishPainted("1")
         val board = item(Kind.MATERIAL, "Chapa branca", plate)
         publishIntermediateProduct(painted, board)
-        catalog.save(group, Kind.MATERIAL, raw.value.copy(isIntermediateProduct = true), raw.id)
+        catalog.edit(group, Kind.MATERIAL, raw.value.copy(isIntermediateProduct = true), raw.id)
         publishIntermediateProduct(raw, painted)
         val refusal =
             "Sem a V2 volta a valer a V1, que hoje não poderia ser publicada. A ficha forma um ciclo com outra ficha publicada. " +
                 "Publique outra versão antes de excluir a V2."
         assertEquals(refusal, refusal("intermediate-products/${painted.id}/versions/2"))
-        catalog.save(group, Kind.MATERIAL, painted.value.copy(isIntermediateProduct = false), painted.id)
+        catalog.edit(group, Kind.MATERIAL, painted.value.copy(isIntermediateProduct = false), painted.id)
         assertEquals("Cadastro ausente: produto intermediário.", refusal("intermediate-products/${painted.id}/versions/2", 404))
-        catalog.save(group, Kind.MATERIAL, painted.value, painted.id)
+        catalog.edit(group, Kind.MATERIAL, painted.value, painted.id)
         publishIntermediateProduct(raw, board)
         remove("intermediate-products/${painted.id}/versions/2")
         assertEquals("[1]", get("intermediate-products/${painted.id}/versions").toString())

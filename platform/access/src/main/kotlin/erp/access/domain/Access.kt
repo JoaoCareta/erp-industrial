@@ -1,6 +1,7 @@
 package erp.access.domain
 
-import erp.access.api.PlantSector
+import erp.plant.api.PlantSector
+import erp.plant.api.Sector
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.SectorParameter
 import erp.shared.kernel.ensureNoConflict
@@ -8,9 +9,6 @@ import java.util.UUID
 
 /** Fuso usado quando a fábrica ainda não tem calendário próprio. */
 const val DEFAULT_TIME_ZONE = "America/Sao_Paulo"
-
-/** Setor da unidade; o que não é etapa da produção (administrativo, comercial) fica fora do roteiro da Engenharia. */
-data class Sector(val id: String, val name: String, val productionStep: Boolean = true)
 
 /**
  * Onde um setor está em uso, que é o que impede a exclusão dele: [teams] equipes, [people] pessoas com regra própria nele e
@@ -30,12 +28,13 @@ data class AdminSector(
     val name: String,
     val productionStep: Boolean,
     val parameters: List<SectorParameter>,
+    val revision: Int,
     val usage: SectorUsage,
 ) {
     companion object {
         /** Os [sectors] com o uso de cada um em [usage]; o que falta nela não está em uso. */
         fun of(sectors: List<PlantSector>, usage: Map<String, SectorUsage>) = sectors.map {
-            AdminSector(it.id, it.name, it.productionStep, it.parameters, usage[it.id] ?: SectorUsage.UNUSED)
+            AdminSector(it.id, it.name, it.productionStep, it.parameters, it.revision, usage[it.id] ?: SectorUsage.UNUSED)
         }
     }
 }

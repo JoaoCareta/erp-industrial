@@ -1,6 +1,5 @@
 package erp
 
-import erp.access.api.PlantSector
 import erp.access.api.auditSegment
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
@@ -23,12 +22,8 @@ import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
 import erp.access.domain.ProfileScope
-import erp.access.domain.Sector
-import erp.access.domain.SectorChange
-import erp.access.domain.SectorInput
 import erp.access.domain.SectorUsage
 import erp.access.domain.TeamInput
-import erp.access.domain.changed
 import erp.access.domain.citedIds
 import erp.access.domain.citedSectors
 import erp.access.domain.emailInUse
@@ -48,6 +43,7 @@ import erp.access.domain.teamChanges
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRuleRequirements
 import erp.access.domain.validateRules
+import erp.plant.api.PlantSector
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ParameterKind
@@ -232,13 +228,13 @@ class AdministrationRulesTest {
         val profile = assertThrows<DomainError.Invalid> {
             ProfileInput("Supervisor", scope = "unit", rights = setOf("team.open")).validate()
         }
-        assertEquals("Marque Nomes dos responsáveis em Equipe para Consultar integrantes", profile.message)
+        assertEquals("Marque Nomes dos responsáveis em Pessoas para Consultar integrantes", profile.message)
         val team = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("team.open")).validate(sectors) }
-        assertEquals("Marque Nomes dos responsáveis em Equipe para Consultar integrantes", team.message)
+        assertEquals("Marque Nomes dos responsáveis em Pessoas para Consultar integrantes", team.message)
         ProfileInput("Supervisor", scope = "unit", rights = setOf("team.open", "team.data.people")).validate()
         TeamInput("Montagem", "corte", setOf("team.open", "team.data.people")).validate(sectors)
         val field = assertThrows<DomainError.Invalid> { TeamInput("Montagem", "corte", setOf("team.data.people")).validate(sectors) }
-        assertEquals("Marque Consultar integrantes em Equipe para Nomes dos responsáveis", field.message)
+        assertEquals("Marque Consultar integrantes em Pessoas para Nomes dos responsáveis", field.message)
     }
 
     /**
@@ -446,7 +442,7 @@ class AdministrationRulesTest {
         assertFalse(stored.replays(input.copy(rights = emptySet())))
     }
 
-    @Test fun profileTeamAndSectorInputsKeepWhatArrived() {
+    @Test fun profileAndTeamInputsKeepWhatArrived() {
         val profile = ProfileInput(" Líder ", " Turno ", "unit", revision = 4, id = uuid(1))
         assertEquals(
             listOf<Any?>(" Líder ", " Turno ", 4, uuid(1)),
@@ -454,8 +450,6 @@ class AdministrationRulesTest {
         )
         val team = TeamInput(" Corte A ", "corte", revision = 2, id = uuid(2))
         assertEquals(listOf<Any?>(" Corte A ", 2, uuid(2)), listOf(team.name, team.revision, team.id))
-        assertEquals(" Pintura ", SectorInput(" Pintura ").name)
-        assertEquals(null, SectorInput(" Pintura ").id)
     }
 
     @Test fun directoryTravelsWithTeamsSectorsModulesAndProfiles() {
@@ -474,7 +468,7 @@ class AdministrationRulesTest {
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
                 """"memberIds":["${uuid(2)}"],"revision":3,"memberNames":["Ana"],"schedule":null}],""" +
                 """"sectors":[{"id":"corte","name":"Corte","productionStep":true,""" +
-                """"parameters":[{"kind":"number","name":"Espessura"}],""" +
+                """"parameters":[{"kind":"number","name":"Espessura"}],"revision":1,""" +
                 """"usage":{"teams":1,"people":2,"links":0,"inUse":true}}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[""" +
                 """{"key":"planning.open","label":"Consultar","bySector":false,"requires":[]},""" +
@@ -602,24 +596,6 @@ class AdministrationRulesTest {
         assertEquals("Kit", auditSegment("Kit"))
     }
 
-    @Test fun sectorCodeComesFromTheNameWithoutAccentsOrSpaces() {
-        assertEquals("corte-laser", SectorInput("  Corte Laser ").code)
-        assertEquals("producao-pintura", SectorInput("Produção / Pintura").code)
-        SectorInput("Pintura").validate()
-        SectorInput("P").validate()
-        SectorInput("p".repeat(128)).validate()
-        assertThrows<DomainError> { SectorInput("p".repeat(129)).validate() }
-        assertThrows<DomainError> { SectorInput(" ").validate() }
-        assertThrows<DomainError> { SectorInput("***").validate() }
-        assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
-        // Varredura V05: o nome sem letra nem número não vira código; a recusa diz o que falta.
-        assertEquals("Informe o nome do setor", assertThrows<DomainError.Invalid> { SectorInput(" ").validate() }.message)
-        assertEquals("Informe o nome do setor", assertThrows<DomainError.Invalid> { SectorInput("p".repeat(129)).validate() }.message)
-        val noLetters = "Use letras ou números no nome do setor"
-        assertEquals(noLetters, assertThrows<DomainError.Invalid> { SectorInput("😀😀").validate() }.message)
-        assertEquals(noLetters, assertThrows<DomainError.Invalid> { SectorInput("***").validate() }.message)
-    }
-
     /**
      * Varredura V05: o diretório recusa a senha igual ao login (política `notUsername`) sem dizer o motivo. A regra nasce
      * aqui, no cadastro e na edição, com a mensagem; a edição sem login compara com o login gravado.
@@ -638,50 +614,7 @@ class AdministrationRulesTest {
         assertEquals("ana.oliveira.12", IdentityChange(prior, PersonInput("Ana", temporaryPassword = "ana.oliveira.12")).password)
     }
 
-    /** O setor guarda a marca e os parâmetros que o cartão da etapa mostra; o que a troca não nomeia fica, e sem mudança nada grava. */
-    @Test fun aSectorChangeKeepsWhatItDoesNotNameAndCleansTheParameters() {
-        val painting = PlantSector("pintura", "Pintura")
-        val color = SectorParameter(ParameterKind.INFO, "Cor")
-        val coats = SectorParameter(ParameterKind.NUMBER, "Demãos")
-        assertEquals(null, painting.changed(SectorChange()))
-        assertEquals(null, painting.changed(SectorChange(productionStep = true, parameters = emptyList())))
-        assertEquals(painting.copy(productionStep = false), painting.changed(SectorChange(productionStep = false)))
-        val changed = checkNotNull(painting.changed(SectorChange(parameters = listOf(color.copy(name = " Cor​ "), coats))))
-        assertEquals(painting.copy(parameters = listOf(color, coats)), changed)
-        assertEquals(null, changed.changed(SectorChange(parameters = listOf(color, coats))))
-        assertEquals(changed.copy(productionStep = false), changed.changed(SectorChange(productionStep = false)))
-        assertEquals(20, painting.changed(SectorChange(parameters = List(20) { color.copy(name = "p$it") }))?.parameters?.size)
-        val refusal = "Use até 20 parâmetros no setor, com nomes diferentes de até 80 caracteres"
-        for (bad in listOf(
-            List(21) { color.copy(name = "p$it") },
-            listOf(color.copy(name = " ​")),
-            listOf(color.copy(name = "x".repeat(81))),
-            listOf(color, SectorParameter(ParameterKind.TIME, "CÓR")),
-        )) {
-            assertEquals(refusal, assertThrows<DomainError.Invalid> { painting.changed(SectorChange(parameters = bad)) }.message)
-        }
-    }
-
-    @Test fun aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent() {
-        val sectors = listOf(Sector("corte", "Corte"), Sector("vendas", "Vendas", false), Sector("p1", "Pintura"))
-        val key = id()
-        // Varredura V18: só o reenvio do pedido que gravou o setor, com a mesma chave, devolve o já criado (ADR 0010).
-        assertFalse(SectorInput("Corte", id = key).isNewAmong(sectors, savedBy = key))
-        assertTrue(SectorInput("Costura").isNewAmong(sectors, savedBy = null))
-        assertTrue(SectorInput("Costura", id = key).isNewAmong(emptyList(), savedBy = null))
-        for ((input, savedBy) in listOf(
-            SectorInput("Corte") to null,
-            SectorInput("Corte") to key,
-            SectorInput("Corte", false, id()) to key,
-            SectorInput("Corte", id = key) to null,
-            SectorInput(" CORTE ", id = key) to id(),
-            SectorInput("Pintúra", id = key) to null,
-        )) {
-            val taken = assertThrows<DomainError.Conflict> { input.isNewAmong(sectors, savedBy) }
-            assertEquals("Já existe um setor com esse nome", taken.message)
-        }
-        assertEquals(null, PlantSector("corte", "Corte").changed(SectorChange(true)))
-        assertEquals(PlantSector("corte", "Corte", false), PlantSector("corte", "Corte").changed(SectorChange(false)))
+    @Test fun aSectorInUseIsNotRemoved() {
         assertDoesNotThrow { requireSectorUnused(null) }
         assertDoesNotThrow { requireSectorUnused(SectorUsage.UNUSED) }
         assertEquals(SectorUsage.UNUSED, AdminSector.of(listOf(PlantSector("corte", "Corte")), emptyMap()).single().usage)

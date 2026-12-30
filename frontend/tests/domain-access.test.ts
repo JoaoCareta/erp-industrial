@@ -29,8 +29,10 @@ const person = (id: string, patch: Partial<Person> = {}): Person => ({
   login: id,
   administrator: false,
   revision: 1,
+  email: "",
   teamIds: [],
   rules: [],
+  effective: [],
   ...patch,
 });
 const team = (id: string, sectorId: string, rights: string[]): Team => ({
@@ -93,11 +95,9 @@ describe("cadastro", () => {
       id: "board",
       name: "Kanban",
       bySector: true,
-      actions: ["open", "report", "reverse"].map((a) => ({
-        key: "board." + a,
-        label: a,
-        bySector: true,
-        requires: a === "open" ? [] : ["board.open"],
+      actions: (["board.open", "board.report", "board.reverse"] as const).map((key) => ({
+        ...{ key, label: key, bySector: true },
+        requires: key === "board.open" ? [] : ["board.open"],
       })),
       fields: [{ key: "board.data.costs", label: "Custos", bySector: true, requires: ["board.open"] }],
     };
@@ -129,10 +129,8 @@ describe("cadastro", () => {
           requires: ["stock.open", "stock.data.costs", "stock.data.people"],
         },
       ],
-      fields: ["costs", "people"].map((f) => ({
-        key: "stock.data." + f,
-        label: f,
-        bySector: false,
+      fields: (["stock.data.costs", "stock.data.people"] as const).map((key) => ({
+        ...{ key, label: key, bySector: false },
         requires: ["stock.open"],
       })),
     };
@@ -153,7 +151,7 @@ describe("cadastro", () => {
   test("a consulta da Equipe e o campo dos nomes são um par: marcar um marca o outro, e desmarcar um tira o outro", () => {
     const team: AccessModule = {
       id: "team",
-      name: "Equipe",
+      name: "Pessoas",
       bySector: true,
       actions: [{ key: "team.open", label: "Consultar integrantes", bySector: true, requires: ["team.data.people"] }],
       fields: [{ key: "team.data.people", label: "Nomes dos responsáveis", bySector: true, requires: ["team.open"] }],
@@ -167,24 +165,30 @@ describe("cadastro", () => {
 
 describe("regras de acesso", () => {
   const rules: Rule[] = [
-    { key: "a", sectorId: "s1", decision: "deny" },
-    { key: "b", sectorId: null, decision: "allow" },
+    { key: "board.open", sectorId: "s1", decision: "deny" },
+    { key: "stock.open", sectorId: null, decision: "allow" },
   ];
 
   test("applyRule substitui só a regra do mesmo escopo", () => {
-    expect(applyRule(rules, "a", "s1", "allow")).toEqual([rules[1], { key: "a", sectorId: "s1", decision: "allow" }]);
-    expect(applyRule(rules, "a", null, "deny")).toEqual([...rules, { key: "a", sectorId: null, decision: "deny" }]);
-    expect(applyRule(rules, "a", "s1", "")).toEqual([rules[1]]);
-    expect(applyRule(rules, "b", null, "x")).toEqual([rules[0]]);
+    expect(applyRule(rules, "board.open", "s1", "allow")).toEqual([
+      rules[1],
+      { key: "board.open", sectorId: "s1", decision: "allow" },
+    ]);
+    expect(applyRule(rules, "board.open", null, "deny")).toEqual([
+      ...rules,
+      { key: "board.open", sectorId: null, decision: "deny" },
+    ]);
+    expect(applyRule(rules, "board.open", "s1", "")).toEqual([rules[1]]);
+    expect(applyRule(rules, "stock.open", null, "x")).toEqual([rules[0]]);
   });
 
   test("isAllowed usa a exceção da mesma permissão e setor, senão a base", () => {
-    expect(isAllowed(rules, "a", "s1", true)).toBe(false);
-    expect(isAllowed(rules, "a", null, true)).toBe(true);
-    expect(isAllowed(rules, "a", "s2", false)).toBe(false);
-    expect(isAllowed(rules, "b", null, false)).toBe(true);
-    expect(isAllowed(rules, "c", null, true)).toBe(true);
-    expect(isAllowed(rules, "c", null, false)).toBe(false);
+    expect(isAllowed(rules, "board.open", "s1", true)).toBe(false);
+    expect(isAllowed(rules, "board.open", null, true)).toBe(true);
+    expect(isAllowed(rules, "board.open", "s2", false)).toBe(false);
+    expect(isAllowed(rules, "stock.open", null, false)).toBe(true);
+    expect(isAllowed(rules, "team.open", null, true)).toBe(true);
+    expect(isAllowed(rules, "team.open", null, false)).toBe(false);
   });
 
   /**
@@ -202,12 +206,12 @@ describe("regras de acesso", () => {
       ],
       fields: [{ key: "board.data.costs", label: "Custos", bySector: true, requires: ["board.open"] }],
     };
-    const rule = (key: string, sectorId: string | null, decision: "allow" | "deny"): Rule => ({
+    const rule = (key: Rule["key"], sectorId: string | null, decision: "allow" | "deny"): Rule => ({
       key,
       sectorId,
       decision,
     });
-    const report = { key: "board.report", sectorId: "s1" };
+    const report = { key: "board.report", sectorId: "s1" } as const;
     expect(toggledRules(board, [], report, () => false)).toEqual([
       rule("board.open", "s1", "allow"),
       rule("board.report", "s1", "allow"),
@@ -215,7 +219,7 @@ describe("regras de acesso", () => {
     expect(toggledRules(board, [], report, (key) => key === "board.open")).toEqual([
       rule("board.report", "s1", "allow"),
     ]);
-    const kept = rule("x.open", null, "allow");
+    const kept = rule("stock.open", null, "allow");
     expect(toggledRules(board, [kept], { key: "board.open", sectorId: null }, () => true)).toEqual([
       kept,
       rule("board.open", null, "deny"),
@@ -227,16 +231,22 @@ describe("regras de acesso", () => {
   });
 
   test("setAllowed grava só a diferença para a base", () => {
-    const scope = { key: "c", sectorId: "s1" };
+    const scope = { key: "team.open", sectorId: "s1" } as const;
     expect(setAllowed(rules, scope, true, true)).toEqual(rules);
-    expect(setAllowed(rules, scope, true, false)).toEqual([...rules, { key: "c", sectorId: "s1", decision: "allow" }]);
-    expect(setAllowed(rules, scope, false, true)).toEqual([...rules, { key: "c", sectorId: "s1", decision: "deny" }]);
-    expect(setAllowed(rules, { key: "a", sectorId: "s1" }, false, false)).toEqual([rules[1]]);
+    expect(setAllowed(rules, scope, true, false)).toEqual([
+      ...rules,
+      { key: "team.open", sectorId: "s1", decision: "allow" },
+    ]);
+    expect(setAllowed(rules, scope, false, true)).toEqual([
+      ...rules,
+      { key: "team.open", sectorId: "s1", decision: "deny" },
+    ]);
+    expect(setAllowed(rules, { key: "board.open", sectorId: "s1" }, false, false)).toEqual([rules[1]]);
   });
 
   test("acesso herdado de equipes e perfil", () => {
     const dir = directory({
-      teams: [team("t1", "s1", ["x"]), team("t2", "s2", [])],
+      teams: [team("t1", "s1", ["board.open"]), team("t2", "s2", [])],
       profiles: [profile("unit", "unit", ["k"]), profile("sec", "sectors", ["k"])],
     });
     expect(inherited(dir, { teamIds: [], profileId: "unit" }, "k", "s9")).toBe(true);
@@ -247,15 +257,15 @@ describe("regras de acesso", () => {
     expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", null)).toBe(false);
     expect(inherited(dir, { teamIds: ["t1"], profileId: "unit" }, "k", null)).toBe(true);
     expect(inherited(dir, { teamIds: ["t1"], profileId: "unit" }, "z", null)).toBe(false);
-    expect(inherited(dir, { teamIds: ["t1"] }, "x", null)).toBe(false);
-    expect(inherited(dir, { teamIds: ["t1"] }, "x", "s1")).toBe(true);
-    expect(inherited(dir, { teamIds: ["t1"] }, "x", "s2")).toBe(false);
-    expect(inherited(dir, { teamIds: ["t2"] }, "x", null)).toBe(false);
+    expect(inherited(dir, { teamIds: ["t1"] }, "board.open", null)).toBe(false);
+    expect(inherited(dir, { teamIds: ["t1"] }, "board.open", "s1")).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"] }, "board.open", "s2")).toBe(false);
+    expect(inherited(dir, { teamIds: ["t2"] }, "board.open", null)).toBe(false);
     // Num setor, a regra pessoal da unidade vem antes do que a equipe e o perfil dão, como no servidor.
-    const unit = (decision: Rule["decision"]): Rule[] => [{ key: "x", sectorId: null, decision }];
-    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", "s2")).toBe(true);
-    expect(inherited(dir, { teamIds: ["t1"], rules: unit("deny") }, "x", "s1")).toBe(false);
-    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "x", null)).toBe(false);
+    const unit = (decision: Rule["decision"]): Rule[] => [{ key: "board.open", sectorId: null, decision }];
+    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "board.open", "s2")).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"], rules: unit("deny") }, "board.open", "s1")).toBe(false);
+    expect(inherited(dir, { teamIds: [], rules: unit("allow") }, "board.open", null)).toBe(false);
   });
 
   /** Revalidação R2AN03: num setor só se marcam os módulos que abrem por setor, como na ficha e no menu. */
@@ -268,13 +278,13 @@ describe("regras de acesso", () => {
 
   /** Revalidação R3AN01: num setor só aparecem as ações e os campos que valem no setor. */
   test("num setor só aparecem as permissões que valem por setor", () => {
-    const option = (key: string, bySector: boolean) => ({ key, label: key, bySector, requires: [] });
+    const option = (key: Rule["key"], bySector: boolean) => ({ key, label: key, bySector, requires: [] });
     const orders = {
       id: "orders",
       name: "Ordens",
       bySector: true,
       actions: [option("orders.open", true), option("orders.create", false)],
-      fields: [option("orders.data.costs", true), option("orders.data.extra", false)],
+      fields: [option("orders.data.costs", true), option("orders.data.people", false)],
     };
     const dir = directory({ modules: [orders] });
     expect(scopedModules(dir, null)).toEqual([orders]);
@@ -291,6 +301,11 @@ test("mensagens de erro da administração", () => {
     "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.",
   );
   expect(administrationError(status(503), "teams")).toBe(fallback);
+  // Outra gravação segurou a trava: nada foi gravado, e a frase do servidor diz o que fazer.
+  const busy = "Outra pessoa está gravando os mesmos dados; tente de novo.";
+  for (const kind of ["people", "teams", "profiles", "sectors"] as const)
+    expect(administrationError(new ApiError(503, busy), kind)).toBe(busy);
+  expect(administrationError(new ApiError(503, "Diretório de identidades indisponível."), "teams")).toBe(fallback);
   expect(administrationError(status(409), "profiles")).toBe(
     "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.",
   );

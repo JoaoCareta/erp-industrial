@@ -1,6 +1,5 @@
 package erp.stock.domain
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Money
 import java.time.Instant
 import java.util.UUID
@@ -16,19 +15,19 @@ data class PartEntry(
     val reason: String,
     val origin: UUID?,
     val reversed: Boolean,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val stage: String? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val unitCost: Money? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderId: UUID? = null,
-    /** O número da OS do movimento de sistema, para a tela dizer qual OS recebeu ou mandou as peças ([PartDetail.numbered]). */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val orderNumber: Long? = null,
+    val stage: String? = null,
+    val unitCost: Money? = null,
+    val orderId: UUID? = null,
+    /** O número da OS do movimento de sistema ou da perda que saiu dela, para a tela dizer qual foi ([PartDetail.numbered]). */
+    val orderNumber: Long? = null,
     /** O estorno ainda cabe ([reversibleWith]): a tela só oferece "Estornar movimento" com ele. */
     val reversible: Boolean = false,
-    /** Quando foi lançado, em UTC (A2-28). */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val createdAt: Instant? = null,
+    /** Quando foi lançado, em UTC. */
+    val createdAt: Instant? = null,
     /** Quem lançou, só para quem vê `stock.data.people` ([PartDetail.people]); o movimento de sistema sem conta fica sem nome. */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val actorName: String? = null,
-    /** No estorno, o tipo do movimento que ele desfaz (A2-28). */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val originKind: PartMoveKind? = null,
+    val actorName: String? = null,
+    /** No estorno, o tipo do movimento que ele desfaz. */
+    val originKind: PartMoveKind? = null,
 ) {
     /**
      * Manual, não estorno nem estornado e, na pronta, sem levar peças que a reserva automática já deu a uma OS: [ready] é o total
@@ -42,7 +41,7 @@ data class PartEntry(
 
 /**
  * Na pronta, a reserva automática não tira o físico: ele ainda conta as peças dadas às OS ([given]), reservadas enquanto a OS
- * está aberta (A2-26) e livres depois do encerramento. O estorno que tira [physical] da pronta leva só o que os movimentos de
+ * está aberta e livres depois do encerramento. O estorno que tira [physical] da pronta leva só o que os movimentos de
  * pronta ([moved]) trouxeram menos o já dado; além disso, leva peças já reservadas para uma OS. Fora da pronta ([stage]) e sem
  * reserva automática vale só o livre.
  */

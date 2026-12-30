@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { todayIn } from "@erp/shared/format/dates";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useApi, useAllowed, useTimeZone } from "@erp/shared/session/PlantSession";
 import { LastAction } from "@erp/shared/ui/EntryArea";
-import { ReadError } from "@erp/shared/ui/ReadError";
 import { Tabs, type Tab } from "@erp/shared/ui/Tabs";
 import { outsourcingPaths } from "../api";
 import { OPEN_LOTS } from "../domain/lots";
@@ -32,6 +32,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision((n) => n + 1);
   const partners = useRead<string[]>(useApi(), outsourcingPaths.partners, revision);
+  const { rows: names, problem } = useRows(partners, "Não foi possível carregar a lista de terceiros.");
   // Os filtros moram na página: trocar de aba ou uma falha não os perde.
   const [statement, setStatement] = useState(() => openingFilter(todayIn(zone)));
   const lots = useLots(lotId, revision);
@@ -39,7 +40,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
     setView("lots");
     lots.open(id);
   };
-  // Só a confirmação da última ação fica, a do formulário que registrou (Dia na fábrica, A1-43).
+  // Só a confirmação da última ação fica, a do formulário que registrou.
   return (
     <LastAction>
       <div className="page-actions lot-top">
@@ -56,11 +57,13 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
           </button>
         )}
       </div>
+      {/* A lista serve à remessa e ao resumo: o aviso aparece onde ela faz falta. */}
+      {(sending || view === "summary") && problem}
       {canWrite && (
         // Fechado, o formulário só se esconde: o que já foi digitado continua nele.
         <div id="lot-dispatch" hidden={!sending}>
           <NewDispatch
-            partners={Array.isArray(partners.value) ? partners.value : []}
+            partners={names}
             sent={(id) => {
               lots.setFilter({ q: "", state: OPEN_LOTS });
               open(id);
@@ -74,13 +77,10 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
           <LotsPanel lots={lots} refresh={refresh} />
         ) : (
           <>
-            {partners.value === "error" && (
-              <ReadError message="Não foi possível carregar a lista de terceiros." retry={partners.reload} />
-            )}
             <PartnerStatement
               filter={statement}
               setFilter={setStatement}
-              names={Array.isArray(partners.value) ? partners.value : []}
+              names={names}
               revision={revision}
               open={open}
             />

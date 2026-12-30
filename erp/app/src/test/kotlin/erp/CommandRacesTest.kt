@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantLock
 import erp.access.application.DirectoryIdentity
 import erp.access.domain.personId
 import erp.engineering.application.CatalogService
@@ -26,20 +27,25 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
-import erp.stock.api.PartDemand
-import erp.stock.api.StockPart
+import erp.stock.api.production.PartDemand
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
@@ -50,7 +56,11 @@ import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
+import java.sql.SQLException
+import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Volta ao 10/10, 7.1: cada comando corre contra uma repetição ou um rival e a fábrica fica coerente (ADR 0010). Cada teste
@@ -66,6 +76,7 @@ class CommandRacesTest @Autowired constructor(
     val sheets: SheetService,
     val parts: PartSheetService,
     val demand: PartDemand,
+    val plants: PlantLock,
     transactions: PlatformTransactionManager,
 ) {
     private val transaction = TransactionTemplate(transactions)
@@ -179,7 +190,8 @@ class CommandRacesTest @Autowired constructor(
         val id = catalog.save(GroupId(group), Kind.PART, ItemInput(code, "Roda"), null).id
         val path = "$unitPath/catalog/part/$id"
         val names = listOf("Roda pintada", "Roda lixada")
-        assertEquals(listOf(200, 200), race(*names.map { putting(path, mapOf("code" to code, "name" to it)) }.toTypedArray()))
+        val edits = names.map { putting(path, mapOf("code" to code, "name" to it, "revision" to 1)) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertTrue(db.one("select name from item where id=?", String::class.java, id) in names)
         assertEquals(listOf(204, 404), twice(deleting(path)))
         assertEquals(0, count("select count(*) from item where id=?", id))
@@ -206,6 +218,36 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
         assertEquals(1, count("select count(*) from publication where draft_id=?", kept))
         assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
+    }
+
+    /**
+     * O rascunho do produto, novo ou editado, contra excluir o material que ele cita: a trava do catálogo põe um antes do outro. Ou
+     * os rascunhos ficam com o material e a exclusão recusa (409), ou ele sai antes e nenhum rascunho o encontra (404).
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/products/{product}/drafts",
+        "PUT /api/units/{plant}/products/{product}/drafts/{id}",
+        "DELETE /api/units/{plant}/catalog/{kind}/{id}",
+    )
+    fun aProductDraftRacesWithARemovedMaterialWithoutCitingIt() {
+        val drafts = "$unitPath/products/$product/drafts"
+        val family = item(Kind.CATEGORY, "Madeira")
+        val pieces = listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte"))))
+        repeat(ROUNDS) { round ->
+            val board = item(Kind.MATERIAL, "Placa de MDF", family, unit)
+            val open = sheets.create(GroupId(group), product, Sheet(pieces, emptyList()))
+            val citing = Sheet(pieces, listOf(MaterialLine(board, unit, BigDecimal.ONE)))
+            val outcome = race(
+                posting(drafts, citing),
+                putting("$drafts/${open.id}", mapOf("revision" to open.revision, "sheet" to citing)),
+                deleting("$unitPath/catalog/material/$board"),
+            )
+            val kept = count("select count(*) from item where id=?", board)
+            assertEquals(if (kept == 1) listOf(200, 200, 409) else listOf(204, 404, 404), outcome, "rodada $round")
+            assertEquals(2 * kept, count("select count(*) from draft where product_id=? and body like ?", product, "%$board%"))
+        }
     }
 
     /** Composição, 2.2: a ficha do produto intermediário corre como a do produto, e a trava do catálogo barra excluir o insumo citado. */
@@ -401,6 +443,35 @@ class CommandRacesTest @Autowired constructor(
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
     }
 
+    /**
+     * O preço digitado vale por unidade do material: contra a troca da unidade, só um dos dois grava. Ou o preço entra e o cadastro
+     * recusa a troca, ou a unidade troca e o preço na anterior é recusado; nunca um preço numa unidade que o material não tem.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/purchases/prices/{materialId}", "PUT /api/units/{plant}/catalog/{kind}/{id}")
+    fun aTypedPriceAndAUnitChangeHaveOneWinner() {
+        val kilo = item(Kind.UNIT, "Quilo")
+        val category = item(Kind.CATEGORY, "Madeira")
+        repeat(5) {
+            val board = item(Kind.MATERIAL, "Placa de MDF", category, unit)
+            val swapped = mapOf(
+                "code" to board.toString(),
+                "name" to "Placa de MDF",
+                "categoryId" to category,
+                "unitId" to kilo,
+                "revision" to 1,
+            )
+            val outcome = race(
+                putting("$unitPath/purchases/prices/$board", mapOf("unitId" to unit, "unitPrice" to "7.90")),
+                putting("$unitPath/catalog/material/$board", swapped),
+            )
+            assertEquals(listOf(200, 409), outcome)
+            val priced = count("select count(*) from material_price where material_id=?", board)
+            assertEquals(priced, count("select count(*) from item where id=? and unit_id=?", board, unit))
+        }
+    }
+
     @Test
     @Tag("concurrency")
     @Races(
@@ -588,7 +659,7 @@ class CommandRacesTest @Autowired constructor(
         publish()
         val planning = "$unitPath/planning"
         val moves = "$unitPath/stock/parts/$wheel/movements"
-        finishedOrder(10)
+        put("${finishedOrder(10)}/closure", mapOf("reason" to "Lote encerrado"))
         val assembly = mapOf("kind" to "assembly", "quantity" to 40, "reason" to "Dez kits montados")
         assertEquals(listOf(200, 409), race(*List(2) { putting("$moves/${UUID.randomUUID()}", assembly) }.toTypedArray()))
         put("$moves/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 4, "reason" to "Inventário"))
@@ -619,6 +690,24 @@ class CommandRacesTest @Autowired constructor(
     fun rivalExcessReportsEnterTheStockOnce() {
         val (_, report) = excessCut()
         assertEquals(listOf(200, 200), twice(report))
+        assertEquals(1, excessMoves())
+    }
+
+    /**
+     * Dois excedentes da mesma OS, 30 e 20 Rodas, com chaves diferentes: cada um cabe no lote de 40, os dois não. A trava da OS
+     * põe um antes do outro, e o segundo já conta o primeiro.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun rivalExcessReportsStayWithinOneLot() {
+        publish()
+        val order = releasedOrder()
+        put("$order/reports/${UUID.randomUUID()}", cutStep + mapOf("quantity" to 40, TOOK))
+        val rivals = listOf(30, 20).map {
+            putting("$order/reports/${UUID.randomUUID()}", cutStep + mapOf("quantity" to 0, "excess" to it, "excessTo" to "stock", TOOK))
+        }
+        assertEquals(listOf(200, 409), race(*rivals.toTypedArray()))
         assertEquals(1, excessMoves())
     }
 
@@ -753,6 +842,57 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * ADR 0045: a OS de 10 kits terminou as 40 Rodas, separou 2 kits e conferiu 8, dois deles os separados: guarda 8 Rodas. No
+     * encerramento, que as solta e soma a OS no total, duas montagens avulsas de 8 e uma de 9 correm atrás delas: no máximo uma
+     * de 8 passa, e só depois do encerramento. A de 9 nunca passa: em momento nenhum há Roda livre a mais.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+    )
+    fun aClosureNeverShowsAPartFreeTwice() {
+        publish()
+        val order = finishedOrder(10)
+        val separations = "$unitPath/planning/orders/${order.substringAfterLast('/')}/separations"
+        put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 2))
+        put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 8))
+        val part = "$unitPath/stock/parts/$wheel"
+        val taking = listOf(8, 8, 9).map {
+            putting("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "assembly", "quantity" to it, "reason" to "Avulsa"))
+        }
+        val statuses = race(putting("$order/closure", mapOf("reason" to "Lote encerrado")), *taking.toTypedArray())
+        assertTrue(statuses == listOf(200, 200, 409, 409) || statuses == listOf(200, 409, 409, 409), statuses.toString())
+        val left = if (statuses[1] == 200) 0 else 8
+        val detail = get(part)
+        assertEquals(listOf(left, 0, left), listOf("physical", "reserved", "free").map { detail[it].intValue() })
+    }
+
+    /**
+     * Duas recontagens da mesma OS encerrada, de 10 para 8 e para 7 kits: só uma vale, e o total das peças usadas anda só por ela.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/corrections/{key}")
+    fun rivalRecountsOfAClosedOrderMoveTheTotalOnce() {
+        publish()
+        val order = finishedOrder(10)
+        val receipt = UUID.randomUUID()
+        put("$order/finished-receipts/$receipt", mapOf("quantity" to 10))
+        put("$order/closure", mapOf("reason" to "Lote encerrado"))
+        val recounts = listOf(8, 7).map {
+            val body = mapOf("receiptId" to receipt, "revision" to 0, "counted" to it, "reason" to "Recontagem física")
+            putting("$order/corrections/${UUID.randomUUID()}", body)
+        }
+        assertEquals(listOf(200, 409), race(*recounts.toTypedArray()))
+        val used = get("$order/finished-receipts")["received"].intValue() * 4
+        assertEquals(used, count("select assembled from production_settled_part where plant_id=? and part_id=?", plant, wheel))
+        val detail = get("$unitPath/stock/parts/$wheel")
+        assertEquals(listOf(40 - used, 40 - used), listOf("physical", "free").map { detail[it].intValue() })
+    }
+
+    /**
      * Duas OS de 10 kits já cortaram o lote e mandam 5 Rodas de excedente cada a Roda·Corte (com a placa que gastaram), um
      * inventário inicial põe 3 e a OS de 2 kits, que precisa de 8, é liberada, tudo ao mesmo tempo: a liberação e a reserva
      * depois de cada entrada travam OS, peças e materiais nessa ordem. Cada Roda é reservada uma vez: 8 para a OS nova, 5
@@ -816,7 +956,8 @@ class CommandRacesTest @Autowired constructor(
 
     /**
      * O lançamento de quem cuida do estoque e a separação travam a mesma conta da peça: só um leva a última peça livre. A OS de
-     * 2 kits guarda a pronta do inventário (A2-26) e corta a outra, que fica livre; a separação dos 2 kits precisa das duas.
+     * 2 kits guarda a pronta do inventário (A2-26) e perde a outra no corte, e a achada fica livre;
+     * a separação dos 2 kits precisa das duas.
      */
     @Test
     @Tag("concurrency")
@@ -832,13 +973,81 @@ class CommandRacesTest @Autowired constructor(
         val id = UUID.randomUUID()
         put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 2))
         put("$base/$id/release")
-        put("$base/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, TOOK))
+        val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
+        put("$base/$id/reports/${UUID.randomUUID()}", lost)
+        val physical = get(part)["physical"].intValue()
+        put(found(), mapOf("current" to physical, "target" to physical + 1), 204)
         assertEquals(1, get(part)["free"].intValue())
         val body = json.writeValueAsString(mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
         val assembly = Command(HttpMethod.PUT, "$part/movements/${UUID.randomUUID()}", body, stockKeeper)
         val separation = putting("$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 2))
         assertEquals(listOf(200, 409), race(assembly, separation))
         assertEquals(0, get(part)["free"].intValue())
+    }
+
+    /**
+     * A separação de uma OS é cancelada enquanto outra, que precisa da mesma peça, é liberada. Os dois comandos travam a conta da
+     * peça, e em qualquer ordem ela chega à segunda: ou a liberação já a encontra livre, ou a oferta do cancelamento encontra a OS.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation",
+        "PUT /api/units/{plant}/production-orders/{id}/release",
+    )
+    fun aCancelledSeparationAndAReleaseNeverLeaveThePartIdle() = freedPartNeverIdle { _, separation ->
+        putting("$separation/cancellation")
+    }
+
+    /** O mesmo com o encerramento da OS que tem a separação em aberto. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/closure",
+        "PUT /api/units/{plant}/production-orders/{id}/release",
+    )
+    fun aClosedOrderAndAReleaseNeverLeaveThePartIdle() = freedPartNeverIdle { order, _ ->
+        putting("$order/closure", mapOf("reason" to "Lote encerrado"))
+    }
+
+    /** O ajuste da peça pronta, com chave nova: a peça que a contagem achou. */
+    private fun found() = "$unitPath/stock/parts/$wheel/adjustments/${UUID.randomUUID()}"
+
+    /** O comando de [freeing], que solta a única peça separada de uma OS, contra a liberação de outra que precisa dela. */
+    private fun freedPartNeverIdle(freeing: (order: String, separation: String) -> Command) {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
+        val lost = mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 0, "lost" to 1, TOOK)
+        // O encerramento lê as separações três vezes: da OS que encerra, das em andamento e da que recebe a oferta (ADR 0044). Com
+        // uma só em andamento, as três têm o mesmo texto e parâmetros diferentes, acima do `REPEAT_MAX` do QueryLog.
+        repeat(2) { put("$base/${released(product, 1)}/reports/${UUID.randomUUID()}", lost) }
+        repeat(ROUNDS) { round ->
+            val first = released(product, 1)
+            put("$base/$first/reports/${UUID.randomUUID()}", lost)
+            val physical = get("$unitPath/stock/parts/$wheel")["physical"].intValue()
+            put(found(), mapOf("current" to physical, "target" to physical + 1), 204)
+            val separation = separation(first)
+            put(separation, mapOf("quantity" to 1))
+            val second = "$base/${UUID.randomUUID()}"
+            put(second, mapOf("productId" to product, "version" to 1, "quantity" to 1))
+            assertEquals(listOf(200, 200), race(freeing("$base/$first", separation), putting("$second/release")), "rodada $round")
+            assertEquals(0, get("$unitPath/stock/parts/$wheel")["free"].intValue(), "rodada $round")
+        }
+    }
+
+    /** Das 8 que a OS aberta guarda, duas perdas de 5 ao mesmo tempo não levam 10: a segunda é recusada, e 3 seguem com a OS. */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}")
+    fun rivalLossesNeverTakeMoreThanTheOrderKeeps() {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
+        val order = released(product, 8)
+        put("$base/$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 8, TOOK))
+        val part = "$unitPath/stock/parts/$wheel"
+        val loss = mapOf("kind" to "loss", "quantity" to 5, "reason" to "Quebrou", "orderId" to order)
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$part/movements/${UUID.randomUUID()}", loss) }.toTypedArray()))
+        assertEquals(listOf(3, 3, 0), get(part).let { detail -> listOf("physical", "reserved", "free").map { detail[it].intValue() } })
     }
 
     /** Kit de produtos (ADR 0028): a Bandana com [stock] no inventário inicial e o Kit Ninja, com uma dela e uma etapa. */
@@ -926,6 +1135,138 @@ class CommandRacesTest @Autowired constructor(
     }
 
     /**
+     * O encerramento trava a conta da Placa e abre a da Cola, que ainda não existe na fábrica; as compras da Placa travam a
+     * fábrica e depois a conta dela. São as mesmas travas em ordens opostas: ninguém espera em círculo, e cada comando grava.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/closure", "PUT /api/units/{plant}/purchases/{id}")
+    fun openingAMissingAccountNeverDeadlocks() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val board = item(Kind.MATERIAL, "Placa", family, unit)
+        put("$unitPath/stock/materials/$board/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "1000"))
+        val purchase = mapOf(
+            "materialId" to board,
+            "unitId" to unit,
+            "quantity" to "1",
+            "amount" to "12",
+            "date" to "2026-11-27",
+            "supplier" to "Fornecedor",
+        )
+        repeat(ROUNDS) { round ->
+            val glue = item(Kind.MATERIAL, "Cola $round", family, unit)
+            val used = listOf(board, glue).map { MaterialLine(it, unit, BigDecimal.ONE) }
+            val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), used))
+            val version = sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+            val order = "$base/${UUID.randomUUID()}"
+            put(order, mapOf("productId" to product, "version" to version, "quantity" to 1))
+            put("$order/release", mapOf("withShortage" to true))
+            val losses = listOf(board, glue).map { mapOf("materialId" to it, "quantity" to "1") }
+            val closure = putting("$order/closure", mapOf("reason" to "Fim do lote", "materials" to losses))
+            val purchases = List(3) { putting("$unitPath/purchases/${UUID.randomUUID()}", purchase) }
+            assertEquals(List(4) { 200 }, race(closure, *purchases.toTypedArray()), "rodada $round")
+            assertEquals("-1", get("$unitPath/stock/materials/$glue")["physical"].stringValue(), "rodada $round")
+        }
+        assertEquals("${1000 + ROUNDS * 2}", get("$unitPath/stock/materials/$board")["physical"].stringValue())
+    }
+
+    /** Espera o comando de [running] parar numa instrução com o texto [sql]; a conta da API vê as próprias sessões. */
+    private fun awaitSessionAt(sql: String, running: CompletableFuture<*>) {
+        val sessions = "select info from information_schema.processlist where info is not null and id<>connection_id()"
+        val stopped = "select count(*) from information_schema.processlist where info like ? and id<>connection_id()"
+        val report = { "ninguém parou em $sql: $running, sessões em ${db.queryForList(sessions, String::class.java)}" }
+        assertTimeoutPreemptively(Duration.ofSeconds(10), report) {
+            while (count(stopped, "%$sql%") == 0) {
+                check(!running.isDone) { "O comando terminou sem parar em $sql: ${running.get()}" }
+                Thread.sleep(POLL_MILLIS)
+            }
+        }
+    }
+
+    /**
+     * A compra em andamento já travou a conta da Placa. O apontamento e o encerramento esperam por ela e gravam o custo médio que
+     * a conta: lido antes da trava, ele seria o de antes da compra.
+     */
+    @Test
+    @Tag("concurrency")
+    fun theAverageCostCountsThePurchaseThatHeldTheMaterial() {
+        val board = plate()
+        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), listOf(MaterialLine(board, unit, BigDecimal.ONE)))
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        fun buy(quantity: String, amount: String) = put(
+            "$unitPath/purchases/${UUID.randomUUID()}",
+            mapOf(
+                "materialId" to board,
+                "unitId" to unit,
+                "quantity" to quantity,
+                "amount" to amount,
+                "date" to "2026-11-27",
+                "supplier" to "Fornecedor",
+            ),
+        )
+        fun costBehind(command: Command, table: String, quantity: String, amount: String): String {
+            val waiting = transaction.execute {
+                buy(quantity, amount)
+                CompletableFuture.supplyAsync { race(command) }.also { awaitSessionAt("from stock_account%for update", it) }
+            }
+            assertEquals(listOf(200), checkNotNull(waiting).get(20, TimeUnit.SECONDS))
+            val cost = db.one("select unit_cost from $table where plant_id=?", BigDecimal::class.java, plant)
+            return cost.stripTrailingZeros().toPlainString()
+        }
+        buy("10", "10")
+        val order = "$base/${released(product, 2)}"
+        val used = listOf(mapOf("materialId" to board, "quantity" to "1"))
+        val report = putting("$order/reports/${UUID.randomUUID()}", cutStep + mapOf("quantity" to 1, "consumption" to used, TOOK))
+        val closure = putting("$order/closure", mapOf("reason" to "Fim do lote", "materials" to used))
+        assertEquals("2", costBehind(report, "production_report_material", "10", "30"))
+        assertEquals("4", costBehind(closure, "production_closure_material", "20", "120"))
+    }
+
+    /** A página de OS sai de um instante só: a conferência gravada depois da leitura das OS fica para a próxima. */
+    @Test fun aPageOfOrdersIsReadInOneInstant() {
+        publish()
+        val order = UUID.fromString(finishedOrder(2).substringAfterLast('/'))
+        fun checked() = get(base)["items"].values().single()["checked"].intValue()
+        val page = schemaOwner().execute(
+            ConnectionCallback { connection ->
+                val owner = JdbcTemplate(SingleConnectionDataSource(connection, true))
+                owner.execute("lock tables finished_kit_receipt write")
+                CompletableFuture.supplyAsync { checked() }.also {
+                    awaitSessionAt("from finished_kit_receipt", it)
+                    owner.update(
+                        """insert into finished_kit_receipt(plant_id,order_id,request_id,quantity,effective_quantity,actor_name,
+                        actor_subject,actor_issuer) values(?,?,uuid(),1,1,'Direção','teste','teste')""",
+                        plant,
+                        order,
+                    )
+                    owner.execute("unlock tables")
+                }
+            },
+        )
+        assertEquals(listOf(0, 1), listOf(checkNotNull(page).get(20, TimeUnit.SECONDS), checked()))
+    }
+
+    /**
+     * Na troca de versão, a anterior ainda trava a linha de `plant`. As duas travas se excluem, com a linha de `plant_lock` nova
+     * (1ª volta) ou já gravada (2ª), porque a chave estrangeira confere `plant` antes (ADR 0042).
+     */
+    @Test
+    fun thePlantLockExcludesTheVersionThatLocksThePlantRow() {
+        val previous = "select id from plant where id=? for update nowait"
+        repeat(2) { round ->
+            transaction.executeWithoutResult {
+                plants.lock(PlantId(plant))
+                val refused = CompletableFuture.supplyAsync {
+                    assertThrows<DataAccessException> { transaction.execute { db.queryForList(previous, String::class.java, plant) } }
+                }.get(20, TimeUnit.SECONDS)
+                assertEquals(LOCKED_ROW, (refused.rootCause as SQLException).errorCode, "volta $round")
+            }
+        }
+        assertEquals(listOf(plant), db.queryForList(previous, String::class.java, plant))
+    }
+
+    /**
      * A Roda pronta que chega completa o kit de uma OS: baixa a caixa e poupa a placa. Ao mesmo tempo, outras OS com os dois
      * materiais encerram. A corrida só exercita o caminho: quem prova a ordem das travas dele é o `LockOrder`, ao fim da classe,
      * porque a reserva da peça roda depois do commit da entrada e quase nunca encontra os encerramentos. Como a entrada responde
@@ -934,7 +1275,7 @@ class CommandRacesTest @Autowired constructor(
     @Test
     @Tag("concurrency")
     @Races(
-        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+        "PUT /api/units/{plant}/stock/parts/{partId}/adjustments/{key}",
         "PUT /api/units/{plant}/production-orders/{id}/closure",
     )
     fun aReadyPartAndClosuresOfTheSameMaterialsNeverDeadlock() {
@@ -962,9 +1303,9 @@ class CommandRacesTest @Autowired constructor(
         repeat(ROUNDS) { round ->
             released(product, 1)
             val closures = List(3) { putting("$base/${released(other, 1)}/closure", mapOf("reason" to "Fim do lote")) }
-            val gain = mapOf("kind" to "gain", "quantity" to 1, "reason" to "Achada")
-            val arrival = putting("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", gain)
-            assertEquals(List(4) { 200 }, race(arrival, *closures.toTypedArray()), "rodada $round")
+            val physical = get("$unitPath/stock/parts/$wheel")["physical"].intValue()
+            val arrival = putting(found(), mapOf("current" to physical, "target" to physical + 1))
+            assertEquals(List(3) { 200 } + 204, race(arrival, *closures.toTypedArray()), "rodada $round")
             assertEquals(listOf(List(2) { "${999 - round}" }, List(2) { "1000" }), balances(), "rodada $round")
         }
     }
@@ -1019,16 +1360,13 @@ class CommandRacesTest @Autowired constructor(
     @Tag("concurrency")
     @Races(
         "PUT /api/units/{plant}/sales/products/{product}/opening/{id}",
-        "PUT /api/units/{plant}/sales/products/{product}/opening/correction",
         "PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}",
     )
-    fun kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely() {
+    fun kitOpeningsAndCreditsOfASaleRaceSafely() {
         publish()
         val sales = "$unitPath/sales"
         val opening = "$sales/products/$product/opening"
         assertEquals(listOf(200, 409), race(*List(2) { putting("$opening/${UUID.randomUUID()}", mapOf("quantity" to 30)) }.toTypedArray()))
-        assertEquals(listOf(200, 200), twice(putting("$opening/correction", mapOf("quantity" to 20, "reason" to "Recontagem"))))
-        assertEquals(1, audits("stock.opening.correct"))
         val sale = "$sales/${UUID.randomUUID()}"
         put(sale, sale(10))
         val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
@@ -1049,6 +1387,38 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf("7", "1"), listOf(balance["physical"].stringValue(), balance["movements"].size().toString()))
     }
 
+    /**
+     * Dois administradores ajustam o mesmo saldo a partir do mesmo número: um vale e o outro confere de novo. O mesmo ajuste enviado
+     * duas vezes vale uma. Nos três saldos: o do material, o da peça e o do produto.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/stock/materials/{materialId}/adjustments/{requestId}",
+        "PUT /api/units/{plant}/stock/parts/{partId}/adjustments/{key}",
+        "PUT /api/units/{plant}/stock/products/{productId}/adjustments/{key}",
+    )
+    fun rivalAdjustmentsOfTheSameBalanceHaveOneWinner() {
+        val material = plate()
+        put("$unitPath/stock/materials/$material/receipts/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "10"))
+        val opening = mapOf("kind" to "opening", "quantity" to 10, "reason" to "Contagem")
+        put("$unitPath/stock/parts/$wheel/movements/${UUID.randomUUID()}", opening)
+        put("$unitPath/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        fun weighed(current: Int, target: Int) = mapOf("current" to "$current", "target" to "$target", "unitId" to unit)
+        fun counted(current: Int, target: Int) = mapOf("current" to current, "target" to target)
+        for ((path, body) in listOf("materials/$material" to ::weighed, "parts/$wheel" to ::counted, "products/$product" to ::counted)) {
+            val balance = "$unitPath/stock/$path"
+            fun adjustment(current: Int, target: Int) = putting("$balance/adjustments/${UUID.randomUUID()}", body(current, target))
+            fun physical() = get(balance)["physical"].asString().toInt()
+            assertEquals(listOf(204, 409), race(adjustment(10, 7), adjustment(10, 12)), path)
+            val won = physical()
+            assertTrue(won == 7 || won == 12, "$path: $won")
+            assertEquals(listOf(204, 204), twice(adjustment(won, 20)), path)
+            assertEquals(20, physical(), path)
+        }
+        assertEquals(6, audits("stock.adjust"))
+    }
+
     private val administration = "$unitPath/user-administration"
 
     @Test
@@ -1062,7 +1432,10 @@ class CommandRacesTest @Autowired constructor(
         val created = listOf("Acabamento", "acabamento").map { posting("$administration/sectors", mapOf("name" to it)) }
         assertEquals(listOf(200, 409), race(*created.toTypedArray()))
         val sector = "$administration/sectors/acabamento"
-        assertEquals(listOf(200, 200), twice(putting(sector, mapOf("productionStep" to false))))
+        assertEquals(listOf(200, 200), twice(putting(sector, mapOf("productionStep" to false, "revision" to 1))))
+        val fields = listOf(mapOf("kind" to "info", "name" to "Cor"))
+        val edits = listOf(mapOf("productionStep" to true), mapOf("parameters" to fields)).map { putting(sector, it + ("revision" to 2)) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
         assertEquals(listOf(204, 404), twice(deleting(sector)))
         assertEquals(0, count("select count(*) from sector where plant_id=?", plant))
     }
@@ -1179,3 +1552,9 @@ class CommandRacesTest @Autowired constructor(
 
 /** Quantas vezes a corrida que só às vezes se encontra é repetida. */
 private const val ROUNDS = 20
+
+/** O intervalo entre duas olhadas nas sessões do banco. */
+private const val POLL_MILLIS = 20L
+
+/** O erro do MariaDB para a linha que outra transação trava (`ER_LOCK_WAIT_TIMEOUT`). */
+private const val LOCKED_ROW = 1205

@@ -1,14 +1,13 @@
 package erp.access.application
 
-import erp.access.api.AdministrationChanged
 import erp.access.domain.AUDIT_ALLOWED
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
 import erp.access.domain.Authority
 import erp.access.domain.JoiningMember
 import erp.access.domain.PersonRule
-import erp.access.domain.Sector
 import erp.access.domain.ruleChanges
+import erp.plant.api.Sector
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId

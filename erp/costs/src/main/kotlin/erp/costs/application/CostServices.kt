@@ -1,14 +1,11 @@
 package erp.costs.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.PlantLock
-import erp.costs.api.InternalCostEstimated
-import erp.costs.api.StageRatesChanged
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostRollup
 import erp.costs.domain.CostSimulation
@@ -78,7 +75,7 @@ class CostingService(
     private val itemCosts: ItemCostService,
     private val compositions: CompositionCatalog,
 ) {
-    /** Só as fichas de kit: a de produto intermediário (e a antiga com destino) tem o custo calculado dela (composição, 6.1). */
+    /** Só as fichas de kit: a de produto intermediário (e a antiga com destino) tem o custo calculado dela. */
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group).filter { it.outputUnitCode == null }
 
     fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).steps()
@@ -89,13 +86,13 @@ class CostingService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
-        // A conta usa a precisão cheia da versão (composição, 4.4): a ficha da OS leva a quantidade com as seis casas do estoque.
+        // A conta usa a precisão cheia da versão: a ficha da OS leva a quantidade com as seis casas do estoque.
         val kit = compositions.kit(group, product, version)
         val (materials, minutes) = CostSimulation.routed(kit)
         // Sem custos visíveis a simulação não lê os preços de Compras: nenhum valor derivado deles chega à resposta.
         val method = keyed<PriceMethod>(input.method)?.takeIf { visible.costs }
         val ids = materials.map { it.materialId }.toSet()
-        val unitCosts = method?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
+        val unitCosts = method?.let { prices.unitCosts(group, plant, it, ids) }.orEmpty()
         // O produto do kit (ADR 0028) entra pelo custo calculado da ficha dele, como o produto intermediário.
         val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) + itemCosts.products(group, plant, it, kit) }.orEmpty()
         return CostSimulation.quote(materials, sheet.steps(), minutes, input, unitCosts, visible, calculated)
@@ -127,16 +124,22 @@ class StageRateService(
         val changed = StageRates.validate(input).filter { (stage, rate) -> stored[stage] != rate }
         if (changed.isEmpty()) return
         rates.store(plant, changed)
-        audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, StageRates.audited(changed))
+        audit.record(actor, CostsOperation.STAGE_RATE_CHANGE, plant.value, StageRates.audited(changed))
         events.publishEvent(StageRatesChanged(plant, changed.keys))
     }
 }
 
-/** O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o produto intermediário pelo custo calculado. */
+/**
+ * O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o produto intermediário pelo
+ * custo calculado.
+ *
+ * Limite: a Produção pede o custo só pelo material, sem a unidade da linha da OS, então aqui não há o que comparar. O preço está
+ * na unidade da conta de estoque, a mesma da baixa; a ficha da OS só estaria em outra num cadastro trocado antes da trava da unidade.
+ */
 @Service
 class AverageMaterialCosts(private val prices: PurchasePrices, private val itemCosts: ItemCostService) : MaterialCosts {
     override fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> {
-        val purchased = prices.unitCosts(plant, PriceMethod.AVERAGE, materials).mapValues { it.value.amount }
+        val purchased = prices.unitCosts(group, plant, PriceMethod.AVERAGE, materials).mapValues { it.value.cost.amount }
         val calculated = itemCosts.calculated(group, plant, PriceMethod.AVERAGE, materials)
         return CostRollup.priced(purchased, calculated).mapValues { UnitCost.of(it.value) }
     }
@@ -214,7 +217,7 @@ class InternalCostService(
 
     /**
      * Corrige uma estimativa digitada errada enquanto a OS está aberta; a auditoria guarda a OS pelo número, o valor anterior,
-     * o novo e o motivo (Dia na fábrica, A1-46).
+     * o novo e o motivo.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun correctEstimate(plant: PlantId, id: UUID, input: InternalEstimate, reason: Reason, actor: Actor): InternalValuation {

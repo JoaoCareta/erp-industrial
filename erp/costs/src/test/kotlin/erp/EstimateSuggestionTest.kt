@@ -8,6 +8,7 @@ import erp.costs.domain.InternalCost
 import erp.costs.domain.MissingCost
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
@@ -28,11 +29,12 @@ class EstimateSuggestionTest {
     private val painted = UUID.randomUUID()
 
     @Test fun theSuggestionIsTheCalculatedCostRoundedOnlyAtTheEnd() {
-        val raw = CompositionInput(UUID.randomUUID(), "MDF", "Placa crua", UUID.randomUUID(), "PL", Quantity.of(BigDecimal.ONE))
+        val plate = UUID.randomUUID()
+        val raw = CompositionInput(UUID.randomUUID(), "MDF", "Placa crua", plate, "PL", Quantity.of(BigDecimal.ONE))
         val composition = ItemComposition(painted, 3, listOf(raw), mapOf("Pintura" to Quantity.of(BigDecimal("6"))))
         val cost = CostRollup.calculated(
             composition,
-            mapOf(raw.materialId to UnitCost.of(BigDecimal("4.333"))),
+            mapOf(raw.materialId to UnitPrice(UnitCost.of(BigDecimal("4.333")), plate)),
             mapOf("Pintura" to BigDecimal("50")),
         )
         assertEquals(0, BigDecimal("9.333").compareTo(cost.total))

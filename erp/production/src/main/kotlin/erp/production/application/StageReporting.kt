@@ -2,25 +2,26 @@ package erp.production.application
 
 import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
-import erp.access.api.PlantSectors
-import erp.access.api.SectorShifts
-import erp.production.api.Execution
+import erp.plant.api.PlantSectors
+import erp.plant.api.SectorShifts
 import erp.production.api.MaterialCosts
-import erp.production.api.StageReport
 import erp.production.api.StageSectors
+import erp.production.domain.Execution
+import erp.production.domain.OrderInWork
 import erp.production.domain.PlantHours
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
 import erp.production.domain.ReportMaterials
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StageReport
 import erp.production.domain.StageStart
 import erp.production.domain.StageStartRules.withStarts
 import erp.production.domain.Worked
 import erp.production.domain.WorkedTime
 import erp.shared.kernel.PlantId
-import erp.stock.api.OrderDebit
-import erp.stock.api.StockReservations
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.StockReservations
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
@@ -51,21 +52,22 @@ class StageReporting(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(access: PlantAccess, id: UUID, request: UUID, command: StageCommand, wholePlant: Boolean = true): Execution {
         val plant = access.plant
-        val order = progress.order(plant, id, lock = true)
+        val work = progress.order(plant, id, lock = true)
         val recorded = reports.forOrder(plant, id)
-        val before = RoutingProgress.of(order, recorded)
+        val before = RoutingProgress.of(work, recorded)
         val open = times.open(plant, id)
-        if (!RoutingProgress.accepts(order, before, request, command)) {
-            return progress.of(plant, order, recorded).withStarts(open, access.actor)
+        if (!RoutingProgress.accepts(work, before, request, command)) {
+            return progress.of(plant, work, recorded).withStarts(open, access.actor)
         }
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        val (closed, worked) = times.close(access, order, open, command, occurredAt)
-        val materials = consumption.consume(access, order, before.reports, request, command, wholePlant, occurredAt)
+        val (closed, worked) = times.close(access, work.order, open, command, occurredAt)
+        val materials = consumption.consume(access, work, before.reports, request, command, wholePlant, occurredAt)
         reports.insert(access, id, request, command, materials, occurredAt, worked)
         val after = reports.forOrder(plant, id)
-        route.lose(plant, order, after)
+        // A perda grava nas separações: a resposta sai do andamento relido.
+        route.lose(plant, work, after)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
-        return progress.of(plant, order, after).withStarts(open.filterNot { it == closed }, access.actor)
+        return progress.of(plant, progress.refreshed(plant, work), after).withStarts(open.filterNot { it == closed }, access.actor)
     }
 }
 
@@ -108,22 +110,26 @@ class StageTimes(
 class ReportConsumption(private val costs: MaterialCosts, private val excess: ExcessEntries, private val reservations: StockReservations) {
     /**
      * Baixa o consumo real de cada material, que volta com o previsto e o custo médio daquele momento (Economia). Sem
-     * [wholePlant], só o material previsto na etapa. O excedente que vai ao estoque de peças entra antes da baixa (OS → peças →
-     * materiais).
+     * [wholePlant], só o material previsto na etapa. O custo é lido com as contas já travadas: a compra que as segurava conta nele.
+     * O excedente que vai ao estoque de peças trava a peça antes delas (OS → peças → materiais) e entra antes da baixa.
      */
     fun consume(
         access: PlantAccess,
-        order: ProductionOrder,
+        work: OrderInWork,
         before: List<StageReport>,
         request: UUID,
         command: StageCommand,
         wholePlant: Boolean,
         occurredAt: LocalDateTime,
     ): List<ReportMaterial> {
-        val used = ReportMaterials.of(order, before, command, wholePlant)
-        val prices = if (used.isEmpty()) emptyMap() else costs.average(access.group, access.plant, used.map { it.materialId }.toSet())
+        val order = work.order
+        val used = ReportMaterials.of(work, before, command, wholePlant)
+        val ids = used.map { it.materialId }.toSet()
+        val part = excess.lock(access, work, command)
+        reservations.lock(access.plant, ids)
+        val prices = if (ids.isEmpty()) emptyMap() else costs.average(access.group, access.plant, ids)
         val materials = used.map { it.copy(unitCost = prices[it.materialId]) }
-        excess.enter(access, order, before, materials, request, command)
+        if (part != null) excess.enter(access, order, before, materials, request, command, part)
         val debit = OrderDebit(order.id, request, ReportMaterials.debit(order, materials))
         reservations.consume(access.group, access.plant, listOf(debit), access.actor, occurredAt)
         return materials

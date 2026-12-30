@@ -10,6 +10,7 @@ import erp.engineering.api.PublishedRequirement
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.minutes
@@ -22,7 +23,7 @@ import java.util.UUID
 /**
  * Insumo do produto intermediário, matéria-prima ou outro produto intermediário, na unidade de referência do cadastro dele: a quantidade por unidade
  * do produto intermediário ou o rendimento (1 GL rende [unitsYielded] = 270 placas). O rendimento não tem "sai de": a OS leva a fração
- * exata, e não a unidade inteira. [step] é a etapa em que ele é consumido ("Consumido em", dia na fábrica, A2-25); sem ela, a primeira.
+ * exata, e não a unidade inteira. [step] é a etapa em que ele é consumido ("Consumido em"); sem ela, a primeira.
  */
 data class IntermediateProductMaterial(
     val materialId: UUID,
@@ -89,9 +90,9 @@ data class IntermediateProductSnapshot(
     val materials: List<MaterialNames>,
 ) {
     /**
-     * Composição, 6.1: a ficha como a OS de produto intermediário a lê, na [version] publicada, sem produto de mentira. Uma peça só, com o
+     * A ficha como a OS de produto intermediário a lê, na [version] publicada, sem produto de mentira. Uma peça só, com o
      * nome do produto intermediário, 1 por unidade e as etapas dele, sem peça cadastrada, com cada matéria-prima baixada na etapa marcada
-     * nela ou, sem marca, na primeira (7.1; dia na fábrica, A2-25); as matérias-primas e os minutos por unidade; e o próprio produto intermediário como saída, na unidade dele ([unitCode], a de
+     * nela ou, sem marca, na primeira; as matérias-primas e os minutos por unidade; e o próprio produto intermediário como saída, na unidade dele ([unitCode], a de
      * agora: a unidade de um material com estoque não muda).
      */
     fun production(version: Int, unitCode: String): ProductionSheet {
@@ -120,9 +121,9 @@ data class IntermediateProductSnapshot(
     }
 
     /** Os minutos por unidade de cada etapa, na única peça da OS do produto intermediário (ADR 0021). */
-    fun stepMinutes(): List<List<BigDecimal>> {
+    fun stepMinutes(): Map<StepTarget, BigDecimal> {
         val perUnit = sheet.minutesPerUnit()
-        return listOf(sheet.steps.map { perUnit.getValue(it.name) })
+        return sheet.steps.withIndex().associate { (index, step) -> StepTarget.Piece(0, index) to perUnit.getValue(step.name) }
     }
 
     private fun inputs() = sheet.materials.map {

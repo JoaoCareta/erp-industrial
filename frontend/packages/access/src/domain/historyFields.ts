@@ -3,8 +3,9 @@ import { scheduleHistory } from "./schedule";
 
 /**
  * A alteração que o servidor grava em campos (`chave=valor;...`): o setor (`productionStep=true;...`), o canal de venda, a
- * condição do produto no canal, o preço base, a ficha da pessoa (`email= → julia@x`, só o que mudou: dia na fábrica,
- * A1-20) e a da equipe (`sector=pintura → lixamento`, R1-10; o horário, em [scheduleHistory]). Taxas em pontos-base e dinheiro em centavos; vazio é o valor apagado.
+ * condição do produto no canal, o preço base, a ficha da pessoa (`email= → julia@x`, só o que mudou) e a da equipe
+ * (`sector=pintura → lixamento`; o horário, em [scheduleHistory]). Taxas em pontos-base e dinheiro em centavos; vazio é o valor
+ * apagado.
  */
 export const FIELDS = /^[A-Za-z]+=/;
 
@@ -73,8 +74,8 @@ const emptyCents: Record<string, string> = { ref: "A configurar" };
 
 /**
  * A troca gravada na ficha da pessoa: `antes → depois`, com "(vazio)" no lado em branco. Os integrantes, gravados pelo
- * id, saem em ordem de nome, como no cartão da equipe (terceiro dia, T1-05). O preço base e o preço no canal saem em
- * reais, com "em branco" (ou "A configurar") no lado sem preço (terceiro dia, T1-15).
+ * id, saem em ordem de nome, como no cartão da equipe. O preço base e o preço no canal saem em
+ * reais, com "em branco" (ou "A configurar") no lado sem preço.
  */
 function change(key: string, value: string, named: (token: string) => string): string {
   return value

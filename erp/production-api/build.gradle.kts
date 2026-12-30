@@ -1,4 +1,4 @@
-// O contrato da Produção que os outros contextos usam: ordens, apontamentos, recebimentos e os fatos publicados. Sem Spring;
+// O contrato da Produção que os outros contextos usam: ordens, apontamentos e recebimentos. Sem Spring;
 // as anotações do Jackson dizem como a tela recebe a ordem.
 plugins { id("erp.kotlin") }
 

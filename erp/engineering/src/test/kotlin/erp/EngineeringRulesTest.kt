@@ -1,10 +1,13 @@
 package erp
 
 import erp.access.api.AccountName
-import erp.access.api.PlantSector
+import erp.engineering.adapters.ImageIoPhotoCodec
+import erp.engineering.adapters.SheetJson
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
+import erp.engineering.application.CompositionReads
+import erp.engineering.application.MaterialUse
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.display
 import erp.engineering.domain.BundleLine
@@ -21,7 +24,9 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.plant.api.PlantSector
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Limits
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
@@ -59,7 +64,7 @@ class EngineeringRulesTest {
     private fun lookup(id: UUID, kind: Kind) = items.getValue(id).also { assertEquals(kind, it.kind) }
 
     private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
-        .keyedEnums().build()
+        .addModule(SheetJson().sheets()).keyedEnums().build()
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
@@ -94,22 +99,110 @@ class EngineeringRulesTest {
         )
     }
 
+    /** A ficha publicada e o preço guardam números na unidade do material: só o material que já existe, e só ao trocar de unidade. */
+    private fun keepsItsUnit(use: (UUID) -> Boolean) {
+        val other = material.value.copy(unitId = UUID.randomUUID())
+        CatalogRules.requireUnitKept(Kind.MATERIAL, null, other, { false }, use)
+        CatalogRules.requireUnitKept(Kind.PRODUCT, product, product.value.copy(unitId = unit.id), { false }, use)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, material.value.copy(name = "Tinta fosca"), { false }, use)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, { false }, { false })
+        val refused = assertThrows<DomainError.Conflict> {
+            CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, { false }, use)
+        }
+        assertEquals(
+            "Este material já está em ficha publicada ou tem preço nesta unidade. Para usar outra unidade, cadastre um material novo",
+            refused.message,
+        )
+    }
+
+    @Test fun aMaterialInAPublishedSheetKeepsItsUnit() {
+        val sheets = setOf(material.id)
+        keepsItsUnit { it in sheets }
+    }
+
+    @Test fun aMaterialWithAPriceKeepsItsUnit() {
+        val prices = mapOf(material.id to "7.90")
+        keepsItsUnit { it in prices }
+    }
+
+    /** Cada fonte sozinha basta: a conta de estoque para o motivo do estoque; a ficha publicada ou o preço para o outro. */
+    @Test fun theUseOfAMaterialComesFromStockSheetsAndPrices() {
+        val group = GroupId("eduk")
+        fun use(stock: Boolean = false, sheet: Boolean = false, price: Boolean = false): List<Boolean> {
+            val sheets = object : CompositionReads {
+                override fun frozen(group: GroupId, part: UUID): Nothing = error("não lê as peças congeladas")
+                override fun citing(group: GroupId, parts: Collection<UUID>): Nothing = error("não lê as versões")
+                override fun published(group: GroupId, item: UUID) = sheet && item == material.id
+            }
+            val use = MaterialUse({ stock && it == material.id }, sheets, { price && it == material.id })
+            assertFalse(use.stocked(glue.id) || use.used(group, glue.id))
+            return listOf(use.stocked(material.id), use.used(group, material.id))
+        }
+        assertEquals(listOf(false, false), use())
+        assertEquals(listOf(true, false), use(stock = true))
+        assertEquals(listOf(false, true), use(sheet = true))
+        assertEquals(listOf(false, true), use(price = true))
+    }
+
     /** Volta ao 10/10, 4.6: material com estoque lançado não troca de unidade; os novos e os demais cadastros não têm a trava. */
     @Test fun aStockedMaterialKeepsItsUnit() {
         val other = material.value.copy(unitId = UUID.randomUUID())
         val asked = mutableListOf<UUID>()
         val stocked = { id: UUID -> true.also { asked += id } }
-        CatalogRules.requireUnitKept(Kind.MATERIAL, null, other, stocked)
-        CatalogRules.requireUnitKept(Kind.PRODUCT, product, product.value.copy(unitId = unit.id), stocked)
-        CatalogRules.requireUnitKept(Kind.MATERIAL, material, material.value, stocked)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, null, other, stocked, stocked)
+        CatalogRules.requireUnitKept(Kind.PRODUCT, product, product.value.copy(unitId = unit.id), stocked, stocked)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, material.value, stocked, stocked)
         assertEquals(emptyList<UUID>(), asked)
-        CatalogRules.requireUnitKept(Kind.MATERIAL, material, other) { false }
-        val changed = assertThrows<DomainError.Conflict> { CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, stocked) }
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, { false }, { false })
+        val changed = assertThrows<DomainError.Conflict> {
+            CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, stocked) { error("com estoque, não pergunta o resto") }
+        }
         assertEquals(
             "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo",
             changed.message,
         )
         assertEquals(listOf(material.id), asked)
+    }
+
+    /** ADR 0043: a edição parte da revisão gravada; o cadastro novo não tem com o que comparar. */
+    @Test fun anItemIsEditedFromItsCurrentRevision() {
+        val current = product.copy(revision = 2)
+        CatalogRules.requireCurrent(null, null)
+        CatalogRules.requireCurrent(current, 2)
+        for (stale in listOf(1, null)) assertThrows<DomainError.Conflict> { CatalogRules.requireCurrent(current, stale) }
+    }
+
+    /** ADR 0043: repetir o que já está gravado, com espaço a mais ou sem as marcas que a edição mantém, não é outra edição. */
+    @Test fun anEditThatKeepsEverythingIsARepetition() {
+        val material = ItemInput("PL", "Placa", categoryId = UUID(0, 1), unitId = UUID(0, 2), isIntermediateProduct = true)
+        for (item in listOf(Item(UUID(0, 3), Kind.MATERIAL, material), product.copy(value = product.value.copy(isBundle = true)))) {
+            val value = item.value
+            val spaced = value.copy(code = " ${value.code}", name = "${value.name} ")
+            val unmarked = value.copy(isIntermediateProduct = null, isBundle = null)
+            for (same in listOf(value, spaced, unmarked)) assertTrue(CatalogRules.unchanged(item, same), "$same")
+            val changes = listOf(
+                value.copy(code = "X"),
+                value.copy(name = "X"),
+                value.copy(dimension = "X"),
+                value.copy(active = false),
+                value.copy(categoryId = UUID(0, 9)),
+                value.copy(unitId = UUID(0, 9)),
+                value.copy(isIntermediateProduct = value.isIntermediateProduct != true),
+                value.copy(isBundle = value.isBundle != true),
+            )
+            for (change in changes) assertFalse(CatalogRules.unchanged(item, change), "$change")
+        }
+        assertTrue(CatalogRules.unchanged(product, product.value.copy(isBundle = false)))
+    }
+
+    /** ADR 0043: a foto repetida é a que tem a imagem gravada; pôr, trocar ou tirar é outra edição. */
+    @Test fun aRepeatedPhotoHasTheStoredImage() {
+        val photo = PhotoContent.stored("image/png", byteArrayOf(1, 2))
+        assertTrue(CatalogRules.samePhoto(photo, PhotoContent.stored("image/png", byteArrayOf(1, 2))))
+        assertTrue(CatalogRules.samePhoto(null, null))
+        for ((stored, sent) in listOf(photo to PhotoContent.stored("image/png", byteArrayOf(1, 3)), photo to null, null to photo)) {
+            assertFalse(CatalogRules.samePhoto(stored, sent))
+        }
     }
 
     /** Kit de produtos: só o produto é marcado como kit; nos demais cadastros, a coluna gravada não vale. */
@@ -389,7 +482,7 @@ class EngineeringRulesTest {
         val image = BufferedImage(2048, 2049, BufferedImage.TYPE_BYTE_BINARY)
         val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
         val error = assertThrows<DomainError.Invalid> {
-            PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png))
+            PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png), ImageIoPhotoCodec())
         }
         assertEquals("A foto deve ter até 4 megapixels", error.message)
     }

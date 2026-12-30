@@ -1,12 +1,8 @@
 import type { components } from "@erp/shared/api/schema";
 import { decimalRefusal, parseDecimal } from "@erp/shared/domain/decimal";
 import { orderNumber } from "@erp/shared/format/order";
-import { displayQuantity, entryCovering, integerFormat } from "@erp/shared/format/quantity";
+import { displayQuantity, entryCovering, integerFormat, KITS_MAX } from "@erp/shared/format/quantity";
 import type { Consumption, MaterialUse } from "./execution";
-
-/** A etapa gravada antes do setor e dos parâmetros era só o nome, em texto. */
-export type OrderStep = string | components["schemas"]["RouteStep"];
-export const stepName = (step: OrderStep) => (typeof step === "string" ? step : step.name);
 
 export type OutputMaterial = {
   materialId: string;
@@ -15,56 +11,18 @@ export type OutputMaterial = {
   unitId: string;
   unitCode: string;
 };
-export type PublishedProduct = {
-  productId: string;
-  code: string;
-  name: string;
-  version: number;
-  outputUnitCode?: string | null;
-};
+export type PublishedProduct = components["schemas"]["ProductionProduct"];
 export type CreateOrder = { productId: string; version: number; quantity: number };
-/** O maior lote de uma OS, o `Caps.KITS` do back: o campo da Nova OS para nele. */
-export const LOT_MAX = 1_000_000;
-/** O lote digitado como a OS o aceita: inteiro de 1 a [LOT_MAX], só algarismos; "1e3" e "2.5", que o campo numérico aceita, não. */
-export const validLot = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= LOT_MAX;
-export type OrderStatus = "draft" | "released" | "closed";
-export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
-export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
+/** O lote digitado como a OS o aceita: inteiro de 1 a [KITS_MAX], só algarismos; "1e3" e "2.5", que o campo numérico aceita, não. */
+export const validLot = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= KITS_MAX;
+export type OrderStatus = Order["status"];
+export type OrderMaterial = components["schemas"]["OrderMaterial"];
+export type MaterialShortage = components["schemas"]["MaterialShortage"];
 /** O material diante do livre; [spared] é o que as peças livres do estoque que a OS receberia na liberação poupam. */
-export type MaterialAvailability = Omit<OrderMaterial, "perKit"> & {
-  available: string;
-  shortage: string;
-  spared?: string;
-};
+export type MaterialAvailability = components["schemas"]["MaterialAvailability"];
 /** A falta com o disponível do material (só a da OS em rascunho o traz): o negativo, que a entrada cobre antes da OS. */
 export type DraftShortage = MaterialShortage & { available?: string };
-export type Order = CreateOrder & {
-  /** Visão do setor: só o roteiro autorizado, sem materiais, conferência, custos nem encerramento. */
-  partial?: boolean;
-  /** Decisão do servidor sobre os custos internos; ausente, vale a concessão de custos da unidade. */
-  canSeeInternalCosts?: boolean;
-  id: string;
-  number: number;
-  productCode: string;
-  productName: string;
-  status: OrderStatus;
-  closureReason?: string;
-  closedAt?: string;
-  createdAt: string;
-  releasedAt: string | null;
-  materials: OrderMaterial[];
-  /** [inputs]: os insumos da ficha da peça; a placa do corte traz as placas por corte. */
-  pieces: { name: string; perKit: number; steps: OrderStep[]; inputs?: components["schemas"]["PieceInput"][] }[];
-  /** Kit de produtos (ADR 0028): os produtos acabados por unidade do kit, no lugar das peças. */
-  bundleLines?: components["schemas"]["OrderBundleLine"][];
-  /** Roteiro do produto, depois das peças; ausente quando a OS não tem. */
-  productSteps?: OrderStep[];
-  output?: OutputMaterial | null;
-  /** Liberada com falta: o que a liberação "mesmo assim" não reservou. Ausente sem falta. */
-  shortages?: MaterialShortage[];
-  /** Unidades do lote já conferidas; só na lista das ordens, e ausente na visão do setor. */
-  checked?: number;
-};
+export type Order = components["schemas"]["ProductionOrder"];
 export const statusLabels: Record<OrderStatus, string> = {
   draft: "Rascunho",
   released: "Liberada",
@@ -77,7 +35,7 @@ export const missing = (rows: MaterialAvailability[]): DraftShortage[] =>
 
 /**
  * A falta gravada na liberação com o disponível de agora ([rows]): o estoque negativo segue no aviso e somado ao atalho da OS de
- * produto intermediário, como no rascunho (terceiro dia, T2-10).
+ * produto intermediário, como no rascunho.
  */
 export const releasedShortages = (
   shortages: MaterialShortage[],
@@ -115,7 +73,7 @@ export function publishedChoices(published: PublishedProduct[], productId: strin
   return { products, revisions };
 }
 
-/** Produto e quantidade com que a Nova OS abre (composição, 6.3). */
+/** Produto e quantidade com que a Nova OS abre. */
 export type OrderStart = { productId: string; quantity: number };
 
 /** A Nova OS aberta por [start] escolhe a última versão da ficha; produto sem ficha publicada abre em branco. */
@@ -126,7 +84,7 @@ export function initialChoice(published: PublishedProduct[], start?: OrderStart)
     : { productId: "", version: "", quantity: "" };
 }
 
-/** Composição, 6.3: a falta de um produto intermediário com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
+/** A falta de um produto intermediário com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
 export function intermediateProductOrders(items: DraftShortage[], published: PublishedProduct[]) {
   const producible = new Set(published.filter((p) => p.outputUnitCode).map((p) => p.productId));
   return items
@@ -137,7 +95,7 @@ export function intermediateProductOrders(items: DraftShortage[], published: Pub
 export type OpenOrder = components["schemas"]["OpenOrder"];
 
 /**
- * A OS aberta do produto intermediário na faixa de falta, com o que ainda entrega (dia na fábrica, R2-05): "Já há OS-0003 em andamento,
+ * A OS aberta do produto intermediário na faixa de falta, com o que ainda entrega: "Já há OS-0003 em andamento,
  * que ainda entrega 2 PL" ou "Já há OS-0004 de 2 PL em rascunho".
  */
 export const openOrderText = (open: OpenOrder, unitCode: string) =>
@@ -147,7 +105,7 @@ export const openOrderText = (open: OpenOrder, unitCode: string) =>
     ? " em andamento, que ainda entrega " + integerFormat.format(open.remaining) + " " + unitCode
     : " de " + integerFormat.format(open.quantity) + " " + unitCode + " em rascunho");
 
-/** O que falta de fato do produto intermediário: o [lot] da falta menos o que as OS abertas dele ainda entregam (R2-05). */
+/** O que falta de fato do produto intermediário: o [lot] da falta menos o que as OS abertas dele ainda entregam. */
 export const stillMissing = (lot: number, open: OpenOrder[]) => open.reduce((rest, o) => rest - o.remaining, lot);
 
 /** O material está com o estoque negativo, que a entrada cobre antes de chegar à OS (só a OS em rascunho traz o disponível). */
@@ -165,7 +123,7 @@ export function releaseHeading(order: Order, started: boolean): string {
 
 export function releaseText(order: Order): string | undefined {
   if (order.partial) return "Roteiro do setor autorizado para esta ordem.";
-  if (order.status === "closed") return order.closureReason;
+  if (order.status === "closed") return order.closureReason ?? undefined;
   if (!order.materials.length) return "A liberação desta OS mantém os saldos de estoque.";
   if (order.status === "released" && order.shortages?.length)
     return "Liberada com falta: " + shortageText(order.shortages) + ".";
@@ -188,12 +146,12 @@ const scaled = (text: string) => {
 };
 
 /**
- * A nota do insumo com rendimento, reservado por ciclo inteiro (composição, 7.1; ADR 0022): o "Necessário para a OS" passa de
+ * A nota do insumo com rendimento, reservado por ciclo inteiro (ADR 0022): o "Necessário para a OS" passa de
  * "por unidade × unidades" (0,75 × 20 = 15, reserva 16) e a tela diz por quê. Nos outros, nada.
  */
 export function cutRounding(order: Pick<Order, "pieces" | "quantity">, material: OrderMaterial): string | undefined {
   const uses = order.pieces.flatMap((piece) => piece.inputs ?? []).filter((i) => i.materialId === material.materialId);
-  const [cycle, ...others] = new Set(uses.flatMap((input) => input.platesPerCut ?? []));
+  const [cycle, ...others] = new Set<number>(uses.flatMap((input) => input.platesPerCut ?? []));
   if (!cycle || scaled(material.required) <= scaled(material.perKit) * BigInt(order.quantity)) return undefined;
   if (others.length) return "Necessário arredondado para ciclos inteiros de cada peça.";
   return `Necessário arredondado: sai de ${cycle} em ${cycle} ${material.unitCode}.`;

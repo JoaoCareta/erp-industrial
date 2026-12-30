@@ -2,6 +2,7 @@ package erp.productivity.domain
 
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Revised
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -9,8 +10,13 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-/** Máquina de um setor. O setor excluído continua gravado nela: a tela a mostra sem setor até alguém a mover. */
-data class Machine(val id: UUID, val name: String, val sectorId: String) {
+/**
+ * Máquina de um setor. O setor excluído continua gravado nela: a tela a mostra sem setor até alguém a mover. A [revision]
+ * avança a cada alteração (ADR 0043).
+ */
+data class Machine(val id: UUID, val name: String, val sectorId: String, override val revision: Int = 1) : Revised<Machine> {
+    override fun at(revision: Int) = copy(revision = revision)
+
     /** O nome é único entre as máquinas do setor, sem caixa nem acento. */
     fun requireFreeName(machines: List<Machine>) = ensureNoConflict(
         machines.none { it.id != id && it.sectorId == sectorId && Text.key(it.name) == Text.key(name) },
@@ -27,8 +33,18 @@ data class Machine(val id: UUID, val name: String, val sectorId: String) {
 }
 
 /** Serviço que se repete numa máquina a cada tantos dias; [lastDone] é a última vez informada no cadastro. */
-data class Preventive(val id: UUID, val machineId: UUID, val service: String, val everyDays: Int, val lastDone: LocalDate) {
-    data class Request(val service: String, val everyDays: Int, val lastDone: LocalDate)
+data class Preventive(
+    val id: UUID,
+    val machineId: UUID,
+    val service: String,
+    val everyDays: Int,
+    val lastDone: LocalDate,
+    override val revision: Int = 1,
+) : Revised<Preventive> {
+    /** A [revision] é a que a tela mostrava, na edição; o cadastro novo vai sem ela (ADR 0043). */
+    data class Request(val service: String, val everyDays: Int, val lastDone: LocalDate, val revision: Int? = null)
+
+    override fun at(revision: Int) = copy(revision = revision)
 
     /** O serviço é único na máquina: é por ele que a pessoa escolhe o que fez. */
     fun requireFreeService(preventives: List<Preventive>) = ensureNoConflict(
@@ -36,7 +52,7 @@ data class Preventive(val id: UUID, val machineId: UUID, val service: String, va
     ) { "A máquina já tem uma preventiva deste serviço" }
 
     companion object {
-        private const val MAX_DAYS = 3650
+        const val MAX_DAYS = 3650
 
         fun of(id: UUID, machineId: UUID, request: Request, today: LocalDate): Preventive {
             val service = Text.of(request.service, Limits.NAME) { "Informe o serviço da preventiva, com até ${Limits.NAME} caracteres" }
@@ -48,7 +64,7 @@ data class Preventive(val id: UUID, val machineId: UUID, val service: String, va
 
 /**
  * A situação de uma preventiva: [informed] é a data do cadastro; [lastDone], a última vez que foi feita; [next], quando vence; e
- * [dueIn], os dias que faltam, negativos na vencida.
+ * [dueIn], os dias que faltam, negativos na vencida. A [revision] é a do cadastro.
  */
 data class Upkeep(
     val id: UUID,
@@ -58,6 +74,7 @@ data class Upkeep(
     val lastDone: LocalDate,
     val next: LocalDate,
     val dueIn: Long,
+    val revision: Int,
 ) {
     companion object {
         /** [done] é a manutenção não estornada mais recente dela: vale a mais nova entre ela e a data do cadastro. */
@@ -65,7 +82,7 @@ data class Upkeep(
             val last = maxOf(preventive.lastDone, done ?: preventive.lastDone)
             val next = last.plusDays(preventive.everyDays.toLong())
             val dueIn = ChronoUnit.DAYS.between(today, next)
-            return Upkeep(preventive.id, preventive.service, preventive.everyDays, preventive.lastDone, last, next, dueIn)
+            return with(preventive) { Upkeep(id, service, everyDays, lastDone, last, next, dueIn, revision) }
         }
     }
 }
@@ -82,6 +99,7 @@ data class MachineView(
     val preventives: List<Upkeep>,
     val canMaintain: Boolean = false,
     val canEdit: Boolean = false,
+    val revision: Int = 1,
 ) {
     /** A máquina para quem registra manutenção onde [maintains] alcança e cadastra onde [edits] alcança. */
     fun allowing(maintains: (String?) -> Boolean, edits: (String?) -> Boolean) =
@@ -96,7 +114,8 @@ class Machinery(private val machines: List<Machine>, private val preventives: Li
         return machines.sortedWith(compareBy(Text.ALPHABETICAL) { it.name }).map { machine ->
             val sector = sectors[machine.sectorId]
             val due = upkeep[machine.id].orEmpty().sortedBy { it.next }
-            MachineView(machine.id, machine.name, machine.sectorId.takeIf { sector != null }, sector, due)
+            val sectorId = machine.sectorId.takeIf { sector != null }
+            MachineView(machine.id, machine.name, sectorId, sector, due, revision = machine.revision)
         }
     }
 }

@@ -8,7 +8,7 @@ from behavior_map import check, write
 PORTRAIT = """\
 route|GET /api/units/{plant}/stock/materials|erp.stock.StockController#materials|auth=RequiresAction:stock.open|unit=STOCK
 permission|stock.open
-event|erp.stock.api.MaterialPosted
+event|erp.stock.application.MaterialPosted
 """
 MENU = 'export const menu: Entry[] = [\n  { page: "stock", label: "Estoque", action: "stock.read", managed: "stock.unit" },\n];\n'
 STOCK = """\

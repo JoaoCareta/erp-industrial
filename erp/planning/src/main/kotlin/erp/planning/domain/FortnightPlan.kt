@@ -9,8 +9,8 @@ import erp.planning.api.FortnightView
 import erp.planning.api.Source
 import erp.production.api.OrderView
 import erp.shared.kernel.Quantity
-import erp.stock.api.ItemUse
 import erp.stock.api.StockMaterial
+import erp.stock.api.planning.ItemUse
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant

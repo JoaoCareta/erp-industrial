@@ -1,25 +1,22 @@
 import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/commands/intent";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import type { ReportCounts } from "./excess";
 import type { Consumption, ExcessTo, ReportData } from "./execution";
 import type { CreateOrder } from "./order";
-import { WORKED_MINUTES_MAX } from "./starts";
-
-const PRODUCT_NAME_MAX = 512;
-const UNIT_MAX = 32;
 
 /* Só os campos aceitos por cada comando voltam do armazenamento, com textos e quantidades limitados. */
 
 export type CreateIntent = { id: string; data: CreateOrder; productName: string; unit?: string };
 export type ReportIntent = { orderId: string; requestId: string; data: ReportData };
-/** A conferência de unidades; [lost] são as perdidas depois do roteiro do produto (A1), só quando há. */
+/** A conferência de unidades; [lost] são as perdidas depois do roteiro do produto, só quando há. */
 export type ReceiptIntent = { id: string; quantity: number; lost?: number };
 
 export function parseCreate(raw: unknown): CreateIntent | null {
-  if (!isRecord(raw) || !isKey(raw.id) || !isText(raw.productName, PRODUCT_NAME_MAX) || !isRecord(raw.data))
-    return null;
+  if (!isRecord(raw) || !isKey(raw.id) || !isText(raw.productName, textLimits.name) || !isRecord(raw.data)) return null;
   const { productId, version, quantity } = raw.data;
   if (!isKey(productId) || !isInteger(version, 1) || !isInteger(quantity, 1)) return null;
-  const unit = isText(raw.unit, UNIT_MAX) ? raw.unit : undefined;
+  const unit = isText(raw.unit, textLimits.code) ? raw.unit : undefined;
   return { id: raw.id, productName: raw.productName, unit, data: { productId, version, quantity } };
 }
 
@@ -32,7 +29,7 @@ function parseUse(raw: unknown): Consumption | undefined {
 
 /**
  * A lista do consumo real (Economia), sem material repetido. O objeto único e o nulo vêm da intenção guardada antes da lista e
- * voltam como estavam: o objeto é o ajuste com sinal (composição, 7.3), que o servidor ainda entende.
+ * voltam como estavam: o objeto é o ajuste com sinal, que o servidor ainda entende.
  */
 function parseConsumption(raw: unknown): ReportData["consumption"] | undefined {
   if (raw === null) return null;
@@ -66,7 +63,7 @@ const destinations: unknown[] = ["next", "stock"] satisfies ExcessTo[];
  */
 function parseTail({ excessTo, minutes }: Record<string, unknown>): Pick<ReportData, "excessTo" | "minutes"> | null {
   const destination = excessTo === undefined || destinations.includes(excessTo);
-  const time = minutes === undefined || isInteger(minutes, 1, WORKED_MINUTES_MAX);
+  const time = minutes === undefined || isInteger(minutes, 1, numberLimits.workedMinutes);
   if (!destination || !time) return null;
   return {
     ...(excessTo ? { excessTo: excessTo as ExcessTo } : {}),

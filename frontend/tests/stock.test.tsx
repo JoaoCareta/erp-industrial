@@ -30,7 +30,7 @@ const empty = {
   available: "0",
   unitCode: "PL",
   movements: [],
-  movementCount: 0,
+  opened: false,
   next: null,
 };
 const balance = {
@@ -46,7 +46,7 @@ const balance = {
       occurredAt: "2026-11-27T14:00:00Z",
     },
   ],
-  movementCount: 1,
+  opened: true,
 };
 
 afterEach(() => {
@@ -82,6 +82,7 @@ const painted = {
   category: "intermediateProduct",
   usedIn: [chalet, ...parents.map(({ id, code, name }) => ({ id, code, name, kind: "product" }))],
 };
+const adjustments = { items: [], next: null };
 const photo = "data:image/png;base64,iVBORw0KGgo=";
 
 test("atalho para produto intermediário abre a aba correta, sua foto, um saldo e onde ele é usado", async () => {
@@ -93,7 +94,7 @@ test("atalho para produto intermediário abre a aba correta, sua foto, um saldo 
     if (path === "stock/products") return parents;
     if (path === "stock/items/quadro/photo") return { dataUrl: null };
     if (path === "stock/products/quadro")
-      return { physical: 18, reserved: 1, disputed: 2, available: 15, intermediateProducts: [painted] };
+      return { physical: 18, reserved: 1, disputed: 2, available: 15, intermediateProducts: [painted], adjustments };
     if (path === "stock/materials/mdf") return empty;
     if (path === "stock/items/mdf/photo") return { dataUrl: null };
     throw Error(path);
@@ -146,6 +147,7 @@ test("o produto do kit mostra os separados para kit e os usados em kits", async 
         bundleSeparated: 20,
         bundleUsed: 1,
         intermediateProducts: [],
+        adjustments,
       };
     if (path === "stock/items/quadro/photo") return { dataUrl: null };
     return [];
@@ -198,7 +200,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
     if (path === "stock/products") return parents;
     if (path === "stock/products/quadro") {
       if (++balanceReads === 1) throw Error("Saldo indisponível");
-      return { physical: 4, reserved: 0, available: 4, disputed: 0, intermediateProducts: [] };
+      return { physical: 4, reserved: 0, available: 4, disputed: 0, intermediateProducts: [], adjustments };
     }
     if (++photos === 1) throw Error("Foto indisponível");
     return { dataUrl: photo };
@@ -324,11 +326,11 @@ test("a entrada que veio de compra diz a compra e abre Compras no lugar do Estor
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [material];
     if (path.endsWith("/photo")) return { dataUrl: null };
-    return { ...balance, movements: [...balance.movements, bought], movementCount: 2 };
+    return { ...balance, movements: [...balance.movements, bought], opened: true };
   });
   const { navigate } = renderWithPlant(<StockPage materialId={material.id} />, {
     api,
-    actions: ["stock.write", "purchases.read"],
+    actions: ["stock.write", "purchases.read", "admin.open"],
   });
   // Dia na fábrica, A1-23: a data da compra (09/12), não a hora do lançamento (11/12).
   const row = checkNotNull(
@@ -419,6 +421,39 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
   await settled();
 });
 
+test("as reservas liberadas andam por páginas próprias, sem mover o extrato, e um lançamento volta à primeira", async () => {
+  const page = (number: number, releasesNext: string | null) => ({
+    ...balance,
+    next: "9",
+    releases: [{ orderId: "os-" + number, quantity: "1", number }],
+    releasesNext,
+  });
+  const read: string[] = [];
+  portal((path, init) => {
+    if (path === "stock/materials") return [material];
+    if (init.method === "PUT") return page(1, "os-1");
+    read.push(path);
+    return path.includes("releasesAfter=os-1") ? page(2, null) : page(1, "os-1");
+  });
+  await openStock();
+  expect(await screen.findByRole("row", { name: "OS-0001 1 PL" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
+  await vi.waitFor(() => expect(read.at(-1)).toMatch(/\?after=9$/));
+  fireEvent.click(await screen.findByRole("button", { name: "Próximos" }));
+  expect(await screen.findByRole("row", { name: "OS-0002 1 PL" })).toBeTruthy();
+  expect(read.at(-1)).toMatch(/\?after=9&releasesAfter=os-1$/);
+  expect(screen.queryByRole("button", { name: "Próximos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Anteriores" }));
+  expect(await screen.findByRole("row", { name: "OS-0001 1 PL" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Próximos" }));
+  await screen.findByRole("row", { name: "OS-0002 1 PL" });
+  enter("Quantidade de entrada", "1");
+  click("Registrar entrada");
+  expect(await screen.findByRole("row", { name: "OS-0001 1 PL" })).toBeTruthy();
+  expect(read.at(-1)).not.toContain("?");
+  await settled();
+});
+
 test("entrada decimal e estorno confirmado conservam valor e origem", async () => {
   const addition = {
     requestId: "addition",
@@ -432,7 +467,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     physical: "100.12",
     available: "100.12",
     movements: [...balance.movements, addition],
-    movementCount: 2,
+    opened: true,
   };
   portal((path, init) => {
     if (path === "stock/materials") return [material];
@@ -447,7 +482,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     // O servidor marca a entrada estornada e devolve a origem do estorno.
     return {
       ...balance,
-      movementCount: 3,
+      opened: true,
       movements: [
         balance.movements[0],
         { ...addition, reversed: true },
@@ -716,7 +751,10 @@ test("erro de consulta permite nova tentativa e trata lista vazia ou material in
   await settled();
 });
 
-function portal(handler: (path: string, init: RequestInit) => unknown, actions = ["stock.read", "stock.write"]) {
+function portal(
+  handler: (path: string, init: RequestInit) => unknown,
+  actions = ["stock.read", "stock.write", "admin.open"],
+) {
   const units = [
     { id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [{ id: "corte", name: "Corte" }], actions },
   ];
@@ -765,10 +803,32 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
   await settled();
 });
 
+test("quem lança no estoque sem ser administrador começa por uma entrada e não estorna o inventário inicial", async () => {
+  const actions = ["stock.read", "stock.write"];
+  const app = portal((path) => (path === "stock/materials" ? [material] : empty), actions);
+  await openStock();
+  expect(await screen.findByText("Sem inventário inicial: só o administrador lança.")).toBeTruthy();
+  expect(screen.getByLabelText("Quantidade de entrada")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Registrar inventário" })).toBeNull();
+  app.unmount();
+  const received = { ...balance.movements[0], requestId: "received", kind: "receipt" };
+  portal(
+    (path) => (path === "stock/materials" ? [material] : { ...balance, movements: [...balance.movements, received] }),
+    actions,
+  );
+  await openStock();
+  const row = async (name: string) =>
+    within(checkNotNull((await screen.findByRole("cell", { name })).closest("tr"), "linha do extrato"));
+  expect((await row("Inventário inicial")).queryByRole("button")).toBeNull();
+  expect((await row("Entrada")).getByRole("button", { name: "Estornar" })).toBeTruthy();
+  expect(screen.queryByText(/Sem inventário inicial/)).toBeNull();
+  await settled();
+});
+
 test("a entrada recusada na tela tira a confirmação anterior e diz o mínimo como Compras", async () => {
   portal((path, init) => {
     if (path === "stock/materials") return [material];
-    if (init.method === "PUT") return { ...balance, movementCount: 2 };
+    if (init.method === "PUT") return { ...balance, opened: true };
     return balance;
   });
   await openStock();
@@ -789,10 +849,10 @@ test("extrato anda pelas páginas antigas e um lançamento volta para a mais rec
   const older = { ...balance.movements[0], requestId: "old", quantity: "7.000000", kind: "receipt" };
   portal((path, init) => {
     if (path === "stock/materials") return [material];
-    if (init.method === "PUT") return { ...balance, movementCount: 3 };
+    if (init.method === "PUT") return { ...balance, opened: true };
     return path.endsWith("?after=9")
-      ? { ...balance, movements: [older], movementCount: 2 }
-      : { ...balance, movementCount: 2, next: "9" };
+      ? { ...balance, movements: [older], opened: true }
+      : { ...balance, opened: true, next: "9" };
   });
   await openStock();
   fireEvent.click(await screen.findByRole("button", { name: "Mais antigos" }));
@@ -917,6 +977,7 @@ const chaleDetail = {
   stageNames: [],
   showsCosts: false,
   offered: 100,
+  holders: [],
 };
 
 type Sent = { path: string; method?: string; body?: unknown }[];
@@ -1029,11 +1090,11 @@ test("a peça com saldo negativo traz o aviso na lista e no detalhe", async () =
   expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Estoque negativo"]);
 });
 
-test("as livres concluídas no lote de uma OS aberta dizem que entram na oferta quando ela for encerrada", async () => {
+test("as livres que a reserva automática não oferece dizem por quê, e as da OS aberta não estão entre elas", async () => {
   await openChale(partsApi([], partRows, { ...chaleDetail, offered: 30 }), ["stock.read"]);
   expect(
     screen.getByText(
-      "A reserva automática oferece às OS 30 de 100 livres: só as que vieram de inventário, ajuste, excedente ou sobra de OS encerrada e ainda não foram dadas a uma OS; as concluídas no lote de uma OS aberta ficam com ela e entram na oferta quando ela for encerrada. A separação do Planejamento usa todas as livres.",
+      "A reserva automática oferece às OS 30 de 100 livres: só as que vieram de inventário, ajuste, excedente ou sobra de OS encerrada e ainda não foram dadas a uma OS. As concluídas no lote de uma OS aberta não estão entre as livres: ficam reservadas para ela até o encerramento. A separação do Planejamento usa todas as livres.",
     ),
   ).toBeTruthy();
   cleanup();
@@ -1055,13 +1116,23 @@ test("administrador e responsável do estoque lançam peças; quem só consulta 
     "stock/parts/chale/movements/uuid",
   ]);
   expect(sent.map((s) => s.body)).toEqual([
-    { kind: "opening", quantity: 20, reason: "Contagem", stage: null, unitCost: null },
+    { kind: "opening", quantity: 20, reason: "Contagem", stage: null, unitCost: null, orderId: null },
     { kind: "reversal", quantity: 5, reason: "Contagem errada", origin: chaleLoss.id, stage: null },
   ]);
   cleanup();
   await openChale(partsApi(), ["stock.read", "stock.write"]);
   expect(screen.getByRole("button", { name: "Lançar movimento" })).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(2);
+  // ADR 0054: contar o estoque é do administrador; sobram as outras operações e o estorno da perda.
+  expect(optionsOf("Operação")).toEqual([
+    "Selecione",
+    "Reserva",
+    "Liberar reserva",
+    "Montagem",
+    "Montar peças reservadas",
+    "Perda confirmada",
+  ]);
+  expect(within(move(/Inventário inicial/)).queryByRole("button")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(1);
   cleanup();
   await openChale(partsApi(), ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
@@ -1073,9 +1144,12 @@ test("responsável do estoque sem administração lança e estorna peças", asyn
   await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
   const excess = move(/Excedente da OS-0019 · Corte 3 Excedente do apontamento/);
   expect(within(excess).queryByRole("button")).toBeNull();
-  await reverse(move(/Inventário inicial · Corte 10 Contagem do corte/), "Contagem dobrada");
+  expect(within(move(/Inventário inicial · Corte 10 Contagem do corte/)).queryByRole("button")).toBeNull();
+  enter("Etapa", "corte");
+  expect(optionsOf("Operação")).toEqual(["Selecione", "Perda confirmada"]);
+  await reverse(move(/Quebra no corte/), "Lançada dobrada");
   expect(sent.map((s) => s.body)).toEqual([
-    { kind: "reversal", quantity: 10, reason: "Contagem dobrada", origin: corteOpening.id, stage: "corte" },
+    { kind: "reversal", quantity: 5, reason: "Lançada dobrada", origin: chaleLoss.id, stage: null },
   ]);
 });
 
@@ -1117,10 +1191,13 @@ test("aba Peças mostra o saldo por etapa e o custo médio", async () => {
 
 test("inventário inicial por etapa envia etapa e custo", async () => {
   const sent: Sent = [];
-  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
-  expect(optionsOf("Etapa")).toEqual(["Selecione", "Pronta", "Corte", "Pintura"]);
-  enter("Etapa", "corte");
-  expect(optionsOf("Operação")).toEqual(["Selecione", "Inventário inicial", "Perda confirmada", "Ajuste para mais"]);
+  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write", "admin.open"]);
+  // O ajuste do estoque, na mesma tela, tem a própria escolha da etapa.
+  const movement = within(screen.getByRole("group", { name: "Lançar movimento" }));
+  const stage = movement.getByLabelText<HTMLSelectElement>("Etapa");
+  expect(Array.from(stage.options, (option) => option.text)).toEqual(["Selecione", "Pronta", "Corte", "Pintura"]);
+  fireEvent.change(stage, { target: { value: "corte" } });
+  expect(optionsOf("Operação")).toEqual(["Selecione", "Inventário inicial", "Perda confirmada"]);
   enter("Operação", "loss");
   expect(screen.getByText("De: Livre (10) → Para: Baixa por perda")).toBeTruthy();
   expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
@@ -1130,12 +1207,156 @@ test("inventário inicial por etapa envia etapa e custo", async () => {
   enter("Motivo", "Contagem do corte");
   await act(async () => click("Lançar movimento"));
   expect(sent.map((s) => s.body)).toEqual([
-    { kind: "opening", quantity: 10, reason: "Contagem do corte", stage: "corte", unitCost: "2.50" },
+    { kind: "opening", quantity: 10, reason: "Contagem do corte", stage: "corte", unitCost: "2.50", orderId: null },
+  ]);
+});
+
+test("a perda da peça que uma OS guarda diz de onde ela saiu", async () => {
+  const sent: Sent = [];
+  const holders = [
+    { orderId: "os-12", number: 12, quantity: 8 },
+    { orderId: "os-13", number: 13, quantity: 3 },
+  ];
+  await openChale(partsApi(sent, partRows, { ...chaleDetail, holders }), ["stock.read", "stock.write"]);
+  expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
+  enter("Operação", "loss");
+  expect(optionsOf("De onde a peça saiu")).toEqual([
+    "Selecione",
+    "Livres (100)",
+    "OS-0012 (guarda 8)",
+    "OS-0013 (guarda 3)",
+  ]);
+  enter("Quantidade de peças", "9");
+  expect(screen.getByText("Escolha de onde a peça saiu: das livres ou da OS que a guarda.")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Peças estão em").value).toBe("—");
+  enter("De onde a peça saiu", "os-12");
+  expect(
+    screen.getByText("De: OS-0012 (8) → Para: Baixa por perda. A OS-0012 guarda 8 peças destas, 9 pedidas."),
+  ).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Peças estão em").value).toBe("OS-0012 (8)");
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou na bancada");
+  await act(async () => click("Lançar movimento"));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "loss", quantity: 2, reason: "Quebrou na bancada", stage: null, unitCost: null, orderId: "os-12" },
+  ]);
+  // Outra operação tira o campo, e a escolha não volta com ele.
+  enter("Operação", "loss");
+  enter("De onde a peça saiu", "os-13");
+  enter("Operação", "assembly");
+  expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
+  enter("Operação", "loss");
+  expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("");
+});
+
+const holding = [{ orderId: "os-12", number: 12, quantity: 8 }];
+const breaking = { stage: " ", kind: "loss", quantity: "2", reason: "Quebrou" };
+const pendingLoss = (values: object) =>
+  sessionStorage.setItem(
+    'erp.entry.["account","plant","stock.parts:chale"]',
+    JSON.stringify({ id: "7a1d1f0e-0000-4000-8000-000000000009", values }),
+  );
+
+test("a perda sem resposta de antes do campo é reenviada das livres com a mesma chave", async () => {
+  const sent: Sent = [];
+  pendingLoss(breaking);
+  await openChale(partsApi(sent, partRows, { ...chaleDetail, holders: holding }), ["stock.read", "stock.write"]);
+  expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("free");
+  expect(screen.getByText("De: Livre (100) → Para: Baixa por perda")).toBeTruthy();
+  await act(async () => click("Reenviar lançar movimento"));
+  expect(sent).toEqual([
+    {
+      path: "stock/parts/chale/movements/7a1d1f0e-0000-4000-8000-000000000009",
+      method: "PUT",
+      body: { kind: "loss", quantity: 2, reason: "Quebrou", stage: null, unitCost: null, orderId: null },
+    },
+  ]);
+  expect(sessionStorage).toHaveLength(0);
+});
+
+test("a perda sem resposta de uma OS que já não guarda a peça é reenviada como foi", async () => {
+  const sent: Sent = [];
+  pendingLoss({ ...breaking, origin: "os-7" });
+  await openChale(partsApi(sent), ["stock.read", "stock.write"]);
+  expect(optionsOf("De onde a peça saiu")).toEqual(["Selecione", "Livres (100)", "OS que não guarda mais a peça"]);
+  expect(screen.getByText("Envio sem resposta: a peça sai da OS escolhida nele.")).toBeTruthy();
+  await act(async () => click("Reenviar lançar movimento"));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "loss", quantity: 2, reason: "Quebrou", stage: null, unitCost: null, orderId: "os-7" },
+  ]);
+});
+
+test("a OS que passa a guardar a peça durante o envio sem resposta não muda o envio", async () => {
+  let holders: typeof holding = [];
+  const sent: unknown[] = [];
+  const api = partsApi();
+  const read = api.getMockImplementation();
+  api.mockImplementation(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") {
+      sent.push(body);
+      if (sent.length > 1) return {};
+      holders = holding;
+      throw new Error("rede");
+    }
+    return path === "stock/parts/chale" ? { ...chaleDetail, holders } : ((await read?.(path, method, body)) ?? {});
+  });
+  await openChale(api, ["stock.read", "stock.write"]);
+  enter("Operação", "loss");
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou");
+  await act(async () => click("Lançar movimento"));
+  expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
+  // A ficha é relida sem recarregar a página, e a OS já guarda a peça.
+  const lost = screen.getAllByRole("row").find((row) => within(row).queryByRole("button", { name: "Estornar" }));
+  await reverse(checkNotNull(lost, "linha do histórico"), "Lançada errada");
+  expect(screen.getByLabelText<HTMLSelectElement>("De onde a peça saiu").value).toBe("free");
+  expect(screen.getByText("De: Livre (100) → Para: Baixa por perda")).toBeTruthy();
+  await act(async () => click("Reenviar lançar movimento"));
+  expect(sent[2]).toEqual(sent[0]);
+});
+
+test("a OS que deixou de guardar a peça pede outra escolha", async () => {
+  let holders = holding;
+  const api = partsApi();
+  const read = api.getMockImplementation();
+  api.mockImplementation(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") {
+      holders = [];
+      throw new ApiError(409, "A OS escolhida não guarda peças destas: confira o saldo e escolha de novo");
+    }
+    return path === "stock/parts/chale" ? { ...chaleDetail, holders } : ((await read?.(path, method, body)) ?? {});
+  });
+  await openChale(api, ["stock.read", "stock.write"]);
+  enter("Operação", "loss");
+  enter("De onde a peça saiu", "os-12");
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou");
+  await act(async () => click("Lançar movimento"));
+  expect(
+    await screen.findByText("A OS escolhida não guarda mais a peça: escolha de novo de onde ela saiu."),
+  ).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Peças estão em").value).toBe("—");
+  const launch = () => screen.getByRole<HTMLButtonElement>("button", { name: "Lançar movimento" }).disabled;
+  expect(launch()).toBe(true);
+  enter("De onde a peça saiu", "free");
+  expect(launch()).toBe(false);
+});
+
+test("sem OS guardando a peça, a perda sai das livres sem perguntar", async () => {
+  const sent: Sent = [];
+  await openChale(partsApi(sent), ["stock.read", "stock.write"]);
+  enter("Operação", "loss");
+  expect(screen.queryByLabelText("De onde a peça saiu")).toBeNull();
+  enter("Quantidade de peças", "2");
+  enter("Motivo", "Quebrou");
+  await act(async () => click("Lançar movimento"));
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "loss", quantity: 2, reason: "Quebrou", stage: null, unitCost: null, orderId: null },
   ]);
 });
 
 test("quem não vê custos não vê a coluna Custo médio nem o campo de custo", async () => {
-  await openChale(partsApi([], partRows, { ...chaleDetail, stageNames: ["Corte"] }), ["stock.read", "stock.write"]);
+  await openChale(partsApi([], partRows, { ...chaleDetail, stageNames: ["Corte"] }), ["stock.read", "admin.open"]);
   enter("Operação", "opening");
   expect(screen.queryByLabelText("Custo unitário (R$)")).toBeNull();
   click("Voltar à lista");
@@ -1145,7 +1366,7 @@ test("quem não vê custos não vê a coluna Custo médio nem o campo de custo",
 
 test("custo com três casas tem a 3ª cortada enquanto se digita", async () => {
   const sent: Sent = [];
-  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write"]);
+  await openChale(partsApi(sent, costedRows, stagedDetail), ["stock.read", "stock.write", "admin.open"]);
   enter("Operação", "opening");
   enter("Quantidade de peças", "10");
   enter("Custo unitário (R$)", "2,555");
@@ -1276,7 +1497,7 @@ test("o estorno de peças recusado diz o porquê, e a resposta perdida reenvia o
 test("o lançamento de peças que o servidor diz não se estornar fica sem Estornar", async () => {
   const given = { ...chaleEntry, id: "7a1d1f0e-0000-4000-8000-000000000005", kind: "gain", reason: "Ajuste dado" };
   const detail = { ...chaleDetail, history: { items: [chaleEntry, { ...given, reversible: false }], next: null } };
-  await openChale(partsApi([], partRows, detail), ["stock.read", "stock.write"]);
+  await openChale(partsApi([], partRows, detail), ["stock.read", "stock.write", "admin.open"]);
   expect(within(move(/Ajuste dado/)).queryByRole("button")).toBeNull();
   expect(screen.getAllByRole("button", { name: "Estornar" })).toHaveLength(1);
 });
@@ -1356,7 +1577,7 @@ function productsApi(first: object, sent: { path: string; body: unknown }[]) {
       return undefined;
     }
     if (path === "stock/products") return [product];
-    if (path === "stock/products/quadro") return { ...product, intermediateProducts: [] };
+    if (path === "stock/products/quadro") return { ...product, intermediateProducts: [], adjustments };
     return path.endsWith("/photo") ? { dataUrl: null } : [];
   });
 }
@@ -1371,7 +1592,7 @@ async function openProduct(first: object, actions: Action[]) {
 }
 
 test("o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo muda na tela", async () => {
-  const sent = await openProduct({ opened: false }, ["stock.read", "stock.write"]);
+  const sent = await openProduct({ opened: false }, ["stock.read", "stock.write", "admin.open"]);
   expect(balances()).toEqual(["Físico Sem inventário inicial", "Reservado —", "Disponível —"]);
   enter("Saldo inicial (unidades)", "40");
   await act(async () => click("Registrar inventário inicial"));
@@ -1380,32 +1601,19 @@ test("o produto sem inventário inicial o recebe no Estoque, uma vez, e o saldo 
     expect(balances()).toEqual(["Físico 40 unidades", "Reservado 0 unidades", "Disponível 40 unidades"]),
   );
   expect(screen.queryByLabelText("Saldo inicial (unidades)")).toBeNull();
-  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
   await settled();
 });
 
-test("o administrador corrige o inventário inicial do produto, com motivo e sem ficar abaixo do já vendido", async () => {
-  const sold = { opened: true, opening: 20, physical: 20, reserved: 12, available: 8 };
-  const sent = await openProduct(sold, ["stock.read", "admin.open"]);
-  fireEvent.click(screen.getByText("Corrigir inventário inicial"));
-  enter("Saldo inicial correto (unidades)", "10");
-  enter("Motivo da correção", "Contagem errada");
-  await act(async () => click("Corrigir inventário"));
-  expect(
-    screen.getByText(/As vendas já comprometem 12 unidades: o saldo inicial correto é de no mínimo 12\./),
-  ).toBeTruthy();
-  expect(sent).toEqual([]);
-  enter("Saldo inicial correto (unidades)", "15");
-  await act(async () => click("Corrigir inventário"));
-  expect(sent).toEqual([
-    { path: "sales/products/quadro/opening/correction", body: { quantity: 15, reason: "Contagem errada" } },
-  ]);
+test("quem lança no estoque sem ser administrador vê o produto sem inventário inicial e não o lança", async () => {
+  await openProduct({ opened: false }, ["stock.read", "stock.write"]);
+  expect(balances()[0]).toBe("Físico Sem inventário inicial");
+  expect(screen.queryByRole("button", { name: "Registrar inventário inicial" })).toBeNull();
   await settled();
 });
 
-test("quem só consulta o estoque não lança nem corrige o inventário inicial do produto", async () => {
+test("quem só consulta o estoque não lança o inventário inicial nem ajusta o estoque do produto", async () => {
   await openProduct({ opened: false }, ["stock.read"]);
   expect(screen.queryByRole("button", { name: "Registrar inventário inicial" })).toBeNull();
-  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
+  expect(screen.queryByRole("region", { name: "Ajuste do estoque" })).toBeNull();
   await settled();
 });

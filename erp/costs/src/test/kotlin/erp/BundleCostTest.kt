@@ -11,6 +11,7 @@ import erp.engineering.api.BundledComposition
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.UnitPrice
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,10 +29,13 @@ class BundleCostTest {
     private val steel = input("ACO", "Aço", "KG", "1")
     private val carton = input("CX", "Caixa", "CX", "1")
     private val rates = mapOf("Corte" to "60".toBigDecimal(), "Embalagem" to "60".toBigDecimal())
-    private val prices = mapOf(steel.materialId to UnitCost.of("2".toBigDecimal()), carton.materialId to UnitCost.of("1.5".toBigDecimal()))
+    private val prices = mapOf(price(steel, "2"), price(carton, "1.5"))
 
     /** O Shuriken: 1 kg de aço a R$ 2,00 e 10 min de corte a R$ 60,00/h, R$ 12,00 por unidade. */
     private val shuriken = ItemComposition(UUID.randomUUID(), 3, listOf(steel), mapOf("Corte" to quantity("10")))
+
+    private fun price(line: CompositionInput, text: String) =
+        line.materialId to UnitPrice(UnitCost.of(text.toBigDecimal()), checkNotNull(line.unitId))
 
     private fun quantity(text: String) = Quantity.of(text.toBigDecimal())
 
@@ -89,8 +93,7 @@ class BundleCostTest {
         assertEquals(listOf("Shuriken" to "un", "Caixa" to "CX"), materials.map { it.name to it.unitCode })
         val calculated = CostRollup.products(bundle, prices, rates)
         val stages = Estimate("last", minutes.keys.map { StageRate(it, rate = "60") }, "0")
-        val purchased = prices.mapValues { it.value.amount }
-        val quote = CostSimulation.quote(materials, minutes.keys.toList(), minutes, stages, purchased, CostFields.ALL, calculated)
+        val quote = CostSimulation.quote(materials, minutes.keys.toList(), minutes, stages, prices, CostFields.ALL, calculated)
         assertEquals(listOf(true, false), quote.materials.map { it.calculated })
         assertEquals(listOf("24.00", "1.50"), quote.materials.map { it.amount.toString() })
         assertEquals(listOf("25.50", "6.00"), listOf(quote.materialTotal, quote.labor).map { it.toString() })

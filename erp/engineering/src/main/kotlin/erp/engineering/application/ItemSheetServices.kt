@@ -1,7 +1,6 @@
 package erp.engineering.application
 
 import erp.access.api.AccountNames
-import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.engineering.domain.IntermediateProductSheet
 import erp.engineering.domain.IntermediateProductSnapshot
@@ -13,6 +12,7 @@ import erp.engineering.domain.Removal
 import erp.engineering.domain.Routing
 import erp.engineering.domain.asIntermediateProduct
 import erp.engineering.domain.asPart
+import erp.plant.api.PlantSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
@@ -28,7 +28,7 @@ import java.util.UUID
  * Rascunhos e publicações da ficha de um cadastro que não é produto ([S], com a cópia publicada [P]), com a revisão e a
  * numeração da ficha do produto. Criar, editar e publicar tomam primeiro a trava do catálogo do grupo, a mesma de excluir
  * um cadastro e de publicar a ficha do produto: o insumo citado não sai do cadastro no meio. Os métodos são `open` para o
- * proxy do Spring alcançá-los nas subclasses. Publicar exige o setor de cada etapa na fábrica (decisão D3), como a ficha do
+ * proxy do Spring alcançá-los nas subclasses. Publicar exige o setor de cada etapa na fábrica, como a ficha do
  * produto.
  */
 abstract class ItemSheetService<S, P>(
@@ -75,7 +75,7 @@ abstract class ItemSheetService<S, P>(
         return drafts.openDraft(owner)
     }
 
-    /** Exclui um rascunho esquecido ou recusado na publicação, como na ficha do produto (achado 1 do manual). */
+    /** Exclui um rascunho esquecido ou recusado na publicação, como na ficha do produto. */
     @Transactional
     open fun removeDraft(group: GroupId, owner: UUID, id: UUID, revision: Int) {
         owner(group, owner)
@@ -140,7 +140,7 @@ class IntermediateProductSheetService(
     override fun requireComposable(group: GroupId, owner: UUID, sheet: IntermediateProductSheet) = composition.require(group, owner, sheet)
 }
 
-/** Ficha da peça (composição, decisão 1): só o cadastro de peça, com matérias-primas e produtos intermediários como insumos. */
+/** Ficha da peça: só o cadastro de peça, com matérias-primas e produtos intermediários como insumos. */
 @Service
 class PartSheetService(
     sheets: SheetRepository,

@@ -16,6 +16,14 @@ object KotlinText {
         return lineComment.replace(blockComment.replace(noStrings, blank), "")
     }
 
+    /** O código de uma [line] sem o conteúdo dos textos, menos a conta dentro de `${…}`, que é código e fica. */
+    fun withoutText(line: String): String = quoted.replace(line) { found ->
+        template.findAll(found.value).joinToString(" ", "\"", "\"") { withoutText(it.groupValues[1]) }
+    }
+
+    private val template = Regex("""\$\{((?:[^{}"]|"(?:\\.|[^"\\])*"|\{[^{}"]*})*)}""")
+    private val quoted = Regex("""'(?:[^'\\]|\\.)'|"(?:\\.|[^"\\$]|\$(?!\{)|${template.pattern})*["]""")
+
     /** Os textos entre aspas de [text] (com as aspas), na ordem. */
     fun literals(text: String): Sequence<MatchResult> = literal.findAll(text)
 
@@ -34,6 +42,20 @@ object KotlinText {
             }
         }
         return code.substring(at + 1)
+    }
+
+    /** Os argumentos de uma chamada, já sem os parênteses dela: a vírgula dentro de outro par não separa. */
+    fun arguments(code: String): List<String> {
+        var depth = 0
+        val commas = code.indices.filter { index ->
+            when (code[index]) {
+                '(', '{', '[' -> depth++
+                ')', '}', ']' -> depth--
+            }
+            depth == 0 && code[index] == ','
+        }
+        return (listOf(-1) + commas + code.length).zipWithNext { from, to -> code.substring(from + 1, to).trim() }
+            .filter(String::isNotEmpty)
     }
 
     /** A declaração que começa na linha de [at]: essa linha e as seguintes mais recuadas que ela (o estilo do ktlint). */

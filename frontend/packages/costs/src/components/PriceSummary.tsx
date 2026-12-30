@@ -1,8 +1,10 @@
 import React from "react";
 import { currency, minorUnits, percent } from "@erp/shared/format/money";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import type { SaleOutcome } from "../api";
 import { rateKeys, rateLabels, type Channel } from "../domain/pricing";
 import type { EditorSlots } from "./ChannelEditor";
+import type { OutcomeFailure } from "./useSaleOutcome";
 
 type Result = SaleOutcome;
 type Props = {
@@ -11,6 +13,8 @@ type Props = {
   price: number | null;
   direct: string | null;
   result: Result;
+  /** O servidor não calculou este resultado. */
+  failure?: OutcomeFailure;
   complete: boolean;
   slots: EditorSlots;
   /** Abre a aba "Custo do produto"; ausente para quem não calcula o custo. */
@@ -85,7 +89,7 @@ function FeeBreakdown({ channel, productName, result, slots }: Readonly<Omit<Pro
 
 /** Resultado estimado por unidade: preço final menos custo direto e taxas do canal. */
 export function PriceSummary(props: Readonly<Props>) {
-  const { price, direct, result, complete, slots, openCost } = props;
+  const { price, direct, result, failure, complete, slots, openCost } = props;
   return (
     <section aria-label="Resumo por unidade">
       <h3>Resultado estimado por unidade</h3>
@@ -93,7 +97,11 @@ export function PriceSummary(props: Readonly<Props>) {
         <strong className={isLoss(result) ? "price-result price-loss" : "price-result"}>
           {result.net === null ? "—" : currency(result.net)}
         </strong>
-        <ResultNote result={result} direct={direct} openCost={openCost} />
+        {failure ? (
+          <ReadError {...failure} message="Não foi possível calcular as taxas desta venda." />
+        ) : (
+          <ResultNote result={result} direct={direct} openCost={openCost} />
+        )}
       </div>
       <div className="price-row">
         <span>Preço final</span>

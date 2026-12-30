@@ -3,6 +3,7 @@ import { ApiError, Status, type ApiClient } from "@erp/shared/api/http";
 import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
+  heldByAnother,
   type DirectoryKind,
   type DirectorySector,
   type PersonInput,
@@ -14,7 +15,7 @@ import {
 export type DirectoryCommand = {
   kind: DirectoryKind;
   mode: "create" | "edit" | "delete";
-  /** Sem `revision` (setor), a exclusão vai sem revisão. */
+  /** Sem `revision`, a exclusão (a do setor) vai sem revisão. */
   item?: { id: string; revision?: number };
   data?:
     | PersonInput
@@ -31,12 +32,12 @@ const citedFields: [RegExp, string][] = [
   [/\bnome\b/i, "name"],
   [/\blogin\b/i, "login"],
   [/e-mail/i, "email"],
-  [/papel de outro administrador|única pessoa administradora/i, "administrator"],
+  [/papel de administrador|única pessoa administradora/i, "administrator"],
 ];
 
 /**
  * Campos que o servidor recusou (duplicado, em uso ou inválido), e não a ficha desatualizada: "Login ou e-mail em uso"
- * marca os dois; a recusa da senha cita o login só para dizer que a senha não pode ser igual a ele (dia na fábrica, A1-13).
+ * marca os dois; a recusa da senha cita o login só para dizer que a senha não pode ser igual a ele.
  */
 function refusedFields(error: unknown) {
   const message = error instanceof ApiError && error.refused ? (error.serverMessage ?? "") : "";
@@ -44,10 +45,13 @@ function refusedFields(error: unknown) {
   return citedFields.filter(([cites]) => cites.test(message)).map(([, field]) => field);
 }
 
-/** A recusa de validação se corrige no formulário; recarregar os cadastros só ajuda no conflito de revisão e afins. */
+/**
+ * A recusa de validação se corrige no formulário, e a gravação que outra pessoa segurou se repete nele: recarregar os
+ * cadastros só ajuda no conflito de revisão e afins, e descartaria o que foi marcado.
+ */
 function correctable(error: unknown, fields: string[]) {
   const status = error instanceof ApiError ? error.status : undefined;
-  return fields.length > 0 || status === Status.BAD_REQUEST || status === Status.UNPROCESSABLE;
+  return heldByAnother(error) || fields.length > 0 || status === Status.BAD_REQUEST || status === Status.UNPROCESSABLE;
 }
 
 /** New entries use the client id; edits and deletions send the revision the screen showed. */
@@ -66,7 +70,7 @@ export function useAdministration(api: ApiClient, refresh: () => void, start: Sc
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fault, setFault] = useState(false);
-  // Campos que o servidor recusou num cadastro: ficam marcados até um deles mudar (revalidação R3AN02, dia na fábrica A1-13).
+  // Campos que o servidor recusou num cadastro: ficam marcados até um deles mudar.
   const [refused, setRefused] = useState<{ kind: DirectoryKind; fields: string[] } | null>(null);
   // A falha que recarregar os cadastros pode resolver (revisão, cadastro sumido, servidor fora); a de validação, não.
   const [reloadable, setReloadable] = useState(false);

@@ -7,14 +7,13 @@ import {
   SHEET_QUANTITY_DIGITS,
   typedDecimal,
 } from "@erp/shared/domain/decimal";
-import type { Item } from "./catalog";
-import { normalizeSteps, type RouteSector, type RouteStep, type StoredStep } from "./sheet";
+import { normalizeSteps, type RouteSector, type RouteStep } from "./sheet";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 /**
  * Insumo na ficha do produto intermediário, matéria-prima ou outro produto intermediário: no editor a quantidade por unidade é texto decimal,
  * como na ficha do produto, ou, com [yields], o rendimento: 1 unidade dele rende [unitsYielded] unidades do produto intermediário.
- * [step] é a etapa que o consome ("Consumido em", dia na fábrica, A2-25); vazia, a primeira.
+ * [step] é a etapa que o consome ("Consumido em"); vazia, a primeira.
  */
 export type IntermediateProductLine = {
   key: number;
@@ -28,17 +27,8 @@ export type IntermediateProductLine = {
 /** Ficha do produto intermediário no editor: as etapas em cartões, com setor e o tempo por unidade nos parâmetros de tempo. */
 export type EditableIntermediateProduct = { lines: IntermediateProductLine[]; steps: RouteStep[] };
 /** Ficha do produto intermediário como o contrato a grava: quantidades por unidade em número JSON; a antiga traz minutos por etapa. */
-export type PublishedIntermediateProduct = {
-  materials: components["schemas"]["IntermediateProductMaterial"][];
-  steps: StoredStep[];
-  stageMinutes?: Record<string, number>;
-};
-export type IntermediateProductSnapshot = {
-  version: number;
-  intermediateProduct: Item;
-  sheet: PublishedIntermediateProduct;
-  materials: { material: Item; unit: Item }[];
-};
+export type PublishedIntermediateProduct = components["schemas"]["StoredIntermediateProductSheet"];
+export type IntermediateProductSnapshot = components["schemas"]["IntermediateProductPublication"];
 
 export const blankIntermediateProductLine = (key: number): IntermediateProductLine => ({
   key,
@@ -50,7 +40,7 @@ export const blankIntermediateProductLine = (key: number): IntermediateProductLi
 });
 
 /** A etapa que consome o insumo: a marcada, se ainda estiver no roteiro, ou a primeira. */
-export const materialStep = (step: string | undefined, steps: readonly { name: string }[]) =>
+export const materialStep = (step: string | null | undefined, steps: readonly { name: string }[]) =>
   steps.some((s) => s.name === step) ? (step ?? "") : (steps[0]?.name ?? "");
 export const firstIntermediateProduct = (): EditableIntermediateProduct => ({
   lines: [blankIntermediateProductLine(1)],

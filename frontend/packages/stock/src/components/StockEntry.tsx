@@ -1,13 +1,17 @@
 import React, { useState } from "react";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
-import { DecimalForm } from "@erp/shared/ui/DecimalForm";
+import { DecimalForm } from "./DecimalForm";
+import { NOT_OPENED } from "../domain/balances";
 import { movementTitles, type Operation, type StockIntent } from "../domain/movements";
 
 type Props = {
   pending: StockIntent | null;
   busy: boolean;
   canReceive: boolean;
-  movementCount: number;
+  /** O material já teve lançamento: o inventário inicial não cabe mais. */
+  opened: boolean;
+  /** Só o administrador lança o inventário inicial (ADR 0054); quem não é começa por uma entrada. */
+  canOpen: boolean;
   unitCode: string;
   originLabels: Map<string, string>;
   send: (operation: Operation) => void;
@@ -16,17 +20,19 @@ type Props = {
 };
 
 function ReceiptForms({
-  movementCount,
+  opened,
+  canOpen,
   unitCode,
   send,
   refused,
-}: Readonly<Pick<Props, "movementCount" | "unitCode" | "send" | "refused">>) {
+}: Readonly<Pick<Props, "opened" | "canOpen" | "unitCode" | "send" | "refused">>) {
   // O material sem movimento começa pelo inventário inicial ou, por escolha, direto por uma entrada: um formulário por vez.
-  const [receiving, setReceiving] = useState(movementCount > 0);
+  const [receiving, setReceiving] = useState(opened || !canOpen);
   const common = { unit: unitCode, refused };
   if (receiving)
     return (
       <>
+        {!opened && !canOpen && <p>{NOT_OPENED}: só o administrador lança.</p>}
         <h2>Entrada de material</h2>
         <DecimalForm
           key="receipt"
@@ -68,5 +74,5 @@ export function StockEntry(props: Readonly<Props>) {
       </>
     );
   if (!props.canReceive) return <p>Novas entradas indisponíveis para este material.</p>;
-  return <ReceiptForms key={props.movementCount} {...props} />;
+  return <ReceiptForms key={String(props.opened)} {...props} />;
 }

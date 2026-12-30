@@ -1,10 +1,9 @@
 package erp.production.application
 
-import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.PlantAccess
-import erp.production.api.StageReport
 import erp.production.domain.ProductionOrder
+import erp.production.domain.StageReport
 import erp.production.domain.WorkedTime
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -18,7 +17,7 @@ import java.util.UUID
 /** Correção do tempo de um apontamento pelo administrador: lançamento só de inclusão, a mais recente vale. */
 @Service
 class WorkedCorrections(
-    private val progress: OrderProgress,
+    private val orders: OrderRepository,
     private val reports: StageReports,
     private val fixes: WorkedFixes,
     private val audit: OperationAudit,
@@ -31,7 +30,7 @@ class WorkedCorrections(
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun correct(access: PlantAccess, id: UUID, request: UUID, report: UUID, minutes: Int) {
-        val order = progress.order(access.plant, id, lock = true)
+        val order = orders.required(access.plant, id, lock = true)
         if (WorkedTime.repeats(fixes.correction(access.plant, id, request), report, minutes)) return
         val target = reports.forOrder(access.plant, id).find { it.requestId == report }
         val fixed = WorkedTime.correction(target, minutes)
@@ -45,7 +44,7 @@ class WorkedCorrections(
         val before = applied.workedMinutes?.toString() ?: "sem tempo"
         audit.record(
             access.actor,
-            AuditedOperation.STAGE_REPORT_WORKED_CORRECTION,
+            ProductionOperation.STAGE_REPORT_WORKED_CORRECTION,
             "${access.plant}/$id",
             "Tempo do apontamento de ${applied.quantity} em ${step.name} na OS ${order.number}: de $before para $fixed min",
         )

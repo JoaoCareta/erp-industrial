@@ -11,9 +11,11 @@ import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.LotPeriod
+import erp.outsourcing.domain.LotState
 import erp.outsourcing.domain.PeriodOf
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
+import erp.outsourcing.domain.stepTarget
 import erp.production.api.PartnerStep
 import erp.shared.adapters.persistence.authors
 import erp.shared.adapters.persistence.one
@@ -45,9 +47,16 @@ internal const val LOST = "(select coalesce(sum(lost),0) from external_return wh
 internal const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
 private const val BALANCE = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
 
-/** A remessa do kit em que o terceiro faz todas as etapas do produto; com etapa, ela segue no roteiro da OS (achado 9 do manual). */
+/** A remessa do kit em que o terceiro faz todas as etapas do produto; com etapa, ela segue no roteiro da OS. */
 private const val WHOLE_KIT = "s.contract_unit='kit' and s.step_index is null"
 internal const val PENDING = "if(s.release_on_completion and s.release_date is not null,0,$BALANCE)"
+
+/**
+ * Os lotes ainda não somados no total da fábrica, pelo índice deles. Sem a indicação, logo depois de somar vários lotes o banco
+ * superestima o que o índice traz e lê todos os da fábrica pela chave primária (ADR 0051).
+ */
+internal const val UNSETTLED =
+    "external_shipment s force index (ix_external_shipment_settled_at) where s.plant_id=? and s.settled_at is null"
 
 /** A situação do lote em SQL, a mesma de `ExternalLot.state`. */
 private const val STATE = "case when $PENDING=0 then 'closed' when $DELIVERED>0 then 'partial' else 'open' end"
@@ -58,8 +67,8 @@ internal val LotPeriod.column get() = when (by) {
     PeriodOf.DISPATCH -> "s.shipped"
 }
 
-private const val HEADS = "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure " +
-    "from external_shipment s where s.plant_id=?"
+private const val HEAD = "select s.*,(select c.id from external_closure c where c.plant_id=s.plant_id and c.shipment_id=s.id) closure from"
+private const val HEADS = "$HEAD external_shipment s where s.plant_id=?"
 private const val NEWEST = "s.shipped desc,s.plant_lot_number desc"
 
 /*
@@ -74,9 +83,11 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     override fun lots(plant: PlantId, id: UUID?): List<ExternalLot> =
         if (id == null) shipments(plant, "$HEADS order by $NEWEST", plant.value) else shipments(plant, "$HEADS and s.id=?", plant.value, id)
 
+    /** O lote já somado no total está encerrado: sem pedir os encerrados, a página nem os lê ([UNSETTLED]). */
     override fun page(plant: PlantId, query: LotQuery, spellings: List<String>?, cursor: String?): Page<ExternalLot> {
         val after = pageCursor(cursor, 2) { listOf(LocalDate.parse(it[0]), it[1].toLong()) }
-        val (sql, args) = FilteredQuery(HEADS, plant.value)
+        val open = query.states != null && LotState.CLOSED !in query.states
+        val (sql, args) = FilteredQuery(if (open) "$HEAD $UNSETTLED" else HEADS, plant.value)
             .and(Search.like(LABEL), query.search?.let(Search::contains))
             .andAll("s.partner in (${spellings.orEmpty().joinToString(",") { "?" }})", spellings)
             .andAll("${query.period.column} between ? and ?", listOf(query.period.from, query.period.until))
@@ -86,11 +97,12 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         return Page.of(shipments(plant, sql, *args)) { listOf(it.date, it.lotNumber) }
     }
 
+    /** Os lotes já somados ([release]) vêm do total deles; os outros, um a um. */
     override fun summary(plant: PlantId): List<LotSummary> = db.query(
-        """select contract_unit,count(*) lots,sum(quantity) planned,sum(delivered) delivered,sum(lost) lost,
-        sum(pending) pending
-        from (select s.contract_unit,s.quantity,$DELIVERED delivered,$LOST lost,$PENDING pending
-            from external_shipment s where s.plant_id=?) b
+        """select contract_unit,sum(lots) lots,sum(planned) planned,sum(delivered) delivered,sum(lost) lost,sum(pending) pending
+        from (select contract_unit,lots,planned,delivered,lost,0 pending from external_settled_total where plant_id=?
+            union all select s.contract_unit,1,s.quantity,$DELIVERED,$LOST,$PENDING
+            from $UNSETTLED) b
         group by contract_unit order by contract_unit""",
         { row, _ ->
             LotSummary(
@@ -102,6 +114,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 row.getLong("lost"),
             )
         },
+        plant.value,
         plant.value,
     )
 
@@ -161,22 +174,21 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     /**
      * As mandadas (lote e complementos), devolvidas e perdidas de cada etapa feita por terceiros e o serviço reconhecido (preço
-     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS, peça e etapa. Os lotes da remessa por kit vêm
-     * juntos, na peça -1 e etapa 0: os kits mandados levam as prontas da OS (T2-09). O lote antigo por peça fica de fora.
+     * unitário × devolvidas, o `ExternalLot.serviceOnReturned`), somados por OS e etapa ([stepTarget]). Os lotes do kit
+     * inteiro vêm juntos: os kits mandados levam as prontas da OS. O lote antigo por peça fica de fora.
      */
     override fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>> =
         orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
             db.query(
-                """select order_id,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,sum(service) service
-                from (select s.order_id,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,$DELIVERED returned,$LOST lost,
-                    s.unit_price*$DELIVERED service
+                """select order_id,contract_unit,piece_index,step_index,sum(sent) sent,sum(returned) returned,sum(lost) lost,
+                sum(service) service from (select s.order_id,s.contract_unit,s.piece_index,s.step_index,s.quantity+$SUPPLIED sent,
+                    $DELIVERED returned,$LOST lost,s.unit_price*$DELIVERED service
                     from external_shipment s where s.plant_id=? and (s.step_index is not null or s.contract_unit='kit')
                     and s.order_id in (${chunk.joinToString(",") { "?" }})) b
-                group by order_id,piece_index,step_index""",
+                group by order_id,contract_unit,piece_index,step_index""",
                 { row, _ ->
                     row.getObject("order_id", UUID::class.java) to PartnerStep(
-                        row.getInt("piece_index"),
-                        row.getInt("step_index"),
+                        checkNotNull(row.step()) { "Lote por peça sem etapa entre as etapas de terceiros" },
                         row.getLong("sent"),
                         row.getLong("returned"),
                         row.getLong("lost"),
@@ -190,7 +202,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     override fun pending(plant: PlantId): List<PendingBalance> = db.query(
         """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending
-        from external_shipment s where s.plant_id=? having pending>0""",
+        from $UNSETTLED having pending>0""",
         { row, _ ->
             PendingBalance(
                 row.getObject("id", UUID::class.java),
@@ -235,13 +247,36 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         )
     }
 
+    /**
+     * O lote liberado não tem pendente nem recebe mais lançamento (os gatilhos da V9 o recusam): sai das leituras dos em aberto e
+     * entra uma vez no total, que é a última trava do comando, por ser de todos os lotes da fábrica. O lote que não passar por aqui,
+     * como o do contrato antigo, que nunca é liberado, segue contado um a um, com o mesmo resultado.
+     *
+     * A soma do lote é lida antes e vai pronta na gravação: com o `select` dentro do `insert`, o retrato dele ficaria mais velho que
+     * a linha do total que outro lote acabou de mudar, e o banco recusaria a gravação (erro 1020, ADR 0051).
+     */
     override fun release(plant: PlantId, shipment: UUID, on: LocalDate, event: UUID) {
-        db.update(
-            "update external_shipment set release_date=?,release_event=? where plant_id=? and id=? and release_event is null",
+        val released = db.update(
+            """update external_shipment set release_date=?,release_event=?,settled_at=utc_timestamp(6)
+            where plant_id=? and id=? and release_event is null""",
             on,
             event,
             plant.value,
             shipment,
+        )
+        if (released == 0) return
+        val sums = db.one(
+            "select s.contract_unit,s.quantity,$DELIVERED,$LOST from external_shipment s where s.plant_id=? and s.id=?",
+            { row, _ -> arrayOf<Any>(row.getString(1), row.getLong(2), row.getLong(3), row.getLong(4)) },
+            plant.value,
+            shipment,
+        )
+        db.update(
+            """insert into external_settled_total(plant_id,contract_unit,lots,planned,delivered,lost) values(?,?,1,?,?,?)
+            on duplicate key update lots=lots+values(lots),planned=planned+values(planned),delivered=delivered+values(delivered),
+            lost=lost+values(lost)""",
+            plant.value,
+            *sums,
         )
     }
 
@@ -254,6 +289,9 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         )
     }
 }
+
+private fun ResultSet.step() =
+    stepTarget(stored<ContractUnit>(getString("contract_unit")), getInt("piece_index"), getObject("step_index", Int::class.javaObjectType))
 
 private fun head(row: ResultSet): ExternalLot {
     val material = row.getObject("material_id", UUID::class.java)

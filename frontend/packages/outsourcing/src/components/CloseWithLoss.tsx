@@ -11,7 +11,7 @@ import { closingText, type Shipment } from "../domain/lots";
 const unconfirmed = "O encerramento não foi confirmado. Consulte o lote e tente de novo.";
 
 /**
- * "Encerrar com a perda" (Terceiro dia, Q1-11): depois de confirmar, libera o lote hoje pelas peças devolvidas. A mensagem da
+ * "Encerrar com a perda": depois de confirmar, libera o lote hoje pelas peças devolvidas. A mensagem da
  * ação fica na área em volta, que a mantém quando o lote encerrado tira o botão da tela.
  */
 export function CloseWithLoss({

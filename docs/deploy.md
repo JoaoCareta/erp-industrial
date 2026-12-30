@@ -1,6 +1,6 @@
 # Publicação da Mundo Eduk
 
-O site usa SSH na porta 55, Apache para a interface, uma API Java e Keycloak. Os bancos PostgreSQL da instalação anterior se chamam `erp` e `identity`. A transferência para MariaDB se aplica a `erp`. O Keycloak continua usando `identity` e o emissor `https://mundoeduk.lufan.com.br/auth/realms/industrial`. [Mundo Eduk](https://mundoeduk.lufan.com.br/)
+O site usa SSH na porta 55, Apache para a interface, uma API Java e Keycloak, com o emissor `https://mundoeduk.lufan.com.br/auth/realms/industrial`. O ERP e o Keycloak gravam em MariaDB, cada um no seu banco ([tabela dos ambientes](#staging)). Os bancos PostgreSQL da instalação anterior, `erp` e `identity`, não são mais usados. [Mundo Eduk](https://mundoeduk.lufan.com.br/)
 
 ## Primeiro deploy com MariaDB
 
@@ -85,7 +85,7 @@ Todo dia às 3h15 o servidor copia o banco do ERP e o banco do login da produç�
 
 Para rodar na hora: `systemctl --user start erp-backup.service`. Para saber se está em dia: `ls -l ~/erp-runtime/backup`.
 
-**Restauração.** Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e carregue com `zcat erp-<data>.sql.gz | mariadb --binary-mode <banco>`. Os gatilhos e as visões pertencem à conta de migração (`DEFINER`), que precisa existir no servidor de destino. Compare a contagem das tabelas antes de apontar a API para ele. A cópia de 29/12/2026 foi restaurada num MariaDB 11.8.10 descartável: 72 tabelas do ERP e 90 do login com as mesmas contagens da produção, 28 visões sem erro e os 64 gatilhos ativos.
+**Restauração.** Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e carregue com `zcat erp-<data>.sql.gz | mariadb --binary-mode <banco>`. Os gatilhos e as visões pertencem à conta de migração (`DEFINER`), que precisa existir no servidor de destino. Compare a contagem das tabelas antes de apontar a API para ele. A cópia de 29/12/2026 foi restaurada num MariaDB 11.8.10 descartável: 72 tabelas do ERP e 90 do login com as mesmas contagens da produção, 28 visões sem erro e os 64 gatilhos ativos. Depois da carga, [confira o físico contra o razão](#conferir-o-físico-dos-materiais).
 
 As cópias ficam no mesmo servidor que o banco. Elas cobrem erro de operação e migração ruim, mas não a perda do servidor.
 
@@ -106,6 +106,59 @@ O MariaDB confirma cada `alter table` e `create table` na hora em que os executa
    Depois, `info` com os mesmos parâmetros não mostra mais a falha.
 6. Corrija a causa. Se foi um dado do servidor, corrija o dado e repita a entrega. Se foi o SQL, mude o próprio arquivo: ele nunca terminou no servidor, e uma migração nova viria depois dele e não seria alcançada. O banco de teste em que a versão antiga do arquivo passou precisa ser recriado, porque o checksum muda.
 7. Ensaie numa cópia dos dados do servidor e faça a nova entrega. `/api/ready` só responde pronto quando o histórico de todos os módulos termina sem falha.
+
+### Conferir o físico dos materiais
+
+O físico de cada material fica gravado na conta, somado por um gatilho a cada lançamento ([ADR 0046](adr/0046-saldo-de-material-gravado-na-conta.md)). Rode a consulta no banco do ERP depois da entrega que leva a migração `V8` (no staging antes de aprovar a produção, e na produção em seguida), depois de restaurar uma cópia e depois de carregar um arquivo de saída de cliente. Ela só lê, e tem de voltar vazia:
+
+```sql
+select a.plant_id, a.material_id, a.physical from stock_account a
+where a.physical <> (select coalesce(sum(m.quantity), 0) from stock_movement m
+                     where m.plant_id = a.plant_id and m.material_id = a.material_id);
+```
+
+Cada linha é uma conta cujo saldo não bate com os lançamentos. O razão é que vale: descubra o que gravou a diferença antes de corrigir a conta.
+
+### Conferir a sobra das entradas do intermediário
+
+O que as baixas usaram de cada entrada fica gravado nela, por gatilho ([ADR 0052](adr/0052-sobra-de-cada-entrada-do-intermediario-gravada.md)). Rode a consulta nas mesmas ocasiões da anterior, a partir da entrega que leva a migração `V10`. Ela só lê, e tem de voltar vazia:
+
+```sql
+select r.plant_id, r.movement_id, r.consumed from internal_receipt r
+where r.consumed <> (select coalesce(sum(c.quantity), 0) from internal_consumption c
+                     where c.plant_id = r.plant_id and c.receipt_movement = r.movement_id and not exists (
+                         select 1 from stock_movement x where x.plant_id = r.plant_id
+                             and x.material_id = r.material_id and x.source_id = c.consumption_movement));
+```
+
+Cada linha é uma entrada cuja sobra não bate com as baixas. As baixas é que valem.
+
+A `V10` recusa uma entrada com mais baixas que o aceito, e pararia no meio. Antes de publicar a versão que a leva, no staging e na produção, rode esta no banco do ERP. Ela só lê, e tem de voltar vazia:
+
+```sql
+select r.plant_id, r.movement_id, r.accepted, sum(c.quantity) as used from internal_receipt r
+join internal_consumption c on c.plant_id = r.plant_id and c.receipt_movement = r.movement_id
+where not exists (select 1 from stock_movement x where x.plant_id = r.plant_id
+                      and x.material_id = r.material_id and x.source_id = c.consumption_movement)
+group by r.plant_id, r.movement_id, r.accepted
+having used > r.accepted;
+```
+
+Se vier alguma linha, não publique: descubra de onde ela veio antes de corrigi-la.
+
+### Conferir as OS encerradas antes de publicar
+
+A API recusa montar uma OS encerrada que nunca foi liberada, também ao ler do banco: com uma linha assim, a tela que a incluísse responderia erro 500. Nenhum comando nem migração grava essa linha, porque encerrar sempre exigiu a OS liberada, mas o banco não a impede. Antes de publicar a versão que traz essa recusa, no staging e na produção, e depois de carregar dados de fora, rode a contagem no banco do ERP. Ela só lê, e tem de dar zero:
+
+```sql
+select count(*) from production_order where closed_at is not null and released_at is null;
+```
+
+Se não der, não publique: descubra de onde a linha veio antes de corrigi-la.
+
+### Versão anterior de volta depois da `V7` do ERP
+
+Quando a entrega falha, ou quando a versão anterior é posta de volta, ela roda sobre o banco já migrado. As telas e os saldos continuam certos. Só uma coisa muda para quem usa: na OS que a versão nova já encerrou, corrigir a conferência (recontagem) ou lançar volta ou reposição do terceiro responde erro 500. Nada é gravado, nem pela metade. Não repita a operação nem mexa no banco: espere a versão nova voltar e refaça o lançamento nela. As OS abertas, e as encerradas pela versão anterior, seguem sem mudança. [ADR 0045](adr/0045-pecas-das-os-encerradas-num-total-gravado.md)
 
 ## Corte das migrações (ADR 0011 e 0036)
 
@@ -148,6 +201,8 @@ Cada cliente tem o próprio realm, o próprio endereço e o próprio segredo do 
 python3 ~/.local/lib/erp-industrial/onboard_tenant.py --kcadm ~/keycloak/bin/kcadm.sh   --group acme --name "Acme" --plant acme-sp --plant-name "São Paulo" --host acme.exemplo.com.br   --admin-login ana --admin-name "Ana Souza" --admin-email ana@acme.exemplo.com.br
 ```
 
+O login e o nome do primeiro administrador seguem os limites da ficha de usuário: login de 3 a 64 letras minúsculas sem acento, números, ponto, hífen ou sublinhado; nome de até 128 caracteres. Fora deles, o script para antes de criar qualquer coisa.
+
 O script cria o realm a partir de `realm-template.json` (sem usuários de demonstração, PKCE no `erp-web`, bloqueio por senha errada e política de senha). Também cria o `erp-directory` com segredo gerado no servidor, em `~/.config/erp-industrial/tenants/<grupo>.secret`, o primeiro administrador com senha provisória em `<grupo>.first-login`, e as linhas de grupo, fábrica, cliente e administração no banco. Repetir o comando não duplica nada. O tema de login é o mesmo para todos; o nome do cliente aparece pelo `displayName` do realm. Depois:
 - Aponte o DNS.
 - Crie o virtual host do Apache com HTTPS, levando `/`, `/api` e `/auth` aos mesmos destinos do endereço atual.
@@ -166,7 +221,22 @@ Se o cliente também tem staging, instale antes o `copy-data.sh` deste repositó
 
 O banco recusa o que não começa por `https://`. As telas abertas recebem o item na próxima leitura do contexto, em até 10 segundos; `finance_url=null` o tira do mesmo jeito.
 
-**Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
+**Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). A carga dele noutro banco tem passo a passo próprio, logo abaixo. `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
+
+**Carregar o arquivo de saída.** Ele só se carrega num banco **sem gatilhos**, como a carga do corte: esquema, carga, gatilhos. Os totais já vêm somados no arquivo (o físico dos materiais, o usado de cada entrada do intermediário, os movimentos de peças e as peças das OS encerradas), e com os gatilhos seriam somados de novo; as OS e as remessas ganhariam número novo, e parte da história seria recusada. A primeira instrução do arquivo confere isso e recusa o banco que tenha gatilhos, sem gravar nada. Use a conta de migração, que enxerga os gatilhos, e nunca `--force`, que passaria por cima da recusa.
+
+1. Crie um banco vazio com `character set utf8mb4 collate utf8mb4_uca1400_ai_ci` e aplique nele as migrações **da mesma versão que gerou o arquivo**, a de `/erp-release.json`, a partir do código dela: `ERP_CUTOVER=triggers`, com `DB_URL` no banco novo, em `./gradlew :erp:app:test --rerun --tests erp.CutoverTest` (com as credenciais do banco, `OIDC_ISSUER` e `OIDC_JWKS`, sem as quais ele para com aviso), o passo do [corte](#corte-das-migrações-adr-0011-e-0036) que completa as baselines. O `ERP_CUTOVER=schema` não serve aqui: ele para na `V2`, e as tabelas do arquivo têm as colunas das migrações seguintes.
+2. Anote a contagem de `information_schema.triggers`, guarde os gatilhos num arquivo, retire-os do banco, carregue os dados e crie os gatilhos de novo. Rode com `set -e`: se `gatilhos.sql` sair vazio, nada pode ser retirado:
+
+   ```sh
+   mariadb-dump --no-data --no-create-info --triggers BANCO > gatilhos.sql
+   grep -qi trigger gatilhos.sql
+   mariadb -N -e "select concat('drop trigger \`', trigger_name, '\`;') from information_schema.triggers where trigger_schema = database()" BANCO | mariadb BANCO
+   zcat acme-<data>.sql.gz | mariadb --binary-mode BANCO
+   mariadb BANCO < gatilhos.sql
+   ```
+
+3. Confira que a contagem de `information_schema.triggers` voltou a ser a de antes e [confira o físico](#conferir-o-físico-dos-materiais). Os papéis (`job_role` e `role_action`) são da instalação, não do cliente, e não vão no arquivo: se ela tem papéis próprios, crie-os também aqui. Se a carga parar no meio, apague o banco e recomece: carregar de novo por cima repete linhas.
 
 ## Registro de validação em 26/11/2026
 
@@ -222,7 +292,7 @@ Sem `--new-password` e sem a variável `KC_CLI_PASSWORD`, a CLI pede a senha no 
 
 ### Atualizar o Keycloak
 
-A versão do projeto está em `compose.yaml`. Antes de atualizar um servidor, leia no [guia de atualização](https://www.keycloak.org/docs/latest/upgrading/index.html) as mudanças entre a versão dele e a nova. A versão nova altera o banco `identity` na primeira partida, e o Keycloak não desfaz essa mudança: a única volta é a instalação anterior com a cópia do banco.
+A versão do projeto está em `compose.yaml`. Antes de atualizar um servidor, leia no [guia de atualização](https://www.keycloak.org/docs/latest/upgrading/index.html) as mudanças entre a versão dele e a nova. O banco do login é o do endereço `KC_DB_URL`, no arquivo de configuração do serviço do Keycloak: `mundoluf_kcprod` na produção e `mundoluf_kcstg` no staging. Confira ali antes de copiar. A versão nova altera esse banco na primeira partida, e o Keycloak não desfaz essa mudança: a única volta é a instalação anterior com a cópia do banco.
 
 **Enquanto a versão for menor que 26.7.2** (ou 26.6.6 e 26.4.15, nas linhas delas), deixe "Esqueceu sua senha?" desligado em todos os realms. Nessas versões, um defeito permite trocar a senha de outra pessoa sem o link do e-mail ([CVE-2026-18963](https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh)). O configurador recusa `--smtp-file` nelas. Quem esquecer a senha pede uma provisória ao administrador; o administrador que perder a própria a recupera com quem opera o login ([como](#senha-provisória-de-um-administrador)), porque outro administrador não a redefine.
 
@@ -235,10 +305,10 @@ $K update realms/REALM -s resetPasswordAllowed=false
 
 **Troca.**
 
-1. Ensaie numa cópia do banco `identity`, com a versão nova: login, troca de senha e cadastro de um usuário pelo ERP.
+1. Ensaie numa cópia do banco do login, com a versão nova: login, troca de senha e cadastro de um usuário pelo ERP.
 2. Baixe a versão nova do site do Keycloak e extraia-a numa pasta ao lado da atual. Copie `conf/` (menos `cache-ispn.xml`), `providers/` e `themes/` da instalação atual.
 3. Troque a pasta `themes/estacao` pela de `infra/themes/estacao` desta revisão. O tema parte do `keycloak.v2`, que já existe na 26.6, e por isso também pode ser instalado antes da troca de versão.
-4. Pare o Keycloak e só então copie o banco `identity`. Guarde a cópia fora da pasta da instalação. Com ele parado, ninguém entra, e quem está dentro sai quando o token vence.
+4. Pare o Keycloak e só então copie o banco do login, com o mesmo `mariadb-dump` do [backup diário](../infra/backup/backup.sh). Confira que o arquivo termina com `Dump completed` e guarde a cópia fora da pasta da instalação. Com ele parado, ninguém entra, e quem está dentro sai quando o token vence.
 5. Aponte o serviço para a instalação nova e inicie. A mudança do banco roda sozinha na partida; acompanhe o log até o fim.
 6. Dê o escopo `kc-admin-api` aos clientes de diretório de cada realm: o `erp-directory` e, onde houver o Financeiro, o `financeiro-directory`. Desde a 26.8.2, a Admin API responde 401 à conta de serviço que não o tem, e o cadastro de pessoas, no ERP e no Financeiro, para até este passo. O login não depende dele. O comando pula o cliente que o realm não tem.
 
@@ -262,7 +332,7 @@ $K update clients/$WEB -r REALM -s 'redirectUris=["https://ENDERECO-DO-CLIENTE/"
 
 Entre por um link direto de uma tela e use o "Sair". Se a interface precisar voltar a uma versão anterior a essa tela, devolva antes `https://ENDERECO-DO-CLIENTE/*`.
 
-**Volta.** Pare o Keycloak, restaure a cópia do banco `identity`, aponte o serviço para a instalação anterior, com o tema dela, e inicie. O que mudou no Keycloak depois da cópia, como senhas trocadas e contas novas, se perde: confira no histórico de acessos do ERP quem foi criado nesse intervalo. Volte a deixar "Esqueceu sua senha?" desligado, se a versão anterior for menor que as citadas acima.
+**Volta.** Pare o Keycloak, restaure no banco do login a cópia feita no passo 4, aponte o serviço para a instalação anterior, com o tema dela, e inicie. O que mudou no Keycloak depois da cópia, como senhas trocadas e contas novas, se perde: confira no histórico de acessos do ERP quem foi criado nesse intervalo. Volte a deixar "Esqueceu sua senha?" desligado, se a versão anterior for menor que as citadas acima.
 
 ### Conferência antes de ativar uma distribuição
 

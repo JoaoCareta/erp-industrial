@@ -7,23 +7,22 @@ import erp.engineering.api.StockCatalog
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyStock
-import erp.stock.api.CompletedParts
-import erp.stock.api.OrderNumbers
-import erp.stock.api.PartBalance
-import erp.stock.api.PartMoved
-import erp.stock.api.PartStock
+import erp.stock.api.planning.PartBalance
+import erp.stock.api.planning.PartStock
+import erp.stock.api.production.CompletedParts
+import erp.stock.api.production.OrderNumbers
+import erp.stock.api.production.OrderParts
+import erp.stock.domain.PartAdjustment
 import erp.stock.domain.PartBalances
 import erp.stock.domain.PartDetail
-import erp.stock.domain.PartLedger
 import erp.stock.domain.PartMove
 import erp.stock.domain.PartSheets
 import erp.stock.domain.PartStages
 import erp.stock.domain.PartStockRow
 import erp.stock.domain.StagedStock
+import erp.stock.domain.inStock
 import erp.stock.domain.partRows
 import erp.stock.domain.partSheets
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -39,14 +38,17 @@ class PartStockService(
     private val catalog: CatalogLookup,
     private val stockCatalog: StockCatalog,
     private val sheets: ProductionCatalog,
-    private val assembly: AssemblyStock,
+    private val separations: Separations,
     private val movements: PieceMovements,
     private val completed: CompletedParts,
-    private val events: ApplicationEventPublisher,
+    private val moves: PartMoves,
 ) : PartStock {
     /** O saldo de cada peça ([PartBalances.all]); com [parts], só o delas, com os lançamentos e as separações lidos só delas. */
     override fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> =
-        PartBalances.all(completed.completed(group, plant), movements.totals(plant, parts), assembly.effects(plant, parts), parts)
+        balances(completed.completed(group, plant), plant, parts)
+
+    private fun balances(made: Map<UUID, OrderParts>, plant: PlantId, parts: Set<UUID>?) =
+        PartBalances.all(made, movements.totals(plant, parts), separations.effects(plant, parts), parts)
 
     /**
      * Peças ativas e as inativas com movimento na fábrica, com o saldo pronto, as etapas e onde são usadas; cada leitura uma
@@ -64,23 +66,42 @@ class PartStockService(
         detail(group, plant, catalog.part(group, part), sheets(group), cursor, costs)
 
     /**
-     * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" e das etapas também são lidas antes da trava, e a
-     * etapa fora delas é recusada ali. O [PartLedger] confere o saldo da peça·etapa. A repetição com a mesma chave devolve o
-     * detalhe sem gravar nem publicar.
+     * Peça de fora do grupo: 404 antes de travar; as fichas do "Usada em" e das etapas também são lidas antes da trava. A OS de
+     * onde a peça perdida saiu é travada antes da peça. O livro, lido sob a trava, reconhece a repetição antes de conferir a etapa
+     * e o saldo: ela devolve o detalhe sem gravar nem publicar.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun move(group: GroupId, plant: PlantId, part: UUID, move: PartMove, actor: Actor, costs: Boolean): PartDetail {
+        move.requireOrderOnlyInLoss()
         val entry = catalog.part(group, part)
         val routes = sheets(group)
-        PartStages.requireStage(move, routes.stages[part].orEmpty())
-        assembly.lockParts(plant, listOf(part))
-        val current = PartStages.current(part, move.stage, balances(group, plant, setOf(part))[part], movements.stages(plant, setOf(part)))
-        val (event, isNew) = PartLedger(movements.forMove(plant, move.id, part)).move(move, current)
-        if (isNew) {
-            movements.insert(plant, event, actor)
-            events.publishEvent(PartMoved(plant, group, part, move.stage))
-        }
+        val orders = moves.lock(plant, move)
+        separations.touchParts(plant, listOf(part))
+        val ledger = movements.ledger(plant, move.keys(), setOf(part))
+        ledger.requireStage(move, routes.stages[part].orEmpty())
+        val made = completed.completed(group, plant)
+        val ready = balances(made, plant, setOf(part))[part]
+        val current = PartStages.current(part, move.stage, ready, ledger.totals)
+        val taken = ledger.fromOrder(move, made[part]?.holders.orEmpty().inStock(current))
+        val (event, isNew) = ledger.move(move, current, taken)
+        if (isNew) moves.record(group, plant, event, taken, ledger, orders, actor)
         return detail(group, plant, entry, routes, null, costs)
+    }
+
+    /**
+     * O ajuste do administrador (ADR 0055), com as mesmas leituras e travas do lançamento manual. Não mexe no que as OS guardam: abaixo
+     * do reservado, o delas incluído, o livre fica negativo.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun adjust(group: GroupId, plant: PlantId, adjustment: PartAdjustment, actor: Actor) {
+        val part = adjustment.partId
+        val entry = catalog.part(group, part)
+        val stages = sheets(group).stages[part].orEmpty()
+        separations.touchParts(plant, listOf(part))
+        val ledger = movements.ledger(plant, setOf(adjustment.id), setOf(part))
+        val current = PartStages.current(part, adjustment.stage, balances(group, plant, setOf(part))[part], ledger.totals)
+        val (event, isNew) = ledger.adjust(adjustment, stages, current.physical)
+        if (isNew) moves.adjust(group, plant, entry.name, adjustment, event, actor)
     }
 
     /**
@@ -101,7 +122,7 @@ class PartStockService(
             part,
             completed.completed(group, plant)[part.id],
             movements.byKind(plant, part.id),
-            assembly.effects(plant, setOf(part.id))[part.id],
+            separations.effects(plant, setOf(part.id))[part.id],
             routes,
             staged(plant, setOf(part.id), costs),
             movements.page(plant, part.id, cursor),

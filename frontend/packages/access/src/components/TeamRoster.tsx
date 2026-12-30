@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from "react";
 import type { ApiClient } from "@erp/shared/api/http";
+import { itemAt } from "@erp/shared/domain/itemAt";
 import { counted } from "@erp/shared/domain/plural";
 import { stageName } from "@erp/shared/navigation/routes";
 import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useNavigate, usePermission, usePlantSession, type Sector } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -13,19 +15,16 @@ import { accessPaths, type TeamMember } from "../api";
 import { initials } from "../domain/initials";
 import "../team.css";
 
-/** A equipe de um setor; sem `members`, a leitura dela falhou. */
-type SectorTeam = { sector: Sector; members?: TeamMember[] };
+/** A equipe de um setor; `null`, a leitura dela falhou. */
+type SectorTeam = { sector: Sector; members: TeamMember[] | null };
 
-/** Uma leitura só para a tela: a falha de um setor não esconde os outros nem repete o aviso. */
+/** Uma leitura só para a tela, na ordem dos setores: a falha de um não esconde os outros nem repete o aviso. */
 const everyTeam =
   (api: ApiClient, sectors: Sector[]) =>
-  (_path: string, _method?: string, _body?: unknown, signal?: AbortSignal): Promise<SectorTeam[]> =>
+  (_path: string, _method?: string, _body?: unknown, signal?: AbortSignal): Promise<SectorTeam["members"][]> =>
     Promise.all(
       sectors.map((sector) =>
-        api<TeamMember[]>(accessPaths.team(sector.id), "GET", undefined, signal).then(
-          (members) => ({ sector, members }),
-          () => ({ sector }),
-        ),
+        api<TeamMember[]>(accessPaths.team(sector.id), "GET", undefined, signal).catch(() => null),
       ),
     );
 
@@ -36,7 +35,8 @@ export function TeamRoster() {
   const { revision } = useLiveRefresh();
   const read = useMemo(() => everyTeam(api, sectors) as ApiClient, [api, sectors]);
   const path = "sectors/" + sectors.map((sector) => sector.id).join();
-  const { value, reload } = useRead<SectorTeam[]>(read, path, revision);
+  const { value, reload } = useRead<SectorTeam["members"][]>(read, path, revision);
+  const { rows, problem } = useRows({ value, reload }, "Não foi possível carregar as pessoas do setor.");
   const [id, setId] = useState("");
   const [search, setSearch] = useState("");
   if (!sectors.length)
@@ -45,7 +45,8 @@ export function TeamRoster() {
         <h2>Nenhum setor liberado para consulta</h2>
       </div>
     );
-  const teams = Array.isArray(value) ? value.filter(({ sector }) => !id || sector.id === id) : [];
+  const every = rows.map((members, i): SectorTeam => ({ sector: itemAt(sectors, i), members }));
+  const teams = every.filter(({ sector }) => !id || sector.id === id);
   const failed = teams.filter((team) => !team.members).map(({ sector }) => stageName(sector.name));
   const which = failed.length < teams.length ? ` de ${failed.join(", ")}` : "";
   return (
@@ -75,8 +76,11 @@ export function TeamRoster() {
         </label>
         <ManageTeams />
       </div>
-      {value === null && <Loading>Carregando equipe…</Loading>}
-      {failed.length > 0 && <ReadError retry={reload} message={`Não foi possível carregar a equipe${which}.`} />}
+      {value === null && <Loading>Carregando pessoas…</Loading>}
+      {problem}
+      {failed.length > 0 && (
+        <ReadError retry={reload} message={`Não foi possível carregar as pessoas${which || " do setor"}.`} />
+      )}
       {teams.length > failed.length && <Members teams={teams} search={search} />}
     </>
   );
@@ -101,8 +105,8 @@ const plain = (text: string) =>
 
 /** Uma linha por pessoa em cada setor; os setores sem ninguém ficam juntos numa linha só. */
 function Members({ teams, search }: Readonly<{ teams: SectorTeam[]; search: string }>) {
-  const rows = teams.flatMap(({ sector, members = [] }) => members.map((member) => ({ sector, member })));
-  if (!rows.length) return <StatusLine>Equipe vazia</StatusLine>;
+  const rows = teams.flatMap(({ sector, members }) => (members ?? []).map((member) => ({ sector, member })));
+  if (!rows.length) return <StatusLine>Nenhuma pessoa nos setores</StatusLine>;
   const wanted = plain(search.trim());
   const found = rows.filter(({ member }) => plain(member.name).includes(wanted));
   const empty = teams.filter((team) => team.members?.length === 0).map(({ sector }) => stageName(sector.name));
@@ -112,7 +116,7 @@ function Members({ teams, search }: Readonly<{ teams: SectorTeam[]; search: stri
       {found.length > 0 ? (
         <div className="team-roster-table">
           <DataTable
-            label="Pessoas da equipe"
+            label="Pessoas"
             columns={["Pessoa", { label: "Função", text: true }, { label: "Setor", text: true }]}
             rows={found.map(({ sector, member }) => ({
               id: sector.id + "|" + member.id,

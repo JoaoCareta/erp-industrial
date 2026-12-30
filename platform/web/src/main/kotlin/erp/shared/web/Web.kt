@@ -15,6 +15,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.validation.BindException
+import org.springframework.web.bind.ServletRequestBindingException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -24,7 +25,7 @@ import java.util.Optional
 
 /**
  * Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica, como frase com ponto
- * final ([Text.sentence], Dia na fábrica, R1-11).
+ * final ([Text.sentence]).
  */
 data class ErrorBody(val error: String?)
 
@@ -47,14 +48,15 @@ class ErrorHandler {
 
     /**
      * Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número, também nos filtros que a
-     * rota recebe num objeto. A mensagem é fixa: o texto da biblioteca (`No enum constant…`, `Invalid UUID string…`) expõe
-     * detalhes internos (auditoria 2.16 e 3.7).
+     * rota recebe num objeto, ou o parâmetro de consulta que falta. A mensagem é fixa: o texto da biblioteca (`No enum
+     * constant…`, `Invalid UUID string…`) expõe detalhes internos.
      */
     @ExceptionHandler(
         IllegalArgumentException::class,
         HttpMessageNotReadableException::class,
         MethodArgumentTypeMismatchException::class,
         BindException::class,
+        ServletRequestBindingException::class,
     )
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun invalid() = refusal(INVALID_INPUT)
@@ -67,8 +69,9 @@ class ErrorHandler {
     fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(refusal(DUPLICATE))
 
     /**
-     * O banco não deu a trava e desfez a transação inteira: nada foi gravado, e repetir é seguro. O aviso no log mostra qual
-     * comando esperava, para uma ordem de travas nova não passar despercebida (ADR 0010).
+     * O banco não deu a trava, por impasse ou pela espera que se esgotou, e a transação do comando foi desfeita inteira: nada
+     * foi gravado, e repetir é seguro. O aviso no log mostra qual comando esperava, para uma ordem de travas nova não passar
+     * despercebida (ADR 0010).
      */
     @ExceptionHandler(PessimisticLockingFailureException::class)
     fun locked(error: PessimisticLockingFailureException): ResponseEntity<ErrorBody> {
@@ -147,7 +150,7 @@ fun JsonNode.positiveDecimal(format: String, positive: String): java.math.BigDec
     return value
 }
 
-/** Decimal com sinal e diferente de zero, como texto com até 12 inteiros e duas casas: o ajuste de material (composição, 7.3). */
+/** Decimal com sinal e diferente de zero, como texto com até 12 inteiros e duas casas: o ajuste de material. */
 fun JsonNode.nonZeroDecimal(format: String, zero: String): java.math.BigDecimal {
     val text = decimalText(format)
     val value = erp.shared.kernel.DecimalText.parse(text.removePrefix("-")) { format }

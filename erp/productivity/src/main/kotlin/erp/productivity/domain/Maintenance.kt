@@ -28,7 +28,7 @@ data class Maintenance(
     }
 
     companion object {
-        private const val DAY_MINUTES = 1440
+        const val DAY_MINUTES = 1440
 
         fun of(id: UUID, request: Request, today: LocalDate): Maintenance {
             ensure(request.stoppedMinutes in 0..DAY_MINUTES) { "O tempo parada vai de 0 a 1.440 minutos" }

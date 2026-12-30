@@ -2,12 +2,13 @@ package erp.production.adapters.persistence
 
 import erp.production.application.KitReceiptRepository
 import erp.production.application.ReceivedAt
+import erp.production.application.SignedRequest
 import erp.production.domain.ReceiptRevision
 import erp.shared.adapters.persistence.one
-import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.LocalDateTime
@@ -16,6 +17,10 @@ import java.util.UUID
 
 @Repository
 class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
+    private val receivedAt = RowMapper { row, _ ->
+        ReceivedAt(row.getObject("order_id", UUID::class.java), row.moment("received_at"), row.getInt("effective_quantity"))
+    }
+
     override fun received(plant: PlantId, order: UUID): Int = db.one(
         "select coalesce(sum(effective_quantity),0) from finished_kit_receipt where plant_id=? and order_id=?",
         Int::class.java,
@@ -33,22 +38,20 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         )
     }.toMap()
 
-    override fun received(plant: PlantId): Map<UUID, Int> = db.query(
-        "select order_id,sum(effective_quantity) from finished_kit_receipt where plant_id=? group by order_id",
-        { row, _ -> row.getObject(1, UUID::class.java) to row.getInt(2) },
-        plant.value,
-    ).toMap()
+    override fun receivedAt(plant: PlantId, orders: Collection<UUID>): List<ReceivedAt> = orders.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select order_id,received_at,effective_quantity from finished_kit_receipt
+                where plant_id=? and order_id in (${chunk.joinToString(",") { "?" }})""",
+            receivedAt,
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }
 
     override fun between(plant: PlantId, start: Instant, end: Instant): List<ReceivedAt> = db.query(
         """select order_id,received_at,effective_quantity from finished_kit_receipt
             where plant_id=? and received_at>? and received_at<=? and effective_quantity>0""",
-        { row, _ ->
-            ReceivedAt(
-                row.getObject("order_id", UUID::class.java),
-                row.getObject("received_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),
-                row.getInt("effective_quantity"),
-            )
-        },
+        receivedAt,
         plant.value,
         LocalDateTime.ofInstant(start, ZoneOffset.UTC),
         LocalDateTime.ofInstant(end, ZoneOffset.UTC),
@@ -62,20 +65,23 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         request,
     ).singleOrNull()
 
-    override fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) {
+    override fun insert(plant: PlantId, order: UUID, signed: SignedRequest, quantity: Int) {
         db.update(
             """insert into finished_kit_receipt(plant_id,order_id,request_id,quantity,effective_quantity,actor_name,actor_subject,actor_issuer)
             values(?,?,?,?,?,?,?,?)""",
-            plant.value, order, request, quantity, quantity, actorName, actor.subject, actor.issuer,
+            plant.value, order, signed.key, quantity, quantity, signed.actorName, signed.actor.subject, signed.actor.issuer,
         )
     }
 
-    override fun finishedLost(plant: PlantId, order: UUID): Long = db.one(
-        "select coalesce(sum(quantity),0) from finished_kit_loss where plant_id=? and order_id=?",
-        Long::class.java,
-        plant.value,
-        order,
-    )
+    override fun finishedLost(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long> = orders.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select order_id,sum(quantity) from finished_kit_loss
+                where plant_id=? and order_id in (${chunk.joinToString(",") { "?" }}) group by order_id""",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
 
     override fun lossOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
         "select quantity from finished_kit_loss where plant_id=? and order_id=? and request_id=?",
@@ -85,17 +91,17 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         request,
     ).singleOrNull()
 
-    override fun insertLoss(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) {
+    override fun insertLoss(plant: PlantId, order: UUID, signed: SignedRequest, quantity: Int) {
         db.update(
             """insert into finished_kit_loss(plant_id,order_id,request_id,quantity,actor_name,actor_subject,actor_issuer)
             values(?,?,?,?,?,?,?)""",
             plant.value,
             order,
-            request,
+            signed.key,
             quantity,
-            actorName,
-            actor.subject,
-            actor.issuer,
+            signed.actorName,
+            signed.actor.subject,
+            signed.actor.issuer,
         )
     }
 

@@ -1,5 +1,7 @@
 # Plano de conformidade arquitetural — DDD, Clean Architecture e Clean Code
 
+> **Registro.** Este plano já foi executado ou substituído, e os nomes de classe e de arquivo são os da época. O que o ERP faz hoje está no [mapa de comportamento](comportamento/), e as decisões que valem, nos [ADRs](adr/README.md); onde este texto disser outra coisa, valem eles.
+
 Este plano aproxima o código da decisão da [seção 1 do plano mestre](plano-mestre.md#1-domínio-arquitetura-e-padrões). Essa decisão estabelece um domínio em Kotlin puro, casos de uso que coordenam as operações, adaptadores de persistência e HTTP, propriedade de dados por contexto, o agregado `ProductionOrder` com máquina de estados, objetos de valor para quantidade e dinheiro, e eventos de domínio. O levantamento foi feito em 02/12/2026, sobre o commit `906c2eb` e as alterações locais da branch `codex/composicao-cancelamento-preco`.
 
 **Regra de execução.** Cada etapa é uma refatoração que preserva o comportamento. Os testes de integração atuais chamam a API por `MockMvc`, então sobrevivem à troca das camadas internas e servem de rede de segurança. Nenhuma etapa altera o contrato `docs/openapi.json`. Quando uma etapa exigir mudança de contrato, ela vira um PR próprio.

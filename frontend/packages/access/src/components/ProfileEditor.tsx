@@ -8,17 +8,18 @@ import {
   type ProfileScope,
 } from "../domain/administration";
 import { EditorActions, nameProblem, NameField, RightsPicker, type EditorProps } from "./EditorParts";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { formText } from "@erp/shared/ui/forms";
 import { goTo } from "@erp/shared/ui/goTo";
 import { counted, pluralOf } from "@erp/shared/domain/plural";
 
 /**
- * Dia na fábrica, A1-09 e A2-15: o que cada alcance oferece e o que fica de fora. Terceiro dia, T1-02: a dica da unidade
- * inteira cita as caixas pelo nome que elas têm, e são as que "Corrigir conferência" marca junto.
+ * O que cada alcance oferece e o que fica de fora. A dica da unidade inteira cita as caixas pelo nome que elas têm, e
+ * são as que "Corrigir conferência" marca junto.
  */
 const scopeHints: Record<ProfileScope, string> = {
   sectors:
-    "Num perfil por setor aparecem só Ordens de produção, Kanban, Equipe, Painel do turno e Produtividade, e só o que " +
+    "Num perfil por setor aparecem só Ordens de produção, Kanban, Pessoas, Painel do turno e Produtividade, e só o que " +
     "vale no setor das equipes da pessoa. Criar, liberar, conferir, corrigir e encerrar OS pedem um perfil da unidade inteira.",
   unit:
     "Corrigir conferência e as divergências abertas pedem, na unidade inteira, Consultar, Custos de produção e materiais " +
@@ -55,7 +56,7 @@ export function ProfileEditor({
 }: Readonly<EditorProps<ProfileInput> & { profile?: Profile; naming: Naming }>) {
   const [rights, setRights] = useState(profile?.rights ?? []);
   const [scope, setScope] = useState<ProfileScope>(profile?.scope ?? "sectors");
-  // Dia na fábrica, A1-11: o perfil sem acesso nenhum não serve a ninguém.
+  // O perfil sem acesso nenhum não serve a ninguém.
   const [empty, setEmpty] = useState(false);
   const [tried, setTried] = useState(false);
   const modules = grantableModules(directory, scope === "sectors");
@@ -99,7 +100,7 @@ export function ProfileEditor({
           </label>
           <label>
             {"Descrição"}
-            <input name="description" maxLength={255} defaultValue={profile?.description} />
+            <input name="description" maxLength={textLimits.description} defaultValue={profile?.description} />
           </label>
         </div>
         <section className="ua-block">

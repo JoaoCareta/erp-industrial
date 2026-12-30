@@ -8,10 +8,10 @@ import erp.access.domain.JoiningMember
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
-import erp.access.domain.Sector
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
+import erp.plant.api.Sector
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Shown
@@ -206,7 +206,7 @@ class PermissionRulesTest {
 
     /**
      * Varredura V06: Planejamento, Terceiros, Estoque e os demais módulos de registro só abrem na unidade inteira (o menu
-     * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Equipe e Painel abrem
+     * exige `<módulo>.unit`); concedidos só num setor, a ficha mostra "Sem acesso". Ordens, Kanban, Pessoas e Painel abrem
      * por setor, como a Produtividade, e mostram onde valem.
      */
     @Test fun summaryShowsSectorGrantsOnlyForModulesThatOpenBySector() {

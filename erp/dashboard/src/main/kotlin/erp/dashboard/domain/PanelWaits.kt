@@ -7,7 +7,7 @@ import java.util.UUID
 /**
  * Esperas longas do painel ao vivo numa fábrica, por [L] (a espera aberta pela tela). Quem já tem a revisão vigente espera
  * a próxima; quem está atrás recebe a vigente na hora. Cada pessoa mantém no máximo [MAX_PER_PERSON] esperas e a fábrica
- * [MAX_PER_PLANT]; a excedente é recusada, e a tela segue com a releitura de 30 s (plano da auditoria, P2.3; decisão B12).
+ * [MAX_PER_PLANT]; a excedente é recusada, e a tela segue com a releitura de 30 s.
  */
 class PanelWaits<L : Any>(current: UUID) {
     var current = current

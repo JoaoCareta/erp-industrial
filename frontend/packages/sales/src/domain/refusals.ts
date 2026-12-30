@@ -6,7 +6,7 @@ export { atMost, firstOf, notBefore } from "@erp/shared/ui/entryValues";
 
 /**
  * A venda acima do disponível de acabados. Os kits em disputa por recontagem ([disputed]) dizem por que o físico não está todo
- * disponível: a venda espera a recontagem da produção (Terceiro dia, T1-16).
+ * disponível: a venda espera a recontagem da produção.
  */
 export const available = (count: number, disputed = 0) =>
   "Saldo de acabados insuficiente: disponível " +
@@ -18,7 +18,7 @@ export const available = (count: number, disputed = 0) =>
 
 /**
  * A inspeção física cabe só nos kits estornados da remessa que ainda não foram inspecionados ([adjusted] − [inspected]),
- * contando aproveitáveis e avariados (Dia na fábrica, A1-36). O servidor recusa o mesmo.
+ * contando aproveitáveis e avariados. O servidor recusa o mesmo.
  */
 export const withinAdjusted =
   (adjusted: number, inspected: number): Check =>

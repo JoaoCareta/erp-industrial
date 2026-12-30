@@ -2,7 +2,6 @@ package erp.production.application
 
 import erp.access.api.PlantDirectory
 import erp.production.api.StageLocator
-import erp.production.api.StageRef
 import erp.productivity.api.OrderSheet
 import erp.productivity.api.PersonReport
 import erp.productivity.api.Reporter
@@ -11,6 +10,7 @@ import erp.productivity.api.StageKey
 import erp.productivity.api.StageOutput
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.StepTarget
 import org.springframework.stereotype.Service
 import java.time.Instant
 import java.time.LocalDate
@@ -20,7 +20,13 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /** A etapa [stepIndex] da peça [pieceIndex] de uma OS. */
-data class OrderStage(val order: UUID, val pieceIndex: Int, val stepIndex: Int)
+data class OrderStage(val order: UUID, val pieceIndex: Int, val stepIndex: Int) {
+    /** O que a etapa trabalha: o produto, quando ela é do roteiro dele ([product]), ou a peça. */
+    fun target(product: Boolean): StepTarget = if (product) StepTarget.Product(stepIndex) else StepTarget.Piece(pieceIndex, stepIndex)
+}
+
+/** O nome e o setor gravados numa etapa que teve apontamento, e se ela é do roteiro do produto. */
+data class RecordedStage(val name: String, val sectorId: String?, val product: Boolean)
 
 /** Um apontamento com a ficha que a OS seguiu; [person] é o assunto do login de quem o fez e [worked], os minutos efetivos. */
 data class StageOutputRow(
@@ -41,8 +47,8 @@ data class StageOutputRow(
 interface StageOutputRepository {
     fun output(plant: PlantId, start: LocalDateTime, end: LocalDateTime): List<StageOutputRow>
 
-    /** O nome e o setor gravados em cada etapa que teve apontamento no intervalo; com [person], só dessa pessoa. */
-    fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String? = null): Map<OrderStage, StageRef>
+    /** Cada etapa que teve apontamento no intervalo; com [person], só dessa pessoa. */
+    fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String? = null): Map<OrderStage, RecordedStage>
 
     /** O nome de cada pessoa que apontou no intervalo, pelo assunto do login: o do apontamento mais recente dela. */
     fun names(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<String, String>
@@ -67,10 +73,11 @@ class PeriodOutput(private val reports: StageOutputRepository, private val locat
         val (start, end) = interval(from, until, zone)
         val people = reports.names(plant, start, end).mapValues { (id, name) -> Reporter(id, name) }
         val sectors = locator.sectors(plant)
-        val sectorOf = reports.stages(plant, start, end).mapValues { (_, stage) -> sectors.resolve(stage.name, stage.sectorId) }
+        val stages = reports.stages(plant, start, end)
+        val sectorOf = stages.mapValues { (_, stage) -> sectors.resolve(stage.name, stage.sectorId) }
         return reports.output(plant, start, end).map {
             StageDone(
-                StageKey(it.sheet, it.stage.pieceIndex, it.stage.stepIndex),
+                StageKey(it.sheet, it.stage.target(stages.getValue(it.stage).product)),
                 sectorOf[it.stage],
                 it.good,
                 it.lost,

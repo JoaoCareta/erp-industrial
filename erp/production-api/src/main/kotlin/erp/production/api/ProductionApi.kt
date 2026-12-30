@@ -1,6 +1,5 @@
 package erp.production.api
 
-import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -10,7 +9,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
-import erp.shared.kernel.StepParameter
+import erp.shared.kernel.StepTarget
 import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.util.Locale
@@ -28,7 +27,7 @@ enum class OrderStatus(override val key: String) : Keyed {
 }
 
 /**
- * Insumo de uma peça da OS (composição, 7.1), copiado da ficha dela: sai na etapa [step] ("Consumido em"), [perPiece] por peça
+ * Insumo de uma peça da OS, copiado da ficha dela: sai na etapa [step] ("Consumido em"), [perPiece] por peça
  * ou, com rendimento (ADR 0022), [piecesPerPlate] peças por unidade, em ciclos inteiros de [platesPerCut] unidades ou, sem
  * ciclo, na fração exata.
  */
@@ -70,7 +69,7 @@ data class OrderMaterial(
     val required: Quantity,
 )
 
-/** O que falta de um material da OS: o que o saldo livre não cobre ou o que a liberação "mesmo assim" não reservou (composição, 5). */
+/** O que falta de um material da OS: o que o saldo livre não cobre ou o que a liberação "mesmo assim" não reservou. */
 data class MaterialShortage(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
 
 data class OrderView(
@@ -92,7 +91,7 @@ data class OrderView(
     /** A OS aparece recortada pelos setores da pessoa: sem materiais, encerramento e intermediário. */
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
-    /** O que ainda falta reservar da OS liberada mesmo assim (composição, 5.5a e 5.7); vazia sem falta. */
+    /** O que ainda falta reservar da OS liberada mesmo assim; vazia sem falta. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val shortages: List<MaterialShortage> = emptyList(),
     /** Roteiro do produto, copiado da ficha; apontado no índice original na OS inteira; na visão setorial use a execução. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val productSteps: List<RouteStep> = emptyList(),
@@ -100,135 +99,6 @@ data class OrderView(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val bundleLines: List<OrderBundleLine> = emptyList(),
     /** As unidades do lote já conferidas (no produto intermediário, aprovadas e perdidas): só na lista das OS, para quem vê a OS inteira. */
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val checked: Long? = null,
-) {
-    fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
-}
-
-/**
- * Roteiro de um índice de peça dos apontamentos: a peça pelo índice e, em `pieces.size`, o roteiro do produto inteiro
- * (vazio é inexistente). Qualquer outro índice não existe.
- */
-fun routeAt(pieces: List<OrderPiece>, productSteps: List<RouteStep>, pieceIndex: Int): List<RouteStep>? =
-    if (pieceIndex == pieces.size) productSteps.takeIf { it.isNotEmpty() } else pieces.getOrNull(pieceIndex)?.steps
-
-data class Consumption(val materialId: UUID, val quantity: Quantity)
-
-/** Para onde vai o excedente concluído numa etapa: segue no roteiro para a próxima ou entra no estoque de peças daquela etapa. */
-enum class ExcessDestination(override val key: String) : Keyed {
-    NEXT("next"),
-    STOCK("stock"),
-    ;
-
-    override fun toString() = key
-}
-
-/**
- * Apontamento de etapa; [consumption] é o consumo real de cada material que ele baixou do estoque. [excess] e [excessLost] são
- * as peças além do lote, concluídas e perdidas, e [excessTo] o destino do excedente concluído (nulo na última etapa: estoque).
- */
-data class StageReport(
-    val requestId: UUID,
-    val pieceIndex: Int,
-    val stepIndex: Int,
-    val quantity: Int,
-    val consumption: List<Consumption>,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
-    val occurredAt: Instant,
-    val lost: Int = 0,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excess: Int = 0,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val excessLost: Int = 0,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val excessTo: ExcessDestination? = null,
-    /** O início medido (nulo quando o tempo foi informado), os minutos trabalhados (os da correção, quando há) e a origem deles. */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val startedAt: Instant? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val workedMinutes: Long? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedTyped: Boolean = false,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val workedFixed: Boolean = false,
-)
-
-/** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
-data class PreviewField(val label: Shown.Label, val value: Shown)
-
-/** O que a baixa automática leva de um material se o disponível inteiro da etapa for apontado (Economia, apontamento no Kanban). */
-data class PlannedMaterial(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
-
-data class StageProgress(
-    val stepIndex: Int,
-    val name: String,
-    val available: Quantity,
-    val completed: Quantity,
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
-    /** Falso na etapa visível cujo apontamento a pessoa não estorna (Estornar apontamento fora do setor dela). */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReverse: Boolean? = null,
-    val lost: Quantity = Quantity.ZERO,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val planned: List<PlannedMaterial> = emptyList(),
-    /** O excedente disponível na etapa, fora do lote ([available]); nunca vira kit. */
-    val excess: Quantity = Quantity.ZERO,
-    /** As peças do estoque que a OS recebeu nesta etapa; já estão em [available]. */
-    val fromStock: Quantity = Quantity.ZERO,
-    /** As peças do lote que o estoque já entregou adiante desta etapa: não passam por ela e já saíram de [available]. */
-    val coveredByStock: Quantity = Quantity.ZERO,
-    /** As peças do lote que estão com terceiros nesta etapa (dia na fábrica, R1-07); já saíram de [available]. */
-    val withPartner: Quantity = Quantity.ZERO,
-    /** Os inícios abertos na etapa, do mais antigo: o cartão diz "Em andamento desde" o primeiro. */
-    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val starts: List<StageStartView> = emptyList(),
-)
-
-/** Um início aberto como a tela o vê: [person] só com `board.data.people`; [id] só no da própria conta, que o cancela. */
-data class StageStartView(
-    val since: Instant,
-    val mine: Boolean,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val id: UUID?,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val person: String?,
-)
-
-/**
- * Trecho do roteiro na execução; [product] marca o roteiro do produto, que vem por último, com `pieceIndex` igual ao número
- * de peças da OS inteira, também na visão setorial.
- */
-data class PieceProgress(
-    val pieceIndex: Int,
-    val name: String,
-    val total: Quantity,
-    val steps: List<StageProgress>,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
-)
-
-/**
- * O material da OS na execução: [consumed] é a baixa [automatic] dos insumos das peças mais os ajustes do operador
- * ([adjusted], a perda positiva e a sobra negativa; na OS antiga, o consumo informado), em separado (composição, 7.4).
- */
-data class MaterialProgress(
-    val materialId: UUID,
-    val name: String,
-    val unitCode: String,
-    val initial: Quantity,
-    val consumed: Quantity,
-    val remaining: Quantity,
-    /** Ausente na OS antiga, sem baixa automática: ali o ajuste é o consumo informado e não há sobra a descontar. */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val automatic: Quantity? = null,
-    val adjusted: Quantity = consumed,
-    /** A falta que resta do material na OS liberada com falta, enquanto ela espera; ausente nas outras. */
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val shortage: Quantity? = null,
-)
-
-data class Execution(
-    val orderId: UUID,
-    val number: Long,
-    val productName: String,
-    val quantity: Int,
-    val version: Int,
-    val pieces: List<PieceProgress>,
-    val materials: List<MaterialProgress>,
-    val reports: List<StageReport>,
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
-    @get:JsonIgnore val productId: UUID,
-    /** OS de produto intermediário: no meio do roteiro o excedente só segue; pronto, entra pela conferência. */
-    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val intermediateProduct: Boolean = false,
 )
 
 data class StageCard(
@@ -259,13 +129,14 @@ data class StageTotal(
 
 /**
  * O saldo da conferência, contado pela Produção (`ReceiptPolicy.balance`); [estimateMissing]: falta a estimativa que a conferência
- * do intermediário exige (A2-20).
+ * do intermediário exige.
  */
 data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int, val estimateMissing: Boolean)
 
 /**
- * A OS na separação do Planejamento: as prontas do estoque que ela guarda, por peça cadastrada ([held], A2-26), que a separação
- * usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação ([room], R2-02); sem ele, o lote.
+ * A OS na separação do Planejamento: as peças que ela guarda, por peça cadastrada ([held]: as prontas do estoque e as que
+ * ela concluiu), que a separação usa primeiro, e os kits que a 1ª etapa do roteiro do produto ainda recebe da separação
+ * ([room]); sem ele, o lote.
  */
 data class SeparableOrder(val held: Map<UUID, Long>, val room: Int)
 
@@ -291,17 +162,17 @@ interface ProductionOrders {
     fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
 
     /**
-     * As OS que a separação do Planejamento lê ([SeparableOrder]); a que falta no mapa não guarda peça nem tem kit no roteiro do
-     * produto.
+     * As OS liberadas [ids] como a separação do Planejamento as lê ([SeparableOrder]), sem ler as outras; a que falta no mapa não
+     * guarda peça nem tem kit no roteiro do produto.
      */
-    fun separable(group: GroupId, plant: PlantId): Map<UUID, SeparableOrder>
+    fun separable(group: GroupId, plant: PlantId, ids: Collection<UUID>): Map<UUID, SeparableOrder>
 
     /**
-     * As peças do lote que esperam na etapa [stepIndex] da peça [pieceIndex] da OS [id], já sem as que estão com terceiros nela:
-     * o que a remessa por etapa ainda pode mandar (dia na fábrica, R1-07). A etapa fora do roteiro da peça é recusada.
-     * Sem etapa, os kits que ainda podem ir a um terceiro: os que a 1ª etapa do roteiro do produto não tomou nem foram a ele.
+     * O que espera na etapa [target] da OS [id], já sem o que está com terceiros nela: o que a remessa por etapa ainda pode
+     * mandar. A etapa fora do roteiro é recusada. No kit inteiro, os kits que ainda podem ir a um terceiro: os que a 1ª etapa do
+     * roteiro do produto não tomou nem foram a ele.
      */
-    fun waitingAt(plant: PlantId, id: UUID, pieceIndex: Int, stepIndex: Int?): Long
+    fun waitingAt(plant: PlantId, id: UUID, target: StepTarget): Long
 }
 
 /** As peças de uma OS de produto montadas numa conferência: as unidades conferidas × as peças por kit, no instante dela. */
@@ -312,11 +183,11 @@ fun interface PartAssemblies {
     fun between(plant: PlantId, start: Instant, end: Instant): List<AssembledParts>
 }
 
-/** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele (A2-31). */
+/** A separação do Planejamento na OS com roteiro do produto: os kits separados entram na 1ª etapa dele. */
 interface SeparationRoute {
     /**
      * Os [kits] separados, com as prontas que tiram das que a OS guarda ([held], por peça), cabem na 1ª etapa do produto, no que
-     * falta ao lote da OS; sem roteiro do produto, sempre. Devolve os kits que a 1ª etapa já tomou, que a separação grava (R2-07).
+     * falta ao lote da OS; sem roteiro do produto, sempre. Devolve os kits que a 1ª etapa já tomou, que a separação grava.
      */
     fun requireSeparable(plant: PlantId, id: UUID, kits: Int, held: Map<UUID, Int>): Int
 
@@ -324,15 +195,27 @@ interface SeparationRoute {
     fun requireCancellable(plant: PlantId, id: UUID, separation: UUID)
 }
 
-/** Conferência de kits acabados, compartilhada com as entregas de terceiros. */
+/**
+ * Conferência de kits acabados nas entregas de terceiros. Todos os métodos rodam na transação do chamador, com a OS travada, e
+ * recusam fora dela.
+ */
 interface KitReceiving {
     fun balance(plant: PlantId, order: OrderView): FinishedBalance
 
-    /** Na transação do chamador. Recebe kits entregues por terceiros dentro do saldo da OS. */
+    /** Recebe kits entregues por terceiros dentro do saldo da OS. */
     fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
 
-    /** Na transação do chamador, com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
+    /** Com a perda já gravada no lote: os kits separados que se perderam no terceiro saem da separação. */
     fun loseExternal(plant: PlantId, order: UUID, lost: Int)
+
+    /**
+     * Antes de o chamador gravar a devolução [delivery]: as peças [returned] da etapa que o terceiro fez podem
+     * completar kits da OS, e a caixa deles sai do estoque. Nulo é a devolução sem peça de etapa: nada a fazer.
+     */
+    fun returnPieces(group: GroupId, plant: PlantId, order: UUID, returned: PartnerStep?, delivery: UUID, actor: Actor)
+
+    /** A volta ou a reposição muda as peças da OS, também da encerrada (ADR 0045). */
+    fun <T> revising(plant: PlantId, order: UUID, change: () -> T): T
 }
 
 /**
@@ -369,11 +252,11 @@ fun interface StageTotals {
 }
 
 /**
- * A etapa [stepIndex] da peça [pieceIndex] feita por terceiros (dia na fábrica, R1-07): as peças [sent] da fila dela (lotes e
+ * A etapa [target] feita por terceiros, ou o kit inteiro que eles montam: as unidades [sent] da fila dela (lotes e
  * complementos), as [returned], que contam como concluídas nela, as [lost] lá, que contam como perda dela, e o [service]
  * reconhecido dos lotes (preço unitário × devolvidas, como o lote o mostra), que entra no custo apurado do intermediário.
  */
-data class PartnerStep(val pieceIndex: Int, val stepIndex: Int, val sent: Long, val returned: Long, val lost: Long, val service: Money)
+data class PartnerStep(val target: StepTarget, val sent: Long, val returned: Long, val lost: Long, val service: Money)
 
 /** Implementado pela Terceirização: kits da OS ainda com terceiros, kits que eles já devolveram prontos e etapas que eles fazem. */
 interface ExternalKitBacklog {
@@ -386,9 +269,8 @@ interface ExternalKitBacklog {
     fun returnedKits(plant: PlantId, orders: Collection<UUID>): Map<UUID, Long>
 
     /**
-     * As etapas feitas por terceiros em cada uma das [orders] (R1-07), numa leitura; a OS sem remessa fica fora do mapa. A remessa
-     * por kit (lotes e complementos) vem na peça -1: os kits mandados levam as peças prontas da OS, como os conferidos (R1-07,
-     * decisão de 11/12/2026; T2-09).
+     * As etapas feitas por terceiros em cada uma das [orders], numa leitura; a OS sem remessa fica fora do mapa. A remessa
+     * por kit (lotes e complementos) vem em [StepTarget.WholeKit]: os kits mandados levam as peças prontas da OS, como os conferidos.
      */
     fun partnerSteps(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<PartnerStep>>
 }
@@ -430,7 +312,7 @@ fun interface StageHourlyRates {
 interface InternalCostGate {
     fun requireEstimate(plant: PlantId, order: UUID)
 
-    /** A OS já tem a estimativa que a conferência exige (dia na fábrica, A2-20: a tela avisa antes de recusar). */
+    /** A OS já tem a estimativa que a conferência exige (a tela avisa antes de recusar). */
     fun hasEstimate(plant: PlantId, order: UUID): Boolean
 
     fun finalize(plant: PlantId, order: UUID, total: Money)

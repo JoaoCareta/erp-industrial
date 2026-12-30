@@ -1,11 +1,10 @@
 package erp.production.domain
 
-import erp.production.api.StageReport
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.minutes
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID
@@ -142,30 +141,30 @@ object Economy {
 private val MINUTES_PER_HOUR = 60.toBigDecimal()
 
 /**
- * O custo calculado do intermediário sem a perda do encerramento, o custo médio de cada material da OS (dia na fábrica, A2-24)
- * e o [service] dos terceiros que já está no [total] (R1-07).
+ * O custo calculado do intermediário sem a perda do encerramento, o custo médio de cada material da OS
+ * e o [service] dos terceiros que já está no [total].
  */
 data class ClosureEstimate(val total: Money, val unitCosts: Map<UUID, UnitCost>, val service: Money)
 
 /**
- * O custo apurado do intermediário ao encerrar (dia na fábrica, A2-23 e A2-24): o material baixado nos apontamentos vivos pelo
+ * O custo apurado do intermediário ao encerrar: o material baixado nos apontamentos vivos pelo
  * custo médio gravado em cada linha, a perda do encerramento ([losses], já com o custo médio do momento) e, por apontamento,
  * o que a etapa trabalhou (boas, perdidas e excedente) × os minutos por unidade dela × o R$/hora ([rates]). A linha sem custo e
  * a etapa sem R$/hora ficam fora, como na [Economy]. Na linha de peça, os minutos da etapa são do kit e se dividem pelas peças
  * por kit, como no [ExcessCost] sem a ficha da peça. O serviço reconhecido das etapas que terceiros fizeram na OS ([service])
- * entra inteiro, já em centavos (R1-07, decisão de 11/12); a OS precisa vir com as etapas deles ([ProductionOrder.withPartners]).
- * A perda soma-se como a tela a mostra antes de confirmar: cada linha aos centavos, sobre o custo sem perda já aos centavos (dia
- * na fábrica, R2-04).
+ * entra inteiro, já em centavos.
+ * A perda soma-se como a tela a mostra antes de confirmar: cada linha aos centavos, sobre o custo sem perda já aos centavos.
  */
 object ClosureCost {
     fun of(
-        order: ProductionOrder,
+        work: OrderInWork,
         reports: List<StageReport>,
         rows: Map<UUID, List<ReportMaterial>>,
         losses: List<ReportMaterial>,
         rates: Map<String, Money>,
     ): Money {
         val live = reports.filterNot { it.reversed }
+        val order = work.order
         val materials = live.flatMap { rows[it.requestId].orEmpty() }.sumOf { it.value() }
         val labor = live.sumOf { report ->
             val step = order.route(report.pieceIndex)?.getOrNull(report.stepIndex)
@@ -174,11 +173,11 @@ object ClosureCost {
             val worked = (report.quantity + report.lost + report.excess + report.excessLost).toBigDecimal()
             (worked * step.minutes() * rate.amount).divide(MINUTES_PER_HOUR * perKit.toBigDecimal(), MathContext.DECIMAL128)
         }
-        return losses.fold(Money.of(materials + labor) + service(order)) { total, line -> total + Money.of(line.value()) }
+        return losses.fold(Money.of(materials + labor) + service(work)) { total, line -> total + Money.of(line.value()) }
     }
 
-    /** O serviço reconhecido dos lotes de terceiro da OS, preço unitário × devolvidas, como o lote o mostra (R1-07). */
-    fun service(order: ProductionOrder): Money = order.partnerSteps.fold(Money.ZERO) { total, step -> total + step.service }
+    /** O serviço reconhecido dos lotes de terceiro da OS, preço unitário × devolvidas, como o lote o mostra. */
+    fun service(work: OrderInWork): Money = work.partner.steps.fold(Money.ZERO) { total, step -> total + step.service }
 
     /** Quantidade × custo médio gravado; a linha sem custo fica fora. */
     private fun ReportMaterial.value(): BigDecimal = unitCost?.let { actual.value * it.amount } ?: BigDecimal.ZERO

@@ -1,5 +1,5 @@
 /**
- * Aviso das peças com saldo negativo na pronta (A2-30): os kits e as separações usaram mais peças do que o estoque registra.
+ * Aviso das peças com saldo negativo na pronta: os kits e as separações usaram mais peças do que o estoque registra.
  * Vazio sem nenhuma.
  */
 export function negativePartsWarning(parts: readonly { name: string; physical: number; free: number }[]): string {

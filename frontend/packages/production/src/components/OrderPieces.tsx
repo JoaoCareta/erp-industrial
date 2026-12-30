@@ -3,7 +3,7 @@ import { displayInteger, integerFormat } from "@erp/shared/format/quantity";
 import { stageName } from "@erp/shared/navigation/routes";
 import { keyed } from "@erp/shared/ui/keyed";
 import { orderNumber, piecesInLot } from "../domain/execution";
-import { perUnit, stepName, type Order } from "../domain/order";
+import { perUnit, type Order } from "../domain/order";
 import { BundleSeparation } from "./BundleSeparation";
 
 /**
@@ -19,7 +19,7 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
     ...bundled,
     ...order.pieces,
     ...(productSteps.length ? [{ name: order.productName, perKit: 1, steps: productSteps }] : []),
-  ].map((piece) => ({ ...piece, steps: piece.steps.map(stepName) }));
+  ].map((piece) => ({ ...piece, steps: piece.steps.map((step) => step.name) }));
   const pieces = keyed(route, (piece) => piece.name);
   const unit = perUnit(order);
   const printTitles = [bundled.length ? "Produto" : "Peça", "Por " + unit, "No lote", "Roteiro", "Assinatura"];

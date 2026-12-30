@@ -8,18 +8,18 @@ import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { costPaths } from "../api";
-import { missingText, type ItemCost } from "../domain/unitCost";
+import { missingText, type ItemCost, type ItemCostReading } from "../domain/unitCost";
 import "../costs.css";
 
 /** O que a ficha descreve: uma unidade do produto intermediário, uma peça ou o kit do produto. */
 type Per = "unidade" | "peça" | "kit";
 /** [bundle]: a ficha do kit de produtos (ADR 0028), com o bloco "Custo do kit". */
 type Props = { itemId: string; draft?: string; revision?: number; per?: Per; bundle?: boolean };
-type Read = { cost: ItemCost | null } | "error" | null;
+type Read = ItemCostReading | "error" | null;
 
 const cell = (value: string | null, suffix = "") => (value === null ? "—" : money(value) + suffix);
 const sum = (value: string | null) => (value === null ? "Indeterminado" : money(value));
-/** A peça do produto vai pela quantidade por unidade, sem unidade de medida (composição, 4.4). */
+/** A peça do produto vai pela quantidade por unidade, sem unidade de medida. */
 const quantity = (value: string, unitCode: string | null) =>
   unitCode === null ? displayQuantity(value, "").trimEnd() : displayQuantity(value, unitCode);
 const title = (per: Per, bundle?: boolean) => {
@@ -90,11 +90,7 @@ export function UnitCost({ itemId, draft, revision = 0, per = "unidade", bundle 
   // Sem escolha, a primeira leitura ainda não disse se a pessoa vê custos: até lá o bloco fica fora da tela.
   const [chosen, setChosen] = useState<string | null>(null);
   const method = chosen ?? "average";
-  const result = useRead<{ cost: ItemCost | null }>(
-    api,
-    canOpen ? costPaths.itemCost(itemId, method, draft) : null,
-    revision,
-  );
+  const result = useRead<ItemCostReading>(api, canOpen ? costPaths.itemCost(itemId, method, draft) : null, revision);
   const value = result.value;
   const hidden = value === null ? chosen === null : value !== "error" && value.cost === null;
   if (!canOpen || hidden) return null;

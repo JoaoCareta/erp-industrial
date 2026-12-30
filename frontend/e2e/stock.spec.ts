@@ -124,6 +124,31 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   expect(reversal).toMatchObject({ quantity: "-12", sourceId: receipt?.requestId });
 });
 
+test("o administrador ajusta o material negativo para o que contou", async ({ page }) => {
+  const authorization = await loginToFactory(page);
+  const { materialId } = await negativeMaterial(page.request, authorization);
+  await page.getByRole("button", { name: "Estoque", exact: true }).click();
+  await openBalance(page, materialId);
+  const section = page.getByRole("region", { name: "Ajuste do estoque", exact: true });
+  const current = section.getByLabel("Estoque atual (PL)", { exact: true });
+  const target = section.getByLabel("Ajustar para (PL)", { exact: true });
+  const send = section.getByRole("button", { name: "Ajustar estoque", exact: true });
+  await expect(current).toHaveValue("-2");
+  // Os dois campos e o botão começam na mesma linha, com o texto embaixo de cada campo.
+  const tops = await Promise.all([current, target, send].map(async (item) => (await item.boundingBox())?.y ?? 0));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+  const label = await section.getByText("Ajustar para (PL)", { exact: true }).boundingBox();
+  expect((label?.y ?? 0) + (label?.height ?? 0)).toBeGreaterThan((tops[1] ?? 0) + 40);
+  await section.screenshot({ path: resolve("../reports/ajuste-do-estoque.png") });
+  await target.fill("30");
+  await send.click();
+  await expect(section.getByText("Estoque ajustado.", { exact: true })).toBeVisible();
+  await expect(current).toHaveValue("30");
+  await expect(
+    page.getByRole("table", { name: "Extrato de movimentos" }).getByRole("row", { name: /Ajuste do estoque .* 32 PL/ }),
+  ).toBeVisible();
+});
+
 test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ page }) => {
   const authorization = await loginToFactory(page);
   const suffix = randomUUID().slice(0, 8);
@@ -140,7 +165,7 @@ test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ 
   });
   const price = await page.request.put("/api/units/eduk/purchases/prices/" + materialId, {
     headers: { authorization },
-    data: { unitPrice: "35.90" },
+    data: { unitId, unitPrice: "35.90" },
   });
   expect(price.ok(), await price.text()).toBe(true);
 
@@ -180,6 +205,9 @@ test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administr
   await row.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
   const origin = page.getByLabel("Origem do saldo", { exact: true }).getByText("Produzidas nas OS", { exact: true });
   await expect(origin.locator("xpath=following-sibling::dd")).toHaveText("10 peças");
+  await page
+    .getByRole("region", { name: "Ajuste do estoque", exact: true })
+    .screenshot({ path: resolve("../reports/ajuste-do-estoque-peca.png") });
   await page.getByLabel("Operação", { exact: true }).selectOption({ label: "Inventário inicial" });
   await page.getByLabel("Quantidade de peças", { exact: true }).fill("5");
   await page.getByLabel("Motivo", { exact: true }).fill("Contagem do dia");
@@ -211,15 +239,24 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     },
   });
   expect(keeper.ok(), await keeper.text()).toBe(true);
-  const launch = async (session: Page, stage: string, quantity: string, cost?: string) => {
+  const launch = async (
+    session: Page,
+    stage: string,
+    operation: string,
+    quantity: string,
+    left: string,
+    cost?: string,
+  ) => {
     // Com só o Estoque liberado, não há menu: a estação abre direto nele.
     if (session === page) await session.getByRole("button", { name: "Estoque", exact: true }).click();
     await expect(session.getByRole("heading", { level: 1, name: "Estoque", exact: true })).toBeVisible();
     await session.getByRole("tab", { name: "Peças", exact: true }).click();
     await session.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
     await session.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
-    await session.getByLabel("Etapa", { exact: true }).selectOption({ label: stage });
-    await session.getByLabel("Operação", { exact: true }).selectOption({ label: "Inventário inicial" });
+    // O ajuste do estoque, só do administrador, tem a própria escolha da etapa.
+    const movement = session.getByRole("group", { name: "Lançar movimento", exact: true });
+    await movement.getByLabel("Etapa", { exact: true }).selectOption({ label: stage });
+    await session.getByLabel("Operação", { exact: true }).selectOption({ label: operation });
     await session.getByLabel("Quantidade de peças", { exact: true }).fill(quantity);
     if (cost) await session.getByLabel("Custo unitário (R$)", { exact: true }).fill(cost);
     await session.getByLabel("Motivo", { exact: true }).fill("Contagem por etapa");
@@ -229,10 +266,14 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     const row = session
       .getByRole("row")
       .filter({ has: session.getByText("Chalé A Branca · " + stage, { exact: true }) });
-    await expect(row.getByRole("cell").nth(1)).toHaveText(quantity + " peças");
+    await expect(row.getByRole("cell").nth(1)).toHaveText(left + " peças");
     return row;
   };
 
+  // O inventário inicial é do administrador (ADR 0054); o responsável lança a perda.
+  const limpeza = await launch(page, "Limpeza", "Inventário inicial", "2", "2", "1,50");
+  await expect(limpeza.getByRole("cell").nth(4)).toHaveText(/^R\$\s1,50$/);
+  await launch(page, "Corte Laser", "Inventário inicial", "4", "4");
   const other = await browser.newPage({ baseURL: process.env.WEB_ORIGIN || "http://localhost:18081" });
   try {
     await other.goto("/");
@@ -243,13 +284,11 @@ test("o responsável do estoque, sem administração, lança peças por etapa e 
     await other.locator("#password-new").fill(personal);
     await other.locator("#password-confirm").fill(personal);
     await other.locator('button[type="submit"], input[type="submit"]').first().click();
-    await launch(other, "Corte Laser", "4");
+    await launch(other, "Corte Laser", "Perda confirmada", "1", "3");
   } finally {
     await other.screenshot({ path: resolve("../reports/estoque-pecas-responsavel.png"), fullPage: true });
     await other.close();
   }
-  const limpeza = await launch(page, "Limpeza", "2", "1,50");
-  await expect(limpeza.getByRole("cell").nth(4)).toHaveText(/^R\$\s1,50$/);
 });
 
 test("o material que a produção deixou negativo volta ao saldo pela devolução de apontamento", async ({ page }) => {

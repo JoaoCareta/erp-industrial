@@ -1,7 +1,6 @@
 package erp.production.domain
 
-import erp.access.api.WorkWindow
-import erp.production.api.StageReport
+import erp.plant.api.WorkWindow
 import erp.production.api.StageSectors
 import erp.shared.kernel.Actor
 import erp.shared.kernel.ensure

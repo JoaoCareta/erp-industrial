@@ -8,8 +8,6 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
-import erp.stock.api.Movement
-import erp.stock.api.MovementKind
 import erp.stock.api.PurchaseOrigin
 import java.math.BigDecimal
 import java.util.UUID
@@ -29,7 +27,7 @@ fun listedAccounts(active: Map<UUID, StockAccount>, historical: Map<UUID, StockA
 
 /**
  * A entrada que veio de uma compra se estorna em Compras, que desfaz a compra junto; no Estoque, só a entrada manual e o
- * inventário inicial (Dia na fábrica, A1-23).
+ * inventário inicial.
  */
 fun requireManualEntry(purchased: Boolean) = ensureNoConflict(!purchased) { "Esta entrada veio de uma compra: estorne a compra em Compras" }
 
@@ -44,14 +42,15 @@ data class Holding(val number: Long?, val quantity: Quantity)
 /** Lançamento pedido por uma pessoa. A chave da requisição torna a repetição idempotente. */
 sealed interface Posting {
     val request: UUID
+    val kind: MovementKind
 
     /** As chaves cujos lançamentos o livro-razão consulta: a do pedido e, no estorno, a do movimento de origem. */
     fun keys(): Set<UUID>
 
-    /** O movimento estornado que o Estoque registra no histórico de acessos; nulo fora do estorno auditado (Terceiro dia, T1-15). */
-    fun auditedSource(): UUID? = null
+    /** O que o Estoque registra no histórico de acessos por este lançamento; nulo na entrada e no estorno que outro registra. */
+    fun audited(account: StockAccount, delta: Quantity): AuditedPosting? = null
 
-    data class Incoming(override val request: UUID, val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
+    data class Incoming(override val request: UUID, override val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
         init {
             require(kind == MovementKind.OPENING || kind == MovementKind.RECEIPT)
         }
@@ -61,29 +60,51 @@ sealed interface Posting {
 
     /**
      * Estorno do movimento [source]. Sem [audited], quem o pede registra o próprio estorno no histórico de acessos (a compra
-     * estornada sai numa linha só, Terceiro dia, T1-15), e o Estoque não registra o do movimento.
+     * estornada sai numa linha só), e o Estoque não registra o do movimento.
      */
     data class Reversal(override val request: UUID, val source: UUID, val audited: Boolean = true) : Posting {
+        override val kind get() = MovementKind.REVERSAL
+
         override fun keys() = setOf(request, source)
 
-        override fun auditedSource() = source.takeIf { audited }
+        /** O histórico de acessos não lê o Estoque: o motivo leva o material e a quantidade com a unidade, não o id do movimento. */
+        override fun audited(account: StockAccount, delta: Quantity) = if (audited) {
+            AuditedPosting(source, "Estorno do movimento de ${account.name}: ${delta.value.toPlainString()} ${account.unitCode}")
+        } else {
+            null
+        }
+    }
+
+    /** O ajuste do administrador (ADR 0055): entra ou sai a diferença até o contado, na unidade da conta. */
+    data class Adjustment(override val request: UUID, val to: StockTarget<Quantity>, val unit: UUID) : Posting {
+        override val kind get() = MovementKind.ADJUSTMENT
+
+        override fun keys() = setOf(request)
+
+        override fun audited(account: StockAccount, delta: Quantity) = account.unitCode.let {
+            AuditedPosting(request, "${account.name}: de ${to.current} $it para ${to.target} $it")
+        }
     }
 }
+
+/** A linha do histórico de acessos de um lançamento: o movimento [subject] a que ela se refere e o que dizer. */
+data class AuditedPosting(val subject: UUID, val detail: String)
 
 /**
  * Livro-razão de um material na fábrica. Garante: estorno único, somente de abertura ou entrada, sem deixar o disponível
  * negativo e sem atingir unidades internas já vinculadas; unidade igual à da conta e abertura só em extrato vazio. A entrada
- * é aceita mesmo com o físico negativo pela baixa do apontamento (Economia).
+ * é aceita mesmo com o físico negativo pela baixa do apontamento (Economia). O ajuste do administrador só confere a unidade e
+ * se o físico ainda é o que a pessoa viu: pode deixar o disponível negativo (ADR 0055).
  *
  * O extrato não vem inteiro, porque cresce com o tempo: [keyed] traz só os lançamentos das [Posting.keys] (a repetição, a
- * origem do estorno e o estorno já feito), e o saldo [physical] e o tamanho do extrato ([movements]) vêm somados do banco.
- * [holders], lido só na recusa, diz para qual OS está o [reserved] (Dia na fábrica, A1-25).
+ * origem do estorno e o estorno já feito), o saldo [physical] vem somado do banco, e [opened] diz se já há algum lançamento.
+ * [holders], lido só na recusa, diz para qual OS está o [reserved].
  */
 class MaterialLedger(
     private val account: StockAccount,
     private val keyed: List<LedgerEntry>,
     val physical: Quantity,
-    private val movements: Long,
+    private val opened: Boolean,
     private val reserved: Quantity,
     private val holders: () -> List<Holding> = { emptyList() },
     private val unspentInternal: () -> Quantity,
@@ -99,6 +120,7 @@ class MaterialLedger(
         val delta = when (posting) {
             is Posting.Reversal -> reversal(posting.source)
             is Posting.Incoming -> incoming(posting, activeUnit)
+            is Posting.Adjustment -> adjusted(posting)
         }
         if (posting is Posting.Reversal) {
             ensureNoConflict(available + delta >= Quantity.ZERO) { reversalRefusal(-delta) }
@@ -111,7 +133,7 @@ class MaterialLedger(
 
     /**
      * "Não dá para estornar 200 UN: 20 UN estão reservadas para a OS-0001 (disponível: 180 UN)", com as OS em ordem
-     * ("para as OS-0001, OS-0003 e OS-0005", R1-06); sem reserva, o estorno passa do disponível que a baixa da produção
+     * ("para as OS-0001, OS-0003 e OS-0005"); sem reserva, o estorno passa do disponível que a baixa da produção
      * deixou: "Não dá para estornar 200 UN: o disponível é 150 UN".
      */
     private fun reversalRefusal(asked: Quantity): String {
@@ -134,6 +156,14 @@ class MaterialLedger(
         is Posting.Incoming ->
             replay.kind == posting.kind && replay.sourceId == null && account.unitId == posting.unit &&
                 replay.quantity == posting.quantity
+        is Posting.Adjustment ->
+            replay.kind == posting.kind && account.unitId == posting.unit && replay.quantity == posting.to.change()
+    }
+
+    private fun adjusted(posting: Posting.Adjustment): Quantity {
+        ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
+        posting.to.requireSeen(physical)
+        return posting.to.change()
     }
 
     private fun reversal(source: UUID): Quantity {
@@ -147,7 +177,7 @@ class MaterialLedger(
     private fun incoming(posting: Posting.Incoming, activeUnit: UUID?): Quantity {
         ensureNoConflict(activeUnit == account.unitId) { "Cadastro indisponível para novas entradas nesta unidade de medida" }
         ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
-        ensureNoConflict(posting.kind != MovementKind.OPENING || movements == 0L) { "O extrato já possui movimentação" }
+        ensureNoConflict(posting.kind != MovementKind.OPENING || !opened) { "O extrato já possui movimentação" }
         return posting.quantity
     }
 
@@ -170,7 +200,7 @@ data class MaterialTotals(val physical: Quantity, val reserved: Quantity, val op
     }
 }
 
-/** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
+/** Só entradas são estornáveis; consumo, reserva, ajuste e o próprio estorno não. */
 private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
 
 /** Quantidade de material reservada, consumida ou liberada por uma OS. */
@@ -179,8 +209,8 @@ fun requireLedgerQuantity(quantity: BigDecimal) = ensureNoConflict(quantity.fits
 }
 
 /**
- * As entradas cuja compra o extrato mostra (Dia na fábrica, A1-23 e R1-04): as entradas da página e as que os estornos da
- * página desfazem, mesmo quando a entrada está em outra página.
+ * As entradas cuja compra o extrato mostra: as entradas da página e as que os estornos da página desfazem, mesmo quando a
+ * entrada está em outra página.
  */
 fun purchasedEntries(movements: List<Movement>): Set<UUID> = movements.filter { it.kind == MovementKind.RECEIPT }.map { it.requestId }
     .toSet() + movements.filter { it.sourceKind == MovementKind.RECEIPT }.mapNotNull { it.sourceId }

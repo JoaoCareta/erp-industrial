@@ -3,7 +3,7 @@ import { openDialog } from "@erp/shared/ui/motion";
 import { itemAt } from "@erp/shared/domain/itemAt";
 import { blankValue, dimensions, type Item, type ItemValue } from "../domain/catalog";
 import { DimensionSelect } from "./DimensionSelect";
-import { CodeInput, TextInput } from "./TextInput";
+import { CodeInput, NameInput } from "./TextInput";
 import { SaveFeedback, useSaveFeedback } from "./saveFeedback";
 
 /**
@@ -41,7 +41,7 @@ export function NewUnitDialog({
           Já cadastradas: {units.map((u) => u.value.code + " · " + u.value.name).join(", ") || "nenhuma"}
         </p>
         <CodeInput value={value.code} feedback={feedback} set={(code) => setValue({ ...value, code })} />
-        <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
+        <NameInput value={value.name} set={(name) => setValue({ ...value, name })} />
         <DimensionSelect value={value.dimension} set={(dimension) => setValue({ ...value, dimension })} />
         <button type="submit" disabled={saving} aria-busy={saving}>
           Salvar e usar

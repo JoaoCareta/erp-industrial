@@ -6,7 +6,14 @@ import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { ReportReversal } from "../packages/production/src/components/ReportReversal";
 import { checkNotNull } from "./support/checkNotNull";
-import { materialAccount, materialRow, openOrdersTab, orderListPath } from "./support/production";
+import {
+  idleStage,
+  materialAccount,
+  materialRow,
+  openOrdersTab,
+  orderListPath,
+  receiptTotals,
+} from "./support/production";
 import { renderWithPlant } from "./support/renderWithPlant";
 import { settled } from "./support/settled";
 
@@ -68,7 +75,7 @@ function portal(handler: Handler, actions = grants, managed = false) {
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       if (!actions.includes("production.receive") && url.endsWith("/finished-receipts"))
-        return new Response(JSON.stringify({ received: 0, remaining: 100, stock: 0 }));
+        return new Response(JSON.stringify(receiptTotals({ received: 0, remaining: 100, stock: 0 })));
       if (url.endsWith("/team")) return new Response("[]");
       if (url.endsWith("/consumption")) return new Response(JSON.stringify(economy));
       if (/production-orders\/(materials\?|[^/]+\/materials$)/.test(url))
@@ -78,8 +85,9 @@ function portal(handler: Handler, actions = grants, managed = false) {
         url === "/api/me/context"
           ? { accountId: "operator", units }
           : await handler(orderListPath(url.replace("/api/units/eduk/", "")), init);
-      // A entrada abre no quadro: o teste que não fala dele responde o quadro vazio, como o servidor.
-      const answer = result ?? (url.endsWith("/production-orders/kanban") ? [] : undefined);
+      // As fichas publicadas e o quadro são sempre listas, como no servidor; o teste que não fala delas não tem nenhuma.
+      const listed = /\/production-orders\/(products|kanban)$/.test(url);
+      const answer = listed && !Array.isArray(result) && !(result instanceof Response) ? [] : result;
       return answer instanceof Response ? answer : new Response(JSON.stringify(answer));
     }),
   );
@@ -152,7 +160,7 @@ test("a OS impressa diz a situação da reserva e o que faltou no quadro da libe
 test("a OS impressa lista o roteiro do produto depois das peças", async () => {
   const routed = {
     ...released,
-    pieces: [{ ...draft.pieces[0], steps: ["Corte", { name: "Pintura", sectorId: "pintura" }] }],
+    pieces: [{ ...draft.pieces[0], steps: [{ name: "Corte" }, { name: "Pintura", sectorId: "pintura" }] }],
     productSteps: [{ name: "Embalagem", sectorId: "expedicao", parameters: [] }],
   };
   vi.stubGlobal("print", vi.fn());
@@ -177,6 +185,30 @@ async function newOrder() {
   await enter("Versão da ficha", "1");
   await enter("Quantidade de unidades", "100");
 }
+
+test("um botão que leva a outra tela pergunta antes de descartar a Nova OS digitada", async () => {
+  portal((path) => (path === base ? page([draft]) : path === catalog ? [product] : draft));
+  await newOrder();
+  await click("Voltar para ordens");
+  await click("Continuar editando");
+  expect((screen.getByLabelText("Quantidade de unidades") as HTMLInputElement).value).toBe("100");
+  await click("Voltar para ordens");
+  await click("Sair e descartar");
+  await click("Nova OS");
+  // Sem nada digitado, o mesmo botão sai direto.
+  await click("Voltar para ordens");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
+
+test("a OS criada abre sem perguntar, porque o digitado já foi gravado", async () => {
+  portal((path) => (path === base ? page([]) : path === catalog ? [product] : draft));
+  await newOrder();
+  await click("Criar OS");
+  expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await settled();
+});
 
 /**
  * Produção interna custeada: o servidor guarda estimativa, conferência e encerramento; [start] diz o que já aconteceu.
@@ -276,7 +308,7 @@ test("a conferência do intermediário avisa antes que falta a estimativa de cus
     ...released,
     output: { materialId: "mdf", materialCode: "PL-MDF", materialName: "Placa", unitId: "pl", unitCode: "PL" },
   };
-  const balance = () => ({ received: 0, lost: 0, stock: 0, remaining: 100, estimateMissing: missing });
+  const balance = () => receiptTotals({ received: 0, lost: 0, stock: 0, remaining: 100, estimateMissing: missing });
   const valuation = { estimateSource: null, estimatedUnitCost: null, provisionalValue: "0.00", received: 0, lost: 0 };
   const reply = (path: string) => {
     if (path === base) return page([order]);
@@ -333,7 +365,7 @@ test("depois de registrar a estimativa, a conferência do intermediário deixa d
       if (path.startsWith("costs/internal-orders/")) return valuation();
       if (path.endsWith("/closure-cost")) return { total: "0.00", unitCosts: {}, service: "0.00" };
       if (path.includes("/finished-receipts"))
-        return { received: 0, lost: 0, stock: 0, remaining: 19, estimateMissing: !estimated };
+        return receiptTotals({ received: 0, lost: 0, stock: 0, remaining: 19, estimateMissing: !estimated });
       if (path.endsWith("/receipt-lines")) return [];
       return order;
     },
@@ -630,7 +662,7 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
         }
         expect(path).toBe(key);
       }
-      return { received, remaining: 100 - received, stock: received };
+      return receiptTotals({ received, remaining: 100 - received, stock: received });
     },
     [...grants, "production.receive"],
   );
@@ -655,7 +687,7 @@ test("o saldo de 1 kit na conferência fica no singular", async () => {
     (path) => {
       if (path === base) return page([released]);
       if (path === base + "/" + released.id) return released;
-      return { received: 1, remaining: 99, stock: 1 };
+      return receiptTotals({ received: 1, remaining: 99, stock: 1 });
     },
     [...grants, "production.receive"],
   );
@@ -676,7 +708,7 @@ test("Por conferir mostra só os kits que a conferência aceita e o campo vai at
   const reply = (path: string) => {
     if (path === base) return page([released]);
     if (path === base + "/" + released.id) return released;
-    return { received: 0, remaining: 4, lost: 1, stock: 9, checkable };
+    return receiptTotals({ received: 0, remaining: 4, lost: 1, stock: 9, checkable });
   };
   portal(reply, [...grants, "production.receive"]);
   await open();
@@ -708,9 +740,9 @@ test("a conferência acima do Por conferir diz a frase, marca o campo e não env
       if (path === base + "/" + released.id) return released;
       if (init.method === "PUT") {
         sent.push(JSON.parse(String(init.body)));
-        return { received: 17, remaining: 0, stock: 17, checkable: 0 };
+        return receiptTotals({ received: 17, remaining: 0, stock: 17, checkable: 0 });
       }
-      return { received: 0, remaining: 20, stock: 0, checkable: 17 };
+      return receiptTotals({ received: 0, remaining: 20, stock: 0, checkable: 17 });
     },
     [...grants, "production.receive"],
   );
@@ -750,7 +782,7 @@ test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async
       if (init.method === "PUT") return new Response("", { status: 409 });
       if (!path.endsWith("/finished-receipts")) return [];
       if (++reads === 1) return new Response("", { status: 500 });
-      return { received: 0, remaining: 100, stock: 0 };
+      return receiptTotals({ received: 0, remaining: 100, stock: 0 });
     },
     [...grants, "production.receive"],
   );
@@ -804,7 +836,8 @@ test("a OS encerrada separa o não produzido do produzido e não recebido (R2-09
   portal(
     (path) => {
       if (path === base) return page([released]);
-      if (path.endsWith("/finished-receipts")) return { received: 8, remaining: 11, stock: 0, lost: 1, produced: 19 };
+      if (path.endsWith("/finished-receipts"))
+        return receiptTotals({ received: 8, remaining: 11, stock: 0, lost: 1, produced: 19 });
       if (path.endsWith("/receipt-lines")) return [];
       if (path.includes("/corrections?")) return page([]);
       return { ...released, status: "closed", closureReason: "Lote encerrado" };
@@ -910,6 +943,9 @@ test("a OS sem saldo mostra o necessário, o disponível e a falta, também ante
   expect(await materialRow("Placa de MDF")).toEqual({ Necessário: "30 PL", Disponível: "6 PL", Falta: "24 PL" });
   expect((await materialRow("Caixa")).Falta).toBe("0 CX");
   await click("Voltar para ordens");
+  // A quantidade digitada ainda não virou OS: sair da tela pergunta antes.
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  await click("Sair e descartar");
   await click(/OS-0019/);
   // Item 97: um aviso só, no alto da OS, e a linha do material com os três números.
   expect((await screen.findAllByRole("region", { name: "Faltam materiais" })).map((n) => n.textContent)).toEqual([
@@ -1352,7 +1388,7 @@ test("o PCP sem custos encerra a OS de intermediário e o ERP grava o custo calc
       asked.push(path);
       if (path === base) return page([order]);
       if (path.endsWith("/closure")) bodies.push(JSON.parse(String(init.body)));
-      if (path.includes("/finished-receipts")) return { received: 0, lost: 0, stock: 0, remaining: 0 };
+      if (path.includes("/finished-receipts")) return receiptTotals({ received: 0, lost: 0, stock: 0, remaining: 0 });
       if (path.endsWith("/receipt-lines")) return [];
       return order;
     },
@@ -1401,6 +1437,7 @@ const cutReport = {
   pieceIndex: 0,
   stepIndex: 1,
   quantity: 40,
+  lost: 0,
   consumption: [],
   actor: "Ana",
   occurredAt: "2026-11-27T15:00:00Z",
@@ -1413,8 +1450,8 @@ const painting = {
       name: "Roda",
       total: "400",
       steps: [
-        { stepIndex: 0, name: "Corte", completed: "400", available: "0" },
-        { stepIndex: 1, name: "Pintura", completed: "40", available: "360" },
+        { stepIndex: 0, name: "Corte", ...idleStage, completed: "400", available: "0" },
+        { stepIndex: 1, name: "Pintura", ...idleStage, completed: "40", available: "360" },
       ],
     },
   ],
@@ -1497,7 +1534,7 @@ test("a recusa da conferência anterior some enquanto a nova entrada grava", asy
     (path, init) => {
       if (path === base) return page([released]);
       if (path === base + "/" + released.id) return released;
-      if (init.method !== "PUT") return { received: 0, remaining: 100, stock: 0 };
+      if (init.method !== "PUT") return receiptTotals({ received: 0, remaining: 100, stock: 0 });
       if (++puts === 1)
         return new Response(
           JSON.stringify({ error: "A conferência passa do que a última etapa do roteiro concluiu" }),
@@ -1519,7 +1556,7 @@ test("a recusa da conferência anterior some enquanto a nova entrada grava", asy
   await click("Confirmar entrada");
   await waitFor(() => expect(puts).toBe(2));
   expect(screen.queryByText(/Entrada recusada/)).toBeNull();
-  await act(async () => answer(new Response(JSON.stringify({ received: 5, remaining: 95, stock: 5 }))));
+  await act(async () => answer(new Response(JSON.stringify(receiptTotals({ received: 5, remaining: 95, stock: 5 })))));
   expect(await screen.findByText("Entrada confirmada de 5 unidades.")).toBeTruthy();
   await settled();
 });
@@ -1529,8 +1566,8 @@ test("a conferência que cobre a divergência aberta diz isso", async () => {
     (path, init) => {
       if (path === base) return page([released]);
       if (path === base + "/" + released.id) return released;
-      if (init.method === "PUT") return { received: 6, remaining: 94, stock: 0, missing: 0 };
-      return { received: 5, remaining: 95, stock: 0, missing: 1 };
+      if (init.method === "PUT") return receiptTotals({ received: 6, remaining: 94, stock: 0, missing: 0 });
+      return receiptTotals({ received: 5, remaining: 95, stock: 0, missing: 1 });
     },
     [...grants, "production.receive"],
   );
@@ -1762,12 +1799,12 @@ test("abrir a OS foca o título, e voltar foca a linha na aba da situação dela
   await open();
   await click(/OS-0019/);
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBe(document.activeElement);
-  expect(document.title).toBe("OS-0019 · ERP Fábrica");
+  await waitFor(() => expect(document.title).toBe("OS-0019 · ERP Fábrica"));
   await click("Voltar para ordens");
   const row = await screen.findByRole("button", { name: /OS-0019/ });
   await waitFor(() => expect(document.activeElement).toBe(row));
   expect(screen.getByRole("tab", { name: "Rascunhos" }).getAttribute("aria-selected")).toBe("true");
-  expect(document.title).toBe("Ordens de produção · ERP Fábrica");
+  await waitFor(() => expect(document.title).toBe("Ordens de produção · ERP Fábrica"));
   await settled();
 });
 

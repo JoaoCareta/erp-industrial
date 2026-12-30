@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.UUID
 
 /**
  * Preço por unidade de uma matéria-prima, digitado para a fábrica, em reais com duas casas (ADR 0008), e o instante em que
@@ -27,13 +28,17 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
 
         /** Acima do teto, a recusa diz o teto, como a tela. */
         val ABOVE_CAP = "Informe o preço por unidade de até ${Caps.amount(Caps.UNIT_PRICE)}"
+        const val UNIT_CHANGED = "A unidade do material mudou. Atualize a tela e informe o preço de novo"
         const val NOT_TYPABLE = "O custo deste produto intermediário é calculado pela ficha publicada; ele não aceita preço digitado"
 
         /**
-         * Composição, decisão 6: o produto intermediário com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
+         * O produto intermediário com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
          * preço digitado. O produto intermediário ainda sem ficha publicada aceita, como o preço copiado do inventário.
          */
         fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { NOT_TYPABLE }
+
+        /** O preço vale por unidade: a que o pedido diz ([asked]), lida na tela, precisa ser a do material na fábrica ([unit]). */
+        fun requireUnit(asked: UUID, unit: UUID) = ensureNoConflict(asked == unit) { UNIT_CHANGED }
 
         /**
          * O preço em uso que Compras e o Estoque mostram. O produto intermediário com ficha publicada ([calculated]) tem o custo

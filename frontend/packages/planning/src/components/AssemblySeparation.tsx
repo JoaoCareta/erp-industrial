@@ -49,7 +49,7 @@ type FormProps = {
   simulate: () => void;
 };
 
-/** Fora de 1 até o teto de unidades de um lançamento, o campo diz a faixa (A2-32: o zero também; R2-01: o fracionado também). */
+/** Fora de 1 até o teto de unidades de um lançamento, o campo diz a faixa (o zero e o fracionado também). */
 const outOfRange = (count: string) =>
   count !== "" && (Number(count) < 1 || Number(count) > KITS_MAX || !Number.isInteger(Number(count)));
 
@@ -119,7 +119,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
   const input = useRef<HTMLInputElement>(null);
   const order = chosen(orders.value, selected);
   const warning = negativePartsWarning(capacity.parts.map((p) => ({ name: p.name, physical: p.ready, free: p.free })));
-  // Com falta, a separação não acontece e não tira nenhuma peça (terceiro dia, T2-03): a tabela e a confirmação usam zero.
+  // Com falta, a separação não acontece e não tira nenhuma peça: a tabela e a confirmação usam zero.
   const separable = shortages(capacity, simulated, order?.held).length === 0 ? simulated : 0;
   const clear = (message?: string) => {
     setSimulated(0);

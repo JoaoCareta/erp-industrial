@@ -313,15 +313,15 @@ class BundleOrderFlowTest @Autowired constructor(
         assertEquals(listOf(40L, 40L, 0L, 0L), finished(bandana))
     }
 
-    /** O inventário inicial corrigido do produto não desce abaixo do que os kits separaram. */
-    @Test fun theOpeningOfAProductKeepsWhatTheBundlesHold() {
+    /** O ajuste do produto (ADR 0055) aceita menos do que os kits separaram: o disponível fica negativo, e nada mais sai dele. */
+    @Test fun aProductAdjustedBelowWhatTheBundlesHoldStaysNegative() {
         factory()
         separate(released(30), 25)
-        refused(
-            "$units/sales/products/${bandana.id}/opening/correction",
-            "As vendas já comprometem 25 unidades: o saldo inicial correto é de no mínimo 25",
-            mapOf("quantity" to 24, "reason" to "Recontagem"),
-        )
+        val physical = finished(bandana).first()
+        val body = mapOf("current" to physical, "target" to 20)
+        send("$units/stock/products/${bandana.id}/adjustments/${UUID.randomUUID()}", body, 204)
+        assertEquals(listOf(20L, -5L, 25L, 0L), finished(bandana))
+        assertFalse(bundles.separate(PlantId("eduk"), bandana.id, 1))
     }
 
     /** Com a OS encerrada, a recontagem para menos devolve os produtos ao disponível, e não a uma separação que já acabou. */

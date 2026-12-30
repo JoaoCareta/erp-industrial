@@ -1,11 +1,12 @@
 import React from "react";
 import { orderNumber } from "@erp/production";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { todayIn } from "@erp/shared/format/dates";
 import type { Route } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
+import { useRows } from "@erp/shared/reads/useRows";
 import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
-import { ReadError } from "@erp/shared/ui/ReadError";
 import { dispatchLot, outsourcingPaths, readOrder } from "../api";
 import {
   serviceOf,
@@ -65,19 +66,17 @@ export function NewDispatch({ partners, sent, done }: Readonly<Props>) {
   const api = useApi();
   const today = todayIn(useTimeZone());
   const orders = useRead<SourceOrder[]>(api, outsourcingPaths.orders);
-  const sources = Array.isArray(orders.value) ? orders.value : [];
+  const { rows: sources, problem } = useRows(orders, "Não foi possível carregar as OS para a remessa.");
   return (
     <>
-      {orders.value === "error" && (
-        <ReadError message="Não foi possível carregar as OS para a remessa." retry={orders.reload} />
-      )}
+      {problem}
       <Unregistered orders={sources} />
       <EntryForm
         command="outsourcing.dispatch"
         label="Registrar remessa"
         fields={[
           { name: "piece", label: "OS e serviço", options: serviceOptions(sources, orderNumber) },
-          { name: "partner", label: "Terceiro", maxLength: 160, suggestions: partners },
+          { name: "partner", label: "Terceiro", maxLength: textLimits.name, suggestions: partners },
           { name: "date", label: "Data de envio", kind: "date", defaultValue: today },
           { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
           { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },

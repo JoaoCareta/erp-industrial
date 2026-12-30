@@ -79,7 +79,7 @@ class PartCostTest @Autowired constructor(
         val response = mvc.put("$units/purchases/prices/${material.id}") {
             with(admin)
             contentType = MediaType.APPLICATION_JSON
-            content = json.writeValueAsString(mapOf("unitPrice" to unitPrice))
+            content = json.writeValueAsString(mapOf("unitId" to material.value.unitId, "unitPrice" to unitPrice))
         }.andReturn().response
         assertEquals(200, response.status, response.contentAsString)
     }

@@ -7,7 +7,7 @@ import erp.engineering.api.SheetVersion
 import erp.shared.kernel.Text
 import erp.shared.kernel.notFound
 import erp.stock.api.KitBalance
-import erp.stock.api.PartBalance
+import erp.stock.api.planning.PartBalance
 import java.util.UUID
 
 data class PartCapacity(
@@ -27,7 +27,7 @@ data class Capacity(val kits: Long, val parts: List<PartCapacity>, val bundle: B
 data class KitPart(val partId: UUID, val name: String, val perKit: Int)
 
 /**
- * As linhas do roteiro de uma ficha de kit: toda linha aponta a peça cadastrada. A ficha do produto intermediário (composição, 6.1) tem uma
+ * As linhas do roteiro de uma ficha de kit: toda linha aponta a peça cadastrada. A ficha do produto intermediário tem uma
  * peça sem peça cadastrada e não monta kits.
  */
 fun kitParts(pieces: List<PublishedPiece>): List<KitPart> =
@@ -70,11 +70,15 @@ fun finishedBalances(balances: Map<UUID, KitBalance>): Map<UUID, PartBalance> =
 fun ProductionSheet.kitLines(): List<KitPart> =
     bundleLines.map { KitPart(it.productId, it.name, it.perBundle) }.ifEmpty { kitParts(pieces) }
 
-/** Kits montáveis com o saldo livre: o menor quociente entre as peças do roteiro limita a montagem; o roteiro tem peça. */
+/**
+ * Kits montáveis com o saldo livre: o menor quociente entre as peças do roteiro limita a montagem; o roteiro tem peça. Com o livre
+ * negativo não se monta nenhum.
+ */
 fun capacity(parts: List<KitPart>, balances: Map<UUID, PartBalance>): Capacity {
     val rows = parts.map { piece ->
         val balance = balances[piece.partId] ?: PartBalance()
-        PartCapacity(piece.partId, piece.name, piece.perKit, balance.physical, balance.reserved, balance.free, balance.free / piece.perKit)
+        val kits = maxOf(0L, balance.free) / piece.perKit
+        PartCapacity(piece.partId, piece.name, piece.perKit, balance.physical, balance.reserved, balance.free, kits)
     }
     return Capacity(rows.minOf { it.kits }, rows)
 }

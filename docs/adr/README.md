@@ -44,6 +44,21 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0038](0038-financeiro-separado-ligado-pelo-menu.md) | O Financeiro é um sistema separado: o ERP guarda o endereço de cada cliente e o mostra no menu, em outra aba, a quem tem a permissão |
 | [0039](0039-toda-unidade-mantem-um-administrador.md) | Toda unidade mantém um administrador; numa edição, o papel só sai pela mão do próprio titular, e só ele troca a própria senha e o próprio e-mail |
 | [0040](0040-unidade-escolhida-por-aba.md) | A unidade aberta é de cada aba; o navegador lembra a última só para a aba nova |
+| [0041](0041-os-com-andamento-e-outro-tipo.md) | A OS com o andamento (separações, terceiros e perda depois do roteiro) é outro tipo, o `OrderInWork`, que só o `OrderProgress` monta |
+| [0042](0042-trava-da-fabrica-em-linha-propria.md) | A trava da fábrica é uma linha de `plant_lock`, para a qual nada aponta: gravar algo da fábrica não espera por quem a trava |
+| [0043](0043-edicao-pela-revisao-da-tela.md) | A edição de um cadastro manda a revisão que a tela mostrava; se outra pessoa salvou antes, é recusada, e a tela mantém o que foi digitado |
+| [0044](0044-a-oferta-de-pecas-fica-gravada-ate-ser-feita.md) | A oferta de peças às OS fica gravada com a entrada até ser feita: a que falhou é refeita na próxima entrada de qualquer peça ou na subida do sistema |
+| [0045](0045-pecas-das-os-encerradas-num-total-gravado.md) | As peças da OS encerrada entram num total gravado, que a recontagem e a volta do terceiro movem junto; os movimentos de peças são somados pelo banco, e nenhuma leitura relê a história inteira |
+| [0046](0046-saldo-de-material-gravado-na-conta.md) | O físico de cada material fica gravado na conta, somado pelo próprio lançamento no banco; a leitura do saldo não soma mais o razão, e a janela de consumo começa pela data |
+| [0047](0047-contrato-por-consumidor.md) | O `-api` só guarda o que outro contexto usa; o tipo sem consumidor de fora mora no módulo dono, e o contrato com mais de 200 linhas se divide por consumidor (`stock-production-api`, `stock-planning-api`) |
+| [0048](0048-dominio-sem-biblioteca-de-fora.md) | O domínio não usa biblioteca de JSON nem de imagem: o campo que some quando vazio é declarado no adaptador, por mix-in, e a foto é lida por uma porta, com as regras no domínio |
+| [0049](0049-a-fabrica-sai-do-acesso.md) | Os setores, os parâmetros deles e o horário das equipes saem do Acesso para o módulo da Fábrica (`platform/plant`); a tela, as rotas, a autorização e a auditoria continuam no Acesso, e a autorização usa só o id do setor |
+| [0050](0050-mapa-de-contextos.md) | O conceito que cruza módulos diz quem decide, quem guarda e quem consome, num mapa que o CI confere contra o glossário |
+| [0051](0051-total-dos-lotes-de-terceiros-ja-liberados.md) | O lote de terceiros liberado entra uma vez num total da fábrica, a última trava do comando; o resumo e o Painel só leem um a um os outros |
+| [0052](0052-sobra-de-cada-entrada-do-intermediario-gravada.md) | O que as baixas usaram de cada entrada do intermediário fica gravado nela, pelo próprio banco; a baixa lê só as entradas que ainda têm sobra |
+| [0053](0053-movimentos-do-periodo-pela-data.md) | Cada ramo dos movimentos do período tem índice pela fábrica e pela data, e o estorno parte do próprio lançamento; o Painel de um dia não lê a história |
+| [0054](0054-contar-o-estoque-e-do-administrador.md) | Só o administrador lança e estorna o inventário inicial, nos três saldos, e o ajuste para mais de peças; as outras entradas e saídas continuam como estavam |
+| [0055](0055-ajuste-do-estoque.md) | O administrador ajusta qualquer dos quatro saldos para o que contou, a qualquer momento; a diferença vira um lançamento auditado, e o disponível pode ficar negativo |
 
 ## Formato
 

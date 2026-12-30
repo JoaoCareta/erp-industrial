@@ -72,7 +72,7 @@ function MemberPicker({
 
 const TEAM = "da equipe";
 
-/** O setor da equipe: sem escolha, depois de tentar salvar, a frase e o campo marcado (terceiro dia, Q1-02). */
+/** O setor da equipe: sem escolha, depois de tentar salvar, a frase e o campo marcado. */
 function SectorField({
   directory,
   sector,
@@ -132,7 +132,7 @@ export function TeamEditor({
       setTries(tries + 1);
       return;
     }
-    // Dia na fábrica, A1-09: a equipe vale no setor dela; só vai ao servidor o que vale num setor.
+    // A equipe vale no setor dela; só vai ao servidor o que vale num setor.
     const granted = offeredRights(grantableModules(directory, true), rights);
     onSave({
       name: formText(data, "name").trim(),

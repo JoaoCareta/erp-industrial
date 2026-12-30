@@ -3,7 +3,8 @@ package erp.access.adapters.persistence
 import erp.access.application.PolicyRepository
 import erp.access.domain.Authority
 import erp.access.domain.RevisionFacts
-import erp.access.domain.Sector
+import erp.plant.api.Sector
+import erp.plant.api.SectorNames
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
@@ -16,9 +17,9 @@ internal const val PLANT_MEMBERSHIP = """select plant_id,account_id from effecti
     select plant_id,account_id from team_member union select plant_id,account_id from user_policy"""
 
 @Repository
-class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
+class JdbcPolicyRepository(private val db: JdbcTemplate, private val sectors: SectorNames) : PolicyRepository {
     override fun account(actor: Actor): UUID? = db.queryForList(
-        // A conta só vale com o emissor do seu grupo e com o cliente ativo (login por cliente, fase 1; suspensão, P6.6).
+        // A conta só vale com o emissor do seu grupo e com o cliente ativo (login por cliente e suspensão).
         """select a.id from account a join tenant t on t.group_id=a.group_id and t.issuer=a.issuer and t.active
         where a.issuer=? and a.subject=? and a.active""",
         UUID::class.java,
@@ -36,11 +37,7 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
         plant.value,
     ) > 0
 
-    override fun sectors(plant: PlantId): List<Sector> = db.query(
-        "select id,name,production_step from sector where plant_id=? order by name,id",
-        { row, _ -> Sector(row.getString(1), row.getString(2), row.getBoolean(3)) },
-        plant.value,
-    )
+    override fun sectors(plant: PlantId): List<Sector> = sectors.names(plant)
 
     override fun plantsOf(account: UUID): List<PlantId> = db.queryForList(
         "select distinct plant_id from ($PLANT_MEMBERSHIP) x where account_id=?",
@@ -59,9 +56,10 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
     ).groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
 
     override fun load(account: UUID, plant: PlantId, knownSectors: List<Sector>?): Authority? =
-        db.authorities(account, listOf(plant), knownSectors)[plant]
+        db.authorities(account, listOf(plant)) { if (knownSectors == null) sectors.names(it) else mapOf(plant to knownSectors) }[plant]
 
-    override fun authorities(account: UUID, plants: Collection<PlantId>): Map<PlantId, Authority> = db.authorities(account, plants, null)
+    override fun authorities(account: UUID, plants: Collection<PlantId>): Map<PlantId, Authority> =
+        db.authorities(account, plants) { sectors.names(it) }
 
     override fun memberships(authorities: Map<PlantId, Authority>): Map<PlantId, RevisionFacts> = db.memberships(authorities)
 }

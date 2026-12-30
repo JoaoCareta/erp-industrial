@@ -1,14 +1,14 @@
 package erp
 
-import erp.access.api.AdministrationChanged
 import erp.access.api.Permission
+import erp.access.application.AdministrationChanged
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
 import erp.access.application.PolicyRepository
 import erp.access.application.TeamAdministrationService
-import erp.access.domain.SectorInput
 import erp.access.domain.personId
 import erp.harness.Races
+import erp.plant.api.SectorInput
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -382,7 +382,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         fun mark(id: String, step: Boolean) = mvc.put("$path/sectors/$id") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"productionStep":$step}"""
+            content = """{"productionStep":$step,"revision":1}"""
         }
         val key = UUID.randomUUID()
         repeat(2) {
@@ -439,7 +439,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.cutting") { doesNotExist() }
             jsonPath("$.parameters") { isEmpty() }
         }
-        val body = """{"cutting":true,"parameters":[{"kind":"time","name":" Setup "},{"kind":"number","name":"Passadas"}]}"""
+        val body = """{"cutting":true,"revision":1,"parameters":[{"kind":"time","name":" Setup "},{"kind":"number","name":"Passadas"}]}"""
         repeat(2) {
             update(body).andExpect {
                 status { isOk() }
@@ -468,6 +468,31 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         )
         // Setor criado e alterado uma vez: a repetição e as recusas não publicam.
         assertEquals(2, events.stream(AdministrationChanged::class.java).count())
+    }
+
+    /** Duas pessoas com o mesmo setor aberto: a segunda a salvar é avisada; repetir o que já está gravado não é conflito. */
+    @Test fun theSecondEditOfTheSameSectorRevisionIsRefused() {
+        fun edit(change: String) = mvc.put("$path/sectors/solda") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = "{$change}"
+        }
+        mvc.post("$path/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Solda"}"""
+        }.andExpect { jsonPath("$.revision") { value(1) } }
+        repeat(2) { edit(""""productionStep":false,"revision":1""").andExpect { jsonPath("$.revision") { value(2) } } }
+        for (stale in listOf(""","revision":1""", "")) {
+            edit(""""parameters":[{"kind":"info","name":"Cor"}]$stale""").andExpect {
+                status { isConflict() }
+                jsonPath("$.error") { value("Este cadastro mudou enquanto você editava. Recarregue para ver a versão atual.") }
+            }
+        }
+        mvc.get(path) { with(principal(admin)) }.andExpect {
+            jsonPath("$.sectors[?(@.id == 'solda')].revision") { value(2) }
+            jsonPath("$.sectors[?(@.id == 'solda')].parameters[*]") { isEmpty() }
+        }
     }
 
     /** Terceiro dia, Q2-07: quem só consulta a Engenharia (sem "Nomes dos responsáveis") lê os setores do roteiro. */
@@ -831,14 +856,15 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"id":"$key","name":"Outra","login":"outra.admin","administrator":true,"temporaryPassword":"$password"}"""
         }.andExpect { status { isOk() } }
-        for ((administrator, act) in listOf(true to "redefine a senha", false to "tira o papel")) {
+        val ownPassword = "Um administrador não redefine a senha de outro administrador."
+        for ((administrator, reason) in listOf(true to ownPassword, false to ownRole)) {
             mvc.put("$path/people/$id") {
                 with(principal(admin))
                 contentType = APPLICATION_JSON
                 content = """{"name":"Outra","administrator":$administrator,"revision":1,"temporaryPassword":"nova-senha-12345"}"""
             }.andExpect {
                 status { isConflict() }
-                jsonPath("$.error") { value("Um administrador não $act de outro administrador.") }
+                jsonPath("$.error") { value(reason) }
             }
         }
         mvc.put("$path/people/$id") {
@@ -852,6 +878,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     private val manager = "00000000-0000-4000-8000-000000000007"
     private val regional = "00000000-0000-4000-8000-000000000006"
     private val names = mapOf(manager to "Gerência de Birigui", regional to "Gerência regional", admin to "Administrador")
+    private val ownRole = "Só a própria pessoa larga o papel de administrador. Peça a ela ou exclua a conta dela."
     private val lastOne = "Esta é a única pessoa administradora. Dê o acesso a outra antes."
 
     private fun administers(unit: String, account: String, administrator: Boolean = true) =
@@ -916,7 +943,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
 
     @Test fun onlyTheHolderDropsTheAdministratorRole() {
         for (person in listOf(manager, regional)) administers("birigui", person)
-        role("birigui", manager, regional, 1, false).refused("Um administrador não tira o papel de outro administrador.")
+        role("birigui", manager, regional, 1, false).refused(ownRole)
         mvc.get("/api/units/birigui/user-administration/people/$regional") { with(principal(manager)) }.andExpect {
             jsonPath("$.administrator") { value(true) }
             jsonPath("$.revision") { value(1) }

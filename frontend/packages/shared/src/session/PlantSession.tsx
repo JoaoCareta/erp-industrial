@@ -11,22 +11,13 @@ import type { Navigate, Route } from "../navigation/routes";
  */
 export type Action = components["schemas"]["WorkAction"];
 
-export type Sector = { id: string; name: string };
+export type Sector = Plant["sectors"][number];
 /**
  * `managed`: a unidade usa a administração de usuários e as ações vêm do perfil por setor (`stock.unit`,
  * `board.open`...). Sem ela valem as concessões operacionais (`stock.read`...). `accessRevision` muda a cada
  * alteração de permissão e descarta dados, detalhes abertos e rascunhos da tela.
  */
-export type Plant = Sector & {
-  groupName: string;
-  timeZone?: string;
-  actions: Action[];
-  sectors: Sector[];
-  managed?: boolean;
-  accessRevision?: string;
-  /** Endereço do Financeiro do cliente, só para quem pode abri-lo. */
-  financeUrl?: string | null;
-};
+export type Plant = components["schemas"]["AccountContext"]["units"][number];
 
 export type PlantSession = {
   plant: Plant;

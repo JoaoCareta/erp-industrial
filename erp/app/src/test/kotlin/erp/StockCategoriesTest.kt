@@ -118,7 +118,7 @@ class StockCategoriesTest @Autowired constructor(
         assertEquals(prepainted.toString(), read("products/${board.id}")["intermediateProducts"].single()["id"].stringValue())
         assertEquals("intermediateProduct", material(plate)["category"].stringValue())
         assertEquals(setOf(alphabet.id.toString()), usedIn(plate))
-        catalog.save(group, Kind.PRODUCT, alphabet.value.copy(active = false), alphabet.id)
+        catalog.edit(group, Kind.PRODUCT, alphabet.value.copy(active = false), alphabet.id)
         assertTrue(material(plate)["usedIn"].isEmpty)
     }
 
@@ -132,7 +132,7 @@ class StockCategoriesTest @Autowired constructor(
             values('eduk',?,10,4,3,1,2)""",
             product.id,
         )
-        catalog.save(group, Kind.PRODUCT, product.value.copy(active = false), product.id)
+        catalog.edit(group, Kind.PRODUCT, product.value.copy(active = false), product.id)
         val historical = read("products").single { it["id"].stringValue() == product.id.toString() }
         assertEquals(product.value.name, historical["name"].stringValue())
         val balance = read(route)
@@ -142,7 +142,7 @@ class StockCategoriesTest @Autowired constructor(
         val second = "stock-" + UUID.randomUUID()
         db.update("insert into plant(id,group_id,name) values(?,?,?)", second, group.value, second)
         read(route, 404, second)
-        catalog.save(group, Kind.PRODUCT, product.value, product.id)
+        catalog.edit(group, Kind.PRODUCT, product.value, product.id)
         assertEquals(0L, read(route, plant = second)["physical"].longValue())
         read("products/${UUID.randomUUID()}", 404)
         val foreign = catalog.save(GroupId("grupo-demo"), Kind.PRODUCT, ItemInput(UUID.randomUUID().toString(), "Outro grupo"), null)

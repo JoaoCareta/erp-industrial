@@ -1,6 +1,6 @@
 package erp
 
-import erp.access.api.AdministrationChanged
+import erp.access.application.AdministrationChanged
 import erp.dashboard.adapters.web.FactoryChanges
 import erp.dashboard.adapters.web.FactoryRevision
 import erp.engineering.application.CatalogService
@@ -11,9 +11,9 @@ import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.stock.api.OrderDebit
-import erp.stock.api.ReservationLine
-import erp.stock.api.StockReservations
+import erp.stock.api.production.OrderDebit
+import erp.stock.api.production.ReservationLine
+import erp.stock.api.production.StockReservations
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

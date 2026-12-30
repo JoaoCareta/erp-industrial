@@ -19,6 +19,7 @@ import { checkNotNull } from "./support/checkNotNull";
 import { fortnightItem, fortnightView } from "./support/fortnight";
 import { field } from "./support/field";
 import { settled } from "./support/settled";
+import { receiptTotals } from "./support/production";
 
 const key = "7f480b4c-bde2-4585-8ad8-369ba08c3300";
 const product = { productId: "toy", name: "Kit", version: 1 };
@@ -484,22 +485,25 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
       ? [product]
       : p.endsWith("stages")
         ? ["Corte"]
-        : fail
-          ? Promise.reject(Error())
-          : {
-              channel: "Loja",
-              materials: [
-                { name: "MDF", quantity: "1", unit: "PL", unitCost: null, amount: null },
-                { name: "Parafuso", quantity: "8", unit: "un", unitCost: "0.05", amount: "0.36" },
-                { name: "Cola", quantity: "1", unit: "un", unitCost: "0.04", amount: "0.04" },
-              ],
-              stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
-              external: "0",
-              labor: "6.00",
-              materialTotal: null,
-              direct: null,
-              price: null,
-            },
+        : p === "costs/stage-rates"
+          ? {}
+          : fail
+            ? Promise.reject(Error())
+            : {
+                channel: "Loja",
+                materials: [
+                  { name: "MDF", quantity: "1", unit: "PL", unitCost: null, amount: null },
+                  { name: "Parafuso", quantity: "8", unit: "un", unitCost: "0.05", amount: "0.36" },
+                  { name: "Cola", quantity: "1", unit: "un", unitCost: "0.04", amount: "0.04" },
+                ],
+                stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
+                external: "0",
+                labor: "6.00",
+                materialTotal: null,
+                direct: null,
+                price: null,
+                missing: [],
+              },
   );
   show(<PriceSimulation />, fn);
   await field("Produto e versão", "toy|1");
@@ -537,6 +541,39 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   // O custo antigo sai na hora: a tela nunca mostra um valor que não bate com os campos.
   await field("Custo dos materiais", "last");
   expect(screen.queryByText("R$ 6,40", { exact: true })).toBeNull();
+  await settled();
+});
+test("o material com preço em unidade diferente da ficha não se confunde com o que não tem preço", async () => {
+  const pending = { quantity: "1", unit: "KG", unitCost: null, amount: null, calculated: false };
+  const fn = vi.fn(async (p: string) =>
+    p === "costs/products"
+      ? [product]
+      : p.endsWith("stages")
+        ? ["Corte"]
+        : {
+            channel: "",
+            materials: [
+              { name: "Placa crua", ...pending },
+              { name: "Cola", ...pending },
+            ],
+            stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
+            external: "0",
+            labor: "6.00",
+            materialTotal: null,
+            direct: null,
+            price: null,
+            missing: [{ gap: "unit", name: "Placa crua" }],
+          },
+  );
+  show(<PriceSimulation />, fn);
+  await field("Produto e versão", "toy|1");
+  await field("R$/hora em Corte", "60");
+  await send("Calcular custo");
+  await screen.findByRole("table", { name: "Como o custo foi calculado" });
+  expect(screen.getAllByRole("status").map((status) => status.textContent)).toEqual([
+    "Valor parcial, sem Cola: esses materiais não têm compra registrada nem preço digitado. Lance uma compra ou informe o preço por unidade em Compras.",
+    "Valor parcial, sem Placa crua: o preço em Compras está em unidade diferente da ficha. Confira a unidade na ficha ou cadastre um material novo.",
+  ]);
   await settled();
 });
 test("o produto intermediário com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {
@@ -640,7 +677,7 @@ test("correção identifica a conferência por data, conferente e quantidade e e
     p.endsWith("receipt-lines")
       ? [{ id: "rec", quantity: 30, effective: 30, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" }]
       : p.endsWith("finished-receipts")
-        ? { received: 30, remaining: 70, stock: 1 }
+        ? receiptTotals({ received: 30, remaining: 70, stock: 1 })
         : page([
             {
               id: "a",
@@ -698,7 +735,7 @@ test("a recontagem refeita com a divergência aberta diz o efeito antes de confi
     p.endsWith("receipt-lines")
       ? [{ id: "rec", quantity: 12, effective: 12, revision: 0, actor: "Ana", receivedAt: "2026-12-12T11:00:00Z" }]
       : p.endsWith("finished-receipts")
-        ? { received: 12, remaining: 0, stock: 0 }
+        ? receiptTotals({ received: 12, remaining: 0, stock: 0 })
         : page([
             {
               ...{ id: "a", orderId: "os", receiptId: "rec", revision: 0, prior: 12, counted: 0, missing: 3 },
@@ -744,7 +781,7 @@ test("corrigir conferência avisa o total acima do lote e a recontagem igual ant
     p.endsWith("receipt-lines")
       ? lines
       : p.endsWith("finished-receipts")
-        ? { received: 8, remaining: 2, stock: 8 }
+        ? receiptTotals({ received: 8, remaining: 2, stock: 8 })
         : page([]),
   );
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
@@ -777,7 +814,9 @@ test("corrigir conferência avisa antes de confirmar o total acima do que ficou 
   ];
   const m = mock((p) => {
     if (p.endsWith("receipt-lines")) return lines;
-    return p.endsWith("finished-receipts") ? { received: 3, remaining: 2, checkable: 0, stock: 3 } : page([]);
+    return p.endsWith("finished-receipts")
+      ? receiptTotals({ received: 3, remaining: 2, checkable: 0, stock: 3 })
+      : page([]);
   });
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
   await field("Conferência original", "three|0");
@@ -798,7 +837,7 @@ test("corrigir conferência apaga a recusa anterior quando a recontagem muda", a
   const fn = vi.fn(async (p: string, method?: string) => {
     if (method === "PUT") throw new ApiError(409, refusal);
     if (p.endsWith("receipt-lines")) return lines;
-    return p.endsWith("finished-receipts") ? { received: 5, remaining: 5, stock: 5 } : page([]);
+    return p.endsWith("finished-receipts") ? receiptTotals({ received: 5, remaining: 5, stock: 5 }) : page([]);
   });
   show(<KitRecount orderId="os" refresh={() => {}} />, fn);
   await field("Conferência original", "five|0");
@@ -835,7 +874,7 @@ test("conferências do intermediário mostram data, conferente e quantidades, se
             receivedAt: "2026-11-27T13:30:00Z",
           },
         ]
-      : { received: 58, lost: 2, stock: 58, remaining: 40 },
+      : receiptTotals({ received: 58, lost: 2, stock: 58, remaining: 40 }),
   );
   const output = { materialId: "mdf", materialCode: "MDF", materialName: "Placa", unitId: "un", unitCode: "PL" };
   show(<IntermediateReceipt orderId="os" output={output} canReceive={false} refresh={() => {}} />, m.fn);
@@ -1051,9 +1090,9 @@ test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", 
 
 /** Revalidação R2CN01: a conferência que zera "Restantes a conferir" tira o formulário, e a confirmação fica. */
 test("a última conferência do intermediário confirma mesmo sem restante a conferir", async () => {
-  let balance = { received: 1, lost: 0, stock: 1, remaining: 1 };
+  let balance = receiptTotals({ received: 1, lost: 0, stock: 1, remaining: 1 });
   const fn = vi.fn(async (p: string, method?: string) => {
-    if (method === "PUT") balance = { received: 1, lost: 1, stock: 1, remaining: 0 };
+    if (method === "PUT") balance = receiptTotals({ received: 1, lost: 1, stock: 1, remaining: 0 });
     return p.endsWith("receipt-lines") ? [] : balance;
   });
   const output = { materialId: "cpl", materialCode: "C-PL", materialName: "Placa", unitId: "un", unitCode: "C-PL" };
@@ -1076,7 +1115,7 @@ test("a divergência conciliada confirma depois que o formulário sai da tela", 
   const fn = vi.fn(async (p: string, method?: string) => {
     if (method === "PUT") state = "applied";
     if (p.endsWith("receipt-lines")) return lines;
-    if (p.endsWith("finished-receipts")) return { received: 28, remaining: 72, stock: 0 };
+    if (p.endsWith("finished-receipts")) return receiptTotals({ received: 28, remaining: 72, stock: 0 });
     return page([{ ...open, state, createdAt: "2026-11-27T14:05:00Z" }]);
   });
   show(<KitRecount orderId="os" refresh={() => {}} />, fn);

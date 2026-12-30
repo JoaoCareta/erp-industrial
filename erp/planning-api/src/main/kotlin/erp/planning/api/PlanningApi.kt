@@ -2,7 +2,6 @@ package erp.planning.api
 
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import java.time.Instant
@@ -63,12 +62,6 @@ fun interface PlanningQueries {
     /** Cada versão usa o mesmo saldo da fábrica; somar os máximos contaria o estoque compartilhado mais de uma vez. */
     fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption>
 }
-
-/** Peças foram separadas para montar kits de uma OS. */
-data class KitsSeparated(override val plant: PlantId, val orderId: UUID, val kits: Int) : PlantEvent
-
-/** Uma separação de uma OS foi cancelada e as peças voltaram ao saldo livre. */
-data class SeparationCancelled(override val plant: PlantId, val orderId: UUID) : PlantEvent
 
 /** Para onde a saída de um item anda na quinzena: subindo, caindo ou estável. */
 enum class Direction(override val key: String) : Keyed {

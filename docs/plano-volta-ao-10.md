@@ -1,5 +1,7 @@
 # Plano: o projeto volta ao 10/10 e o harness o mantém assim
 
+> **Registro.** Este plano já foi executado ou substituído, e os nomes de classe e de arquivo são os da época. O que o ERP faz hoje está no [mapa de comportamento](comportamento/), e as decisões que valem, nos [ADRs](adr/README.md); onde este texto disser outra coisa, valem eles.
+
 > **Para quem executa:** use `superpowers:subagent-driven-development` (recomendado) ou `superpowers:executing-plans`, tarefa por tarefa. Os passos usam caixas (`- [ ]`) para acompanhar o andamento.
 
 **Objetivo:** levar todos os itens do [Padrão 10/10](../AGENTS.md) e todas as dimensões da análise de 07/12/2026 a 10. Ao mesmo tempo, mudar o harness para que os itens que hoje dependem de revisão (2, 3, 7 e 8) passem a ser conferidos por teste, de modo que a próxima entrega não volte a escorregar.

@@ -1,8 +1,10 @@
 package erp.stock.domain
 
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.Separation
 import java.util.UUID
+
+/** O que as separações montaram ([used]) e ainda reservam ([reserved]) de uma peça ou de um produto. */
+data class AssemblyEffect(val used: Long, val reserved: Long)
 
 /** Produto de uma separação de kit (ADR 0028): [perBundle] unidades dele em cada unidade do kit. */
 data class BundleComponent(val separation: UUID, val product: UUID, val perBundle: Int)
@@ -16,7 +18,7 @@ data class BundleShift(val product: UUID, val released: Long, val restored: Long
 /**
  * Os produtos que as separações de kit seguram (ADR 0028). O separado sai do disponível de acabados na hora; o usado, que a
  * conferência levou, sai também do físico. A unidade perdida na etapa do kit entra no consumido da separação, mas não usou os
- * produtos: eles voltam ao disponível (decisão 6).
+ * produtos: eles voltam ao disponível.
  */
 object Bundles {
     /** Por produto: o usado ([AssemblyEffect.used]), das conferidas, e o separado ([AssemblyEffect.reserved]), das que aguardam. */

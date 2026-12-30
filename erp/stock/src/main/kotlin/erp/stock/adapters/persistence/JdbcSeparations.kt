@@ -1,15 +1,17 @@
 package erp.stock.adapters.persistence
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyEffect
 import erp.stock.api.Separation
 import erp.stock.application.Separations
+import erp.stock.domain.AssemblyEffect
 import erp.stock.domain.BundleComponent
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Repository
@@ -23,21 +25,35 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
             row.getBoolean("cancelled"),
             row.getInt("assembled_before"),
             lost = row.getInt("lost"),
+            madeAt = row.getObject("created_at", LocalDateTime::class.java).utc(),
         )
     }
 
     override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = named.query(
         """select c.part_id,sum(c.per_kit*s.consumed) used,
             sum(c.per_kit*case when s.cancelled then 0 else s.quantity-s.consumed end) reserved
-        from assembly_separation_balance s join assembly_component c
-          on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
-        where s.plant_id=:plant and (:allParts or c.part_id in (:parts)) group by c.part_id""",
+        from (select b.plant_id,b.order_id,b.id,b.quantity,b.cancelled,b.lost+coalesce((select sum(r.quantity) from assembly_receipt r
+            where r.plant_id=b.plant_id and r.order_id=b.order_id and r.separation_id=b.id),0) consumed
+            from assembly_separation b where b.plant_id=:plant and b.settled=false) s
+        join assembly_component c on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
+        where :allParts or c.part_id in (:parts) group by c.part_id""",
         mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
     ) { row, _ -> row.getObject("part_id", UUID::class.java) to AssemblyEffect(row.getLong("used"), row.getLong("reserved")) }.toMap()
 
-    /** As separações de cada OS, na ordem em que foram feitas, com as prontas que cada uma tirou da OS (`held`, R2-07). */
-    override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>> {
-        if (orders.isEmpty()) return emptyMap()
+    override fun used(plant: PlantId, order: UUID): Map<UUID, Long> = db.query(
+        """select c.part_id,sum(c.per_kit*s.consumed) used from assembly_separation_balance s join assembly_component c
+          on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
+        where s.plant_id=? and s.order_id=? group by c.part_id""",
+        { row, _ -> row.getObject("part_id", UUID::class.java) to row.getLong("used") },
+        plant.value,
+        order,
+    ).toMap()
+
+    /** As separações de cada OS, na ordem em que foram feitas, com as prontas que cada uma tirou da OS (`held`). */
+    override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { separations(plant, it).entries }.associate { it.toPair() }
+
+    private fun separations(plant: PlantId, orders: List<UUID>): Map<UUID, List<Separation>> {
         val parameters = mapOf("plant" to plant.value, "orders" to orders)
         val held = named.query(
             """select order_id,separation_id,part_id,held from assembly_component
@@ -116,6 +132,23 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         order,
     )
 
+    override fun parts(plant: PlantId, order: UUID, key: UUID): List<UUID> = db.queryForList(
+        "select part_id from assembly_component where plant_id=? and order_id=? and separation_id=?",
+        UUID::class.java,
+        plant.value,
+        order,
+        key,
+    ).filterNotNull()
+
+    override fun openParts(plant: PlantId, order: UUID): List<UUID> = db.queryForList(
+        """select distinct c.part_id from assembly_separation_balance s join assembly_component c
+          on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
+        where s.plant_id=? and s.order_id=? and not s.cancelled and s.consumed<s.quantity""",
+        UUID::class.java,
+        plant.value,
+        order,
+    ).filterNotNull()
+
     override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) {
         db.update(
             """update assembly_separation set cancelled=true,cancelled_at=utc_timestamp(6),cancelled_issuer=?,cancelled_by=?
@@ -128,9 +161,11 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         )
     }
 
-    override fun cancelAll(plant: PlantId, order: UUID) {
+    /** A hora vem antes da marca no comando: o banco atribui na ordem, e a cancelada antes guarda a hora dela. */
+    override fun settleAll(plant: PlantId, order: UUID) {
         db.update(
-            "update assembly_separation set cancelled=true,cancelled_at=utc_timestamp(6) where plant_id=? and order_id=? and not cancelled",
+            """update assembly_separation set settled=true,cancelled_at=if(cancelled,cancelled_at,utc_timestamp(6)),cancelled=true
+            where plant_id=? and order_id=?""",
             plant.value,
             order,
         )

@@ -4,9 +4,9 @@ import { formatDateTime } from "@erp/shared/format/dates";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
 import { isCalculated, priceInUseText } from "@erp/shared/domain/priceInUse";
 import { money } from "@erp/shared/format/money";
-import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
+import { byName, PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { useAllowed, useApi, usePermission, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { ReadError } from "@erp/shared/ui/ReadError";
@@ -14,6 +14,7 @@ import { stockPaths } from "../api";
 import { balanceCells, type BalanceCell } from "../domain/balances";
 import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
+import { StockAdjustment } from "./StockAdjustment";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { useOpenedHeading } from "./useOpenedHeading";
@@ -22,7 +23,7 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { Loading } from "@erp/shared/ui/Loading";
 
 /** O que cada OS devolveu da reserva ao livre: no encerramento ou ao receber peças do estoque, ainda aberta. */
-function Releases({ balance }: Readonly<{ balance: Balance }>) {
+function Releases({ balance, nav }: Readonly<{ balance: Balance; nav: React.ReactNode }>) {
   if (!balance.releases?.length) return null;
   return (
     <section>
@@ -39,6 +40,7 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
           cells: [r.number == null ? "OS" : orderNumber(r.number), display(r.quantity, balance.unitCode)],
         }))}
       />
+      {nav}
     </section>
   );
 }
@@ -85,19 +87,22 @@ type Props = { material: StockMaterial; changed: () => void };
 export function MaterialStock({ material, changed }: Readonly<Props>) {
   const api = useApi();
   const canWrite = useAllowed("stock.write.unit", "stock.write");
+  const administrator = usePermission("admin.open");
   const timeZone = useTimeZone();
   const heading = useOpenedHeading();
-  // Pilha de cursores do extrato: vazia na página mais recente.
+  // Pilhas de cursores do extrato e das reservas liberadas: vazias na primeira página de cada um.
   const [cursors, setCursors] = useState<string[]>([]);
-  const after = cursors.at(-1);
-  const stock = useRead<Balance>(api, withCursor(stockPaths.material(material.id), after));
+  const [released, setReleased] = useState<string[]>([]);
+  const ledgerPath = withCursor(stockPaths.material(material.id), cursors.at(-1));
+  const stock = useRead<Balance>(api, withCursor(ledgerPath, released.at(-1), "releasesAfter"));
   const balance = stock.value && stock.value !== "error" ? stock.value : null;
-  // Um lançamento devolve a página mais recente: quem estava numa página antiga volta para ela.
+  // Um lançamento devolve a primeira página de cada lista: quem estava em outra volta para ela.
   const current = {
     setValue: (b: Balance) => {
       changed();
-      if (after) setCursors([]);
-      else stock.setValue(b);
+      if (cursors.length + released.length === 0) stock.setValue(b);
+      setCursors([]);
+      setReleased([]);
     },
     refresh: () => {
       changed();
@@ -117,6 +122,17 @@ export function MaterialStock({ material, changed }: Readonly<Props>) {
   return (
     <div className="stock-detail">
       <StockSummary item={material} heading={heading} balances={summaryCells(balance)} />
+      <StockAdjustment
+        path={stockPaths.material(material.id)}
+        unit={balance.unitCode}
+        physical={() => balance.physical}
+        unitId={material.unitId}
+        done={() => {
+          setCursors([]);
+          setReleased([]);
+          current.refresh();
+        }}
+      />
       <RelatedItems category={material.category} items={material.usedIn} />
       <PriceInUseLine balance={balance} />
       <StatusLine>{notice}</StatusLine>
@@ -126,7 +142,8 @@ export function MaterialStock({ material, changed }: Readonly<Props>) {
             pending={open}
             busy={busy}
             canReceive={material.canReceive}
-            movementCount={balance.movementCount}
+            opened={balance.opened}
+            canOpen={administrator}
             unitCode={balance.unitCode}
             originLabels={originLabels}
             send={(operation) => void send(operation)}
@@ -134,7 +151,10 @@ export function MaterialStock({ material, changed }: Readonly<Props>) {
           />
         </section>
       )}
-      <Releases balance={balance} />
+      <Releases
+        balance={balance}
+        nav={<PageNav cursors={released} next={balance.releasesNext ?? null} go={setReleased} labels={byName} />}
+      />
       <MaterialLedger
         movements={balance.movements}
         unitCode={balance.unitCode}

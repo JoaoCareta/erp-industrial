@@ -7,17 +7,17 @@ import {
   SHEET_QUANTITY_DIGITS,
   typedDecimal,
 } from "@erp/shared/domain/decimal";
+import { numberLimits } from "@erp/shared/domain/numberLimits";
 import { minutesEach } from "@erp/shared/domain/parameters";
 import { displayInteger } from "@erp/shared/format/quantity";
 import { stageName } from "@erp/shared/navigation/routes";
-import type { Item } from "./catalog";
 import { requireTypedRoute, typedSteps } from "./typedRoute";
 
 export type RouteStep = components["schemas"]["RouteStep"];
 export type StepParameter = components["schemas"]["StepParameter"];
 export type RouteSector = components["schemas"]["RouteSector"];
 /** Etapa como a ficha a guarda: fichas antigas trazem só o nome. */
-export type StoredStep = string | RouteStep;
+export type StoredStep = components["schemas"]["StoredStep"];
 /** Nome do parâmetro de tempo que recebe os minutos por etapa das fichas antigas (`stageMinutes`). */
 const STAGE_TIME = "Tempo da etapa";
 
@@ -26,39 +26,19 @@ export type Piece = {
   quantity: number;
   steps: RouteStep[];
 };
-export type Output = { materialId: string; unitId: string } | null;
 /** Produto acabado da ficha do kit de produtos (ADR 0028), com as unidades dele em cada unidade do kit. */
-export type BundledProduct = { productId: string; quantity: number };
+export type BundledProduct = components["schemas"]["BundleLine"];
 /** Linha de material como o contrato a publica: quantidade em número JSON. */
-export type PublishedMaterial = { materialId: string; quantity: number; unitId: string };
-export type PublishedPiece = Omit<Piece, "steps"> & { steps: StoredStep[]; stageMinutes?: Record<string, number> };
-export type PublishedSheet = {
-  pieces: PublishedPiece[];
-  materials: PublishedMaterial[];
-  output?: Output;
-  productSteps?: StoredStep[];
-  bundleLines?: BundledProduct[];
-};
-/** A ficha publicada de uma peça, congelada na versão do produto que a usa pela ficha dela (composição, 4.2). */
-export type FrozenPart = { version: number; snapshot: { part: Item; sheet: components["schemas"]["PartSheet"] } };
-export type Snapshot = {
-  version: number;
-  sheet: PublishedSheet;
-  parts: Item[];
-  materials: { material: Item; unit: Item }[];
-  product: Item;
-  output?: { materialCode: string; materialName: string; unitCode: string } | null;
-  /** Ausente no formato antigo, em que o roteiro está na linha da peça. */
-  partSheets?: FrozenPart[];
-  /** Os produtos da ficha do kit de produtos, na ordem de `sheet.bundleLines`. */
-  bundled?: Item[];
-};
+export type PublishedMaterial = components["schemas"]["MaterialLine"];
+export type PublishedPiece = components["schemas"]["StoredPieceLine"];
+export type PublishedSheet = components["schemas"]["StoredSheet"];
+export type Snapshot = components["schemas"]["Publication"];
 
 /** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
 export type MaterialLine = { materialId: string; quantity: string; unitId: string };
 export type SheetItem = Piece | MaterialLine | BundledProduct;
 export type SheetLine = { key: number; item: SheetItem };
-/** Composição, 6.4: o editor não tem destino da produção; a ficha antiga com destino continua lida pela publicação. */
+/** O editor não tem destino da produção; a ficha antiga com destino continua lida pela publicação. */
 export type EditableSheet = { lines: SheetLine[]; productSteps: RouteStep[] };
 type SheetRequest = {
   pieces: Piece[];
@@ -67,13 +47,6 @@ type SheetRequest = {
   bundleLines?: BundledProduct[];
 };
 
-/** Limite de caracteres do nome da etapa e do parâmetro, o mesmo do servidor. */
-export const STEP_NAME_MAX = 80;
-/** Limite do servidor para o parâmetro Informativo de uma etapa (`SheetLimits.INFO`). */
-export const INFO_MAX = 80;
-/** Teto do servidor para a quantidade da peça por unidade e para o ciclo do tempo e do rendimento (`SheetLimits`). */
-export const PIECES_PER_KIT_MAX = 100_000;
-export const PER_CYCLE_MAX = 100_000;
 /** Texto limpo como o servidor exige: sem espaços repetidos nem nas pontas. */
 export const cleanText = (text: string) => text.normalize("NFKC").replaceAll(/\s+/g, " ").trim();
 
@@ -126,8 +99,8 @@ export function normalizeSteps(
   });
 }
 
-/** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça (composição, 4.1). */
-export const isRouted = (piece: { steps: unknown[] }) => piece.steps.length > 0;
+/** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça. */
+export const isRouted = (piece: { steps?: unknown[] }) => !!piece.steps?.length;
 /**
  * A linha antiga que perde todas as etapas passa a seguir a ficha da peça: fica só a peça e a quantidade por unidade.
  */
@@ -147,7 +120,7 @@ export function pieceSteps(view: Snapshot, piece: PublishedPiece): RouteStep[] {
   const sheet = frozenPart(view, piece)?.snapshot.sheet;
   if (sheet) return normalizeSteps(sheet.steps, sheet.stageMinutes, []);
   const inPieces = (p: StepParameter) => (p.every ? { ...p, every: p.every * piece.quantity } : p);
-  return normalizeSteps(piece.steps, piece.stageMinutes, []).map((step) => ({
+  return normalizeSteps(piece.steps ?? [], piece.stageMinutes, []).map((step) => ({
     ...step,
     parameters: step.parameters?.map(inPieces),
   }));
@@ -158,7 +131,7 @@ export function pieceSteps(view: Snapshot, piece: PublishedPiece): RouteStep[] {
  * duas casas abrem arredondados meio para cima (ADR 0016); a quantidade de material, com mais de quatro (ADR 0018).
  */
 export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]): EditableSheet {
-  const pieces = sheet.pieces.map(({ partId, quantity, steps, stageMinutes }): Piece => ({
+  const pieces = sheet.pieces.map(({ partId, quantity, steps = [], stageMinutes }): Piece => ({
     partId,
     quantity,
     steps: typedSteps(normalizeSteps(steps, stageMinutes, sectors)),
@@ -181,16 +154,18 @@ export function toSheet(editor: EditableSheet): SheetRequest {
   requireTypedRoute(editor.productSteps);
   for (const { item } of editor.lines) {
     if (isBundled(item)) {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > numberLimits.piecesPerKit)
         throw new Error(
-          "Informe de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + " unidades do produto por unidade do kit.",
+          "Informe de 1 a " + displayInteger(numberLimits.piecesPerKit) + " unidades do produto por unidade do kit.",
         );
       bundleLines.push(item);
       continue;
     }
     if (isPiece(item)) {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > PIECES_PER_KIT_MAX)
-        throw new Error("Informe a quantidade da peça por unidade, de 1 a " + displayInteger(PIECES_PER_KIT_MAX) + ".");
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > numberLimits.piecesPerKit)
+        throw new Error(
+          "Informe a quantidade da peça por unidade, de 1 a " + displayInteger(numberLimits.piecesPerKit) + ".",
+        );
       requireTypedRoute(item.steps);
       sheet.pieces.push(item);
       continue;
@@ -222,7 +197,7 @@ export function requireSectors(editor: EditableSheet) {
  * produto), somados por material na ordem da primeira aparição. Parâmetro incompleto fica de fora.
  */
 export function materialTotals(sheet: PublishedSheet): PublishedMaterial[] {
-  const steps = [...sheet.pieces.flatMap((piece) => piece.steps), ...(sheet.productSteps ?? [])];
+  const steps = [...sheet.pieces.flatMap((piece) => piece.steps ?? []), ...(sheet.productSteps ?? [])];
   const fromSteps = steps.flatMap((step) => (typeof step === "string" ? [] : (step.parameters ?? [])));
   const totals = new Map<string, PublishedMaterial>();
   for (const line of sheet.materials) totals.set(line.materialId, line);

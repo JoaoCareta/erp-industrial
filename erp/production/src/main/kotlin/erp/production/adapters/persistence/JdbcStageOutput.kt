@@ -1,7 +1,7 @@
 package erp.production.adapters.persistence
 
-import erp.production.api.StageRef
 import erp.production.application.OrderStage
+import erp.production.application.RecordedStage
 import erp.production.application.StageOutputRepository
 import erp.production.application.StageOutputRow
 import erp.productivity.api.OrderSheet
@@ -18,8 +18,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /**
- * ponytail: percorre os apontamentos da fábrica. Com 50 mil deles num ano, o ano inteiro leva 1,3 s e uma semana, 0,3 s
- * (16/12/2026); com centenas de milhares, criar o índice `(plant_id, occurred_at)`.
+ * O período acha os apontamentos pelo índice `(plant_id, occurred_at)`: a leitura cresce com o que ele cobre, não com a história.
+ * Sem o índice, com 50 mil apontamentos num ano, uma semana levava 0,3 s (16/12/2026).
  * [output] lê a tabela, e não a visão `stage_report_author`: a junção das contas da visão levava o ano de 0,15 s para 16 s com
  * 2 mil contas (medido em 17/12/2026). A correção do tempo entra por subconsulta, a mesma da visão.
  */
@@ -53,19 +53,21 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         end,
     )
 
-    /** O nome e o setor saem de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa. */
-    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String?): Map<OrderStage, StageRef> = db.query(
-        """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id
-            from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id
-                from production_stage_report r where $live and r.actor_subject=coalesce(?,r.actor_subject)
-                group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
-            join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
-        { row, _ -> row.orderStage() to StageRef(row.getString("stage"), row.getString("sector_id")) },
-        plant.value,
-        start,
-        end,
-        person,
-    ).toMap()
+    /** Tudo sai de um apontamento da etapa: a visão abre o roteiro da OS uma vez por etapa, e só a do produto não tem peça. */
+    override fun stages(plant: PlantId, start: LocalDateTime, end: LocalDateTime, person: String?): Map<OrderStage, RecordedStage> =
+        db.query(
+            """select d.order_id,d.piece_index,d.step_index,coalesce(n.stage,'') as stage,n.sector_id,
+                n.piece_name is null as product
+                from (select r.plant_id,r.order_id,r.piece_index,r.step_index,min(r.request_id) as request_id
+                    from production_stage_report r where $live and r.actor_subject=coalesce(?,r.actor_subject)
+                    group by r.plant_id,r.order_id,r.piece_index,r.step_index) d
+                join production_stage_name n on n.plant_id=d.plant_id and n.order_id=d.order_id and n.request_id=d.request_id""",
+            { row, _ -> row.orderStage() to RecordedStage(row.getString("stage"), row.getString("sector_id"), row.getBoolean("product")) },
+            plant.value,
+            start,
+            end,
+            person,
+        ).toMap()
 
     /** A visão junta a conta só no último apontamento de cada pessoa: em todos, a leitura de um ano levava o dobro do tempo. */
     override fun names(plant: PlantId, start: LocalDateTime, end: LocalDateTime): Map<String, String> = db.query(
@@ -88,7 +90,7 @@ class JdbcStageOutput(private val db: JdbcTemplate) : StageOutputRepository {
         cursor: String?,
     ): Page<PersonReport> {
         val before = pageCursor(cursor, 1) { (sequence) -> sequence.toLong() }
-        val batches = only?.chunked(IN_CHUNK) ?: listOf(null)
+        val batches = only?.chunked(IN_CHUNK / 3) ?: listOf(null)
         val rows = batches.flatMap { newest(plant, person, start, end, it, before) }.sortedByDescending { (_, sequence) -> sequence }
         return Page.ofKeyed(rows.take(Page.SIZE + 1)) { _, sequence -> listOf(sequence) }
     }

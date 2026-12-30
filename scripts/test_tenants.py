@@ -1,4 +1,6 @@
 import gzip
+import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -123,6 +125,25 @@ class TenantScriptsTest(unittest.TestCase):
             onboard.assert_not_called()
             self.assertIn("Endereço do Financeiro inválido", stderr.getvalue())
 
+    def test_the_first_administrator_follows_the_limits_of_the_contract(self):
+        contract = json.loads((Path(__file__).parent.parent / "docs" / "openapi.json").read_text(encoding="utf-8"))
+        fields = contract["components"]["schemas"]["CreateDirectoryPerson"]["properties"]
+        login, name = (fields[field]["maxLength"] for field in ("login", "name"))
+        required = ["onboard_tenant.py", "--kcadm", "kcadm", "--group", "acme", "--name", "Acme", "--plant", "acme-sp", "--plant-name",
+                    "SP", "--host", "acme.example.com", "--admin-email", "ana@acme.example.com"]
+        cases = [("ana", "Ana", None), ("a" * login, "A" * name, None), ("an", "Ana", "Login"), ("a" * (login + 1), "Ana", "Login"),
+                 ("Ana", "Ana", "Login"), ("ana souza", "Ana", "Login"), ("ana", "A" * (name + 1), "Nome"), ("ana", " ", "Nome"),
+                 ("ana", "Ana ", "Nome"), ("ana", "Ana\u200b", "Nome")]
+        for admin, person, refusal in cases:
+            stderr = StringIO()
+            given = required + ["--admin-login", admin, "--admin-name", person]
+            with self.subTest(login=admin, name=person), patch.object(sys, "argv", given), \
+                    patch.object(onboard_tenant, "onboard", side_effect=onboard_tenant.SetupError("chegou")) as onboard, \
+                    patch("sys.stderr", stderr), self.assertRaises(SystemExit):
+                onboard_tenant.main()
+            self.assertEqual(refusal is None, onboard.called)
+            self.assertIn((refusal or "Entrada interrompida: chegou"), stderr.getvalue())
+
     def test_a_refused_onboarding_says_the_realm_stays_in_keycloak(self):
         refused = Namespace(returncode=1, stdout=b"", stderr=b"ERROR 1644 (45000): dados diferentes")
         with self.assertRaisesRegex(onboard_tenant.SetupError, "dados diferentes.*O realm acme continua no Keycloak"):
@@ -135,10 +156,10 @@ class TenantScriptsTest(unittest.TestCase):
         with self.assertRaises(offboard_tenant.OffboardError):
             offboard_tenant.set_active("ninguem", False, self.run_fake([b"0\t0\n"]))
 
-    def export(self, *programs):
+    def export(self, *programs, plants=b"acme-sp\n"):
         """Exporta o grupo acme; cada programa Python faz o papel de um mariadb-dump, num processo de verdade."""
-        programs = list(programs)
-        run = self.run_fake([b"acme-sp\n", b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
+        programs = list(programs) + ["pass"] * len(offboard_tenant.LINKED)
+        run = self.run_fake([plants, b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n"])
 
         def popen(command, **kwargs):
             self.calls.append((command, None, kwargs["env"]["MYSQL_PWD"]))
@@ -151,15 +172,45 @@ class TenantScriptsTest(unittest.TestCase):
             self.export("print('-- grupo')", complaint + "print('y' * 500000)\nsys.exit(2)")
         self.assertEqual([], list((self.root / "exports").iterdir()))
         with gzip.open(str(self.export("print('-- grupo')", complaint + "print('y' * 500000)"))) as exported:
-            self.assertEqual(500000, exported.read().count(b"y"))
+            self.assertIn(b"y" * 500000, exported.read())
 
     def test_the_export_takes_the_rows_of_the_group_and_of_its_plants(self):
         target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", "sys.stdout.buffer.write(b'-- fabrica\\n')")
         dumps = [call[0] for call in self.calls[2:]]
         self.assertEqual(["--where=group_id='acme'", "erp", "account", "plant"], dumps[0][-4:])
         self.assertEqual(["--where=plant_id in ('acme-sp')", "erp", "user_policy"], dumps[1][-3:])
+        # Sem as fichas publicadas, a OS do cliente ficaria sem a versão que ela usa.
+        self.assertEqual([["--where=id='acme'", "erp", "business_group"],
+                          ["--where=product_id in (select id from item where group_id='acme')", "erp",
+                           "draft", "publication", "removed_publication"],
+                          ["--where=team_id in (select t.id from access_team t join plant p on p.id=t.plant_id "
+                           "where p.group_id='acme')", "erp", "access_team_right"]],
+                         [dump[dump.index("--skip-triggers") + 1:] for dump in dumps[2:]])
         with gzip.open(str(target)) as exported:
-            self.assertEqual(b"-- grupo\n-- fabrica\n", exported.read())
+            content = exported.read()
+        # Com gatilhos, a carga somaria de novo o que já vem somado: a recusa vem antes de qualquer linha (ADR 0045).
+        self.assertTrue(content.startswith(offboard_tenant.REFUSES_TRIGGERS))
+        lines = content[len(offboard_tenant.REFUSES_TRIGGERS):].decode().split("\n", 2)
+        self.assertEqual(["-- grupo", "-- fabrica"], lines[:2])
+        # O arquivo termina refazendo o físico pelo razão (ADR 0046).
+        self.assertEqual("update stock_account a set a.physical=(select coalesce(sum(m.quantity),0) from stock_movement m "
+                         "where m.plant_id=a.plant_id and m.material_id=a.material_id) where a.plant_id in ('acme-sp');",
+                         lines[2].strip())
+
+    def test_every_table_is_of_the_client_or_of_the_installation(self):
+        """Tabela nova sem group_id nem plant_id entra em LINKED ou nesta lista: fora das duas, o arquivo sairia incompleto."""
+        migrations = sorted(Path(__file__).resolve().parents[1].glob("*/*/src/main/resources/db/*/V*.sql"))
+        sql = "".join(path.read_text("utf-8") for path in migrations)
+        tables = dict(re.findall(r"create table (?:if not exists )?`?(\w+)`? *\((.*?)\n\)", sql, re.S | re.I))
+        self.assertEqual(len(re.findall(r"create table ", sql, re.I)), len(tables))
+        without_key = {name for name, body in tables.items() if not re.search(r"^\s*`?(?:group_id|plant_id)`? ", body, re.M)}
+        linked = {table for _, names in offboard_tenant.LINKED for table in names}
+        self.assertEqual(linked | {"job_role", "operational_action", "role_action"}, without_key)
+
+    def test_a_group_without_plants_has_no_balance_to_rebuild(self):
+        target = self.export("sys.stdout.buffer.write(b'-- grupo\\n')", plants=b"")
+        with gzip.open(str(target)) as exported:
+            self.assertEqual(offboard_tenant.REFUSES_TRIGGERS + b"-- grupo\n", exported.read())
 
 
 if __name__ == "__main__":

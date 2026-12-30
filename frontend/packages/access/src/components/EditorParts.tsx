@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { textLimits } from "@erp/shared/domain/textLimits";
 import { toggledRight, type AccessModule, type Directory } from "../domain/administration";
 
 export type EditorProps<T> = {
@@ -25,16 +26,12 @@ export function EditorActions({
   );
 }
 
-/** O limite do servidor para o nome do setor, da equipe e do perfil. */
-const RECORD_NAME_MAX = 128;
-
 /**
  * O que impede salvar o nome do setor, da equipe ou do perfil ([of] é "do setor", "da equipe"...): acima do limite,
- * avisado ao digitar e sem cortar (dia na fábrica, A1-02 e R1-01), ou, depois de tentar salvar ([tried]), em branco ou só
- * com espaços, dito pela tela e não pela bolha do navegador (terceiro dia, T1-03). O parâmetro do setor tem o próprio
- * limite [max] (Q1-01).
+ * avisado ao digitar e sem cortar, ou, depois de tentar salvar ([tried]), em branco ou só com espaços, dito pela tela e
+ * não pela bolha do navegador. O parâmetro do setor tem o próprio limite [max].
  */
-export function nameProblem(name: string, of: string, tried = true, max = RECORD_NAME_MAX) {
+export function nameProblem(name: string, of: string, tried = true, max: number = textLimits.recordName) {
   const length = name.trim().length;
   if (length > max) return `Use até ${max} caracteres no nome ${of} (tem ${length}).`;
   return tried && !length ? `Informe o nome ${of}.` : "";
@@ -85,7 +82,7 @@ export function NameField({
   );
 }
 
-/** Campos que o servidor recusou, a frase dele e como avisar que um deles mudou (dia na fábrica, A1-13). */
+/** Campos que o servidor recusou, a frase dele e como avisar que um deles mudou. */
 export type FieldRefusal = { fields: string[]; reason: string; edited: (field: string) => void };
 
 /** A frase do servidor junto do campo [name] que ele recusou; o aviso da tela já a anuncia. */
@@ -157,7 +154,7 @@ export function RightsPicker({
   return (
     <>
       {modules.map((module) => {
-        const keys = [...module.actions, ...module.fields].map((option) => option.key);
+        const keys: string[] = [...module.actions, ...module.fields].map((option) => option.key);
         const all = keys.every((key) => rights.includes(key));
         return (
           <details key={module.id}>

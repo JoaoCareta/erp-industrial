@@ -66,7 +66,7 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
             correlation,
             target,
         )
-        // P4.6: o log `erp.audit`, que o envio do P6 leva para fora do servidor, aponta a linha pela correlação. Nenhum texto
+        // O log `erp.audit`, que o envio de logs leva para fora do servidor, aponta a linha pela correlação. Nenhum texto
         // vindo do pedido entra no log (injeção de linhas); o conteúdo fica na tabela, que só aceita inclusão.
         copy.info("audit correlation={} action={} result={}", correlation, action, result)
     }
@@ -124,20 +124,9 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
         return records.toMap() + removedSectors(plant, sectors)
     }
 
-    /**
-     * O setor excluído não deixa arquivo: o nome vem da linha `sector.create` do histórico, a mais recente. Só o código que
-     * já não está na fábrica é procurado, então a página que não cita setor excluído não varre o histórico.
-     */
-    private fun removedSectors(plant: PlantId, sectors: Set<String>): Map<String, String> {
-        val live = sectors.chunked(IN_CHUNK).flatMap { chunk ->
-            db.queryForList(
-                "select id from sector where plant_id=? and id in (${marks(chunk)})",
-                String::class.java,
-                plant.value,
-                *chunk.toTypedArray(),
-            )
-        }
-        return (sectors - live.toSet()).map { "$plant/$it" }.chunked(IN_CHUNK).flatMap { targets ->
+    /** O setor excluído não deixa arquivo: o nome vem da linha `sector.create` do histórico, a mais recente. */
+    private fun removedSectors(plant: PlantId, sectors: Set<String>): Map<String, String> =
+        sectors.map { "$plant/$it" }.chunked(IN_CHUNK).flatMap { targets ->
             db.query(
                 "select target,reason from access_audit where plant_id=? and action=? and target in (${marks(targets)}) order by id",
                 { row, _ -> row.getString(1).substringAfter('/') to row.getString(2) },
@@ -146,7 +135,6 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
                 *targets.toTypedArray(),
             )
         }.toMap()
-    }
 }
 
 private fun marks(values: List<*>) = values.joinToString(",") { "?" }
@@ -223,6 +211,6 @@ class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {
 @Repository
 class JdbcPlantLockRepository(private val db: JdbcTemplate) : PlantLockRepository {
     override fun lockPlant(plant: PlantId) {
-        db.queryForObject("select id from plant where id=? for update", String::class.java, plant.value)
+        db.update("insert into plant_lock(plant_id) values(?) on duplicate key update plant_id=values(plant_id)", plant.value)
     }
 }

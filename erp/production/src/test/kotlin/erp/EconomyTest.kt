@@ -2,19 +2,19 @@ package erp
 
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
-import erp.production.api.StageReport
 import erp.production.domain.ConsumptionSummary
 import erp.production.domain.Economy
 import erp.production.domain.MaterialUsage
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
+import erp.production.domain.StageReport
 import erp.production.domain.StepUsage
 import erp.production.domain.StockPartsUsage
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.UnitCost
-import erp.stock.api.StockPart
+import erp.stock.api.production.StockPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
