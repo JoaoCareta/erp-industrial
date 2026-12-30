@@ -1991,6 +1991,7 @@ ui|tests/stock.test.tsx#aba Peças pede de novo a lista e o detalhe que falharam
 ui|tests/stock.test.tsx#administrador e responsável do estoque lançam peças; quem só consulta não lança
 ui|tests/stock.test.tsx#as livres que a reserva automática não oferece dizem por quê, e as da OS aberta não estão entre elas
 ui|tests/stock.test.tsx#as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível
+ui|tests/stock.test.tsx#as reservas liberadas andam por páginas próprias, sem mover o extrato, e um lançamento volta à primeira
 ui|tests/stock.test.tsx#atalho para produto intermediário abre a aba correta, sua foto, um saldo e onde ele é usado
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
 ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada

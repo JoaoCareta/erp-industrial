@@ -115,19 +115,21 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         limit,
     )
 
-    override fun movementCount(plant: PlantId, material: UUID): Long = db.one(
-        "select count(*) from stock_movement where plant_id=? and material_id=?",
-        Long::class.java,
+    override fun moved(plant: PlantId, material: UUID): Boolean = db.one(
+        "select exists(select 1 from stock_movement where plant_id=? and material_id=?)",
+        Boolean::class.java,
         plant.value,
         material,
     )
 
-    override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
+    override fun releases(plant: PlantId, material: UUID, after: UUID?, limit: Int): List<ReservationRelease> = db.query(
         """select order_id,relinquished-spared returned from stock_reservation
-            where plant_id=? and material_id=? and relinquished-spared>0 order by order_id""",
+            where plant_id=? and material_id=? and order_id>? and relinquished-spared>0 order by order_id limit ?""",
         { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), Quantity.of(row.getBigDecimal("returned"))) },
         plant.value,
         material,
+        after ?: UUID(0, 0),
+        limit,
     )
 
     override fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal> = db.query(

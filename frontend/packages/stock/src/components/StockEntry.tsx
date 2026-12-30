@@ -7,7 +7,8 @@ type Props = {
   pending: StockIntent | null;
   busy: boolean;
   canReceive: boolean;
-  movementCount: number;
+  /** O material já teve lançamento: o inventário inicial não cabe mais. */
+  opened: boolean;
   unitCode: string;
   originLabels: Map<string, string>;
   send: (operation: Operation) => void;
@@ -16,13 +17,13 @@ type Props = {
 };
 
 function ReceiptForms({
-  movementCount,
+  opened,
   unitCode,
   send,
   refused,
-}: Readonly<Pick<Props, "movementCount" | "unitCode" | "send" | "refused">>) {
+}: Readonly<Pick<Props, "opened" | "unitCode" | "send" | "refused">>) {
   // O material sem movimento começa pelo inventário inicial ou, por escolha, direto por uma entrada: um formulário por vez.
-  const [receiving, setReceiving] = useState(movementCount > 0);
+  const [receiving, setReceiving] = useState(opened);
   const common = { unit: unitCode, refused };
   if (receiving)
     return (
@@ -68,5 +69,5 @@ export function StockEntry(props: Readonly<Props>) {
       </>
     );
   if (!props.canReceive) return <p>Novas entradas indisponíveis para este material.</p>;
-  return <ReceiptForms key={props.movementCount} {...props} />;
+  return <ReceiptForms key={String(props.opened)} {...props} />;
 }

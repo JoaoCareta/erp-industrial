@@ -79,9 +79,12 @@ data class Balance(
     val unitCode: String,
     /** Uma página do extrato, do mais recente para o mais antigo; [next] pede a anterior. */
     val movements: List<Movement>,
+    /** Uma página das reservas liberadas, em ordem fixa; [releasesNext] pede a seguinte. */
     val releases: List<ReservationRelease>,
-    val movementCount: Long = movements.size.toLong(),
+    /** Já houve lançamento do material na fábrica, em qualquer página: o inventário inicial só entra antes do primeiro. */
+    val opened: Boolean = movements.isNotEmpty(),
     val next: String? = null,
+    val releasesNext: String? = null,
     /** Preço em uso da matéria-prima em Compras, só para leitura e só para quem vê `stock.data.costs` ([showsCosts]). */
     val priceInUse: PriceInUse? = null,
     /** O físico ao preço em uso ([priceInUse]), em reais; nulo sem preço, no custo calculado ou sem `stock.data.costs`. */
@@ -135,7 +138,8 @@ interface MaterialStock {
     /** O [material] como a lista o mostra, lido sozinho; nulo quando nem o cadastro nem a fábrica o conhecem. */
     fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial?
 
-    fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null): Balance
+    /** O extrato a partir do [cursor] e as reservas liberadas a partir de [releasesAfter]; sem eles, a primeira página. */
+    fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null, releasesAfter: String? = null): Balance
 
     fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID): Balance
 

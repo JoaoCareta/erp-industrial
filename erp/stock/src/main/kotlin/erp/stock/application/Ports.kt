@@ -72,10 +72,14 @@ interface MaterialAccounts {
     /** Até [limit] movimentos anteriores à sequência [before], do mais recente para o mais antigo, com a sequência de cada um. */
     fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>>
 
-    fun movementCount(plant: PlantId, material: UUID): Long
+    /** O material já tem algum lançamento na fábrica. */
+    fun moved(plant: PlantId, material: UUID): Boolean
 
-    /** O que cada OS devolveu ao livre de fato: o devolvido menos o poupado pelas peças ([Reservations.spare]), que nunca esteve nele. */
-    fun releases(plant: PlantId, material: UUID): List<ReservationRelease>
+    /**
+     * O que cada OS depois da [after] devolveu ao livre de fato, até [limit] delas: o devolvido menos o poupado pelas peças
+     * ([Reservations.spare]), que nunca esteve nele.
+     */
+    fun releases(plant: PlantId, material: UUID, after: UUID?, limit: Int): List<ReservationRelease>
 
     /** O que cada OS ainda prende do material (o reservado menos o baixado e o devolvido); a soma é o reservado da conta. */
     fun reserved(plant: PlantId, material: UUID): Map<UUID, BigDecimal>
@@ -107,6 +111,9 @@ interface MaterialWindows {
 
     /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm conta na fábrica. */
     fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
+
+    /** A unidade gravada na conta de cada um dos [materials] que têm conta na fábrica. */
+    fun units(plant: PlantId, materials: Collection<UUID>): Map<UUID, UUID>
 
     /** Os materiais da fábrica com o saldo livre negativo, numa consulta só, com a OS da baixa mais recente de cada um. */
     fun negative(plant: PlantId): List<StockAlert>

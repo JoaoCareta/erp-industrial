@@ -76,14 +76,14 @@ sealed interface Posting {
  * é aceita mesmo com o físico negativo pela baixa do apontamento (Economia).
  *
  * O extrato não vem inteiro, porque cresce com o tempo: [keyed] traz só os lançamentos das [Posting.keys] (a repetição, a
- * origem do estorno e o estorno já feito), e o saldo [physical] e o tamanho do extrato ([movements]) vêm somados do banco.
+ * origem do estorno e o estorno já feito), o saldo [physical] vem somado do banco, e [opened] diz se já há algum lançamento.
  * [holders], lido só na recusa, diz para qual OS está o [reserved].
  */
 class MaterialLedger(
     private val account: StockAccount,
     private val keyed: List<LedgerEntry>,
     val physical: Quantity,
-    private val movements: Long,
+    private val opened: Boolean,
     private val reserved: Quantity,
     private val holders: () -> List<Holding> = { emptyList() },
     private val unspentInternal: () -> Quantity,
@@ -147,7 +147,7 @@ class MaterialLedger(
     private fun incoming(posting: Posting.Incoming, activeUnit: UUID?): Quantity {
         ensureNoConflict(activeUnit == account.unitId) { "Cadastro indisponível para novas entradas nesta unidade de medida" }
         ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
-        ensureNoConflict(posting.kind != MovementKind.OPENING || movements == 0L) { "O extrato já possui movimentação" }
+        ensureNoConflict(posting.kind != MovementKind.OPENING || !opened) { "O extrato já possui movimentação" }
         return posting.quantity
     }
 
