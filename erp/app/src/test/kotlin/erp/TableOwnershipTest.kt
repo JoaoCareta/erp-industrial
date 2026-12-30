@@ -29,11 +29,12 @@ class TableOwnershipTest {
     }
 
     @Test fun viewsReadOtherContextsOnlyThroughPublishedViews() {
-        val migrations = MODULES.flatMap { module ->
-            module.listFiles().orEmpty().filter { it.name.startsWith("V") }
-                .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
-        }
-        assertEquals(emptyList<String>(), viewsReadOtherContextsOnlyThroughPublishedViews(migrations))
+        assertEquals(emptyList<String>(), viewsReadOtherContextsOnlyThroughPublishedViews(MODULES.flatMap(::migrations)))
+    }
+
+    @Test fun keysAndTriggersCrossOnlyWhereDeclared() {
+        val adr = RepoFiles.root.resolve("docs/adr/0006-visoes-publicadas.md")
+        assertEquals(emptyList<String>(), keysAndTriggersCrossOnlyWhereDeclared(migrations(RepoFiles.resource("db/erp")), adr))
     }
 
     @Test fun nobodyLocksThePlantRow() {
@@ -135,6 +136,11 @@ class TableOwnershipTest {
         private val SQL = RepoFiles.resources("db").flatMap { db -> db.walk().filter { it.extension == "sql" } }
         private val MODULES = listOf("db/platform", "db/erp").map(RepoFiles::resource)
         private val schema by lazy { schema(SQL) }
+        private val ownerOf = owners.flatMap { (context, tables) -> tables.map { it to context } }.toMap()
+
+        /** As migrações de um módulo, na ordem em que rodam. */
+        private fun migrations(module: File) = module.listFiles().orEmpty().filter { it.name.startsWith("V") }
+            .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
 
         private fun schema(files: List<File>) = files.flatMap {
             Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:if\s+not\s+exists\s+)?`?(\w+)`?""", RegexOption.IGNORE_CASE)
@@ -202,13 +208,58 @@ class TableOwnershipTest {
             val views = migrations
                 .flatMap { file -> definition.findAll(file.readText()).map { it.groupValues[1].lowercase() to it.groupValues[2] } }
                 .toMap()
-            val ownerOf = owners.flatMap { (context, tables) -> tables.map { it to context } }.toMap()
             return views.flatMap { (view, body) ->
                 Regex("""(?i)\b(?:from|join)\s+(\w+)""").findAll(body).map { it.groupValues[1].lowercase() }
                     .filter { it in schema && ownerOf[it] != ownerOf[view] && it !in published }
                     .map { "$view lê $it" }.toSet()
             }
         }
+
+        /**
+         * A chave estrangeira e o gatilho de `db/erp` que alcançam a tabela de outro contexto estão na tabela do ADR 0006 [adr], com
+         * o motivo, e o que ela declara existe: a chave pelo contexto que aponta, o gatilho pelo nome. As [migrations] chegam na ordem
+         * em que rodam: a chave que uma posterior tira e o gatilho que ela troca não contam.
+         */
+        fun keysAndTriggersCrossOnlyWhereDeclared(migrations: List<File>, adr: File): List<String> {
+            val sql = migrations.map { file -> file.readText().replace("`", "").replace(Regex("--[^\n]*"), "").lowercase() }
+            val crossings = (crossingKeys(sql) + crossingTriggers(sql)).toSet()
+            val declared = declaredCrossing.findAll(adr.readText()).flatMap { row ->
+                val (table, sources) = row.destructured
+                Regex("""`(\w+)`""").findAll(sources).map { it.groupValues[1] to table }
+            }.toSet()
+            return (crossings - declared).map { (source, table) -> "$source alcança $table sem estar no ADR 0006" } +
+                (declared - crossings).map { (source, table) -> "$source não alcança $table, que o ADR 0006 declara" }
+        }
+
+        private val declaredCrossing = Regex("""(?m)^\| `(\w+)` \| (`[^|]*) \| [^|]+ \|$""")
+        private val tableChange = Regex("""\b(?:create|alter) table (?:if not exists )?(\w+)([^;]*);""")
+        private val droppedKey = Regex("""drop foreign key (\w+)""")
+        private val foreignKey = Regex("""(?:constraint\s+(\w+)\s+foreign\s+key\s*\([^)]*\)\s*)?\breferences\s+(\w+)""")
+        private val trigger = Regex("""create (?:or replace )?trigger (\w+) (?:before|after) \w+ on (\w+)((?:(?!\$\$|create )[\s\S])*)""")
+
+        /** O contexto de cada chave e a tabela alheia que ela aponta; a sem nome conta pela tabela e pelo alvo. */
+        private fun crossingKeys(sql: List<String>): List<Pair<String, String>> {
+            val keys = mutableMapOf<String, Pair<String, String>>()
+            sql.flatMap { tableChange.findAll(it) }.forEach { change ->
+                val (table, body) = change.destructured
+                droppedKey.findAll(body).forEach { keys.remove(it.groupValues[1]) }
+                foreignKey.findAll(body).forEach {
+                    val (name, target) = it.destructured
+                    keys[name.ifEmpty { "$table $target" }] = table to target
+                }
+            }
+            return keys.values.filter { (table, target) -> ownerOf[table] != ownerOf[target] }
+                .map { (table, target) -> (ownerOf[table] ?: table) to target }
+        }
+
+        /** O nome de cada gatilho e cada tabela alheia, fora as visões publicadas, que o corpo dele lê ou grava. */
+        private fun crossingTriggers(sql: List<String>): List<Pair<String, String>> =
+            sql.flatMap { trigger.findAll(it) }.associate { it.groupValues[1] to (it.groupValues[2] to it.groupValues[3]) }
+                .flatMap { (name, definition) ->
+                    val (table, body) = definition
+                    Regex("""\b(?:from|join|into|update)\s+(\w+)""").findAll(body).map { it.groupValues[1] }
+                        .filter { it in schema && ownerOf[it] != ownerOf[table] && it !in published }.map { name to it }
+                }
 
         /**
          * Tabelas (e visões) que crescem com o uso: movimentos, eventos, OS, vendas, compras e auditoria. O `EXPLAIN` de

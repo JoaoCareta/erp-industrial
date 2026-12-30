@@ -44,6 +44,20 @@ object KotlinText {
         return code.substring(at + 1)
     }
 
+    /** Os argumentos de uma chamada, já sem os parênteses dela: a vírgula dentro de outro par não separa. */
+    fun arguments(code: String): List<String> {
+        var depth = 0
+        val commas = code.indices.filter { index ->
+            when (code[index]) {
+                '(', '{', '[' -> depth++
+                ')', '}', ']' -> depth--
+            }
+            depth == 0 && code[index] == ','
+        }
+        return (listOf(-1) + commas + code.length).zipWithNext { from, to -> code.substring(from + 1, to).trim() }
+            .filter(String::isNotEmpty)
+    }
+
     /** A declaração que começa na linha de [at]: essa linha e as seguintes mais recuadas que ela (o estilo do ktlint). */
     fun declaration(code: String, at: Int): String {
         val lines = code.substring(code.lastIndexOf('\n', at - 1) + 1).lines()

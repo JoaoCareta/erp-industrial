@@ -45,7 +45,7 @@ class ModuleGraphTest {
 
     /** Uma declaração de topo de um `-api`: o nome completo, o código (sem KDoc nem textos) e as outras do `-api` que ele cita. */
     data class Published(val module: Module, val name: String, val code: String, val cites: Set<String>) {
-        /** O fato tem regra própria: o [FactDiscipline] e o ADR 0025. */
+        /** O fato não entra na divisão por consumidor ([wideContractsSplitByConsumer]). */
         val fact get() = plantEvent.containsMatchIn(code)
         val simpleName get() = name.substringAfterLast('.')
     }
@@ -133,10 +133,11 @@ class ModuleGraphTest {
 
         /**
          * O contrato só guarda o que outro contexto usa (ADR 0047): a declaração de topo de um `-api` que nenhum outro contexto
-         * importa, nem alcança por outra que ele importa, mora no módulo dono. O `erp:app` e os testes não contam como uso.
+         * importa, nem alcança por outra que ele importa, mora no módulo dono, e o fato, na `application` dele (ADR 0025). O
+         * `erp:app` e os testes não contam como uso.
          */
         fun contractsHoldOnlyWhatOthersUse(graph: List<Module>): List<String> = consumers(graph)
-            .filter { (type, contexts) -> contexts.isEmpty() && !type.fact }.keys
+            .filterValues { it.isEmpty() }.keys
             .map { "${it.module.path} publica ${it.simpleName}, que nenhum outro contexto usa" }
 
         /** Linhas de código, contadas como em [NCLOC_MAX], acima das quais o contrato de mais de um consumidor se divide. */

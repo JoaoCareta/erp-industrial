@@ -1,6 +1,7 @@
 package erp
 
 import com.tngtech.archunit.core.domain.Dependency
+import com.tngtech.archunit.core.domain.JavaAccess
 import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.domain.JavaCodeUnit
@@ -192,6 +193,8 @@ class BoundariesTest {
     @Test fun kernelHelpersAreReused() = assertEquals(emptyList<String>(), kernelHelpersAreReused(RepoFiles.kotlinMain()))
 
     @Test fun balancesAreCountedInTheDomain() = assertEquals(emptyList<String>(), balancesAreCountedInTheDomain(RepoFiles.kotlinMain()))
+
+    @Test fun contractMethodsServeOtherContexts() = assertEquals(emptyList<String>(), contractMethodsServeOtherContexts(classes))
 
     /** Os dois arquivos exatos: se o tipo mudar de nome, a regra acusa em vez de passar calada. */
     @Test fun onlyOrderProgressBuildsTheOrderInWork() =
@@ -660,20 +663,57 @@ class BoundariesTest {
         private val orderInWorkBuilt = Regex("""\bOrderInWork\s*\(|::OrderInWork\b""")
 
         /**
-         * ADR 0041: a `ProductionOrder` só tem o que a linha dela guarda. Um campo cujo comentário diz que ele não fica gravado
-         * depende de quem carrega a OS, e a conta que o lê sai errada quando ninguém o preenche: o lugar dele é o `OrderInWork`.
+         * ADR 0041: a `ProductionOrder` só tem o que a linha dela guarda, e quem lê a linha preenche cada campo com o que veio dela. O
+         * que o `RowMapper` deixa de fora, ou preenche com outra coisa, depende de quem carrega a OS, e a conta que o lê sai errada
+         * quando ninguém o preenche: o lugar dele é o `OrderInWork`.
          */
-        fun theOrderHasOnlyWhatItsRowKeeps(files: List<File>): List<String> = files.map { it to it.readText() }
-            .filter { (_, text) -> "class ProductionOrder(" in text }
-            .flatMap { (file, text) ->
-                documentedField.findAll(text.replace("\r\n", "\n"))
-                    .filter { notKept.containsMatchIn(it.groupValues[1].replace(docMargin, " ")) }
-                    .map { "${file.name}: ${it.groupValues[2]} não fica gravado na OS" }
-            }
+        fun theOrderHasOnlyWhatItsRowKeeps(files: List<File>): List<String> {
+            val code = files.map { KotlinText.code(it.readText()) }
+            val fields = code.firstNotNullOf { text -> orderFields.find(text)?.let { KotlinText.enclosed(text, it.range.last) } }
+                .let { Regex("""\bva[lr] (\w+)""").findAll(it).map { field -> field.groupValues[1] }.toList() }
+            val (text, reader) = code.firstNotNullOf { text -> orderReader.find(text)?.let { text to it } }
+            val (row, before) = reader.destructured
+            val read = Regex("""\bval (\w+) = [^\n]*\b$row\b""").findAll(before).map { it.groupValues[1] } + row
+            val fromTheRow = Regex("""\b(?:${read.joinToString("|")})\b""")
+            val filled = KotlinText.arguments(KotlinText.enclosed(text, reader.range.last)).mapIndexed { index, argument ->
+                val named = Regex("""(\w+) = ([\s\S]*)""").matchEntire(argument)?.destructured
+                (named?.component1() ?: fields[index]) to (named?.component2() ?: argument)
+            }.filter { (_, value) -> fromTheRow.containsMatchIn(value) }.map { it.first }
+            return (fields - filled.toSet()).map { "$it não sai da linha da OS" }
+        }
 
-        private val documentedField = Regex("""/\*\*((?:(?!\*/)[\s\S])*)\*/\s*va[lr] (\w+)""")
-        private val docMargin = Regex("""\s*\n\s*\*\s*""")
-        private val notKept = Regex("""não ficam? (?:gravad[oa]s?|na linha)\b""", RegexOption.IGNORE_CASE)
+        private val orderFields = Regex("""\bclass ProductionOrder\(""")
+        private val orderReader = Regex("""\bRowMapper \{ (\w+), _ ->((?:(?!\bRowMapper\b)[\s\S])*?)\bProductionOrder\(""")
+
+        /**
+         * O contrato só oferece o que outro contexto chama (ADR 0047): o método de uma interface de `api` que só o próprio contexto
+         * chama mora no módulo dono. A chamada de dentro da `api` conta (o método pronto que chama outro), e a interface que outro
+         * contexto implementa fica de fora: quem a chama é o dono.
+         */
+        fun contractMethodsServeOtherContexts(classes: JavaClasses): List<String> {
+            val calls = classes.flatMap<JavaClass, JavaAccess<*>> { it.methodCallsFromSelf + it.methodReferencesFromSelf }
+                .groupBy { baseName(it.target.name) }
+            return classes.filter { it.isInterface && !it.isAnnotation && it.layer() == "api" && it.context() != null }
+                .filter { contract -> classes.none { it.isAssignableTo(contract.name) && it.servesAnother(contract) } }
+                .flatMap { contract ->
+                    contract.methods.map { it.name }.filterNot { '$' in it }.distinct().filter { method ->
+                        calls[method].orEmpty().none { call ->
+                            val caller = call.originOwner
+                            val own = caller.context() == contract.context() && caller.layer() == "api"
+                            call.targetOwner.belongsTo(contract) &&
+                                (caller.servesAnother(contract) || own && baseName(call.origin.name) != method)
+                        }
+                    }.map { "${contract.simpleName}.${it.substringBefore('-')} só serve ao próprio contexto" }
+                }
+        }
+
+        private fun JavaClass.servesAnother(contract: JavaClass) = context().let { it != null && it != contract.context() }
+
+        /** O Kotlin guarda o corpo pronto de um método de interface também em `DefaultImpls`. */
+        private fun JavaClass.belongsTo(contract: JavaClass) = isAssignableTo(contract.name) || name == "${contract.name}\$DefaultImpls"
+
+        /** O nome de um método chamado com os valores padrão, sem o sufixo que o Kotlin lhe dá. */
+        private fun baseName(method: String) = method.removeSuffix("\$default")
 
         private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
 
