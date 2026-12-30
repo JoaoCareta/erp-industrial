@@ -41,10 +41,10 @@ class OrderClosing(
     private val events: ApplicationEventPublisher,
 ) {
     /**
-     * Encerra a OS, recusada com kits ou peças ainda com terceiros: devolve ao estoque as peças do estoque que
-     * sobraram, lança a sobra do lote e cancela as separações abertas, e o Estoque oferece as peças às OS que esperam (ADR 0044);
-     * baixa a perda de cada material conferido ([losses], Economia) com o custo médio do momento, grava as perdas e devolve a
-     * reserva restante ([ClosureStock.giveBack]). Intermediários registram o custo final: o informado
+     * Encerra a OS, recusada com kits ou peças ainda com terceiros: baixa a perda de cada material conferido ([losses], Economia)
+     * com o custo médio do momento, grava as perdas e devolve a reserva restante; devolve ao estoque as peças do estoque que
+     * sobraram, lança a sobra do lote e cancela as separações abertas, e o Estoque oferece as peças às OS que esperam (ADR 0044,
+     * [ClosureStock.giveBack]). Intermediários registram o custo final: o informado
      * ou, sem ele, o que o ERP calcula com a perda do encerramento e o serviço dos terceiros ([ClosureCost]). Os inícios abertos da OS
      * somem, sem fato: ninguém mais aponta nela. A repetição só vale com os mesmos dados ([ClosureCosts.recorded]) e não grava de novo. As
      * peças da OS travam antes dos materiais, e o custo é lido com os dois travados ([ClosureStock.lock]). Com ela já encerrada, as
@@ -103,14 +103,15 @@ class ClosureStock(
     fun settle(plant: PlantId, id: UUID) = settled.settle(plant, id)
 
     /**
-     * As peças que sobraram entram e as separações se cancelam ([OrderStockParts.giveBack]) antes de a perda sair e de a reserva
-     * restante voltar (OS → peças → materiais).
+     * A perda sai e a reserva restante volta antes de as peças que sobraram entrarem e de as separações se cancelarem
+     * ([OrderStockParts.giveBack]): a separação da OS de kit mexe nos acabados, que travam depois dos materiais (ADR 0010). As
+     * peças já estão travadas ([lock]).
      */
     fun giveBack(group: GroupId, plant: PlantId, work: OrderInWork, lost: List<ReportMaterial>, actor: Actor) {
         val order = work.order
-        stockParts.giveBack(group, plant, work, completed.leftovers(plant, order.id), actor)
         writeOff(group, plant, order, lost, actor)
         reservations.releaseRemaining(plant, order.id, order.materials.map { it.materialId })
+        stockParts.giveBack(group, plant, work, completed.leftovers(plant, order.id), actor)
     }
 
     /**

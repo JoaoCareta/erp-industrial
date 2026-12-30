@@ -40,7 +40,7 @@ class OrderStockParts(
         boxes.debit(group, plant, StockParts.completing(mapOf(order to fresh)), { emptyMap() }, actor)
 
     /**
-     * No encerramento, com a OS travada e antes do material (OS → peças → materiais): devolve ao estoque as peças recebidas
+     * No encerramento, com a OS, as peças e os materiais dela já travados: devolve ao estoque as peças recebidas
      * que ainda esperam na etapa ([StockParts.leftovers]), na etapa de onde vieram, pelo custo da reserva, lança na pronta a
      * sobra do lote ([leftovers], peça → quantidade) e cancela as separações em aberto. A chave de cada devolução sai da OS e do
      * movimento que reservou a peça; a da sobra, da OS e da peça.
